@@ -4,7 +4,7 @@
 
 ## What it does
 
-- **Finds every face** in an image or clip and names the performer, with a score.
+- **Finds every face** in frames from across a video (or a single image) and names the performer, with a score.
 - **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged.
 - **Read-only**: it never changes your performers.
 
