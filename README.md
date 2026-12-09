@@ -16,7 +16,7 @@
 
 Measured on a real library. The model matters most, then enough faces from scenes per performer. Mirroring, per-face matching, extra posed photos and larger databases didn't help.
 
-<img src="docs/experiments.svg" alt="buffalo_l is right 92.6% of the time against 77–81% for FaceNet512 and an alternative ArcFace, alone or combined; accuracy rises from 81% with 1 face per performer to 89% with 8, then stays flat; mirrored faces, matching every stored face, extra posed photos and larger databases gave no gain" width="100%">
+<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
 
 
 ## Add faces
