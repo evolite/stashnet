@@ -75,7 +75,7 @@ The `buffalo_l` face model is licensed for non-commercial use.
 It's a ready-made container that runs face detection and recognition on your GPU (AMD, NVIDIA, Intel) or CPU, behind one HTTP call. No CUDA or ONNX setup in Stash, and if you already run Immich you can reuse its container.
 
 **Why buffalo_l and not a newer model?**<br>
-It beat the alternatives in my tests (see the chart above), and Immich runs it out of the box. Newer research models gain about half a point on benchmarks but need their own runtime, and every face would have to be re-learned.
+It beat the alternatives in my tests (see the chart above), and Immich runs it out of the box. Battle tested. Newer research models gain about half a point on benchmarks but need their own runtime.
 
 **Why numpy?**<br>
 Matching is one matrix multiply: a frame's faces against everyone's average face. numpy does that in milliseconds. It's the only dependency, installed once with pip into StashNet's data folder, so it never touches Stash's own Python.
@@ -84,7 +84,7 @@ Matching is one matrix multiply: a frame's faces against everyone's average face
 It's too small to need one. A few thousand people at 512 numbers each is about 10 MB, searched in full in a few milliseconds. Stash also starts the plugin fresh for every request, so a database server would be one more thing to run for no gain.
 
 **Why one average face per person?**<br>
-In my tests, matching every stored face or mirrored faces did no better, and averages are steadier and faster.
+Averages are steadier and faster, In my tests, matching every stored face or mirrored faces did no better.
 
 **Why not add every performer from StashDB?**<br>
 More people means more look-alikes. Going from 1.1k to 4.6k people already raised wrong guesses from 4.8% to 8.1%. In my tests with other models, 100k+ people made most guesses wrong. People you tag teach it far more than strangers' profile photos.
@@ -102,4 +102,4 @@ About half a second for 1080p, up to two seconds for 4K. A clip reads 8 frames f
 No frames or faces. Frames go only to your Immich container. It only goes online to install numpy on the first run and to download a premade database, if you add one.
 
 **Does it change my library?**<br>
-No, it only reads. Adding a suggested performer is done by you, in StashGifs or Stash.
+No, it only reads. Adding a suggested performer is done by you in Stash, or by compatible Stash Plugins like https://github.com/evolite/stashgifs.
