@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="860" height="300" role="img" aria-label="StashNet finds two faces in a frame: the first is a performer in your Stash at 87%, the second a StashDB performer you don't have yet at 61%.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .t{fill:#f5f8fa;font-size:17px;font-weight:700}.m{fill:#a7b6c2;font-size:14px}.pct{font-size:17px;font-weight:700}
+  </style>
+  <rect x="1" y="1" width="858" height="298" rx="14" fill="#202b33" stroke="#394b59"/>
+  <rect x="24" y="24" width="400" height="252" rx="8" fill="#30404d"/>
+  <g fill="#5c7080">
+    <circle cx="150" cy="122" r="42"/><path d="M70 276 C70 200 230 200 230 276 Z"/>
+    <circle cx="300" cy="134" r="36"/><path d="M232 276 C232 214 368 214 368 276 Z"/>
+  </g>
+  <rect x="102" y="74" width="96" height="100" rx="6" fill="none" stroke="#3dcc91" stroke-width="3"/>
+  <rect x="258" y="92" width="84" height="86" rx="6" fill="none" stroke="#48aff0" stroke-width="3"/>
+  <g transform="translate(452 54)">
+    <rect width="384" height="86" rx="8" fill="#30404d"/>
+    <circle cx="44" cy="43" r="24" fill="#394b59"/><text x="44" y="49" text-anchor="middle" class="t" style="fill:#3dcc91">1</text>
+    <text x="84" y="38" class="t">Performer in your Stash</text>
+    <text x="84" y="62" class="m">already in your library</text>
+    <text x="364" y="38" text-anchor="end" class="pct" fill="#3dcc91">87%</text>
+  </g>
+  <g transform="translate(452 160)">
+    <rect width="384" height="86" rx="8" fill="#30404d"/>
+    <circle cx="44" cy="43" r="24" fill="#394b59"/><text x="44" y="49" text-anchor="middle" class="t" style="fill:#48aff0">2</text>
+    <text x="84" y="38" class="t">Performer from StashDB</text>
+    <text x="84" y="62" class="m">not in your Stash yet, with Stash ID</text>
+    <text x="364" y="38" text-anchor="end" class="pct" fill="#48aff0">61%</text>
+  </g>
+</svg>
