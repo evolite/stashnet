@@ -27,11 +27,14 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
+import io
 from array import array
 from concurrent.futures import ThreadPoolExecutor
 
@@ -110,9 +113,12 @@ def centroid(embs):
     return [v / norm for v in mean]
 
 
+DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_URLS", "")) if u]
+
+
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MODEL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES
+    global ML_URL, MODEL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -129,6 +135,8 @@ def configure(stash):
         WORKERS = max(1, int(settings["workers"]))
     if settings.get("skipSceneLearning") is True:
         LEARN_FROM_SCENES = False
+    if str(settings.get("databaseUrls") or "").strip():
+        DATABASE_URLS = [u for u in re.split(r"[\s,]+", str(settings["databaseUrls"])) if u]
 
 
 def data_dir(conn):
@@ -611,6 +619,63 @@ def mine(stash, profile_rows, kept_rows, mined, names, crawled=None):
     return new_rows, failed
 
 
+def download_databases(root, urls):
+    """Fetch each premade database (a .zip of one external/ folder) into external/<site>/. A database is only
+    downloaded again when the server says it changed (ETag / Last-Modified). Returns how many were updated."""
+    updated = 0
+    for url in urls:
+        name = re.sub(r"[^A-Za-z0-9._-]+", "-", url.split("://", 1)[-1]).strip("-")[:80]
+        state_path = os.path.join(root, "external", f".{name}.download.json")
+        try:
+            state = json.load(open(state_path))
+        except (OSError, ValueError):
+            state = {}
+        request = urllib.request.Request(url, headers={k: v for k, v in (("If-None-Match", state.get("etag")),
+                                                                          ("If-Modified-Since", state.get("modified")))
+                                                       if v})
+        try:
+            with urllib.request.urlopen(request, timeout=120) as r:
+                data, etag, modified = r.read(), r.headers.get("ETag"), r.headers.get("Last-Modified")
+        except urllib.error.HTTPError as e:
+            if e.code != 304:
+                log("w", f"database {url}: {e}")
+            continue
+        except Exception as e:
+            log("w", f"database {url}: {e}")
+            continue
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "manifest.json"]
+                if len(manifests) != 1:
+                    raise ValueError("the zip must hold exactly one manifest.json")
+                prefix = manifests[0][: -len("manifest.json")]
+                manifest = json.loads(z.read(manifests[0]))
+                if manifest.get("model") != MODEL:
+                    raise ValueError(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
+                site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or name))
+                target = os.path.join(root, "external", site)
+                tmp = target + ".download"
+                shutil.rmtree(tmp, ignore_errors=True)
+                os.makedirs(tmp)
+                for member in z.namelist():
+                    rel = member[len(prefix):]
+                    if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == "manifest.json":
+                        continue
+                    with open(os.path.join(tmp, rel), "wb") as f:
+                        f.write(z.read(member))
+                with open(os.path.join(tmp, "manifest.json"), "wb") as f:  # written last, like a source should be
+                    f.write(z.read(manifests[0]))
+        except Exception as e:
+            log("w", f"database {url}: {e}")
+            continue
+        shutil.rmtree(target, ignore_errors=True)
+        os.replace(tmp, target)
+        json.dump({"url": url, "site": site, "etag": etag, "modified": modified}, open(state_path, "w"))
+        log("i", f"database {site}: {manifest.get('performers', '?')} people from {url}")
+        updated += 1
+    return updated
+
+
 def refresh(conn, args=None):
     """args (optional, for experiments): data = side folder under the Stash config dir to build into instead of
     stashnet/ (starts empty, so everything is learned again); mine_crawled = use crawled faces while mining."""
@@ -622,6 +687,9 @@ def refresh(conn, args=None):
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
+    if DATABASE_URLS:
+        os.makedirs(os.path.join(gallery.dir, "external"), exist_ok=True)
+        download_databases(gallery.dir, DATABASE_URLS)
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)

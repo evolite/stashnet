@@ -17,7 +17,7 @@
 
 **Drop folder.** Put photos in `<stash config>/stashnet/faces/<Performer name>/`. The next *Rebuild face gallery* runs them through Immich and adds them: a folder named after one of your performers (name or alias) adds to her faces, any other name becomes a new person StashNet can suggest.
 
-**Premade databases.** A folder under `<stash config>/stashnet/external/` is a ready-made set of faces, for example one someone shared. StashNet merges it into the people database, as long as it was made with the same Immich model.
+**Premade databases.** A ready-made set of faces, for example one someone shared, merged into the people database as long as it was made with the same Immich model. Add its link (a `.zip`) under *Premade databases* in StashNet's settings and each rebuild downloads new versions, or unzip it into `<stash config>/stashnet/external/` yourself.
 
 <details>
 <summary>Database format</summary>

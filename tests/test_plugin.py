@@ -125,3 +125,31 @@ json.dump({"model": sn.MODEL, "performers": 1, "faces": 1, "site": "stashdb.org"
 check(sn.health(conn)["problem"] == "needs_numpy", "crawled faces but no numpy: needs_numpy reported")
 sn.people.ensure_numpy = real
 shutil.rmtree(tmp)
+
+# premade databases: downloaded from a URL into external/, again only when changed
+import http.server, threading, zipfile, functools
+srv_dir = tempfile.mkdtemp()
+def make_zip(name, model="buffalo_l", evil=False):
+    with zipfile.ZipFile(os.path.join(srv_dir, name), "w") as z:
+        z.writestr("db/manifest.json", json.dumps({"format": 1, "model": model, "dim": 512, "site": "shared-db",
+                                                   "performers": 1, "faces": 1, "updated_at": 0}))
+        z.writestr("db/centroids.jsonl", json.dumps({"id": "z1", "name": "Zed", "offset": 0, "count": 1}) + "\n")
+        z.writestr("db/vectors.f16", b"\0" * 1024)
+        if evil:
+            z.writestr("db/../../escape.txt", b"x")
+make_zip("good.zip"); make_zip("other.zip", model="antelopev2"); make_zip("evil.zip", evil=True)
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=srv_dir)
+handler.log_message = lambda *a: None
+httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{httpd.server_port}"
+root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "external"))
+check(sn.download_databases(root, [f"{base}/good.zip"]) == 1
+      and os.path.exists(os.path.join(root, "external", "shared-db", "manifest.json")), "a premade database is downloaded into external/")
+check(sn.download_databases(root, [f"{base}/good.zip"]) == 0, "an unchanged database isn't downloaded again")
+check(sn.download_databases(root, [f"{base}/other.zip"]) == 0, "a database made with another model is refused")
+sn.download_databases(root, [f"{base}/evil.zip"])
+check(not os.path.exists(os.path.join(root, "escape.txt")) and not os.path.exists(os.path.join(os.path.dirname(root), "escape.txt")),
+      "files can't escape the database folder")
+check(sn.download_databases(root, [f"{base}/missing.zip"]) == 0, "a missing database is skipped")
+httpd.shutdown()

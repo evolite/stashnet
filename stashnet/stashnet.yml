@@ -28,6 +28,10 @@ settings:
     displayName: Rebuild workers
     description: Items read in parallel during a rebuild. Empty uses 3.
     type: NUMBER
+  databaseUrls:
+    displayName: Premade databases
+    description: Links to premade face databases (.zip), one per line. Each rebuild downloads new versions into external/. Only databases made with the same face model are used.
+    type: STRING
   skipSceneLearning:
     displayName: Profile pictures only
     description: Learn faces from profile pictures only, not from frames of tagged scenes and images.
