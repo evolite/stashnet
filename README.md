@@ -68,3 +68,71 @@ Stash → Settings → Plugins → StashNet:
 | Face model | `buffalo_l` |
 
 The `buffalo_l` face model is licensed for non-commercial use.
+
+## FAQ
+
+<details>
+<summary><b>Why Immich ML?</b></summary>
+
+It's a ready-made container that runs face detection and recognition on your GPU (AMD, NVIDIA, Intel) or CPU, behind one HTTP call. No CUDA or ONNX setup in Stash, and if you already run Immich you can reuse its container.
+</details>
+
+<details>
+<summary><b>Why buffalo_l and not a newer model?</b></summary>
+
+It beat the alternatives on real scene pictures (see the chart above), and Immich runs it out of the box. Newer research models gain about half a point on benchmarks but need their own runtime, and every face would have to be re-learned.
+</details>
+
+<details>
+<summary><b>Why numpy?</b></summary>
+
+Matching is one matrix multiply: a frame's faces against everyone's average face. numpy does that in milliseconds. It's the only dependency, installed once with pip into StashNet's data folder, so it never touches Stash's own Python.
+</details>
+
+<details>
+<summary><b>Why not a vector database?</b></summary>
+
+It's too small to need one. A few thousand people at 512 numbers each is about 10 MB, searched in full in a few milliseconds. Stash also starts the plugin fresh for every request, so a database server would be one more thing to run for no gain.
+</details>
+
+<details>
+<summary><b>Why one average face per person?</b></summary>
+
+Tested against matching every stored face and against mirrored faces: no better, and averages are steadier and faster.
+</details>
+
+<details>
+<summary><b>Why not add every performer from StashDB?</b></summary>
+
+More people means more look-alikes. Going from 1.1k to 4.6k people already raised wrong guesses from 4.8% to 8.1%. In a test with other models, 100k+ people made most guesses wrong. People you tag teach it far more than strangers' profile photos.
+</details>
+
+<details>
+<summary><b>Why is someone never suggested?</b></summary>
+
+They need a face it has learned: a profile picture with a clear face, or a tagged scene or image where their face is at least 90 px tall. Tag them on a few scenes and rebuild.
+</details>
+
+<details>
+<summary><b>Why a wrong name?</b></summary>
+
+Look-alikes, or someone it doesn't know yet. The top 3 are shown so you can pick; raise the match threshold to `0.40` for fewer, surer names.
+</details>
+
+<details>
+<summary><b>How long does a suggestion take?</b></summary>
+
+About half a second for 1080p, up to two seconds for 4K. A clip reads 8 frames from the part being played, which is steadier than one frame.
+</details>
+
+<details>
+<summary><b>Does anything leave my network?</b></summary>
+
+No frames or faces. Frames go only to your Immich container. It only goes online to install numpy on the first run and to download a premade database, if you add one.
+</details>
+
+<details>
+<summary><b>Does it change my library?</b></summary>
+
+No, it only reads. Adding a suggested performer is done by you, in StashGifs or Stash.
+</details>
