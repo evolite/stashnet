@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 590" width="1110" height="590" role="img" aria-label="How StashNet works. Build: your library goes through Immich ML, and faces that fit the tagged performer go into the people database; external databases, premade with the same Immich model, feed into the people database directly. Match: Immich ML finds the faces in frames from across a video, they are compared with the people database, giving a suggestion. Tagging the performer feeds the next rebuild.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 480" width="1110" height="480" role="img" aria-label="How StashNet works. Build: your library goes through Immich ML, and faces that fit the tagged performer go into the people database; external databases, premade with the same Immich model, feed into the people database directly. Match: Immich ML finds the faces in frames from across a video, they are compared with the people database, giving a suggestion. Tagging the performer feeds the next rebuild.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .n{font-size:17px;font-weight:800;fill:#f5f8fa}.s{font-size:13px;fill:#a7b6c2}.k{font-size:13px;font-weight:800;letter-spacing:.5px}
@@ -10,7 +10,7 @@
     <marker id="blu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#48aff0"/></marker>
     <marker id="grn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#3dcc91"/></marker>
   </defs>
-  <rect x="1" y="1" width="1108" height="588" rx="14" fill="#202b33" stroke="#394b59"/>
+  <rect x="1" y="1" width="1108" height="478" rx="14" fill="#202b33" stroke="#394b59"/>
 
   <!-- Immich ML boundary -->
   <rect x="300" y="50" width="290" height="388" rx="14" fill="#1E83F7" fill-opacity=".06" stroke="#1E83F7" stroke-width="2" stroke-dasharray="8 6"/>
@@ -120,15 +120,15 @@
   <text x="650" y="370" class="n">Compare</text>
   <text x="650" y="392" class="s">with every person</text>
 
-  <rect x="630" y="470" width="200" height="86" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="3"/>
-  <text x="730" y="504" class="n" text-anchor="middle">Suggestion</text>
-  <text x="730" y="526" class="s" text-anchor="middle">who it is · 82%</text>
+  <rect x="880" y="336" width="200" height="86" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="3"/>
+  <text x="980" y="370" class="n" text-anchor="middle">Suggestion</text>
+  <text x="980" y="392" class="s" text-anchor="middle">who it is · 82%</text>
 
   <path d="M262 379 H312" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M572 379 H622" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
-  <path d="M730 424 V462" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
+  <path d="M832 379 H872" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
 
-  <path d="M628 513 H14 V105 H22" fill="none" stroke="#3dcc91" stroke-width="4" stroke-dasharray="9 7" marker-end="url(#grn)"/>
-  <text x="320" y="503" class="s" text-anchor="middle" style="fill:#3dcc91">tag it, and the next rebuild learns it</text>
+  <path d="M980 424 V468 H14 V105 H22" fill="none" stroke="#3dcc91" stroke-width="4" stroke-dasharray="9 7" marker-end="url(#grn)"/>
+  <text x="700" y="457" class="s" text-anchor="middle" style="fill:#3dcc91">tag it, and the next rebuild learns it</text>
 </svg>
