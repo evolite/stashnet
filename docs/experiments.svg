@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 560" width="1110" height="560" role="img" aria-label="Face matching experiments. Model: buffalo_l finds the right performer 92.6% of the time on our pictures, against 79.7% for FaceNet512, 77.2% for an alternative ArcFace and 81.4% for those two combined; adding them to buffalo_l lowers it to 90.2%. Faces per performer: 1 face 81%, 2 faces 86%, 4 faces 88%, 8 faces 89%, flat after 8. Tried without gain: mirrored faces, matching every stored face, extra posed photos, and larger databases, which add wrong guesses.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .s{font-size:13px;fill:#a7b6c2}
+    .v{font-size:14px;font-weight:800;fill:#f5f8fa}
+    .k{font-size:12px;font-weight:800}
+    .card{fill:#30404d}
+    .track{fill:#202b33}
+  </style>
+  <rect x="1" y="1" width="1108" height="558" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="h" x="30" y="46">Face matching: what we measured</text>
+  <text class="s" x="30" y="70">Right = the right performer is the top suggestion. Tagged scene covers and images from a real library, tested leave-one-out.</text>
+
+  <!-- 1. Models -->
+  <rect class="card" x="30" y="92" width="330" height="430" rx="12"/>
+  <text class="n" x="50" y="124">Model</text>
+  <text class="s" x="50" y="144">2,413 solo pictures of 119 performers,</text>
+  <text class="s" x="50" y="161">each matched against the others</text>
+  <g transform="translate(50,196)">
+    <text class="s" x="0" y="0">buffalo_l · ArcFace ResNet-50, WebFace600K</text>
+    <rect class="track" x="0" y="10" width="230" height="22" rx="4"/><rect x="0" y="10" width="213.0" height="22" rx="4" fill="#3dcc91"/>
+    <text class="v" x="290" y="27" text-anchor="end">92.6%</text>
+    <text class="s" x="0" y="58">FaceNet512 + ArcFace (other weights)</text>
+    <rect class="track" x="0" y="68" width="230" height="22" rx="4"/><rect x="0" y="68" width="187.2" height="22" rx="4" fill="#5c7080"/>
+    <text class="v" x="290" y="85" text-anchor="end">81.4%</text>
+    <text class="s" x="0" y="116">FaceNet512</text>
+    <rect class="track" x="0" y="126" width="230" height="22" rx="4"/><rect x="0" y="126" width="183.3" height="22" rx="4" fill="#5c7080"/>
+    <text class="v" x="290" y="143" text-anchor="end">79.7%</text>
+    <text class="s" x="0" y="174">ArcFace (other weights)</text>
+    <rect class="track" x="0" y="184" width="230" height="22" rx="4"/><rect x="0" y="184" width="177.6" height="22" rx="4" fill="#5c7080"/>
+    <text class="v" x="290" y="201" text-anchor="end">77.2%</text>
+    <text class="s" x="0" y="232">buffalo_l + both of them</text>
+    <rect class="track" x="0" y="242" width="230" height="22" rx="4"/><rect x="0" y="242" width="207.5" height="22" rx="4" fill="#48aff0"/>
+    <text class="v" x="290" y="259" text-anchor="end">90.2%</text>
+  </g>
+  <text class="k" x="50" y="502" fill="#3dcc91">KEPT  buffalo_l alone</text>
+
+  <!-- 2. Faces per performer -->
+  <rect class="card" x="390" y="92" width="330" height="430" rx="12"/>
+  <text class="n" x="410" y="124">Faces per performer</text>
+  <text class="s" x="410" y="144">Each performer's average built from up to</text>
+  <text class="s" x="410" y="161">N of their faces mined from scenes</text>
+  <!-- plot: x 430..700, y 81%→420 … 91%→220 (20px per point) -->
+  <g>
+    <line x1="430" y1="440" x2="700" y2="440" stroke="#394b59"/>
+    <line x1="432" y1="240" x2="700" y2="240" stroke="#394b59" stroke-dasharray="3 5"/>
+    <text class="s" x="424" y="245" text-anchor="end">90%</text>
+    <line x1="432" y1="340" x2="700" y2="340" stroke="#394b59" stroke-dasharray="3 5"/>
+    <text class="s" x="424" y="345" text-anchor="end">85%</text>
+    <rect x="556" y="196" width="148" height="248" rx="6" fill="#3dcc91" fill-opacity=".08"/>
+    <text class="s" x="630" y="212" text-anchor="middle">flat after 8</text>
+    <polyline points="440,414 492,318 544,280 596,258 648,258 690,252" fill="none" stroke="#3dcc91" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+    <g fill="#202b33" stroke="#3dcc91" stroke-width="3">
+      <circle cx="440" cy="414" r="6"/><circle cx="492" cy="318" r="6"/><circle cx="544" cy="280" r="6"/>
+      <circle cx="596" cy="258" r="6"/><circle cx="648" cy="258" r="6"/><circle cx="690" cy="252" r="6"/>
+    </g>
+    <g class="v" text-anchor="middle">
+      <text x="440" y="400">81%</text><text x="492" y="304">86%</text><text x="544" y="266">88%</text><text x="596" y="244" dx="-8">89%</text>
+    </g>
+    <g class="s" text-anchor="middle">
+      <text x="440" y="460">1</text><text x="492" y="460">2</text><text x="544" y="460">4</text>
+      <text x="596" y="460">8</text><text x="648" y="460">12</text><text x="690" y="460">16</text>
+    </g>
+    <text class="s" x="565" y="480" text-anchor="middle">faces per performer</text>
+  </g>
+  <text class="k" x="410" y="502" fill="#3dcc91">KEPT  mine own scenes up to about 8</text>
+
+  <!-- 3. Tried, no gain -->
+  <rect class="card" x="750" y="92" width="330" height="430" rx="12"/>
+  <text class="n" x="770" y="124">Tried, no gain</text>
+  <text class="s" x="770" y="144">Before → after, right performer on top</text>
+  <g transform="translate(770,180)">
+    <text class="n" x="0" y="0">Mirrored faces</text>
+    <text class="s" x="0" y="20">averaged with the flipped face: 91.1% → 91.1%</text>
+    <text class="n" x="0" y="62">Match every stored face</text>
+    <text class="s" x="0" y="82">instead of the average: 91.1% → 90.1–91.1%</text>
+    <text class="n" x="0" y="124">Extra posed photos</text>
+    <text class="s" x="0" y="144">~16 public profile shots each: 89.4% → 89.1%</text>
+    <text class="s" x="0" y="161">thin performers: 81.4% → 79.1%</text>
+    <text class="n" x="0" y="203">More people, more lookalikes</text>
+    <text class="s" x="0" y="223">1.1k → 4.6k people: wrong 4.8% → 8.1%</text>
+    <text class="s" x="0" y="240">108k people: wrong 39% → 62%</text>
+    <text class="s" x="0" y="257">(FaceNet512 + ArcFace other weights)</text>
+  </g>
+  <text class="k" x="770" y="502" fill="#a7b6c2">DROPPED</text>
+</svg>
