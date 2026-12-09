@@ -12,6 +12,8 @@
 
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
+<img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
+
 ## Why buffalo_l
 
 Measured on a real library. The model matters most, then enough faces from scenes per performer. Mirroring, per-face matching, extra posed photos and larger databases didn't help.
