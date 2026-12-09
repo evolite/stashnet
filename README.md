@@ -10,6 +10,11 @@
 
 ## How it works
 
+<img src="docs/lifecycle.svg" alt="StashNet's lifecycle: it learns faces from your library, merges outside sources into one people database, matches images and clips against it, and learns again from what you add or tag" width="100%">
+
+<details>
+<summary>Step by step</summary>
+
 **Learning.** *Rebuild face gallery* collects your performers' faces:
 
 <img src="docs/how-it-learns.svg" alt="How StashNet builds its face gallery" width="100%">
@@ -17,6 +22,8 @@
 **Matching.** Each request is compared with the gallery:
 
 <img src="docs/how-it-matches.svg" alt="How StashNet recognises a face" width="100%">
+
+</details>
 
 ## Add your own sources
 

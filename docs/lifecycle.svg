@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 470" width="1040" height="470" role="img" aria-label="StashNet's lifecycle. Learning: profile pictures and tagged scenes and images go through Immich ML, faces that fit the tagged performer go into the face gallery. The face gallery and any outside sources are merged into one people database. Matching: an image or clip goes through Immich ML and is compared with the people database, giving a suggestion. Adding or tagging that performer feeds the next rebuild.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .n{font-size:17px;font-weight:800;fill:#f5f8fa}.s{font-size:13px;fill:#a7b6c2}.k{font-size:13px;font-weight:700}
+    .stn{fill:#202b33;stroke:#f5f8fa}
+  </style>
+  <rect x="1" y="1" width="1038" height="468" rx="14" fill="#202b33" stroke="#394b59"/>
+
+  <!-- loop: what you do feeds the next rebuild -->
+  <path d="M974 310 H1012 V420 H170 V112" fill="none" stroke="#3dcc91" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M162 124 L170 110 L178 124" fill="none" stroke="#3dcc91" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="565" y="446" class="s" text-anchor="middle">you add or tag the performer → the next rebuild learns their faces from it</text>
+
+  <!-- lines -->
+  <path d="M80 100 H840" stroke="#d9822b" stroke-width="12" stroke-linecap="round"/>
+  <path d="M840 205 H960" stroke="#9179f2" stroke-width="12" stroke-linecap="round"/>
+  <path d="M80 310 H960" stroke="#137cbd" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- interchanges -->
+  <rect x="446" y="78" width="48" height="254" rx="24" class="stn" stroke-width="5"/>
+  <rect x="816" y="78" width="48" height="254" rx="24" class="stn" stroke-width="5"/>
+
+  <!-- stations -->
+  <g class="stn" stroke-width="5">
+    <circle cx="80" cy="100" r="14"/><circle cx="290" cy="100" r="10"/><circle cx="610" cy="100" r="10"/><circle cx="730" cy="100" r="10"/>
+    <circle cx="960" cy="205" r="14"/>
+    <circle cx="80" cy="310" r="14"/><circle cx="290" cy="310" r="10"/><circle cx="960" cy="310" r="14"/>
+  </g>
+  <circle cx="960" cy="310" r="7" fill="#3dcc91"/>
+
+  <!-- learning (orange) -->
+  <text x="40" y="38" class="k" fill="#d9822b">LEARN · Rebuild face gallery</text>
+  <text x="80" y="72" class="n" text-anchor="middle">Profiles</text>
+  <text x="80" y="130" class="s" text-anchor="middle">performer pictures</text>
+  <text x="290" y="72" class="n" text-anchor="middle">Tagged content</text>
+  <text x="290" y="130" class="s" text-anchor="middle">scenes and images</text>
+  <text x="610" y="72" class="n" text-anchor="middle">Check</text>
+  <text x="610" y="130" class="s" text-anchor="middle">fits the tag</text>
+  <text x="730" y="72" class="n" text-anchor="middle">Gallery</text>
+  <text x="730" y="130" class="s" text-anchor="middle">≤16 faces each</text>
+
+  <!-- shared -->
+  <text x="510" y="198" class="n">Immich ML</text>
+  <text x="510" y="218" class="s">faces → vectors, your GPU</text>
+  <text x="800" y="186" class="n" text-anchor="end">People</text>
+  <text x="800" y="206" class="n" text-anchor="end">database</text>
+  <text x="800" y="226" class="s" text-anchor="end">one entry per person</text>
+  <text x="960" y="178" class="n" text-anchor="middle">Outside sources</text>
+  <text x="960" y="238" class="s" text-anchor="middle">external/</text>
+
+  <!-- matching (blue) -->
+  <text x="80" y="344" class="n" text-anchor="middle">Image</text>
+  <text x="80" y="362" class="s" text-anchor="middle">or clip</text>
+  <text x="290" y="344" class="n" text-anchor="middle">+ 7 frames</text>
+  <text x="290" y="362" class="s" text-anchor="middle">from the clip</text>
+  <text x="960" y="344" class="n" text-anchor="middle">Suggestion</text>
+  <text x="960" y="362" class="s" text-anchor="middle">who it is · 82%</text>
+  <text x="40" y="396" class="k" fill="#48aff0">MATCH · about 0.4 s</text>
+</svg>
