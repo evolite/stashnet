@@ -2,13 +2,21 @@
 
 <p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that tells you who is in a scene, image or frame.<br>It runs on your own GPU; nothing leaves your network.</p>
 
-<p align="center"><img src="docs/how-it-works.svg" alt="How StashNet recognises a face" width="100%"></p>
-
 ## What it does
 
 - **Finds every face** in an image or clip and names the performer, with a score.
 - **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged.
 - **Read-only**: it never changes your performers.
+
+## How it works
+
+**Learning.** *Rebuild face gallery* collects your performers' faces:
+
+<img src="docs/how-it-learns.svg" alt="How StashNet builds its face gallery" width="100%">
+
+**Matching.** Each request is compared with the gallery:
+
+<img src="docs/how-it-matches.svg" alt="How StashNet recognises a face" width="100%">
 
 ## Install
 
