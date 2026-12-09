@@ -37,38 +37,23 @@ Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash →
 
 The face model (InsightFace `buffalo_l`) is licensed for non-commercial use.
 
-**Interface** (`runPluginOperation(plugin_id: "stashnet", args)`): `mode: health` reports `{problem, ml_url, performers, faces, built_at, external, version}`; `mode: identify` takes `{image: base64 JPEG, exclude_ids, top_k, item?}` and returns faces with matches; `mode: refresh` rebuilds the gallery.
+**Interface** (`runPluginOperation(plugin_id: "stashnet", args)`): `mode: health` reports `{problem, ml_url, performers, faces, built_at, external, people, version}`; `mode: identify` takes `{image: base64 JPEG, exclude_ids, top_k, item?}` and returns matches `{id, name, score, local, stash_ids, image_url, disambiguation}`; `mode: refresh` rebuilds the gallery.
 
-## Crawler (optional): faces from StashDB and FansDB
+## One database of people (optional: StashDB and FansDB)
 
-`crawler/crawler.py` slowly learns the faces of every **female performer on StashDB and FansDB**, so suggestions can name performers you don't have yet. For each performer, most popular first, it learns her profile photo and up to 2 scene covers; a cover face is kept only when it matches her profile face better than every other face on that cover, so male co-stars are never learned. Faces go into `<stash config>/stashnet/external/<site>/`, where the plugin reads them. Performers you already have in Stash are linked through `links.json`, refreshed hourly, so they aren't suggested twice.
+StashNet matches against one database of people: your Stash performers plus everyone [stashnet-crawler](https://github.com/evolite/stashnet-crawler) learned from StashDB and FansDB. That's a separate, standalone program that writes into `<stash config>/stashnet/external/`. Each person appears once:
+- **Your Stash links:** a performer whose Stash IDs point to a StashDB/FansDB entry is that entry. Her crawled photos and covers count towards her average face.
+- **Name joins:** an unlinked entry joins your performer, or a StashDB entry joins a FansDB entry, when the name or an alias matches and the faces agree at the match threshold.
+- **Never written back:** StashNet doesn't write Stash IDs into your performers.
 
-Requirements: Immich ML reachable from where the crawler runs (default `http://127.0.0.1:3003`), Stash's `config.yml` with API keys for the sites under *Stash-box endpoints*, Python 3.12+.
+The database (`<stash config>/stashnet/index/`) is rebuilt by *Rebuild face gallery*, and on use when the crawler has added people in the last hour. Everyone is matched the same way, with one threshold. Picking someone you don't have yet in StashGifs creates them in Stash with their Stash IDs and picture.
 
-```sh
-python3 -m venv .venv && .venv/bin/pip install -r crawler/requirements.txt
-.venv/bin/python crawler/crawler.py run      # runs until stopped; resumes where it left off
-.venv/bin/python crawler/crawler.py status   # progress per site
-```
-
-| Env | Default | |
-|---|---|---|
-| `STASH_CONFIG` | `~/Services/containers/data/stash/config.yml` | stash-box endpoints, keys, Stash API key |
-| `STASH_URL` | `http://localhost:9999` | for linking to your performers |
-| `FACE_ML_URL` | `http://127.0.0.1:3003` | Immich ML |
-| `FACE_DB` | `~/Services/containers/data/stash/stashnet` | StashNet data folder |
-| `SITES` | `stashdb.org,fansdb.cc` | hosts to crawl (others in config.yml are ignored) |
-| `RPS` | `1` | requests per second per site (API calls and images together) |
-| `COVERS` | `2` | scene covers per performer |
-| `GENDER` | `FEMALE` | stash-box gender filter |
-| `FACE_MODEL` | `buffalo_l` | must match the plugin |
-
-Each site gets at most `RPS` requests per second, and the crawler stays under Stash's `maxrequestsperminute` for that site if set; it honours 429/`Retry-After`, backs off on errors, fetches images at a reduced size where the site supports it, and sends the API key only to the site's GraphQL endpoint. At 1 request/s, StashDB (about 71k performers) takes roughly 3 days and FansDB (about 13k) about half a day; after a full pass it checks daily for new performers.
+numpy is needed for the database. It's installed into `<stash config>/stashnet/pylib/<python>-<platform>/` on first use, so it needs internet once. Without it, StashNet matches your own performers only.
 
 ## Tests
 
 ```sh
 python3 tests/test_plugin.py
-.venv/bin/python tests/test_external.py
-.venv/bin/python tests/test_crawler.py
+python3 tests/test_people.py     # needs numpy
+python3 tests/eval.py            # accuracy on your own library: needs Stash, Immich ML and numpy
 ```

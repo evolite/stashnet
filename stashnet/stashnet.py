@@ -12,12 +12,13 @@ Modes (args.mode):
   identify  {image: base64 jpeg, exclude_ids, top_k, item?: {type: scene|image, id, start?, end?}}
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames)
   refresh   rebuilds the gallery
-  health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}]}
+  health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
 "needs_numpy" (faces from the StashNet crawler exist but numpy couldn't be installed).
-Matches carry source "local", or the site (e.g. "stashdb.org") plus endpoint/stash_id/image_url for performers
-not in this Stash yet (see external.py).
+Matching runs against one database of people (see people.py): your performers plus everyone stashnet-crawler
+learned from StashDB/FansDB, each person once. A match is {id, name, score, local, stash_ids, image_url,
+disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
 """
 
 import base64
@@ -25,6 +26,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -34,7 +36,7 @@ from array import array
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import external  # noqa: E402  (sibling module, reads the crawler's external/ databases)
+import people  # noqa: E402  (sibling module: the unified people index)
 
 PLUGIN_ID = "stashnet"
 VERSION = "1.0.0"
@@ -48,6 +50,9 @@ def env(name, default, kind=float):
 
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
 LEARN_FROM_SCENES = True
+# Faces stashnet-crawler learned for your performers' linked StashDB/FansDB entries also help recognise them in
+# scenes while mining (never counted as their own faces). Off until measured on a full re-learn.
+MINE_WITH_CRAWLED = os.environ.get("FACE_MINE_CRAWLED", "0") == "1"
 MODEL = os.environ.get("FACE_MODEL", "buffalo_l")
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
@@ -126,6 +131,8 @@ def configure(stash):
 def data_dir(conn):
     """<stash config>/stashnet; moves the folder StashGifs used before StashNet existed, once."""
     root = conn.get("Dir") or "."
+    if conn.get("DataDir"):  # a side folder, for trying settings on a copy (task args "data")
+        return os.path.join(root, conn["DataDir"])
     path, legacy = os.path.join(root, DATA_DIR), os.path.join(root, LEGACY_DATA_DIR)
     if not os.path.exists(path) and os.path.isdir(legacy):
         os.rename(legacy, path)
@@ -156,7 +163,8 @@ class Stash:
         return body["data"]
 
     def performers(self):
-        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name image_path } } }")[
+        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name disambiguation "
+                          "alias_list image_path stash_ids { endpoint stash_id } } } }")[
             "findPerformers"
         ]["performers"]
 
@@ -490,14 +498,16 @@ def add_diverse(existing, new, cap):
     return added
 
 
-def mine(stash, profile_rows, kept_rows, mined, names):
-    """Phase 2. Returns (new rows, failed items)."""
+def mine(stash, profile_rows, kept_rows, mined, names, crawled=None):
+    """Phase 2. Returns (new rows, failed items). crawled: {performer id: [faces]} from linked StashDB/FansDB
+    entries, used to recognise performers but never stored as their own faces."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
-    picked = pick_items(stash.tagged_items(), refs, mined, names)
-    matcher = Matcher(refs)
+    known = {pid: refs.get(pid, []) + (crawled or {}).get(pid, []) for pid in set(refs) | set(crawled or {})}
+    picked = pick_items(stash.tagged_items(), known, mined, names)
+    matcher = Matcher(known)
     new_rows, failed, bootstrap = [], 0, {}
     faces_now = {pid: list(embs) for pid, embs in refs.items()}
 
@@ -527,7 +537,7 @@ def mine(stash, profile_rows, kept_rows, mined, names):
                 mined.setdefault(pid, []).append(key)
             for pid, faces in accept_faces(matcher, tagged, wanted, frames).items():
                 learn(pid, key, faces)
-            if len(tagged) == 1 and tagged[0] in wanted and tagged[0] not in refs:
+            if len(tagged) == 1 and tagged[0] in wanted and tagged[0] not in known:
                 bootstrap.setdefault(tagged[0], {})[key] = frames
     for pid, frames_by_item in bootstrap.items():
         found = bootstrap_faces(frames_by_item)
@@ -537,14 +547,21 @@ def mine(stash, profile_rows, kept_rows, mined, names):
                               "has_face": True, "source": "mined"}, emb))
     # Second pass over the same frames: faces learned above (other angles, bootstrapped performers) let more of
     # them be recognised. The matcher is still a fixed snapshot, so this pass can't feed on itself.
-    matcher = Matcher({pid: embs for pid, embs in faces_now.items() if embs})
+    matcher = Matcher({pid: embs + (crawled or {}).get(pid, []) for pid, embs in faces_now.items()
+                       if embs or (crawled or {}).get(pid)})
     for key, tagged, wanted, frames in read:
         for pid, faces in accept_faces(matcher, tagged, wanted, frames).items():
             learn(pid, key, faces)
     return new_rows, failed
 
 
-def refresh(conn):
+def refresh(conn, args=None):
+    """args (optional, for experiments): data = side folder under the Stash config dir to build into instead of
+    stashnet/ (starts empty, so everything is learned again); mine_crawled = use crawled faces while mining."""
+    global MINE_WITH_CRAWLED
+    args = args or {}
+    if args.get("mine_crawled") in (True, "true", "1"):
+        MINE_WITH_CRAWLED = True
     os.nice(10)  # a background rebuild; ffmpeg children inherit this
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
@@ -557,9 +574,14 @@ def refresh(conn):
                  if row.get("source") == "mined" and row["id"] in mined]
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
-    new_rows, mine_failed = mine(stash, profile_rows, kept_rows, mined, names) if LEARN_FROM_SCENES else ([], 0)
+    crawled = people.crawled_faces(gallery.dir, MODEL, performers) if MINE_WITH_CRAWLED else {}
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, crawled) if LEARN_FROM_SCENES
+                             else ([], 0))
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
+    built = build_index(gallery, performers)
+    if built:
+        log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
     faces = sum(1 for _, e in rows if e is not None)
     failed += mine_failed
@@ -606,16 +628,67 @@ def clip_faces(stash, frames):
         return [faces for faces in pool.map(read, frames) if faces is not None]
 
 
+def build_index(gallery, performers):
+    faces = {}
+    for row, emb in gallery.embeddings():
+        faces.setdefault(row["id"], []).append(list(emb))
+    try:
+        return people.build(gallery.dir, MODEL, MATCH_THRESHOLD, performers, faces)
+    except Exception as e:
+        log("w", f"couldn't build the people database: {e}")
+        return None
+
+
+def load_index(stash, gallery):
+    """The people index, rebuilt first when it's missing or stale; None without numpy."""
+    np = people.ensure_numpy(gallery.dir)
+    if np is None:
+        return None
+    gallery_mtime = os.path.getmtime(gallery.meta_path) if gallery.meta else 0
+    manifest, stale = people.index_state(gallery.dir, MODEL, gallery_mtime)
+    if stale:
+        manifest = build_index(gallery, stash.performers()) or manifest
+    return people.Index(np, gallery.dir, manifest) if manifest and manifest.get("people") else None
+
+
+def match_entry(score, person):
+    stash_ids = [{"endpoint": person["endpoints"][site], "stash_id": sid} for site, sid in person["ids"].items()]
+    if person.get("local_id") is not None:
+        return {"id": person["local_id"], "name": person["name"], "score": round(score, 3), "local": True,
+                "stash_ids": stash_ids, "disambiguation": person.get("disambiguation") or ""}
+    site, sid = next(iter(person["ids"].items()))
+    return {"id": f"person:{site}:{sid}", "name": person["name"], "score": round(score, 3), "local": False,
+            "stash_ids": stash_ids, "image_url": person.get("image_url"),
+            "disambiguation": person.get("disambiguation") or ""}
+
+
+def relink(stash, match):
+    """A person the index doesn't know as yours, but whom Stash now has (e.g. created from a suggestion since the
+    last build): returns them as your performer."""
+    for s in match["stash_ids"]:
+        query = ('{ findPerformers(performer_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, '
+                 'modifier: EQUALS}}, filter: {per_page: 1}) { performers { id name } } }'
+                 % (json.dumps(s["endpoint"]), json.dumps(s["stash_id"])))
+        try:
+            found = stash.query(query)["findPerformers"]["performers"]
+        except Exception:
+            return match
+        if found:
+            return {**match, "id": found[0]["id"], "name": found[0]["name"], "local": True}
+    return match
+
+
 def identify(conn, args):
-    """Scores each performer by their average face. With an item (`{type: scene|image, id, start, end}`) that is
-    a video, frames spread over it are added and each performer's score is averaged over the frames with a face
-    (best face per frame), which is steadier than any single frame."""
+    """Scores each person by their average face. With an item (`{type: scene|image, id, start, end}`) that is a
+    video, frames spread over it are added and each person's score is averaged over the frames with a face (best
+    face per frame), which is steadier than any single frame. One threshold for everyone."""
     gallery = Gallery(conn)
-    if not gallery.meta:
-        return {"problem": "gallery_empty", "faces": []}
     exclude = {str(i) for i in args.get("exclude_ids") or []}
     top_k = int(args.get("top_k") or 3)
     stash = Stash(conn)
+    index = load_index(stash, gallery)
+    if index is None and not gallery.meta:
+        return {"problem": "gallery_empty", "faces": []}
     try:
         current = ml_faces(base64.b64decode(args["image"]))
         frames = [current] + clip_faces(stash, clip_frames(stash, args.get("item")))
@@ -626,30 +699,29 @@ def identify(conn, args):
     frames = [faces for faces in frames if faces]
     if not frames:
         return {"problem": None, "faces": []}
+    threshold = MATCH_THRESHOLD_CLIP if len(frames) >= 3 else MATCH_THRESHOLD
+    if index is not None:
+        found = index.top(index.score(frames), exclude, threshold, top_k)
+        matches = [match_entry(score, person) for score, person in found]
+        matches = [m if m["local"] else relink(stash, m) for m in matches]
+        matches = [m for m in matches if not (m["local"] and m["id"] in exclude)]
+    else:
+        matches = match_local(gallery, frames, exclude, threshold, top_k)
+    box = max(current, key=lambda f: f[0][4])[0][:4] if current else []
+    return {"problem": None, "faces": [{"box": box, "matches": matches}], "frames": len(frames)}
+
+
+def match_local(gallery, frames, exclude, threshold, top_k):
+    """Fallback without numpy: your performers only, stdlib."""
     centroids = [(pid, c) for pid, c in gallery.centroids() if pid not in exclude]
     totals = dict.fromkeys((pid for pid, _ in centroids), 0.0)
     for faces in frames:
         for pid, c in centroids:
             totals[pid] += max(dot(emb, c) for _, emb in faces)
-    threshold = MATCH_THRESHOLD_CLIP if len(frames) >= 3 else MATCH_THRESHOLD
     names = {row["id"]: row["name"] for row in gallery.meta}
-    local = [{"id": pid, "name": names.get(pid, pid), "score": round(total / len(frames), 3), "source": "local"}
-             for pid, total in totals.items() if total / len(frames) >= threshold]
-    try:
-        sites, _ = external.load_sites(gallery.dir, MODEL)
-    except Exception as e:  # a broken external/ folder must never break local suggestions
-        log("w", f"ignoring external faces: {e}")
-        sites = []
-    found = []
-    for _, face in current:
-        for site in sites:
-            try:
-                found += site.match(face, exclude, names)
-            except Exception as e:
-                log("w", f"ignoring external faces from {site.manifest.get('site')}: {e}")
-    box = max(current, key=lambda f: f[0][4])[0][:4] if current else []
-    return {"problem": None, "faces": [{"box": box, "matches": external.merge(local, found, top_k)}],
-            "frames": len(frames)}
+    found = sorted(((total / len(frames), pid) for pid, total in totals.items()), reverse=True)[:top_k]
+    return [{"id": pid, "name": names.get(pid, pid), "score": round(score, 3), "local": True, "stash_ids": []}
+            for score, pid in found if score >= threshold]
 
 
 def ml_reachable():
@@ -664,25 +736,29 @@ def health(conn):
     gallery = Gallery(conn)
     with_face = [m for m in gallery.meta if m["has_face"]]
     performers = len({m["id"] for m in with_face})
+    sites = people.summary(gallery.dir, MODEL)
+    index = None
     try:
-        _, external_problem = external.load_sites(gallery.dir, MODEL)
+        index = load_index(Stash(conn), gallery)
     except Exception as e:
-        log("w", f"ignoring external faces: {e}")
-        external_problem = None
+        log("w", f"people database unavailable: {e}")
     problem = ("ml_unreachable" if not ml_reachable() else "gallery_empty" if not performers
-               else external_problem)
+               else "needs_numpy" if sites and index is None else None)
     built_at = os.path.getmtime(gallery.meta_path) if gallery.meta else None
     return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
-            "built_at": built_at, "external": external.summary(gallery.dir, MODEL), "version": VERSION}
+            "built_at": built_at, "external": sites, "people": index.manifest["people"] if index else performers,
+            "version": VERSION}
 
 
 def main():
     payload = json.load(sys.stdin)
     conn, args = payload.get("server_connection") or {}, payload.get("args") or {}
     mode = args.get("mode", "health")
+    if re.fullmatch(r"stashnet-[a-z0-9-]+", str(args.get("data") or "")):
+        conn = {**conn, "DataDir": args["data"]}
     try:
         configure(Stash(conn))
-        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn), "health": lambda: health(conn)}
+        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn, args), "health": lambda: health(conn)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
         print(json.dumps({"output": handlers[mode]()}))

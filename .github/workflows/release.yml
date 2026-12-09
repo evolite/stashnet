@@ -27,10 +27,9 @@ jobs:
 
       - name: Test
         run: |
-          pip install -r crawler/requirements.txt
+          pip install "numpy>=2,<3"
           python tests/test_plugin.py
-          python tests/test_external.py
-          python tests/test_crawler.py
+          python tests/test_people.py
 
       - name: Bump version
         run: |

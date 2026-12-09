@@ -1,0 +1,85 @@
+"""The unified people database (stashnet/people.py), on site folders written in stashnet-crawler's format.
+Run: python3 tests/test_people.py (needs numpy)."""
+import json, os, shutil, sys, tempfile
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "stashnet"))
+import people
+
+rng = np.random.default_rng(7)
+unit = lambda v: (v / np.linalg.norm(v)).astype(np.float32)
+BASE = {n: unit(rng.normal(size=512)) for n in ["ann", "bea", "cat", "cat2", "dee", "eve"]}
+noisy = lambda n, k=0.6: unit(BASE[n] + rng.normal(size=512) * k / np.sqrt(512))
+def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
+
+def write_site(db, site, endpoint, performers, aliases=None, links=None, model="buffalo_l"):
+    """performers: [(stash_id, name, [face names])] -> crawler format 1."""
+    d = os.path.join(db, "external", site); os.makedirs(d)
+    faces = 0
+    with open(f"{d}/vectors.f16", "wb") as v, open(f"{d}/entries.jsonl", "w") as e, \
+         open(f"{d}/centroids.f16", "wb") as cv, open(f"{d}/centroids.jsonl", "w") as ce:
+        for sid, name, names in performers:
+            embs = [noisy(n) for n in names]
+            info = {"stash_id": sid, "name": name, "disambiguation": "", "image_url": f"https://{site}/{sid}.jpg"}
+            for emb in embs:
+                v.write(emb.astype("<f2").tobytes()); e.write(json.dumps({**info, "kind": "profile"}) + "\n")
+            cv.write(unit(np.mean(embs, axis=0)).astype("<f2").tobytes())
+            ce.write(json.dumps({**info, "offset": faces, "count": len(embs)}) + "\n")
+            faces += len(embs)
+        e.write('{"partial": true}\n'); v.write(b"\0" * 1024)  # a crashed append past the manifest
+    json.dump({"format": 1, "model": model, "dim": 512, "site": site, "endpoint": endpoint,
+               "performers": len(performers), "faces": faces, "updated_at": 0}, open(f"{d}/manifest.json", "w"))
+    json.dump(aliases or {}, open(f"{d}/aliases.json", "w"))
+    json.dump(links or {}, open(f"{d}/links.json", "w"))
+
+db = tempfile.mkdtemp()
+SDB, FDB = "https://stashdb.org/graphql", "https://fansdb.cc/graphql"
+write_site(db, "stashdb.org", SDB, [("s-ann", "Ann", ["ann", "ann"]), ("s-bea", "Bea", ["bea"]),
+                                    ("s-cat", "Cat", ["cat"]), ("s-eve", "Eve Q", ["eve"])],
+           aliases={"s-eve": ["Evie"]})
+write_site(db, "fansdb.cc", FDB, [("f-bea", "Béa", ["bea"]), ("f-cat", "Cat", ["cat2"]), ("f-eve", "Evie", ["eve"]),
+                                  ("f-dee", "Dee", ["dee"])])
+write_site(db, "other.site", "https://x/graphql", [("o-1", "Ann", ["ann"])], model="antelopev2")
+local = [{"id": "1", "name": "Ann", "alias_list": [], "stash_ids": [{"endpoint": SDB, "stash_id": "s-ann"}]},
+         {"id": "2", "name": "Dee", "alias_list": [], "stash_ids": []},
+         {"id": "3", "name": "Zoe", "alias_list": [], "stash_ids": [{"endpoint": FDB, "stash_id": "f-dee"}]}]
+faces = {"1": [noisy("ann").tolist()], "2": [noisy("dee").tolist()]}
+
+m = people.build(db, "buffalo_l", 0.25, local, faces)
+rows = [json.loads(l) for l in open(f"{db}/index/people.jsonl")]
+by = lambda name: [r for r in rows if r["name"] == name]
+check(m["people"] == len(rows) and m["sources"]["stashdb.org"] == 5 and "other.site" not in m["sources"],
+      f"index built from both sites, other model ignored ({m})")
+ann = by("Ann"); check(len(ann) == 1 and ann[0]["local_id"] == "1" and ann[0]["ids"] == {"stashdb.org": "s-ann"}
+                       and ann[0]["faces"] == 3, f"Stash ID link: your Ann + StashDB Ann are one person ({ann})")
+bea = by("Bea"); check(len(bea) == 1 and bea[0]["ids"] == {"stashdb.org": "s-bea", "fansdb.cc": "f-bea"},
+                       "same name (accents ignored) and same face: StashDB + FansDB joined")
+check(len(by("Cat")) == 2, "same name, different faces: two people")
+eve = [r for r in rows if r["ids"].get("stashdb.org") == "s-eve"]
+check(eve[0]["ids"].get("fansdb.cc") == "f-eve", "alias match joins (Eve Q aka Evie)")
+dee = [r for r in rows if "dee" in r["name"].lower() or r["local_id"] in ("2", "3")]
+check(any(r["local_id"] == "3" and r["ids"] == {"fansdb.cc": "f-dee"} for r in dee),
+      f"a Stash ID link makes a crawled-only person yours even without local faces ({dee})")
+check(sum(1 for r in rows if r["local_id"] == "2") == 1, "your Dee stays one person (a site entry can't join twice)")
+check(json.load(open(f"{db}/index/local.json")) == {str(i): r["local_id"] for i, r in enumerate(rows) if r["local_id"]},
+      "local.json maps rows to your performers")
+
+idx = people.Index(np, db, m)
+score = idx.score([[(None, noisy("bea").tolist())], [(None, noisy("bea").tolist())]])
+top = idx.top(score, set(), 0.25, 3)
+check(top and top[0][1]["ids"].get("fansdb.cc") == "f-bea" and len([t for t in top if t[1]["name"] == "Bea"]) <= 1,
+      f"identify: Bea once, averaged over 2 frames ({[(round(s, 2), p['name']) for s, p in top]})")
+top = idx.top(idx.score([[(None, noisy("ann").tolist())]]), {"1"}, 0.25, 3)
+check(all(p["local_id"] != "1" for _, p in top), "performers already on the post are excluded")
+check(idx.top(idx.score([[(None, unit(rng.normal(size=512)).tolist())]]), set(), 0.25, 3) == [],
+      "a stranger matches nobody at 0.25")
+
+cf = people.crawled_faces(db, "buffalo_l", local)
+check(set(cf) == {"1", "3"} and len(cf["1"]) == 1 and abs(np.linalg.norm(cf["1"][0]) - 1) < 1e-3,
+      "crawled faces for mining: linked performers only")
+state, stale = people.index_state(db, "buffalo_l", 0)
+check(state and not stale, "fresh index isn't stale")
+check(people.index_state(db, "buffalo_l", m["built_at"] + 1)[1], "a newer gallery makes it stale")
+check(people.index_state(db, "antelopev2", 0)[0] is None, "an index for another model is ignored")
+shutil.rmtree(db)

@@ -68,9 +68,22 @@ h = sn.health(conn)
 check(h["problem"] is None and h["performers"] == 2 and h["version"] == sn.VERSION, "health: ready, with version")
 img = lambda n: base64.b64encode(n.encode()).decode()
 m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
-check(m and m[0]["name"] == "Ann" and m[0]["source"] == "local", f"identify finds Ann ({m[:1]})")
+check(m and m[0]["name"] == "Ann" and m[0]["local"] is True, f"identify finds Ann ({m[:1]})")
 m = sn.identify(conn, {"image": img("ann"), "exclude_ids": ["1"]})["faces"][0]["matches"]
 check(all(x["id"] != "1" for x in m), "performers already on the post are excluded")
 m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
 check(m == [], "a stranger matches nobody")
+check(os.path.exists(os.path.join(d, "index", "manifest.json")), "rebuild also built the people database")
+
+# without numpy: stdlib matching over your performers still works, and health doesn't complain (no crawled data)
+real = sn.people.ensure_numpy
+sn.people.ensure_numpy = lambda db_dir: None
+m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
+check(m and m[0]["name"] == "Ann" and m[0]["local"] is True, "fallback without numpy still finds Ann")
+check(sn.health(conn)["problem"] is None, "fallback: no problem reported when nothing was crawled")
+os.makedirs(os.path.join(d, "external", "stashdb.org"))
+json.dump({"model": sn.MODEL, "performers": 1, "faces": 1, "site": "stashdb.org", "endpoint": "e", "dim": 512},
+          open(os.path.join(d, "external", "stashdb.org", "manifest.json"), "w"))
+check(sn.health(conn)["problem"] == "needs_numpy", "crawled faces but no numpy: needs_numpy reported")
+sn.people.ensure_numpy = real
 shutil.rmtree(tmp)
