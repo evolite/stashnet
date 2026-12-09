@@ -10,7 +10,7 @@
 
 ## How it works
 
-<img src="docs/lifecycle.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
+<img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
 
 ## Add your own sources
