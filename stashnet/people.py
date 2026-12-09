@@ -271,11 +271,14 @@ class Index:
     def score(self, frames):
         """Each person's score: their best face per frame, averaged over the frames."""
         np = self.np
-        total = np.zeros(len(self.lines), np.float32)
-        for faces in frames:
-            embs = np.asarray([emb for _, emb in faces], np.float32)
-            total += (self.centroids @ embs.T).max(axis=1)
-        return total / max(len(frames), 1)
+        frames = [faces for faces in frames if faces]
+        if not frames:
+            return np.zeros(len(self.lines), np.float32)
+        # every face of every frame in one multiply (much faster than one per frame), then the best per frame
+        embs = np.asarray([emb for faces in frames for _, emb in faces], np.float32)
+        starts = np.cumsum([0] + [len(faces) for faces in frames[:-1]])
+        best = np.maximum.reduceat(self.centroids @ embs.T, starts, axis=1)
+        return best.mean(axis=1)
 
     def top(self, scores, exclude, threshold, top_k):
         np = self.np
