@@ -6,11 +6,10 @@
 
 ## What it does
 
-<img src="docs/result.svg" alt="Two faces found: one performer from your Stash, one from StashDB" width="620">
+<img src="docs/result.svg" alt="Two faces found: one performer from your library, one unknown face" width="620">
 
 - **Finds every face** in an image or clip and names the performer, with a score.
 - **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged.
-- **Knows StashDB and FansDB** too, so it can name performers you don't have yet, with their Stash IDs.
 - **Read-only**: it never changes your performers.
 
 ## Install
