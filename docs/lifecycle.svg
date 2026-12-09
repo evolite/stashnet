@@ -12,7 +12,7 @@
   <text x="565" y="446" class="s" text-anchor="middle">you add or tag the performer → the next rebuild learns their faces from it</text>
 
   <!-- lines -->
-  <path d="M80 100 H840" stroke="#d9822b" stroke-width="12" stroke-linecap="round"/>
+  <path d="M80 100 H840" stroke="#A18169" stroke-width="12" stroke-linecap="round"/>
   <path d="M840 205 H960" stroke="#9179f2" stroke-width="12" stroke-linecap="round"/>
   <path d="M80 310 H960" stroke="#137cbd" stroke-width="12" stroke-linecap="round"/>
 
@@ -29,7 +29,7 @@
   <circle cx="960" cy="310" r="7" fill="#3dcc91"/>
 
   <!-- learning (orange) -->
-  <text x="40" y="38" class="k" fill="#d9822b">LEARN · Rebuild face gallery</text>
+  <text x="40" y="38" class="k" fill="#A18169">LEARN · Rebuild face gallery</text>
   <text x="80" y="72" class="n" text-anchor="middle">Profiles</text>
   <text x="80" y="130" class="s" text-anchor="middle">performer pictures</text>
   <text x="290" y="72" class="n" text-anchor="middle">Tagged content</text>

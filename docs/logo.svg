@@ -1,15 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" width="520" height="140" role="img" aria-label="StashNet">
-  <style>
-    .ink{fill:#f5f8fa}.rim{stroke:#f5f8fa}.sub{fill:#a7b6c2}
-  </style>
-  <g transform="translate(70 70)">
-    <circle r="54" fill="none" class="rim" stroke-width="6"/>
-    <path d="M-30 -14 L30 -14 L0 30 Z" fill="none" stroke="#5c7080" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M-30 -14 L0 30 M30 -14 L0 30" fill="none" stroke="#5c7080" stroke-width="4"/>
-    <circle cx="-30" cy="-14" r="11" fill="#137cbd"/>
-    <circle cx="30" cy="-14" r="11" fill="#db3737"/>
-    <circle cx="0" cy="30" r="11" fill="#d9822b"/>
+  <g transform="translate(10 10) scale(0.6667)">
+    <rect width="180" height="180" rx="34" fill="#252525"/>
+    <g fill="none" stroke="#A18169" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M34 62 V34 H62"/><path d="M118 34 H146 V62"/><path d="M146 118 V146 H118"/><path d="M62 146 H34 V118"/>
+    </g>
+    <circle cx="90" cy="76" r="24" fill="#A18169"/>
+    <path d="M50 140 C50 106 130 106 130 140 Z" fill="#A18169"/>
   </g>
-  <text x="150" y="82" class="ink" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="58" font-weight="800" letter-spacing="-1.5">StashNet</text>
-  <text x="152" y="112" class="sub" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="19">Face recognition for Stash</text>
+  <text x="150" y="82" fill="#f5f8fa" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="58" font-weight="800" letter-spacing="-1.5">StashNet</text>
+  <text x="152" y="112" fill="#A18169" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="19" font-weight="600">Face recognition for Stash</text>
 </svg>
