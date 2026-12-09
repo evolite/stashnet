@@ -75,6 +75,22 @@ m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["mat
 check(m == [], "a stranger matches nobody")
 check(os.path.exists(os.path.join(d, "index", "manifest.json")), "rebuild also built the people database")
 
+# clip frames are fetched in one round, whatever the rebuild worker count is
+import threading, time as _time
+_live, _peak, _lock = [0], [0], threading.Lock()
+def _slow_extract(path, seconds):
+    with _lock:
+        _live[0] += 1; _peak[0] = max(_peak[0], _live[0])
+    _time.sleep(0.05)
+    with _lock:
+        _live[0] -= 1
+    raise RuntimeError("no frame")
+_orig_extract, _orig_workers = sn.extract_frame, sn.WORKERS
+sn.extract_frame, sn.WORKERS = _slow_extract, 1
+sn.clip_faces(None, [("/v.mp4", t) for t in range(7)])
+sn.extract_frame, sn.WORKERS = _orig_extract, _orig_workers
+check(_peak[0] == 7, f"identify reads all 7 clip frames at once, independent of the rebuild's WORKERS (peak {_peak[0]})")
+
 # without numpy: stdlib matching over your performers still works, and health doesn't complain (no crawled data)
 real = sn.people.ensure_numpy
 sn.people.ensure_numpy = lambda db_dir: None

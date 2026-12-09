@@ -68,7 +68,10 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
-WORKERS = env("FACE_WORKERS", "3", int)
+WORKERS = env("FACE_WORKERS", "3", int)  # rebuild only
+# A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
+# GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
+IDENTIFY_WORKERS = env("FACE_IDENTIFY_WORKERS", str(max(1, CLIP_FRAMES - 1)), int)
 # Tagging already confirms who is in an item, so a face only has to resemble the tagged performer: different
 # people score >= 0.25 against each other in under 0.1% of pairs (buffalo_l). It's still rejected when it
 # resembles another tagged performer, or an untagged known performer clearly better (UNTAGGED_GUARD).
@@ -249,10 +252,18 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
 def extract_frame(path, seconds):
     """JPEG of one frame (or a still image), longest side at most 1280 px. Videos give the keyframe nearest to
     `seconds` (no decoding forward from it, about 5x less CPU than an exact seek), on one thread."""
-    seek = ["-ss", str(seconds), "-skip_frame", "nokey"] if seconds is not None else []
-    cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, "-frames:v", "1",
-           "-vf", "scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
-    out = subprocess.run(cmd, capture_output=True, timeout=60)
+    def grab(seek):
+        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, "-frames:v", "1",
+               "-vf", "scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
+        return subprocess.run(cmd, capture_output=True, timeout=60)
+    if seconds is None:
+        out = grab([])
+    else:
+        out = grab(["-ss", str(seconds), "-skip_frame", "nokey"])
+        if out.returncode != 0 or not out.stdout:
+            # no keyframe after `seconds` (short clips often have one, at 0): ffmpeg gets no frame and the JPEG
+            # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
+            out = grab(["-ss", str(seconds)])
     if out.returncode != 0 or not out.stdout:
         raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
     return out.stdout
@@ -624,7 +635,7 @@ def clip_faces(stash, frames):
         except Exception as e:
             log("w", f"identify: skipping frame {frame[1]}s: {e}")
             return None
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with ThreadPoolExecutor(max(1, min(IDENTIFY_WORKERS, len(frames)))) as pool:
         return [faces for faces in pool.map(read, frames) if faces is not None]
 
 
