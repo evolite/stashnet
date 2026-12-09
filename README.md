@@ -5,8 +5,8 @@
 ## What it does
 
 - **Finds every face** in frames from across a video (or a single image) and names the performer, with a score.
-- **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged.
-- **Read-only**: it never changes your performers.
+- **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged. This is probably the biggest factor in making a robust reccomendation
+- **Read-only**
 
 ## How it works
 
@@ -14,9 +14,10 @@
 
 <img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
 
-## Why buffalo_l
+## Why this apparoach
 
-Measured on a real library. The model matters most, then enough faces from scenes per performer. Mirroring, per-face matching, extra posed photos and larger databases didn't help.
+Using Immich ML and buffalo_l allows us to walk on shoulders of giants, simple adoption for users and no maintenance of our own sidecar or tooling.
+I have done a lot of testing on a real library and buffalo_l is a good model, then the trick is to get enough faces from scenes per performer in "action". Mirroring, per-face matching, extra posed photos and larger databases didn't help.
 
 <img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
 
