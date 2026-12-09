@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" width="520" height="140" role="img" aria-label="StashNet">
+  <style>
+    .ink{fill:#e6edf3}.rim{stroke:#e6edf3}.sub{fill:#8b949e}
+  </style>
+  <g transform="translate(70 70)">
+    <circle r="54" fill="none" class="rim" stroke-width="6"/>
+    <path d="M-30 -14 L30 -14 L0 30 Z" fill="none" stroke="#6e7681" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M-30 -14 L0 30 M30 -14 L0 30" fill="none" stroke="#6e7681" stroke-width="4"/>
+    <circle cx="-30" cy="-14" r="11" fill="#2f7bff"/>
+    <circle cx="30" cy="-14" r="11" fill="#e6261f"/>
+    <circle cx="0" cy="30" r="11" fill="#ffb400"/>
+  </g>
+  <text x="150" y="82" class="ink" font-family="system-ui,-apple-system,'Segoe UI','DejaVu Sans',sans-serif" font-size="58" font-weight="800" letter-spacing="-1.5">StashNet</text>
+  <text x="152" y="112" class="sub" font-family="system-ui,-apple-system,'Segoe UI','DejaVu Sans',sans-serif" font-size="19">Face recognition for Stash</text>
+</svg>

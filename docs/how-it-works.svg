@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 230" width="1000" height="230" role="img" aria-label="A frame from StashGifs goes to the StashNet plugin, Immich ML turns faces into vectors on your GPU, they are matched against one database of people, and the best match comes back as a suggestion.">
+  <style>
+    text{font-family:system-ui,-apple-system,'Segoe UI','DejaVu Sans',sans-serif}
+    .n{font-size:19px;font-weight:800;fill:#e6edf3}.s{font-size:14px;fill:#8b949e}.stn{fill:#0d1117;stroke:#e6edf3}
+  </style>
+  <rect x="1" y="1" width="998" height="228" rx="14" fill="#161b22" stroke="#30363d"/>
+  <path d="M80 110 H920" stroke="#2f7bff" stroke-width="14" stroke-linecap="round"/>
+  <g class="stn" stroke-width="6">
+    <circle cx="90" cy="110" r="17"/>
+    <circle cx="300" cy="110" r="12"/>
+    <rect x="472" y="84" width="56" height="52" rx="26" stroke-width="6"/>
+    <circle cx="710" cy="110" r="12"/>
+    <circle cx="910" cy="110" r="17"/>
+  </g>
+  <circle cx="910" cy="110" r="8" fill="#3fb950"/>
+  <text x="90" y="66" class="n" text-anchor="middle">A frame</text>
+  <text x="90" y="160" class="s" text-anchor="middle">click ? in StashGifs</text>
+  <text x="300" y="66" class="n" text-anchor="middle">StashNet</text>
+  <text x="300" y="160" class="s" text-anchor="middle">+ 7 frames from the clip</text>
+  <text x="500" y="66" class="n" text-anchor="middle">Immich ML</text>
+  <text x="500" y="166" class="s" text-anchor="middle">faces → vectors, on your GPU</text>
+  <text x="710" y="66" class="n" text-anchor="middle">People</text>
+  <text x="710" y="160" class="s" text-anchor="middle">yours + StashDB + FansDB</text>
+  <text x="910" y="66" class="n" text-anchor="middle">Suggestion</text>
+  <text x="910" y="160" class="s" text-anchor="middle">Name · 82%</text>
+  <text x="500" y="212" class="s" text-anchor="middle">about 0.4 s for a 1080p clip · nothing leaves your network</text>
+</svg>
