@@ -1,7 +1,7 @@
 name: StashNet
 description: Recognises performers' faces (Immich machine learning on your GPU). Used by StashGifs' AI performer suggestions.
 url: https://github.com/evolite/stashnet
-version: 0.3.0
+version: 0.3.1
 exec:
   - python3
   - "{pluginDir}/stashnet.py"

@@ -39,7 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import people  # noqa: E402  (sibling module: the unified people index)
 
 PLUGIN_ID = "stashnet"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 DATA_DIR = "stashnet"
 LEGACY_DATA_DIR = "stashgifs-faces"
 
