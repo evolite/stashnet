@@ -1,5 +1,5 @@
-"""One face database of people: your Stash performers plus everyone in the outside sources under <data>/external/
-(any folder in the documented format, e.g. performers from a stash-box site such as StashDB).
+"""One face database of people: your Stash performers (<data>/gallery/) plus everyone in the external databases
+under <data>/external/. All of them are folders in the same format (README, "Database format").
 
 Each person appears once. Joins:
   1. Stash IDs: your performer linked to an entry of a source (same endpoint and ID) is that entry.
@@ -13,7 +13,6 @@ Index, in <data>/index/ (written files first, manifest last):
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
   manifest.json  {format, model, dim, people, built_at, sources: {source: faces}}
 
-Source folders (external/<source>/, format 1) are described in the README under "Add your own sources".
 """
 
 import importlib
@@ -140,29 +139,38 @@ def unit(np, v):
     return v / n if n else v
 
 
-def build(db_dir, model, threshold, local_performers, local_faces, totals=None):
-    """Builds <data>/index. local_performers: [{id, name, alias_list, stash_ids: [{endpoint, stash_id}]}];
-    local_faces: {performer id: [embedding, ...]}. Returns the manifest, or None without numpy.
-    totals, if given, is filled with each row's summed faces and source keys (for evaluation)."""
-    np = ensure_numpy(db_dir)
-    if np is None:
-        return None
-    nodes, dim = [], None
-    for embs in local_faces.values():
-        dim = len(embs[0]) if embs else dim
+def gallery_nodes(np, db_dir, model, local_performers):
+    """Nodes of your gallery (<data>/gallery/, a source folder like any other): your performers, plus people from
+    the faces/ drop folder (ids "folder:<name>") as their own source. Performers without faces of their own still
+    take part when Stash links them to an external entry, so that link wins over any name join."""
+    path = os.path.join(db_dir, "gallery")
+    manifest = read_json(os.path.join(path, "manifest.json"), {})
+    loaded = load_site(np, path, manifest) if manifest.get("model") == model and manifest.get("performers") else []
+    by_id = {p["id"]: p for p in local_performers}
+    nodes = []
+    for n in loaded:
+        if n.key.startswith("folder:"):
+            n.site, n.key = "folder", n.key[len("folder:"):]
+        elif n.key in by_id:
+            p = by_id[n.key]
+            n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
+        else:
+            continue  # a performer deleted since the last rebuild
+        nodes.append(n)
+    have = {n.key for n in nodes if n.site == "local"}
+    dim = manifest.get("dim")
     for p in local_performers:
-        embs = local_faces.get(p["id"]) or []
-        # Performers without faces of their own still take part when Stash links them to a crawled entry, so that
-        # link wins over any name join.
-        if embs or (p.get("stash_ids") and dim):
-            total = np.asarray(embs, np.float32).sum(axis=0) if embs else np.zeros(dim, np.float32)
+        if p["id"] not in have and p.get("stash_ids") and dim:
             nodes.append(Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
-                              None, None, total, len(embs)))
-    # People from the faces/ drop folder that aren't your performers: their own source, without Stash IDs.
-    for pid, embs in local_faces.items():
-        if str(pid).startswith("folder:") and embs:
-            nodes.append(Node("folder", pid[len("folder:"):], pid[len("folder:"):], [], "", None, None,
-                              np.asarray(embs, np.float32).sum(axis=0), len(embs)))
+                              None, None, np.zeros(dim, np.float32), 0))
+    return nodes
+
+
+def build(np, db_dir, model, threshold, local_performers, totals=None):
+    """Builds <data>/index from the gallery and the external databases. local_performers: [{id, name, alias_list,
+    stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
+    faces and source keys (for evaluation)."""
+    nodes = gallery_nodes(np, db_dir, model, local_performers)
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
                "folder": sum(n.faces for n in nodes if n.site == "folder")}
     endpoints = {}
@@ -235,26 +243,6 @@ def build(db_dir, model, threshold, local_performers, local_faces, totals=None):
             write(f)
         os.replace(tmp, os.path.join(out, name))
     return manifest
-
-
-def crawled_faces(db_dir, model, local_performers):
-    """{performer id: [average face of each linked source entry]} (lists of floats), via Stash IDs only."""
-    np = ensure_numpy(db_dir)
-    if np is None:
-        return {}
-    wanted = {}
-    for p in local_performers:
-        for s in p.get("stash_ids") or []:
-            wanted.setdefault((s.get("endpoint") or "").rstrip("/"), {})[s.get("stash_id")] = p["id"]
-    out = {}
-    for path, manifest in site_dirs(db_dir, model):
-        ids = wanted.get((manifest.get("endpoint") or "").rstrip("/"))
-        if not ids:
-            continue
-        for node in load_site(np, path, manifest):
-            if node.key in ids:
-                out.setdefault(ids[node.key], []).append(unit(np, node.total).tolist())
-    return out
 
 
 def index_state(db_dir, model, gallery_mtime):

@@ -44,7 +44,13 @@ write_site(db, "other.site", "https://x/graphql", [("o-1", "Ann", ["ann"])], mod
 local = [{"id": "1", "name": "Ann", "alias_list": [], "stash_ids": [{"endpoint": SDB, "stash_id": "s-ann"}]},
          {"id": "2", "name": "Dee", "alias_list": [], "stash_ids": []},
          {"id": "3", "name": "Zoe", "alias_list": [], "stash_ids": [{"endpoint": FDB, "stash_id": "f-dee"}]}]
-faces = {"1": [noisy("ann").tolist()], "2": [noisy("dee").tolist()]}
+# your gallery: a source folder in the same format (ids are your performer ids)
+_gd = os.path.join(db, "gallery"); os.makedirs(_gd)
+np.stack([noisy("ann"), noisy("dee")]).astype("<f2").tofile(f"{_gd}/vectors.f16")
+open(f"{_gd}/centroids.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in [
+    {"id": "1", "name": "Ann", "offset": 0, "count": 1}, {"id": "2", "name": "Dee", "offset": 1, "count": 1}]))
+json.dump({"format": 1, "model": "buffalo_l", "dim": 512, "site": "local", "performers": 2, "faces": 2,
+           "updated_at": 0}, open(f"{_gd}/manifest.json", "w"))
 
 # a premade database that isn't a stash-box site: no endpoint, rows keyed by "id"
 _d = os.path.join(db, "external", "my-db"); os.makedirs(_d)
@@ -52,7 +58,7 @@ _e = noisy("gus"); _e.astype("<f2").tofile(f"{_d}/vectors.f16")
 open(f"{_d}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gus", "offset": 0, "count": 1}) + "\n")
 json.dump({"format": 1, "model": "buffalo_l", "dim": 512, "site": "my-db", "performers": 1, "faces": 1,
            "updated_at": 0}, open(f"{_d}/manifest.json", "w"))
-m = people.build(db, "buffalo_l", 0.25, local, faces)
+m = people.build(np, db, "buffalo_l", 0.25, local)
 rows = [json.loads(l) for l in open(f"{db}/index/people.jsonl")]
 by = lambda name: [r for r in rows if r["name"] == name]
 check(m["people"] == len(rows) and m["sources"]["stashdb.org"] == 5 and "other.site" not in m["sources"],
@@ -83,9 +89,6 @@ check(all(p["local_id"] != "1" for _, p in top), "performers already on the post
 check(idx.top(idx.score([[(None, unit(rng.normal(size=512)).tolist())]]), set(), 0.25, 3) == [],
       "a stranger matches nobody at 0.25")
 
-cf = people.crawled_faces(db, "buffalo_l", local)
-check(set(cf) == {"1", "3"} and len(cf["1"]) == 1 and abs(np.linalg.norm(cf["1"][0]) - 1) < 1e-3,
-      "crawled faces for mining: linked performers only")
 state, stale = people.index_state(db, "buffalo_l", 0)
 check(state and not stale, "fresh index isn't stale")
 check(people.index_state(db, "buffalo_l", m["built_at"] + 1)[1], "a newer gallery makes it stale")

@@ -44,10 +44,12 @@ def faces_in(image):
         out.append(e / np.linalg.norm(e))
     return out
 
-meta = json.load(open(os.path.join(DATA, "meta.json")))
-vec = np.fromfile(os.path.join(DATA, "vectors.bin"), np.float32).reshape(-1, meta["dim"])
+G = os.path.join(DATA, "gallery")
+meta = json.load(open(os.path.join(G, "manifest.json")))
+vec = np.fromfile(os.path.join(G, "vectors.f16"), "<f2").astype(np.float32).reshape(-1, meta["dim"])
+entries = [json.loads(line) for line in open(os.path.join(G, "entries.jsonl"))]
 gallery, learned_from = {}, {}
-for r, v in zip([r for r in meta["entries"] if r["has_face"]], vec):
+for r, v in zip([r for r in entries if r["face"]], vec):
     gallery.setdefault(r["id"], []).append(v)
     if r["source"] == "mined":
         learned_from.setdefault((r["id"], r["url"]), []).append(v)
@@ -77,10 +79,11 @@ for kind, iid, tagged in items:
 
 def build(with_sites):
     d = tempfile.mkdtemp()
+    os.symlink(G, os.path.join(d, "gallery"))
     if with_sites:
         os.symlink(os.path.join(DATA, "external"), os.path.join(d, "external"))
     totals = {}
-    m = people.build(d, meta["model"], THRESHOLD, performers, {k: [x.tolist() for x in v] for k, v in gallery.items()}, totals)
+    m = people.build(np, d, meta["model"], THRESHOLD, performers, totals)
     return people.Index(np, d, m), totals
 
 for label, with_sites in (("your performers only", False), ("one database", True)):

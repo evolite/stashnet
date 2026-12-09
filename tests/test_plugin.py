@@ -1,18 +1,20 @@
 import json
-"""Offline test of the StashNet plugin: settings, data folder migration, rebuild, identify, health.
-Run: python3 tests/test_plugin.py (stdlib only, like the plugin)."""
+"""Offline test of the StashNet plugin: settings, rebuild, identify, health, drop folder, premade databases.
+Run: python3 tests/test_plugin.py (needs numpy)."""
 import base64, json, math, os, random, shutil, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "stashnet"))
+import numpy
 import stashnet as sn
+sn.np = numpy
 
 random.seed(1)
 D = 512
 def unit(v):
     n = math.sqrt(sum(x * x for x in v)); return [x / n for x in v]
 BASE = {n: unit([random.gauss(0, 1) for _ in range(D)]) for n in ["ann", "bea", "zed"]}
-def face(n): return unit([b + random.gauss(0, 0.6) / math.sqrt(D) for b in BASE[n]])
+def face(n): return numpy.asarray(unit([b + random.gauss(0, 0.6) / math.sqrt(D) for b in BASE[n]]), numpy.float32)
 def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
 SETTINGS = {}
@@ -49,16 +51,7 @@ class Broken(FakeStash):
     def query(self, q): raise RuntimeError("no session")
 reset(); sn.configure(Broken({})); check(sn.ML_URL == DEFAULTS[0], "unreadable settings fall back to env")
 
-# migration: an old stashgifs-faces folder is moved to stashnet once, data intact
-tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
-os.makedirs(os.path.join(tmp, "stashgifs-faces", "external", "stashdb.org"))
-open(os.path.join(tmp, "stashgifs-faces", "external", "stashdb.org", "keep"), "w").write("x")
-d = sn.data_dir(conn)
-check(d.endswith("/stashnet") and not os.path.exists(os.path.join(tmp, "stashgifs-faces"))
-      and os.path.exists(os.path.join(d, "external", "stashdb.org", "keep")), "legacy folder moved with its data")
-os.makedirs(os.path.join(tmp, "stashgifs-faces"))
-check(sn.data_dir(conn) == d and os.path.isdir(os.path.join(tmp, "stashgifs-faces")), "second run leaves things alone")
-shutil.rmtree(os.path.join(d, "external"))
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 
 # rebuild (profile pictures only), health, identify
 SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
@@ -85,7 +78,7 @@ for folder, photo, who in [("ann", "beach.jpg", "ann"), ("Zed Person", "1.png", 
 _reads = []
 sn.ml_faces = lambda image, min_score=0.7: (_reads.append(image), fake_ml(image, min_score))[1]
 sn.refresh(conn)
-rows = json.load(open(os.path.join(d, "meta.json")))["entries"]
+rows = [json.loads(l) for l in open(os.path.join(d, "gallery", "entries.jsonl"))]
 check(sum(1 for r in rows if r["id"] == "1") == 2 and any(r["source"] == "folder" and r["id"] == "1" for r in rows),
       "a faces/ folder named after a performer (case ignored) adds to her faces")
 check(sorted(_reads) == [b"ann", b"zed"], f"only the two photos were read, not notes.txt ({_reads})")
@@ -113,17 +106,28 @@ sn.clip_faces(None, [("/v.mp4", t) for t in range(7)])
 sn.extract_frame, sn.WORKERS = _orig_extract, _orig_workers
 check(_peak[0] == 7, f"identify reads all 7 clip frames at once, independent of the rebuild's WORKERS (peak {_peak[0]})")
 
-# without numpy: stdlib matching over your performers still works, and health doesn't complain (no crawled data)
-real = sn.people.ensure_numpy
-sn.people.ensure_numpy = lambda db_dir: None
-m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
-check(m and m[0]["name"] == "Ann" and m[0]["local"] is True, "fallback without numpy still finds Ann")
-check(sn.health(conn)["problem"] is None, "fallback: no problem reported when nothing was crawled")
-os.makedirs(os.path.join(d, "external", "stashdb.org"))
-json.dump({"model": sn.MODEL, "performers": 1, "faces": 1, "site": "stashdb.org", "endpoint": "e", "dim": 512},
-          open(os.path.join(d, "external", "stashdb.org", "manifest.json"), "w"))
-check(sn.health(conn)["problem"] == "needs_numpy", "crawled faces but no numpy: needs_numpy reported")
-sn.people.ensure_numpy = real
+# learning from tagged content: a solo scene of Ann adds a verified face of hers
+class MiningStash(FakeStash):
+    def tagged_items(self): return [("scene:7", ["1"], [("http://s/frame/ann/0", None), ("http://s/frame/zed/1", None)])]
+SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.Stash = MiningStash
+r = sn.refresh(conn)
+rows = [json.loads(l) for l in open(os.path.join(d, "gallery", "entries.jsonl"))]
+mined = [x for x in rows if x["source"] == "mined"]
+check(r["new"] == 1 and len(mined) == 1 and mined[0]["id"] == "1", f"a tagged scene teaches Ann's face, not the stranger's ({r})")
+check(sn.refresh(conn)["new"] == 0, "an examined scene isn't read again")
+sn.Stash = FakeStash; SETTINGS.update(skipSceneLearning=True); sn.configure(FakeStash({}))
+
+# the gallery is a source folder like any external database
+_g = json.load(open(os.path.join(d, "gallery", "manifest.json")))
+_c = [json.loads(l) for l in open(os.path.join(d, "gallery", "centroids.jsonl"))]
+check(_g["format"] == 1 and _g["site"] == "local" and [c["id"] for c in _c] == ["1", "2"]
+      and os.path.getsize(os.path.join(d, "gallery", "vectors.f16")) == _g["faces"] * _g["dim"] * 2,
+      f"the gallery is stored in the external database format ({_g})")
+
+# without numpy, health names the problem
+sn.np = None
+check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")
+sn.np = numpy
 shutil.rmtree(tmp)
 
 # premade databases: downloaded from a URL into external/, again only when changed
