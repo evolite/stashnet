@@ -78,6 +78,25 @@ check(os.path.exists(os.path.join(d, "index", "manifest.json")), "rebuild also b
 _idx = json.load(open(os.path.join(d, "index", "manifest.json")))
 check(_idx["local"] == 2, f"the people database built during a rebuild holds the new gallery's performers ({_idx['local']})")
 
+# faces/ drop folder: a folder named after a performer adds to her faces, any other name is a new person
+for folder, photo, who in [("ann", "beach.jpg", "ann"), ("Zed Person", "1.png", "zed"), ("Zed Person", "notes.txt", "zed")]:
+    os.makedirs(os.path.join(d, "faces", folder), exist_ok=True)
+    open(os.path.join(d, "faces", folder, photo), "wb").write(who.encode())
+_reads = []
+sn.ml_faces = lambda image, min_score=0.7: (_reads.append(image), fake_ml(image, min_score))[1]
+sn.refresh(conn)
+rows = json.load(open(os.path.join(d, "meta.json")))["entries"]
+check(sum(1 for r in rows if r["id"] == "1") == 2 and any(r["source"] == "folder" and r["id"] == "1" for r in rows),
+      "a faces/ folder named after a performer (case ignored) adds to her faces")
+check(sorted(_reads) == [b"ann", b"zed"], f"only the two photos were read, not notes.txt ({_reads})")
+check(sn.health(conn)["performers"] == 2, "folder people aren't counted as your performers")
+m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
+check(m and m[0]["name"] == "Zed Person" and m[0]["local"] is False and m[0]["stash_ids"] == []
+      and m[0]["id"] == "person:folder:Zed Person", f"a folder with a new name is suggested as a new person ({m[:1]})")
+_reads.clear(); sn.refresh(conn)
+check(_reads == [b"1", b"2"] or _reads == [], f"an unchanged folder isn't read again ({_reads})")
+shutil.rmtree(os.path.join(d, "faces")); sn.ml_faces = fake_ml; sn.refresh(conn)
+
 # clip frames are fetched in one round, whatever the rebuild worker count is
 import threading, time as _time
 _live, _peak, _lock = [0], [0], threading.Lock()

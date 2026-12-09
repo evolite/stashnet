@@ -294,8 +294,45 @@ def local_profile_pictures(performers):
             yield f"local:{p['id']}", p["id"], p["name"], path
 
 
-# More sources of your own performers' pictures can be added here; each yields entries per performer.
-SOURCES = [local_profile_pictures]
+FACES_DIR = "faces"
+FOLDER_PREFIX = "folder:"
+PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def folder_pictures(root, performers):
+    """Source: photos people drop in <data>/faces/<person>/. A folder named after one of your performers (name or
+    alias) adds to their faces; any other name is a new person, id "folder:<name>". The url carries the file's
+    size and mtime, so a changed photo is read again."""
+    base = os.path.join(root, FACES_DIR)
+    if not os.path.isdir(base):
+        return
+    by_name = {}
+    for p in performers:
+        for name in {p["name"], *(p.get("alias_list") or [])}:
+            by_name.setdefault(people.norm_name(name), set()).add(p["id"])
+    exact = {}
+    for p in performers:
+        exact.setdefault(people.norm_name(p["name"]), set()).add(p["id"])
+    for folder in sorted(os.listdir(base)):
+        path = os.path.join(base, folder)
+        if not os.path.isdir(path) or folder.startswith("."):
+            continue
+        key = people.norm_name(folder)
+        ids = exact.get(key) or by_name.get(key) or set()
+        if len(ids) > 1:
+            log("w", f"faces/{folder}: matches {len(ids)} performers; rename the folder to tell them apart")
+            continue
+        pid, name = (next(iter(ids)), next(p["name"] for p in performers if p["id"] in ids)) if ids \
+            else (FOLDER_PREFIX + folder, folder)
+        for photo in sorted(os.listdir(path)):
+            file = os.path.join(path, photo)
+            if os.path.splitext(photo)[1].lower() in PHOTO_EXTENSIONS and os.path.isfile(file):
+                st = os.stat(file)
+                yield f"{FOLDER_PREFIX}{folder}/{photo}", pid, name, f"file:{file}#{st.st_size}-{st.st_mtime_ns}"
+
+
+def is_folder_person(pid):
+    return str(pid).startswith(FOLDER_PREFIX)
 
 
 class Gallery:
@@ -366,10 +403,10 @@ class Gallery:
 
 
 def refresh_profiles(stash, gallery, performers):
-    """Phase 1. Returns (rows, failed, changed performer ids)."""
+    """Phase 1: profile pictures and the faces/ drop folder. Returns (rows, failed, changed performer ids)."""
     known_emb = {row["key"]: emb for row, emb in gallery.embeddings()}
     known_url = {row["key"]: row["url"] for row in gallery.meta}
-    wanted = [entry for source in SOURCES for entry in source(performers)]
+    wanted = [*local_profile_pictures(performers), *folder_pictures(gallery.dir, performers)]
     rows, failed, changed = [], 0, set()
     for n, (key, pid, name, url) in enumerate(wanted):
         log("p", 0.2 * n / max(len(wanted), 1))
@@ -377,13 +414,19 @@ def refresh_profiles(stash, gallery, performers):
         if known_url.get(key) != url or (emb is None and gallery.rules != RULES):
             changed.add(pid)
             try:
-                emb = profile_face(stash.get(url))
+                if url.startswith("file:"):
+                    with open(url[5:].rsplit("#", 1)[0], "rb") as f:
+                        emb = profile_face(f.read())
+                    if emb is None:
+                        log("w", f"{key}: no face found")
+                else:
+                    emb = profile_face(stash.get(url))
             except Exception as e:
                 url = None
                 failed += 1
                 log("w", f"{key}: {e}")
         rows.append(({"key": key, "id": pid, "name": name, "url": url, "has_face": emb is not None,
-                      "source": "profile"}, emb))
+                      "source": "folder" if key.startswith(FOLDER_PREFIX) else "profile"}, emb))
     return rows, failed, changed
 
 
@@ -665,7 +708,8 @@ def load_index(stash, gallery):
 
 
 def match_entry(score, person):
-    stash_ids = [{"endpoint": person["endpoints"][site], "stash_id": sid} for site, sid in person["ids"].items()]
+    stash_ids = [{"endpoint": person["endpoints"][site], "stash_id": sid} for site, sid in person["ids"].items()
+                 if person["endpoints"].get(site)]
     if person.get("local_id") is not None:
         return {"id": person["local_id"], "name": person["name"], "score": round(score, 3), "local": True,
                 "stash_ids": stash_ids, "disambiguation": person.get("disambiguation") or ""}
@@ -726,7 +770,7 @@ def identify(conn, args):
 
 def match_local(gallery, frames, exclude, threshold, top_k):
     """Fallback without numpy: your performers only, stdlib."""
-    centroids = [(pid, c) for pid, c in gallery.centroids() if pid not in exclude]
+    centroids = [(pid, c) for pid, c in gallery.centroids() if pid not in exclude and not is_folder_person(pid)]
     totals = dict.fromkeys((pid for pid, _ in centroids), 0.0)
     for faces in frames:
         for pid, c in centroids:
@@ -748,7 +792,7 @@ def ml_reachable():
 def health(conn):
     gallery = Gallery(conn)
     with_face = [m for m in gallery.meta if m["has_face"]]
-    performers = len({m["id"] for m in with_face})
+    performers = len({m["id"] for m in with_face if not is_folder_person(m["id"])})
     sites = people.summary(gallery.dir, MODEL)
     index = None
     try:

@@ -9,7 +9,7 @@ import people
 
 rng = np.random.default_rng(7)
 unit = lambda v: (v / np.linalg.norm(v)).astype(np.float32)
-BASE = {n: unit(rng.normal(size=512)) for n in ["ann", "bea", "cat", "cat2", "dee", "eve"]}
+BASE = {n: unit(rng.normal(size=512)) for n in ["ann", "bea", "cat", "cat2", "dee", "eve", "gus"]}
 noisy = lambda n, k=0.6: unit(BASE[n] + rng.normal(size=512) * k / np.sqrt(512))
 def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
@@ -46,6 +46,12 @@ local = [{"id": "1", "name": "Ann", "alias_list": [], "stash_ids": [{"endpoint":
          {"id": "3", "name": "Zoe", "alias_list": [], "stash_ids": [{"endpoint": FDB, "stash_id": "f-dee"}]}]
 faces = {"1": [noisy("ann").tolist()], "2": [noisy("dee").tolist()]}
 
+# a premade database that isn't a stash-box site: no endpoint, rows keyed by "id"
+_d = os.path.join(db, "external", "my-db"); os.makedirs(_d)
+_e = noisy("gus"); _e.astype("<f2").tofile(f"{_d}/vectors.f16")
+open(f"{_d}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gus", "offset": 0, "count": 1}) + "\n")
+json.dump({"format": 1, "model": "buffalo_l", "dim": 512, "site": "my-db", "performers": 1, "faces": 1,
+           "updated_at": 0}, open(f"{_d}/manifest.json", "w"))
 m = people.build(db, "buffalo_l", 0.25, local, faces)
 rows = [json.loads(l) for l in open(f"{db}/index/people.jsonl")]
 by = lambda name: [r for r in rows if r["name"] == name]
@@ -56,6 +62,8 @@ ann = by("Ann"); check(len(ann) == 1 and ann[0]["local_id"] == "1" and ann[0]["i
 bea = by("Bea"); check(len(bea) == 1 and bea[0]["ids"] == {"stashdb.org": "s-bea", "fansdb.cc": "f-bea"},
                        "same name (accents ignored) and same face: StashDB + FansDB joined")
 check(len(by("Cat")) == 2, "same name, different faces: two people")
+gus = by("Gus"); check(len(gus) == 1 and gus[0]["ids"] == {"my-db": "g1"} and gus[0]["endpoints"] == {"my-db": None},
+                       f"a premade database without endpoint or Stash IDs is read ({gus})")
 eve = [r for r in rows if r["ids"].get("stashdb.org") == "s-eve"]
 check(eve[0]["ids"].get("fansdb.cc") == "f-eve", "alias match joins (Eve Q aka Evie)")
 dee = [r for r in rows if "dee" in r["name"].lower() or r["local_id"] in ("2", "3")]

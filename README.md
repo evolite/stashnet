@@ -13,24 +13,27 @@
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
 
-## Add your own sources
+## Add faces
 
-StashNet can match against people outside your library too, such as performers from a stash-box site. Put each source in its own folder under `<stash config>/stashnet/external/`; the next request merges it in. A source linked to your performers by Stash ID makes them easier to recognise; everyone else can be suggested as someone you don't have yet.
+**Drop folder.** Put photos in `<stash config>/stashnet/faces/<Performer name>/`. The next *Rebuild face gallery* runs them through Immich and adds them: a folder named after one of your performers (name or alias) adds to her faces, any other name becomes a new person StashNet can suggest.
+
+**Premade databases.** A folder under `<stash config>/stashnet/external/` is a ready-made set of faces, for example one someone shared. StashNet merges it into the people database, as long as it was made with the same Immich model.
 
 <details>
-<summary>Folder format</summary>
+<summary>Database format</summary>
 
 ```
-external/<source>/
-  manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "stashdb.org",
-                     "endpoint": "https://stashdb.org/graphql", "performers": N, "faces": F, "updated_at": <unix time>}
-  centroids.jsonl   one line per performer: {"stash_id", "name", "offset", "count",
-                     "disambiguation"?, "image_url"?, "aliases"?}
+external/<name>/
+  manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "<name>",
+                     "performers": N, "faces": F, "updated_at": <unix time>,
+                     "endpoint": "https://stashdb.org/graphql"?}
+  centroids.jsonl   one line per performer: {"name", "offset", "count",
+                     "stash_id"? or "id"?, "disambiguation"?, "image_url"?, "aliases"?}
   vectors.f16       F × dim little-endian float16 face vectors from Immich ML (same model),
                      each performer's faces at rows offset … offset+count-1
 ```
 
-People are joined across sources by Stash ID, or by name and face. Write the manifest last.
+With an `endpoint` and `stash_id`s (a stash-box site), people link to your performers by Stash ID; otherwise by name and face. Write the manifest last.
 
 </details>
 

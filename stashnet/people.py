@@ -104,8 +104,12 @@ def load_site(np, path, manifest):
     sums = np.add.reduceat(vectors.astype(np.float32), [r["offset"] for r in rows], axis=0)
     aliases = read_json(os.path.join(path, "aliases.json"), {})
     site = manifest["site"]
-    return [Node(site, r["stash_id"], r["name"], aliases.get(r["stash_id"]) or r.get("aliases") or [],
-                 r.get("disambiguation") or "", r.get("image_url"), manifest["endpoint"], sums[i], r["count"])
+    # A source needn't be a stash-box site: endpoint and stash_id are optional (then "id", or the name, keys a row).
+    endpoint = manifest.get("endpoint") or None
+    keys = [str(r.get("stash_id") or r.get("id") or r["name"]) for r in rows]
+    return [Node(site, keys[i], r["name"], aliases.get(keys[i]) or r.get("aliases") or [],
+                 r.get("disambiguation") or "", r.get("image_url"), endpoint if r.get("stash_id") else None,
+                 sums[i], r["count"])
             for i, r in enumerate(rows)]
 
 
@@ -154,13 +158,20 @@ def build(db_dir, model, threshold, local_performers, local_faces, totals=None):
             total = np.asarray(embs, np.float32).sum(axis=0) if embs else np.zeros(dim, np.float32)
             nodes.append(Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
                               None, None, total, len(embs)))
-    sources = {"local": sum(n.faces for n in nodes)}
+    # People from the faces/ drop folder that aren't your performers: their own source, without Stash IDs.
+    for pid, embs in local_faces.items():
+        if str(pid).startswith("folder:") and embs:
+            nodes.append(Node("folder", pid[len("folder:"):], pid[len("folder:"):], [], "", None, None,
+                              np.asarray(embs, np.float32).sum(axis=0), len(embs)))
+    sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
+               "folder": sum(n.faces for n in nodes if n.site == "folder")}
     endpoints = {}
     for path, manifest in site_dirs(db_dir, model):
         site_nodes = load_site(np, path, manifest)
         nodes += site_nodes
         sources[manifest["site"]] = sum(n.faces for n in site_nodes)
-        endpoints[manifest["endpoint"].rstrip("/")] = manifest["site"]
+        if manifest.get("endpoint"):
+            endpoints[manifest["endpoint"].rstrip("/")] = manifest["site"]
     groups = Groups(nodes)
     index = {(n.site, n.key): i for i, n in enumerate(nodes)}
     # 1. Stash IDs on your performers (also for performers without a face of their own: their crawled entry
@@ -237,7 +248,7 @@ def crawled_faces(db_dir, model, local_performers):
             wanted.setdefault((s.get("endpoint") or "").rstrip("/"), {})[s.get("stash_id")] = p["id"]
     out = {}
     for path, manifest in site_dirs(db_dir, model):
-        ids = wanted.get(manifest["endpoint"].rstrip("/"))
+        ids = wanted.get((manifest.get("endpoint") or "").rstrip("/"))
         if not ids:
             continue
         for node in load_site(np, path, manifest):
