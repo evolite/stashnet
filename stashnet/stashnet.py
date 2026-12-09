@@ -361,6 +361,8 @@ class Gallery:
                 write(f)
         for path, _, _ in writes:
             os.replace(path + ".part", path)
+        # keep this object in step with the files: the people database is built from it right after a rebuild
+        self.meta, self.vectors, self.dim, self.mined = [r for r, _ in rows], vectors, dim, mined
 
 
 def refresh_profiles(stash, gallery, performers):

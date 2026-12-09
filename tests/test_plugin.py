@@ -1,3 +1,4 @@
+import json
 """Offline test of the StashNet plugin: settings, data folder migration, rebuild, identify, health.
 Run: python3 tests/test_plugin.py (stdlib only, like the plugin)."""
 import base64, json, math, os, random, shutil, sys, tempfile
@@ -74,6 +75,8 @@ check(all(x["id"] != "1" for x in m), "performers already on the post are exclud
 m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
 check(m == [], "a stranger matches nobody")
 check(os.path.exists(os.path.join(d, "index", "manifest.json")), "rebuild also built the people database")
+_idx = json.load(open(os.path.join(d, "index", "manifest.json")))
+check(_idx["local"] == 2, f"the people database built during a rebuild holds the new gallery's performers ({_idx['local']})")
 
 # clip frames are fetched in one round, whatever the rebuild worker count is
 import threading, time as _time
