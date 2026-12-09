@@ -1,0 +1,34 @@
+name: StashNet
+description: Recognises performers' faces (Immich machine learning on your GPU). Used by StashGifs' AI performer suggestions.
+url: https://github.com/evolite/stashnet
+version: 1.0.0
+exec:
+  - python3
+  - "{pluginDir}/stashnet.py"
+interface: raw
+tasks:
+  - name: Rebuild face gallery
+    description: Learn performer faces from profile pictures and tagged scenes and images (needs Immich machine learning)
+    defaultArgs:
+      mode: refresh
+settings:
+  mlUrl:
+    displayName: Immich ML address
+    description: Address of the Immich machine-learning container, e.g. http://immich-ml:3003. Empty uses FACE_ML_URL or http://immich-ml:3003.
+    type: STRING
+  matchThreshold:
+    displayName: Match threshold
+    description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to about 0.4 for fewer, surer suggestions.
+    type: NUMBER
+  faceModel:
+    displayName: Face model
+    description: Immich face model (buffalo_l, buffalo_m, buffalo_s or antelopev2). Empty uses buffalo_l. Changing it needs a rebuild.
+    type: STRING
+  workers:
+    displayName: Rebuild workers
+    description: Items read in parallel during a rebuild. Empty uses 3.
+    type: NUMBER
+  skipSceneLearning:
+    displayName: Profile pictures only
+    description: Learn faces from profile pictures only, not from frames of tagged scenes and images.
+    type: BOOLEAN

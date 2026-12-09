@@ -1,0 +1,76 @@
+"""Offline test of the StashNet plugin: settings, data folder migration, rebuild, identify, health.
+Run: python3 tests/test_plugin.py (stdlib only, like the plugin)."""
+import base64, json, math, os, random, shutil, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "stashnet"))
+import stashnet as sn
+
+random.seed(1)
+D = 512
+def unit(v):
+    n = math.sqrt(sum(x * x for x in v)); return [x / n for x in v]
+BASE = {n: unit([random.gauss(0, 1) for _ in range(D)]) for n in ["ann", "bea", "zed"]}
+def face(n): return unit([b + random.gauss(0, 0.6) / math.sqrt(D) for b in BASE[n]])
+def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
+
+SETTINGS = {}
+class FakeStash:
+    def __init__(self, conn): pass
+    def get(self, url): return url.split("/")[-2].encode()  # "image bytes" = performer id
+    def query(self, q):
+        assert "configuration" in q and sn.PLUGIN_ID in q
+        return {"configuration": {"plugins": {sn.PLUGIN_ID: SETTINGS}}}
+    def performers(self):
+        return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a"},
+                {"id": "2", "name": "Bea", "image_path": "http://s/performer/2/image?t=b"}]
+    def tagged_items(self): raise AssertionError("scene learning must be skipped when skipSceneLearning is set")
+
+WHO = {b"1": "ann", b"2": "bea"}
+def fake_ml(image, min_score=0.7):
+    name = WHO.get(image) or image.decode()
+    return [([0, 0, 200, 200, 40000, 0.95], face(name))]
+sn.Stash, sn.ml_faces, sn.upscale_small, sn.ml_reachable = FakeStash, fake_ml, (lambda b: b), (lambda: True)
+DEFAULTS = (sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_SCENES)
+def reset():
+    sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_SCENES = DEFAULTS
+    sn.MATCH_THRESHOLD_CLIP = DEFAULTS[2]
+
+# settings: empty settings keep env/defaults; set values override them
+reset(); SETTINGS.clear(); sn.configure(FakeStash({}))
+check((sn.ML_URL, sn.MODEL, sn.WORKERS) == (DEFAULTS[0], DEFAULTS[1], DEFAULTS[3]), "empty settings keep env/defaults")
+SETTINGS.update(mlUrl=" http://gpu-box:3003/ ", matchThreshold=0.4, workers=5, skipSceneLearning=True, faceModel="")
+sn.configure(FakeStash({}))
+check(sn.ML_URL == "http://gpu-box:3003" and sn.MATCH_THRESHOLD == sn.MATCH_THRESHOLD_CLIP == 0.4 and sn.WORKERS == 5,
+      "plugin settings override env (address trimmed, threshold for single and clip)")
+check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is False, "empty model keeps default; skipSceneLearning applies")
+class Broken(FakeStash):
+    def query(self, q): raise RuntimeError("no session")
+reset(); sn.configure(Broken({})); check(sn.ML_URL == DEFAULTS[0], "unreadable settings fall back to env")
+
+# migration: an old stashgifs-faces folder is moved to stashnet once, data intact
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
+os.makedirs(os.path.join(tmp, "stashgifs-faces", "external", "stashdb.org"))
+open(os.path.join(tmp, "stashgifs-faces", "external", "stashdb.org", "keep"), "w").write("x")
+d = sn.data_dir(conn)
+check(d.endswith("/stashnet") and not os.path.exists(os.path.join(tmp, "stashgifs-faces"))
+      and os.path.exists(os.path.join(d, "external", "stashdb.org", "keep")), "legacy folder moved with its data")
+os.makedirs(os.path.join(tmp, "stashgifs-faces"))
+check(sn.data_dir(conn) == d and os.path.isdir(os.path.join(tmp, "stashgifs-faces")), "second run leaves things alone")
+shutil.rmtree(os.path.join(d, "external"))
+
+# rebuild (profile pictures only), health, identify
+SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
+check(sn.health(conn)["problem"] == "gallery_empty", "health: empty gallery reported")
+r = sn.refresh(conn)
+check(r["performers"] == 2 and r["new"] == 0, f"rebuild learned 2 profile faces, no scene mining ({r})")
+h = sn.health(conn)
+check(h["problem"] is None and h["performers"] == 2 and h["version"] == sn.VERSION, "health: ready, with version")
+img = lambda n: base64.b64encode(n.encode()).decode()
+m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
+check(m and m[0]["name"] == "Ann" and m[0]["source"] == "local", f"identify finds Ann ({m[:1]})")
+m = sn.identify(conn, {"image": img("ann"), "exclude_ids": ["1"]})["faces"][0]["matches"]
+check(all(x["id"] != "1" for x in m), "performers already on the post are excluded")
+m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
+check(m == [], "a stranger matches nobody")
+shutil.rmtree(tmp)

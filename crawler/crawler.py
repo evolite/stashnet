@@ -1,9 +1,9 @@
-"""face-crawler: learns faces of performers on stash-box sites (StashDB, FansDB) into the StashGifs face database.
+"""StashNet crawler: learns faces of performers on stash-box sites (StashDB, FansDB) into the StashNet face database.
 
 Usage:  crawler.py run      crawl forever (full pass by popularity, then daily checks for new performers)
         crawler.py status   print progress per site
 
-Output, per site, in $FACE_DB/external/<site host>/ (read by StashGifs):
+Output, per site, in $FACE_DB/external/<site host>/ (read by the StashNet plugin):
   manifest.json   {format, model, dim, site, endpoint, performers, faces, updated_at}; only the first
                   `faces` / `performers` rows of the files below are valid (files are append-only)
   entries.jsonl   one line per face: {stash_id, name, disambiguation, image_url, kind}
@@ -38,7 +38,7 @@ def env(name, default, kind=str):
 STASH_CONFIG = Path(env("STASH_CONFIG", "~/Services/containers/data/stash/config.yml")).expanduser()
 STASH_URL = env("STASH_URL", "http://localhost:9999").rstrip("/")
 FACE_ML_URL = env("FACE_ML_URL", "http://127.0.0.1:3003").rstrip("/")
-FACE_DB = Path(env("FACE_DB", "~/Services/containers/data/stash/stashgifs-faces")).expanduser()
+FACE_DB = Path(env("FACE_DB", "~/Services/containers/data/stash/stashnet")).expanduser()
 SITES = [s.strip() for s in env("SITES", "stashdb.org,fansdb.cc").split(",") if s.strip()]
 RPS = env("RPS", "1", float)
 COVERS = env("COVERS", "2", int)
@@ -322,7 +322,16 @@ def refresh_links(sites, api_key):
         site.store.write_links(links)
 
 
+def move_legacy_db():
+    """The database used to live in stashgifs-faces/ (before StashNet); move it like the plugin does, once."""
+    legacy = FACE_DB.parent / "stashgifs-faces"
+    if not FACE_DB.exists() and legacy.is_dir():
+        legacy.rename(FACE_DB)
+        log("main", f"moved {legacy} to {FACE_DB}")
+
+
 def run():
+    move_legacy_db()
     boxes, api_key = stash_config()
     chosen = [b for b in boxes if urllib.parse.urlparse(b["endpoint"]).hostname in SITES and b.get("apikey")]
     if not chosen:

@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Parse version
+        id: ver
+        run: echo "version=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Test
+        run: |
+          pip install -r crawler/requirements.txt
+          python tests/test_plugin.py
+          python tests/test_external.py
+          python tests/test_crawler.py
+
+      - name: Bump version
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          sed -i "s/^version: .*/version: $VERSION/" stashnet/stashnet.yml
+          sed -i "s/^VERSION = .*/VERSION = \"$VERSION\"/" stashnet/stashnet.py
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add stashnet/stashnet.yml stashnet/stashnet.py
+          git diff --staged --quiet || git commit -m "chore(release): bump version to $VERSION"
+          git push origin HEAD:main
+
+      - name: Create zip
+        id: zip
+        run: |
+          python3 -c "
+          import zipfile, os
+          with zipfile.ZipFile('stashnet.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
+              for root, dirs, files in os.walk('stashnet'):
+                  dirs[:] = [d for d in dirs if d != '__pycache__']
+                  for f in files:
+                      zf.write(os.path.join(root, f))
+          "
+          echo "hash=$(sha256sum stashnet.zip | cut -d' ' -f1)" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$GITHUB_REF_NAME" --yes 2>/dev/null || true
+          gh release create "$GITHUB_REF_NAME" stashnet.zip --title "$GITHUB_REF_NAME" --generate-notes
+
+      - name: Update pages index
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          HASH: ${{ steps.zip.outputs.hash }}
+          TAG: ${{ github.ref_name }}
+          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
+          PLUGIN_ID: stashnet
+          PLUGIN_NAME: StashNet
+          PLUGIN_DESCRIPTION: Recognises performers' faces with Immich machine learning (used by StashGifs)
+        run: |
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git clone "https://surging9143:${CODEBERG_TOKEN}@codeberg.org/surging9143/pages.git" /tmp/pages
+          export DATE=$(date +"%Y-%m-%d %H:%M:%S")
+          export URL="https://github.com/evolite/stashnet/releases/download/${TAG}/stashnet.zip"
+          python3 .github/update_pages.py
+          cd /tmp/pages
+          git add index.yml
+          git diff --staged --quiet || git commit -m "Update stashnet to v${VERSION}"
+          git push

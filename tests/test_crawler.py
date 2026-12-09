@@ -70,7 +70,7 @@ tmp = Path(tempfile.mkdtemp())
 envs = {**os.environ, "STASH_CONFIG": str(tmp / "config.yml"), "STASH_URL": f"http://127.0.0.1:{stash.server_port}",
         "FACE_ML_URL": f"http://127.0.0.1:{ml.server_port}", "FACE_DB": str(tmp / "db"), "SITES": "127.0.0.1", "RPS": "20",
         "LINKS_EVERY": "1"}
-code = Path(__file__).resolve().parent.parent / "crawler.py"
+code = Path(__file__).resolve().parent.parent / "crawler" / "crawler.py"
 runner = f"import runpy,sys; sys.argv=['crawler.py','run']; import crawler; crawler.PAGE_SIZE=2; crawler.run()"
 
 def check(cond, msg): print(("PASS " if cond else "FAIL ") + msg); assert cond, msg
