@@ -18,6 +18,27 @@
 
 <img src="docs/how-it-matches.svg" alt="How StashNet recognises a face" width="100%">
 
+## Add your own sources
+
+StashNet can match against people outside your library too, such as performers from a stash-box site. Put each source in its own folder under `<stash config>/stashnet/external/`; the next request merges it in. A source linked to your performers by Stash ID makes them easier to recognise; everyone else can be suggested as someone you don't have yet.
+
+<details>
+<summary>Folder format</summary>
+
+```
+external/<source>/
+  manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "stashdb.org",
+                     "endpoint": "https://stashdb.org/graphql", "performers": N, "faces": F, "updated_at": <unix time>}
+  centroids.jsonl   one line per performer: {"stash_id", "name", "offset", "count",
+                     "disambiguation"?, "image_url"?, "aliases"?}
+  vectors.f16       F × dim little-endian float16 face vectors from Immich ML (same model),
+                     each performer's faces at rows offset … offset+count-1
+```
+
+People are joined across sources by Stash ID, or by name and face. Write the manifest last.
+
+</details>
+
 ## Install
 
 1. Run the Immich machine-learning container next to Stash ([GitHub](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) · [Docker Hub](https://hub.docker.com/r/altran1502/immich-machine-learning)). Pick the tag for your hardware: `release-rocm` (AMD), `release-cuda` (NVIDIA), `release-openvino` (Intel) or `release` (CPU).

@@ -1,4 +1,4 @@
-"""The unified people database (stashnet/people.py), on site folders written in stashnet-crawler's format.
+"""The unified people database (stashnet/people.py), on source folders in the documented external format.
 Run: python3 tests/test_people.py (needs numpy)."""
 import json, os, shutil, sys, tempfile
 import numpy as np
@@ -14,7 +14,7 @@ noisy = lambda n, k=0.6: unit(BASE[n] + rng.normal(size=512) * k / np.sqrt(512))
 def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
 def write_site(db, site, endpoint, performers, aliases=None, links=None, model="buffalo_l"):
-    """performers: [(stash_id, name, [face names])] -> crawler format 1."""
+    """performers: [(stash_id, name, [face names])] -> external source format 1."""
     d = os.path.join(db, "external", site); os.makedirs(d)
     faces = 0
     with open(f"{d}/vectors.f16", "wb") as v, open(f"{d}/entries.jsonl", "w") as e, \

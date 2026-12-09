@@ -1,9 +1,10 @@
-"""One face database of people: your Stash performers plus everyone the stashnet-crawler learned from StashDB/FansDB.
+"""One face database of people: your Stash performers plus everyone in the outside sources under <data>/external/
+(any folder in the documented format, e.g. performers from a stash-box site such as StashDB).
 
 Each person appears once. Joins:
-  1. Stash IDs: your performer linked to a StashDB/FansDB entry is that entry.
+  1. Stash IDs: your performer linked to an entry of a source (same endpoint and ID) is that entry.
   2. Name or alias (normalized) plus faces agreeing at the match threshold: an unlinked entry joins your performer,
-     or a StashDB entry joins a FansDB entry. A person never holds two IDs from the same site.
+     or entries of two sources join. A person never holds two IDs from the same source.
 
 Index, in <data>/index/ (written files first, manifest last):
   people.jsonl   one line per person: {local_id, name, disambiguation, image_url, ids: {site: stash_id},
@@ -12,7 +13,7 @@ Index, in <data>/index/ (written files first, manifest last):
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
   manifest.json  {format, model, dim, people, built_at, sources: {source: faces}}
 
-Site folders (external/<site>/) are written by stashnet-crawler; see its README for the format (format: 1).
+Source folders (external/<source>/, format 1) are described in the README under "Add your own sources".
 """
 
 import importlib
@@ -91,7 +92,7 @@ class Node:
 
 
 def load_site(np, path, manifest):
-    """Nodes of one crawled site, with their faces summed per performer."""
+    """Nodes of one source folder, with their faces summed per performer."""
     dim, performers, faces = manifest["dim"], manifest["performers"], manifest["faces"]
     with open(os.path.join(path, "centroids.jsonl"), "rb") as f:
         lines = f.read().split(b"\n", performers)[:performers]
@@ -226,7 +227,7 @@ def build(db_dir, model, threshold, local_performers, local_faces, totals=None):
 
 
 def crawled_faces(db_dir, model, local_performers):
-    """{performer id: [average face of each linked StashDB/FansDB entry]} (lists of floats), via Stash IDs only."""
+    """{performer id: [average face of each linked source entry]} (lists of floats), via Stash IDs only."""
     np = ensure_numpy(db_dir)
     if np is None:
         return {}

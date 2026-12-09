@@ -15,9 +15,9 @@ Modes (args.mode):
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
-"needs_numpy" (faces from the StashNet crawler exist but numpy couldn't be installed).
-Matching runs against one database of people (see people.py): your performers plus everyone stashnet-crawler
-learned from StashDB/FansDB, each person once. A match is {id, name, score, local, stash_ids, image_url,
+"needs_numpy" (outside-source faces exist but numpy couldn't be installed).
+Matching runs against one database of people (see people.py): your performers plus everyone in the
+outside sources (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
 disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
 """
 
@@ -50,7 +50,7 @@ def env(name, default, kind=float):
 
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
 LEARN_FROM_SCENES = True
-# Faces stashnet-crawler learned for your performers' linked StashDB/FansDB entries also help recognise them in
+# Faces from outside sources (external/) linked to your performers by Stash ID also help recognise them in
 # scenes while mining (never counted as their own faces). Off until measured on a full re-learn.
 MINE_WITH_CRAWLED = os.environ.get("FACE_MINE_CRAWLED", "0") == "1"
 MODEL = os.environ.get("FACE_MODEL", "buffalo_l")
@@ -294,7 +294,7 @@ def local_profile_pictures(performers):
             yield f"local:{p['id']}", p["id"], p["name"], path
 
 
-# Future sources (e.g. StashDB/FansDB images of linked performers) yield more entries per performer.
+# More sources of your own performers' pictures can be added here; each yields entries per performer.
 SOURCES = [local_profile_pictures]
 
 
@@ -512,7 +512,7 @@ def add_diverse(existing, new, cap):
 
 
 def mine(stash, profile_rows, kept_rows, mined, names, crawled=None):
-    """Phase 2. Returns (new rows, failed items). crawled: {performer id: [faces]} from linked StashDB/FansDB
+    """Phase 2. Returns (new rows, failed items). crawled: {performer id: [faces]} from linked outside-source
     entries, used to recognise performers but never stored as their own faces."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
