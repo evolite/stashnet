@@ -36,6 +36,7 @@ nav:
       - Face Learning: features/face-learning.md
       - External Sources: features/external-sources.md
       - Visual Search: features/visual-search.md
+      - Duplicate Clips: features/duplicate-clips.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Database Format: developers/database-format.md

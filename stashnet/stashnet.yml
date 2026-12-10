@@ -15,6 +15,10 @@ tasks:
     description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this". Only new and changed items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: index
+  - name: Tag duplicate clips
+    description: Finds clips (videos listed as images) that are in your library more than once and tags every copy but the best one (resolution, then bitrate) with "low quality duplicate", or the tag set below. Only adds a tag; nothing is deleted. Needs the search index.
+    defaultArgs:
+      mode: tag_duplicates
 hooks:
   - name: Auto-update face gallery
     description: With "Auto-update every N hours" set, notes new performers, profile pictures and performers tagged on scenes and images, and starts Update face gallery when the last update is that old.
@@ -42,6 +46,10 @@ settings:
     displayName: Auto-update every N hours
     description: Update the face gallery by itself after performers, profile pictures or tagged scenes and images change, at most once every N hours. Empty or 0 is off.
     type: NUMBER
+  duplicateTag:
+    displayName: Duplicate tag
+    description: Tag that Tag duplicate clips adds to the lesser copies. Empty uses "low quality duplicate".
+    type: STRING
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
     description: StashDB female performer database, updated weekly. About 25 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.

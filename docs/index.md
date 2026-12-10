@@ -10,7 +10,8 @@ StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is 
 - **Face learning**: it learns your performers from their profile pictures and from the scenes and images they're tagged in. There's no database to build by hand. [More](features/face-learning.md)
 - **New people too**: with external sources turned on, it can name StashDB and FansDB performers you don't have yet. [More](features/external-sources.md)
 - **Visual search**: find markers, images and scene moments by describing them, or get more that look like one you're watching. [More](features/visual-search.md)
-- **Read-only**: it never changes your library. Other plugins decide what to do with its answers.
+- **Duplicate clips**: tags lesser copies of clips that are in your library more than once, keeping the best. [More](features/duplicate-clips.md)
+- **Read-only**: it never changes your library, except the duplicate task you start yourself, which only adds a tag. Other plugins decide what to do with its answers.
 
 ## Getting started
 

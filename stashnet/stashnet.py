@@ -24,6 +24,9 @@ Modes (args.mode):
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
+  duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first
+  tag_duplicates  (task) adds the "low quality duplicate" tag to every copy in `duplicates` but the best one;
+                  the only mode that changes the library, and it only adds a tag
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
 "needs_numpy" (numpy couldn't be installed); search and similar say "index_empty" before the first index build.
@@ -146,7 +149,7 @@ DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_UR
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED, \
-        AUTO_UPDATE_HOURS
+        AUTO_UPDATE_HOURS, DUPLICATE_TAG
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -159,6 +162,8 @@ def configure(stash):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
     if settings.get("workers"):
         WORKERS = max(1, int(settings["workers"]))
+    if str(settings.get("duplicateTag") or "").strip():
+        DUPLICATE_TAG = str(settings["duplicateTag"]).strip()
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
@@ -1267,6 +1272,127 @@ def build_search(conn):
     return {"items": len(rows), "new": added, "failed": failed, **index.counts()}
 
 
+DUPLICATE_TAG = "low quality duplicate"
+DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
+DUPLICATE_FRAMES = (0.2, 0.4, 0.6, 0.8)  # where in each clip the frames are compared
+DUPLICATE_BITS = 10  # most differing bits (of 64) for two frames to count as the same
+DUPLICATE_LENGTH = 0.1  # most a copy's length may differ: a longer clip with matching frames can be an extended cut
+
+
+def frame_hashes(path, duration):
+    """A 64-bit difference hash of the frame at each of DUPLICATE_FRAMES of a clip (None for a frame that
+    couldn't be read). Tiny 9x8 grey thumbnails: the same clip at another resolution or bitrate hashes alike."""
+    out = []
+    for frac in DUPLICATE_FRAMES:
+        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-ss", f"{duration * frac:.2f}", "-i", path,
+                            "-frames:v", "1", "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True, timeout=60)
+        px = np.frombuffer(r.stdout, np.uint8)
+        if px.size != 72:
+            out.append(None)
+            continue
+        px = px.reshape(8, 9).astype(int)
+        out.append(int("".join("1" if d else "0" for d in (px[:, 1:] > px[:, :-1]).ravel()), 2))
+    return out
+
+
+def same_clip(a, b):
+    return None not in a + b and all(bin(x ^ y).count("1") <= DUPLICATE_BITS for x, y in zip(a, b))
+
+
+def find_duplicates(conn):
+    """Clips (videos Stash lists as images) that are the same clip more than once, e.g. at another resolution:
+    [{keep, others}], keep being the best copy (resolution, then bitrate, size, length, lowest id). Candidates are
+    clips that look alike in the search index; they count as the same when they're about as long (within 10 %) and
+    their frames at 20/40/60/80 % match, which tells real copies from other clips cut from the same video and
+    from longer cuts. Frame hashes are kept between runs."""
+    stash = Stash(conn)
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    clips = {}
+    for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
+                         "path duration width height bit_rate size mod_time } } } } }")["findImages"]["images"]:
+        f = (i.get("visual_files") or [None])[0] or {}
+        if f.get("duration") and f.get("path"):
+            clips[i["id"]] = f
+    rows = [(n, key[6:]) for n, key in enumerate(index.keys) if key.startswith("image:") and key[6:] in clips]
+    if not rows:
+        return []
+    ids = [item_id for _, item_id in rows]
+    vectors = index.vectors[[n for n, _ in rows]]
+    pairs = []
+    for start in range(0, len(ids), 2000):
+        look = vectors[start:start + 2000] @ vectors.T
+        for a, b in zip(*np.nonzero(look > DUPLICATE_LOOK)):
+            if start + a < b:
+                pairs.append((ids[start + a], ids[b]))
+    cache_path = os.path.join(index.dir, "frames.json")
+    try:
+        with open(cache_path) as f:
+            cache = json.load(f)
+    except (OSError, ValueError):
+        cache = {}
+    def cache_key(item_id):
+        f = clips[item_id]
+        return f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
+    todo = sorted({c for pair in pairs for c in pair if cache_key(c) not in cache})
+    log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
+    with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
+        futures = {pool.submit(frame_hashes, clips[c]["path"], clips[c]["duration"]): c for c in todo}
+        for n, future in enumerate(futures):
+            if n % 100 == 0:
+                log("p", n / max(len(todo), 1))
+            try:
+                cache[cache_key(futures[future])] = future.result()
+            except Exception as e:
+                log("w", f"duplicates: image {futures[future]}: {e}")
+    live = {cache_key(c) for c in clips}
+    with open(cache_path + ".tmp", "w") as f:
+        json.dump({k: v for k, v in cache.items() if k in live}, f)
+    os.replace(cache_path + ".tmp", cache_path)
+    parent = {}
+    def root(x):
+        while parent.setdefault(x, x) != x:
+            x = parent[x]
+        return x
+    for a, b in pairs:
+        long, short = sorted((clips[a]["duration"], clips[b]["duration"]), reverse=True)
+        if long - short > DUPLICATE_LENGTH * long:
+            continue
+        if same_clip(cache.get(cache_key(a)) or [None], cache.get(cache_key(b)) or [None]):
+            parent[root(a)] = root(b)
+    groups = {}
+    for c in parent:
+        groups.setdefault(root(c), []).append(c)
+    def quality(c):
+        f = clips[c]
+        return ((f.get("width") or 0) * (f.get("height") or 0), f.get("bit_rate") or 0, f.get("size") or 0,
+                f.get("duration") or 0, -int(c))
+    out = []
+    for members in groups.values():
+        members.sort(key=quality, reverse=True)
+        out.append({"keep": members[0], "others": members[1:]})
+    return sorted(out, key=lambda g: int(g["keep"]))
+
+
+def tag_duplicates(conn):
+    """Task "Tag duplicate clips": adds DUPLICATE_TAG to every copy that isn't the best one. Only adds a tag;
+    nothing is deleted and no tag is removed."""
+    groups = find_duplicates(conn)
+    others = sorted({c for g in groups for c in g["others"]}, key=int)
+    if not others:
+        log("i", "duplicates: none found")
+        return {"groups": 0, "tagged": 0}
+    stash = Stash(conn)
+    name = json.dumps(DUPLICATE_TAG)
+    found = stash.query(f"{{ findTags(tag_filter: {{name: {{value: {name}, modifier: EQUALS}}}}) {{ tags {{ id }} }} }}")
+    tags = found["findTags"]["tags"]
+    tag = tags[0]["id"] if tags else stash.query(f"mutation {{ tagCreate(input: {{name: {name}}}) {{ id }} }}")["tagCreate"]["id"]
+    stash.query("mutation($ids: [ID!], $tag: ID!) { bulkImageUpdate(input: {ids: $ids, tag_ids: {ids: [$tag], "
+                "mode: ADD}}) { id } }", {"ids": others, "tag": tag})
+    log("i", f"duplicates: tagged {len(others)} clips \"{DUPLICATE_TAG}\" in {len(groups)} groups")
+    return {"groups": len(groups), "tagged": len(others), "duplicates": groups}
+
+
 def search_types(args):
     types = [t for t in args.get("types") or search.TYPES if t in search.TYPES]
     return tuple(types) or search.TYPES
@@ -1403,7 +1529,9 @@ def main():
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
         handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn),
                     "health": lambda: health(conn), "index": lambda: build_search(conn),
-                    "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args)}
+                    "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
+                    "duplicates": lambda: {"groups": find_duplicates(conn)},
+                    "tag_duplicates": lambda: tag_duplicates(conn)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
         print(json.dumps({"output": handlers[mode]()}))

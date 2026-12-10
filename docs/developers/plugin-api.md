@@ -94,7 +94,7 @@ The same, starting from an item instead of words: "more like this".
 await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or type 'marker' / 'image'
 ```
 
-For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
+For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself, and for a marker or scene everything from the same scene, is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
 
 ## index
 
@@ -105,6 +105,17 @@ await ask({ mode: 'index' });
 ```
 
 `health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
+
+## duplicates
+
+Clips (videos Stash lists as images) that are in the library more than once. Read-only; the *Tag duplicate clips* task (`mode: 'tag_duplicates'`) tags the `others`.
+
+```js
+await ask({ mode: 'duplicates' });
+// { groups: [{ keep: '12', others: ['34', '56'] }] }
+```
+
+`keep` is the best copy: highest resolution, then bitrate, file size and length. Needs the search index; the first run reads 4 frames of every look-alike clip, later runs only new or changed ones. How it decides: [Duplicate clips](../features/duplicate-clips.md).
 
 ---
 
