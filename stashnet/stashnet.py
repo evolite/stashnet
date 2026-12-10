@@ -15,10 +15,10 @@ Modes (args.mode):
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
             box is [] without an image)
   refresh   updates the face gallery
-  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, notes edits the gallery should learn
-            and queues "Update face gallery" when the last update is that old (health does too)
+  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
+            when the last update is that old (health does too)
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
-            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, pending}}
+            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}}
   index     builds the visual search index (search.py): a CLIP vector per marker screenshot, image thumbnail and
             tile of each scene's scrubber sprite (decoded frames for a scene without one)
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
@@ -930,25 +930,18 @@ def subscribe(root, sites, connected=None):
 
 
 def refresh(conn):
-    started = time.time()
     with auto_state(conn) as state:
-        state["started_at"] = started
-    ok = False
+        state["started_at"] = time.time()
     try:
-        result = update_gallery(conn)
-        ok = True
-        return result
+        return update_gallery(conn)
     finally:
         with auto_state(conn) as state:
             state["finished_at"] = time.time()
-            if ok and (state.get("changed_at") or 0) <= started:
-                state["changed_at"] = None
 
 
 class auto_state:
     """<data>/auto_update.json, read and written under a lock: hooks of a bulk edit run at the same time.
-    changed_at: first change since the last update that a new update should learn; started_at: last update
-    queued or started; finished_at: last update ended."""
+    started_at: last update queued or started; finished_at: last update ended."""
     def __init__(self, conn):
         self.path = os.path.join(data_dir(conn), "auto_update.json")
 
@@ -974,19 +967,8 @@ class auto_state:
         self.file.close()
 
 
-def face_change(ctx):
-    """Whether a hook's edit gives the face gallery something to learn: a new performer, a new profile picture,
-    or performers set on a scene or image."""
-    kind, fields = ctx.get("type") or "", set(ctx.get("inputFields") or [])
-    if kind == "Performer.Create.Post":
-        return True
-    if kind == "Performer.Update.Post":
-        return "image" in fields
-    return kind.split(".")[0] in ("Scene", "Image") and "performer_ids" in fields
-
-
 def update_due(state, now):
-    if AUTO_UPDATE_HOURS <= 0 or not state.get("changed_at"):
+    if AUTO_UPDATE_HOURS <= 0:
         return False
     started, finished = state.get("started_at") or 0, state.get("finished_at") or 0
     if started > finished and now - started < AUTO_STALE:
@@ -995,8 +977,8 @@ def update_due(state, now):
 
 
 def start_update_if_due(conn):
-    """Queues the face gallery task when auto-update is on, something changed, and the last update is at least
-    AUTO_UPDATE_HOURS old. Returns whether it did."""
+    """Queues the face gallery task when auto-update is on and the last update is at least AUTO_UPDATE_HOURS old.
+    Returns whether it did."""
     now = time.time()
     with auto_state(conn) as state:
         if not update_due(state, now):
@@ -1015,11 +997,9 @@ def start_update_if_due(conn):
 
 
 def hook(conn, ctx):
-    """A Stash hook: notes an edit the face gallery should learn, and starts an update if one is due."""
-    if AUTO_UPDATE_HOURS <= 0 or not face_change(ctx):
+    """A Stash hook: any edit starts the face gallery update when one is due."""
+    if AUTO_UPDATE_HOURS <= 0:
         return {"queued": False}
-    with auto_state(conn) as state:
-        state["changed_at"] = state.get("changed_at") or time.time()
     return {"queued": start_update_if_due(conn)}
 
 
@@ -1505,9 +1485,11 @@ def health(conn):
         log("w", f"people database unavailable: {e}")
     problem = "ml_unreachable" if not ml_reachable() else "gallery_empty" if not performers else None
     if not problem:
-        start_update_if_due(conn)  # health is asked whenever StashGifs opens: an update the hooks left due starts
+        start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
-        auto = {"hours": AUTO_UPDATE_HOURS, "pending": bool(state.get("changed_at"))}
+        last = max(state.get("started_at") or 0, state.get("finished_at") or 0)
+        auto = {"hours": AUTO_UPDATE_HOURS,
+                "next_at": (last + AUTO_UPDATE_HOURS * 3600) if AUTO_UPDATE_HOURS > 0 else None}
     return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
             "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
             "people": index.manifest["people"] if index else performers, "version": VERSION,

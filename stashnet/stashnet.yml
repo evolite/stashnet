@@ -21,7 +21,7 @@ tasks:
       mode: tag_duplicates
 hooks:
   - name: Auto-update face gallery
-    description: With "Auto-update every N hours" set, notes new performers, profile pictures and performers tagged on scenes and images, and starts Update face gallery when the last update is that old.
+    description: With "Auto-update every N hours" set, starts Update face gallery when the last update is that old. Stash runs plugins only when something happens, so the check runs on Stash edits and scans, and whenever StashGifs opens.
     triggeredBy:
       - Performer.Create.Post
       - Performer.Update.Post
@@ -44,7 +44,7 @@ settings:
     type: NUMBER
   autoUpdateHours:
     displayName: Auto-update every N hours
-    description: Update the face gallery by itself after performers, profile pictures or tagged scenes and images change, at most once every N hours. Empty or 0 is off.
+    description: Update the face gallery (and download new versions of the external sources) by itself every N hours. Empty or 0 is off.
     type: NUMBER
   duplicateTag:
     displayName: Duplicate tag

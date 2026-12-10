@@ -258,7 +258,7 @@ check(sn.subscribe(root, [], set()) == 0 and not os.path.exists(os.path.join(roo
 sn.SOURCE_API = _api
 shutil.rmtree(root)
 
-# auto-update: hooks note edits the gallery should learn and queue "Update face gallery" at most every N hours
+# auto-update: any hook or health call queues "Update face gallery" once the last update is N hours old
 class TaskStash:
     queued = []
     def __init__(self, conn): pass
@@ -268,37 +268,24 @@ class TaskStash:
         return {"configuration": {"plugins": {sn.PLUGIN_ID: SETTINGS}}}
 _stash, _hours = sn.Stash, sn.AUTO_UPDATE_HOURS; sn.Stash = TaskStash
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
-tagged = {"type": "Scene.Update.Post", "id": 5, "inputFields": ["id", "performer_ids"]}
+edit = {"type": "Scene.Update.Post", "id": 5, "inputFields": ["id", "tag_ids"]}
 sn.AUTO_UPDATE_HOURS = 0
-check(sn.hook(conn, tagged) == {"queued": False} and not TaskStash.queued, "off by default: a hook does nothing")
+check(sn.hook(conn, edit) == {"queued": False} and not TaskStash.queued, "off by default: a hook does nothing")
 sn.AUTO_UPDATE_HOURS = 6
-check(sn.face_change({"type": "Performer.Create.Post"}) and sn.face_change({"type": "Performer.Update.Post", "inputFields": ["image"]})
-      and sn.face_change({"type": "Image.Update.Post", "inputFields": ["performer_ids"]}), "new performer, new picture, tagged item: something to learn")
-check(not sn.face_change({"type": "Performer.Update.Post", "inputFields": ["rating100"]})
-      and not sn.face_change({"type": "Scene.Update.Post", "inputFields": ["tag_ids"]}), "other edits are ignored")
-check(sn.hook(conn, {"type": "Scene.Update.Post", "inputFields": ["tag_ids"]}) == {"queued": False}
-      and not os.path.exists(os.path.join(sn.data_dir(conn), "auto_update.json")), "an ignored edit doesn't mark anything")
-check(sn.hook(conn, tagged) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK], "first change: the update is queued")
-check(sn.hook(conn, tagged) == {"queued": False} and len(TaskStash.queued) == 1, "queued or running: not queued again")
-with sn.auto_state(conn) as st: st.update(started_at=st["started_at"] - 3600, finished_at=st["started_at"] - 3600 + 60)
-check(sn.hook(conn, tagged) == {"queued": False} and len(TaskStash.queued) == 1, "within N hours of the last update: waits")
-with sn.auto_state(conn) as st:
-    check(st["changed_at"], "the change is remembered while waiting")
-    st.update(started_at=st["started_at"] - 6 * 3600, finished_at=st["finished_at"] - 6 * 3600)
-SETTINGS.clear(); SETTINGS["autoUpdateHours"] = 6; sn.configure(TaskStash({}))
-check(sn.AUTO_UPDATE_HOURS == 6, "autoUpdateHours setting is read")
-check(sn.start_update_if_due(conn) and len(TaskStash.queued) == 2, "N hours later something else (health) starts the waiting update")
+check(sn.hook(conn, edit) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK], "never updated: any edit queues it")
+check(sn.hook(conn, edit) == {"queued": False} and len(TaskStash.queued) == 1, "queued or running: not queued again")
 _upd = sn.update_gallery; sn.update_gallery = lambda c: {"ok": 1}
 sn.refresh(conn)
-with sn.auto_state(conn) as st:
-    check(st["changed_at"] is None and st["finished_at"] >= st["started_at"], "a finished update clears the change")
-check(not sn.start_update_if_due(conn), "nothing changed since: nothing to do")
+check(not sn.start_update_if_due(conn) and len(TaskStash.queued) == 1, "just updated: waits")
+with sn.auto_state(conn) as st: st.update(started_at=st["started_at"] - 6 * 3600, finished_at=st["finished_at"] - 6 * 3600)
+SETTINGS.clear(); SETTINGS["autoUpdateHours"] = 6; sn.configure(TaskStash({}))
+check(sn.AUTO_UPDATE_HOURS == 6, "autoUpdateHours setting is read")
+check(sn.start_update_if_due(conn) and len(TaskStash.queued) == 2, "N hours later, without any edit, health starts it")
 def failing(c): raise RuntimeError("ml down")
 sn.update_gallery = failing
-sn.hook(conn, tagged)
 try: sn.refresh(conn)
 except RuntimeError: pass
 with sn.auto_state(conn) as st:
-    check(st["changed_at"] and st["finished_at"] >= st["started_at"], "a failed update keeps the change for the next try")
+    check(st["finished_at"] >= st["started_at"], "a failed update ends too, and the next is due N hours later")
 sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
 SETTINGS.clear(); shutil.rmtree(tmp)

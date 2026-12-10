@@ -53,8 +53,6 @@ A performer with no profile picture starts from their tagged items: when the sam
 
 ## Auto-update
 
-Set **Auto-update every N hours** (off by default) and StashNet updates the face gallery by itself, at most once every N hours:
+Set **Auto-update every N hours** (off by default) and StashNet runs **Update face gallery** every N hours, which also downloads new versions of the external sources.
 
-- Stash tells StashNet when a performer is added or gets a new profile picture, or when performers are tagged on a scene or image. Other edits don't count.
-- If the last update is at least N hours old, StashNet starts **Update face gallery** right away. Otherwise it waits, and starts it with the next such edit or the next time StashGifs opens once N hours have passed.
-- Changes made by a scan or by Identify may not reach StashNet. Run the task yourself after those.
+Stash has no timer for plugins, so StashNet checks the time whenever it runs: on any edit or scan in Stash, and whenever StashGifs opens. If Stash sits untouched, the update starts with the next of those.

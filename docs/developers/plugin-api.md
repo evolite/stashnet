@@ -125,7 +125,7 @@ await ask({ mode: 'duplicates' });
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, search, auto_update: {hours, pending}}`. When **Auto-update every N hours** is on and an update is due, `health` also starts it. `problem` is `null` when everything works, otherwise the first broken link:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when everything works, otherwise the first broken link:
 
 | problem | Meaning |
 |---|---|
