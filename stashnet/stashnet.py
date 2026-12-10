@@ -1391,18 +1391,38 @@ def find_duplicates(conn):
     clips that look alike in the search index; they count as the same when they're about as long (within 10 %) and
     their frames at 20/40/60/80 % match, which tells real copies from other clips cut from the same video and
     from longer cuts. Frame hashes are kept between runs."""
-    stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    clips = video_clips(Stash(conn))
+    pairs = lookalike_pairs(index, clips)
+    if pairs is None:
+        return []
+    hashes = clip_hashes(index.dir, clips, pairs)
+    groups = same_clip_groups(pairs, clips, hashes)
+    out = []
+    for members in groups:
+        members.sort(key=lambda c: clip_quality(c, clips[c]), reverse=True)
+        out.append({"keep": members[0], "others": members[1:]})
+    return sorted(out, key=lambda g: int(g["keep"]))
+
+
+def video_clips(stash):
+    """{image id: video file} of every image that is a video clip."""
     clips = {}
     for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
                          "path duration width height bit_rate size mod_time } } } } }")["findImages"]["images"]:
         f = (i.get("visual_files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             clips[i["id"]] = f
+    return clips
+
+
+def lookalike_pairs(index, clips):
+    """Pairs of clips whose search-index pictures look alike (DUPLICATE_LOOK), each pair once; None when no clip
+    is in the index."""
     rows = [(n, key[len(IMAGE_KEY):]) for n, key in enumerate(index.keys)
             if key.startswith(IMAGE_KEY) and key[len(IMAGE_KEY):] in clips]
     if not rows:
-        return []
+        return None
     ids = [item_id for _, item_id in rows]
     vectors = index.vectors[[n for n, _ in rows]]
     pairs = []
@@ -1411,16 +1431,23 @@ def find_duplicates(conn):
         for a, b in zip(*np.nonzero(look > DUPLICATE_LOOK)):
             if start + a < b:
                 pairs.append((ids[start + a], ids[b]))
-    cache_path = os.path.join(index.dir, "frames.json")
+    return pairs
+
+
+def clip_cache_key(f):
+    return f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
+
+
+def clip_hashes(folder, clips, pairs):
+    """{clip id: its frame hashes} for the clips in `pairs`. Hashes are kept in frames.json between runs (only
+    for clips that still exist); a clip that can't be read gets [None]."""
+    cache_path = os.path.join(folder, "frames.json")
     try:
         with open(cache_path) as f:
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    def cache_key(item_id):
-        f = clips[item_id]
-        return f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
-    todo = sorted({c for pair in pairs for c in pair if cache_key(c) not in cache})
+    todo = sorted({c for pair in pairs for c in pair if clip_cache_key(clips[c]) not in cache})
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
         futures = {pool.submit(frame_hashes, clips[c]["path"], clips[c]["duration"]): c for c in todo}
@@ -1428,36 +1455,39 @@ def find_duplicates(conn):
             if n % 100 == 0:
                 log("p", n / max(len(todo), 1))
             try:
-                cache[cache_key(futures[future])] = future.result()
+                cache[clip_cache_key(clips[futures[future]])] = future.result()
             except Exception as e:
                 log("w", f"duplicates: image {futures[future]}: {e}")
-    live = {cache_key(c) for c in clips}
+    live = {clip_cache_key(f) for f in clips.values()}
     with open(cache_path + ".tmp", "w") as f:
         json.dump({k: v for k, v in cache.items() if k in live}, f)
     os.replace(cache_path + ".tmp", cache_path)
+    return {c: cache.get(clip_cache_key(clips[c])) or [None] for pair in pairs for c in pair}
+
+
+def same_clip_groups(pairs, clips, hashes):
+    """Groups of clips that are the same clip: look-alike pairs about as long (DUPLICATE_LENGTH) whose frames
+    match, joined transitively."""
     parent = {}
+
     def root(x):
         while parent.setdefault(x, x) != x:
             x = parent[x]
         return x
     for a, b in pairs:
         long, short = sorted((clips[a]["duration"], clips[b]["duration"]), reverse=True)
-        if long - short > DUPLICATE_LENGTH * long:
-            continue
-        if same_clip(cache.get(cache_key(a)) or [None], cache.get(cache_key(b)) or [None]):
+        if long - short <= DUPLICATE_LENGTH * long and same_clip(hashes[a], hashes[b]):
             parent[root(a)] = root(b)
     groups = {}
     for c in parent:
         groups.setdefault(root(c), []).append(c)
-    def quality(c):
-        f = clips[c]
-        return ((f.get("width") or 0) * (f.get("height") or 0), f.get("bit_rate") or 0, f.get("size") or 0,
-                f.get("duration") or 0, -int(c))
-    out = []
-    for members in groups.values():
-        members.sort(key=quality, reverse=True)
-        out.append({"keep": members[0], "others": members[1:]})
-    return sorted(out, key=lambda g: int(g["keep"]))
+    return list(groups.values())
+
+
+def clip_quality(clip_id, f):
+    """Which copy to keep: resolution, then bitrate, size, length, lowest id."""
+    return ((f.get("width") or 0) * (f.get("height") or 0), f.get("bit_rate") or 0, f.get("size") or 0,
+            f.get("duration") or 0, -int(clip_id))
 
 
 def tag_duplicates(conn):

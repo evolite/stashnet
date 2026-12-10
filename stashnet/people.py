@@ -172,6 +172,21 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
     """Builds <data>/index from the gallery and the external databases. local_performers: [{id, name, alias_list,
     stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
     faces and source keys (for evaluation)."""
+    nodes, sources, endpoints = load_nodes(np, db_dir, model, local_performers)
+    groups = Groups(nodes)
+    link_stash_ids(groups, nodes, local_performers, endpoints)
+    link_names(np, groups, nodes, threshold)
+    people, vectors, local_rows = make_people(np, nodes, groups, totals)
+    dim = int(vectors[0].shape[0]) if vectors else 0
+    matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
+    manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
+                "local": len(local_rows), "sources": sources}
+    write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
+    return manifest
+
+
+def load_nodes(np, db_dir, model, local_performers):
+    """Every person from the gallery and each external database: (nodes, faces per source, endpoint -> site)."""
     nodes = gallery_nodes(np, db_dir, model, local_performers)
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
                "folder": sum(n.faces for n in nodes if n.site == "folder")}
@@ -182,17 +197,23 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
         sources[manifest["site"]] = sum(n.faces for n in site_nodes)
         if manifest.get("endpoint"):
             endpoints[manifest["endpoint"].rstrip("/")] = manifest["site"]
-    groups = Groups(nodes)
+    return nodes, sources, endpoints
+
+
+def link_stash_ids(groups, nodes, local_performers, endpoints):
+    """Step 1: Stash IDs on your performers (also for performers without a face of their own: their crawled entry
+    then becomes theirs)."""
     index = {(n.site, n.key): i for i, n in enumerate(nodes)}
-    # 1. Stash IDs on your performers (also for performers without a face of their own: their crawled entry
-    #    then becomes theirs).
     for p in local_performers:
         i = index.get(("local", p["id"]))
         for s in p.get("stash_ids") or []:
             j = index.get((endpoints.get((s.get("endpoint") or "").rstrip("/")), s.get("stash_id")))
             if i is not None and j is not None:
                 groups.union(i, j)
-    # 2. Same name or alias, and faces agree.
+
+
+def link_names(np, groups, nodes, threshold):
+    """Step 2: people from different sources with the same name or alias are one when their faces agree."""
     directions = [unit(np, n.total) for n in nodes]
     by_name = {}
     for i, n in enumerate(nodes):
@@ -206,36 +227,45 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
         for score, a, b in pairs:
             if score >= threshold:
                 groups.union(a, b)
-    # People: one per group.
+
+
+def make_people(np, nodes, groups, totals):
+    """One person per group with faces: (people, their face directions, row -> local performer id)."""
     members_of = {}
     for i in range(len(nodes)):
         members_of.setdefault(groups.find(i), []).append(i)
-    order = {"local": 0, "stashdb.org": 1}
     people, vectors, local_rows = [], [], {}
     for members in members_of.values():
         if not any(nodes[i].faces for i in members):
             continue
-        members.sort(key=lambda i: order.get(nodes[i].site, 2))
-        local_node = next((nodes[i] for i in members if nodes[i].site == "local"), None)
-        local_id = local_node.key if local_node else None
-        lead = local_node or nodes[members[0]]
-        site_nodes = [nodes[i] for i in members if nodes[i].site != "local"]
-        image = next((n.image_url for n in site_nodes if n.image_url), None)
-        if local_id is not None:
-            local_rows[len(people)] = local_id
-        people.append({"local_id": local_id, "name": lead.name, "disambiguation": lead.disambiguation,
-                       "image_url": image, "ids": {n.site: n.key for n in site_nodes},
-                       "endpoints": {n.site: n.endpoint for n in site_nodes},
-                       "faces": sum(nodes[i].faces for i in members)})
+        person = make_person(nodes, members)
+        if person["local_id"] is not None:
+            local_rows[len(people)] = person["local_id"]
+        people.append(person)
         vectors.append(unit(np, sum(nodes[i].total for i in members)))
         if totals is not None:
             totals[len(people) - 1] = (sum(nodes[i].total for i in members), [(nodes[i].site, nodes[i].key) for i in members])
-    dim = int(vectors[0].shape[0]) if vectors else 0
-    out = os.path.join(db_dir, "index")
+    return people, vectors, local_rows
+
+
+def make_person(nodes, members):
+    """The person a group stands for: named after your performer if one is in it, else the first source (StashDB
+    before others); sorts `members` that way."""
+    order = {"local": 0, "stashdb.org": 1}
+    members.sort(key=lambda i: order.get(nodes[i].site, 2))
+    local_node = next((nodes[i] for i in members if nodes[i].site == "local"), None)
+    lead = local_node or nodes[members[0]]
+    site_nodes = [nodes[i] for i in members if nodes[i].site != "local"]
+    return {"local_id": local_node.key if local_node else None, "name": lead.name,
+            "disambiguation": lead.disambiguation,
+            "image_url": next((n.image_url for n in site_nodes if n.image_url), None),
+            "ids": {n.site: n.key for n in site_nodes}, "endpoints": {n.site: n.endpoint for n in site_nodes},
+            "faces": sum(nodes[i].faces for i in members)}
+
+
+def write_index(out, matrix, people, local_rows, manifest):
+    """Writes the index files, each through a temporary file, the manifest last."""
     os.makedirs(out, exist_ok=True)
-    matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
-    manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "local": len(local_rows), "sources": sources}
     for name, write in (("centroids.f32", lambda f: matrix.tofile(f)),
                         ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
@@ -244,7 +274,6 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
         with open(tmp, "wb") as f:
             write(f)
         os.replace(tmp, os.path.join(out, name))
-    return manifest
 
 
 def index_state(db_dir, model, gallery_mtime):
