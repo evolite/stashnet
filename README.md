@@ -11,7 +11,7 @@
 - **One call, names back.** Send a frame, get the faces in it with the best-matching performers and scores.
 - **No database to build.** It handles the task of learning performers from profile pictures and tagged scenes in your own stash.
 - **Better on video.** Pass the scene and it checks several frames, not just one.
-- **Finds new people too.** Import Premade databases and suggest people not in Stash
+- **Finds new people too.** Turn on [external sources](https://evolite.github.io/stashnet/features/external-sources/) (StashDB and FansDB female performers) to get suggestions for people not in your Stash yet.
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
 - **Search by look.** Find markers, images and scene moments by describing them ("red dress", "beach at sunset"), or ask for more that look like one you're watching.
 - **Read-only.** It never changes the library.
@@ -65,42 +65,15 @@ await ask({
 
 ## Search by look
 
-<img src="docs/search.svg" alt="Update search index: each marker's screenshot, each image's thumbnail and the 81 sprite tiles of each scene go through Immich ML's CLIP image encoder, which turns every picture into 768 numbers saved in the search index. Searching: words go through CLIP's text encoder into the same 768 numbers, or a post uses its own saved numbers; they are compared with every saved picture and the closest come first, a scene once at its best moment" width="100%">
-
-*Update search index* turns every marker screenshot, image thumbnail and scene sprite tile (81 per scene, the scrubber's own thumbnails) into 768 numbers that describe what the picture shows, using the CLIP model `ViT-B-16-SigLIP-384__webli` in Immich ML. Words go through the same model's text side, so "red dress" lands near pictures of red dresses. No tags are used.
+Find markers, images and scene moments by describing them, or ask for more like the one you're watching. Run *Update search index* first.
 
 ```js
 await ask({ mode: 'search', text: 'red dress', types: ['marker', 'scene'] });  // types optional
-await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or marker / image
-// { problem: null | "index_empty" | "ml_unreachable",
-//   results: [{ type, id, score, at? }] }   closest first; `at` = the scene's best moment in seconds
+await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or a marker / image
+// { problem: null | "index_empty" | "ml_unreachable", results: [{ type, id, score, at? }] }, closest first
 ```
 
-It's best at things you can see: colours, clothing, setting, lighting, pose and camera angle. A library of ~24,000 markers and images plus ~800 scenes makes about 80,000 pictures, a 131 MB index, and a search takes about a second.
-
-## Add more faces
-
-- **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next update.
-- **External sources:** turn on *Fetch external sources: StashDB (female)* or *FansDB (female)* in the plugin settings to add that site's female performer database (StashDB about 25 MB, growing to about 110 MB; FansDB about 11 MB) while Stash is connected to that site under Metadata Providers, updated weekly and fetched again only when changed. Turning one off removes it. It holds face vectors, not images, for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with her StashDB or FansDB id.
-- **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
-
-<details>
-<summary>Database format</summary>
-
-```
-external/<name>/
-  manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "<name>",
-                     "performers": N, "faces": F, "updated_at": <unix time>,
-                     "endpoint": "https://stashdb.org/graphql"?}
-  centroids.jsonl   one line per performer: {"name", "offset", "count",
-                     "stash_id"? or "id"?, "disambiguation"?, "image_url"?, "aliases"?}
-  vectors.f16       F × dim little-endian float16 face vectors from Immich ML (same model),
-                     each performer's faces at rows offset … offset+count-1
-```
-
-Write the manifest last.
-
-</details>
+It works best on things you can see: colours, clothing, setting, lighting, pose and camera angle. How it works, sizes and limits: [Search by look](https://evolite.github.io/stashnet/features/search-by-look/).
 
 ## Benchmarking Stats
 
