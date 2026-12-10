@@ -4,10 +4,6 @@
 
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
-<img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
-
-<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
-
 ## Why use it in your plugin
 
 - **One call, names back.** Send a frame, get the faces in it with the best-matching performers and scores.
@@ -16,6 +12,9 @@
 - **Finds new people too.** Import Premade databases and suggest people not in Stash
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
 - **Read-only.** It never changes the library.
+
+<img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
+
 
 Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer suggestions.
 
@@ -60,6 +59,8 @@ await ask({
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next rebuild.
 - **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
+
+<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
 
 <details>
 <summary>Database format</summary>
