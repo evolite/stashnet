@@ -1,6 +1,8 @@
 # StashNet
 
-StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is in this image, video or scene?"*. Other plugins ask it; [StashGifs](https://github.com/evolite/stashgifs) uses it for its AI performer suggestions. It runs on your own GPU or CPU, and nothing leaves your network.
+StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is in this image, video or scene?"* and finds things by what they look like, for other plugins to use. It runs on your own GPU or CPU, and nothing leaves your network.
+
+For an example of a plugin using it, see [StashGifs](https://github.com/evolite/stashgifs): its AI performer suggestions and AI search both run on StashNet.
 
 ![Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion](overview.svg)
 
