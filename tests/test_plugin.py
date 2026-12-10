@@ -179,3 +179,35 @@ _idx.centroids = numpy.eye(2, dtype=numpy.float32)
 _fa, _fb = [([0, 0, 1, 1, 0.9], numpy.array([1, 0], numpy.float32))], [([0, 0, 1, 1, 0.9], numpy.array([0, 1], numpy.float32))]
 _s = _idx.score([_fa, _fb, []], [2, 1, 1])
 check(abs(_s[0] - 2 / 3) < 1e-6 and abs(_s[1] - 1 / 3) < 1e-6, f"the weighted frame counts double, empty frames don't count: {_s}")
+
+# identify without an image: frames come from the item's own file; a Stash link works as the item
+check(sn.parse_item("http://stash:9999/scenes/123?t=312") == {"type": "scene", "id": "123", "at": 312.0}
+      and sn.parse_item("/images/45") == {"type": "image", "id": "45"} and sn.parse_item("nope") == {},
+      "Stash links are read as items")
+class ItemStash(FakeStash):
+    def query(self, q):
+        if "findScene(" in q:
+            return {"findScene": {"files": [{"path": "/v.mp4", "duration": 600.0}]}}
+        if "findImage(" in q:
+            return {"findImage": {"visual_files": [{"path": "/still.jpg"}]}}
+        return super().query(q)
+reads = []
+def _extract(path, seconds):
+    reads.append((path, seconds)); return b"1"  # every frame shows Ann
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
+SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
+sn.refresh(conn)
+sn.Stash, sn.extract_frame = ItemStash, _extract
+r = sn.identify(conn, {"item": "http://stash:9999/scenes/9?t=300"})
+check(len(reads) == sn.CLIP_FRAMES and all(294 <= t <= 306 for _, t in reads) and r["frames"] == sn.CLIP_FRAMES
+      and r["faces"][0]["box"] == [] and r["faces"][0]["matches"][0]["name"] == "Ann",
+      f"a scene link alone reads CLIP_FRAMES frames around t and finds Ann ({reads}, {r})")
+reads.clear()
+r = sn.identify(conn, {"item": {"type": "image", "id": "4"}})
+check(reads == [("/still.jpg", None)] and r["faces"][0]["matches"][0]["name"] == "Ann", "a still image is read from its file")
+try:
+    sn.identify(conn, {}); check(False, "identify without image or item fails")
+except ValueError:
+    check(True, "identify without image or item fails")
+sn.Stash, sn.extract_frame = FakeStash, _orig_extract
+shutil.rmtree(tmp)

@@ -10,8 +10,10 @@ The gallery is built in two phases (task "Rebuild face gallery", incremental):
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
 
 Modes (args.mode):
-  identify  {image: base64 jpeg, exclude_ids, top_k, item?: {type: scene|image, id, start?, end?, at?}}
-            -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames)
+  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?} or a Stash link
+            (".../scenes/123?t=312"), exclude_ids, top_k}; needs image, item or both
+            -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
+            box is [] without an image)
   refresh   rebuilds the gallery
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}
 
@@ -681,22 +683,41 @@ def refresh(conn):
     return {"performers": performers_with_face, "faces": faces, "new": len(new_rows), "failed": failed}
 
 
-def clip_frames(stash, item):
-    """(path, seconds) of CLIP_FRAMES - 1 keyframes of the post's video: a scene (within the played start/end
-    range) or an image that is a clip. Spread over the CLIP_WINDOW seconds around `at` (the moment on screen)
-    when given, else over the whole range. Empty for still images and unknown items."""
-    kind, item_id = (item or {}).get("type"), str((item or {}).get("id") or "")
+def parse_item(item):
+    """The item as {type, id, ...}. Also takes a Stash link such as ".../scenes/123?t=312" or ".../images/45"
+    (t becomes `at`)."""
+    if isinstance(item, dict):
+        return item
+    m = re.search(r"/(scene|image)s/(\d+)", str(item or ""))
+    if not m:
+        return {}
+    t = re.search(r"[?&]t=(\d+(?:\.\d+)?)", str(item))
+    return {"type": m.group(1), "id": m.group(2), **({"at": float(t.group(1))} if t else {})}
+
+
+def item_file(stash, item):
+    """The item's first file: {path, duration} for a video, {path} for a still image, {} if unknown."""
+    kind, item_id = item.get("type"), str(item.get("id") or "")
     if not item_id.isdigit():
-        return []
+        return {}
     if kind == "scene":
         files = stash.query(f"{{ findScene(id: {item_id}) {{ files {{ path duration }} }} }}")["findScene"]
         files = (files or {}).get("files") or []
     elif kind == "image":
-        image = stash.query(f"{{ findImage(id: {item_id}) {{ visual_files {{ ... on VideoFile {{ path duration }} }} }} }}")
+        image = stash.query(f"{{ findImage(id: {item_id}) {{ visual_files {{ ... on ImageFile {{ path }} "
+                            "... on VideoFile { path duration } } } }")
         files = (image["findImage"] or {}).get("visual_files") or []
     else:
-        return []
-    file = files[0] if files else {}
+        return {}
+    return files[0] if files else {}
+
+
+def clip_frames(stash, item, count=None):
+    """(path, seconds) of `count` (default CLIP_FRAMES - 1) keyframes of the post's video: a scene (within the
+    played start/end range) or an image that is a clip. Spread over the CLIP_WINDOW seconds around `at` (the
+    moment on screen) when given, else over the whole range. Empty for still images and unknown items."""
+    item = item or {}
+    file = item_file(stash, item)
     if not file.get("path") or not file.get("duration"):
         return []
     start = max(float(item.get("start") or 0), 0.0)
@@ -707,8 +728,17 @@ def clip_frames(stash, item):
     if isinstance(at, (int, float)) and start <= at <= end and end - start > CLIP_WINDOW:
         start = min(max(at - CLIP_WINDOW / 2, start), end - CLIP_WINDOW)
         end = start + CLIP_WINDOW
-    count = CLIP_FRAMES - 1
+    count = count or CLIP_FRAMES - 1
     return [(file["path"], round(start + (end - start) * (k + 0.5) / count, 1)) for k in range(count)]
+
+
+def item_frames(stash, item):
+    """Frames to read when the caller sends no image: CLIP_FRAMES frames of a video, or the still image itself."""
+    frames = clip_frames(stash, item, CLIP_FRAMES)
+    if frames:
+        return frames
+    file = item_file(stash, item)
+    return [(file["path"], None)] if file.get("path") and not file.get("duration") else []
 
 
 def clip_faces(stash, frames):
@@ -774,14 +804,27 @@ def identify(conn, args):
     index = load_index(stash, gallery)
     if index is None:
         return {"problem": "gallery_empty", "faces": []}
+    item = parse_item(args.get("item"))
     try:
-        current = ml_faces(base64.b64decode(args["image"]))
-        frames = [current] + clip_faces(stash, clip_frames(stash, args.get("item")))
+        if args.get("image"):
+            current = ml_faces(base64.b64decode(args["image"]))
+            frames = [current] + clip_faces(stash, clip_frames(stash, item))
+            weights = [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
+        else:
+            # no frame from the caller: read them all from the item's file; no box, since the caller has no image
+            targets = item_frames(stash, item)
+            if not targets:
+                raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+            if not ml_reachable():
+                return {"problem": "ml_unreachable", "faces": []}
+            current, frames = [], clip_faces(stash, targets)
+            if not frames:
+                raise RuntimeError("couldn't read any frame of the item's file")
+            weights = [1.0] * len(frames)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"Immich ML failed: HTTP {e.code}") from e
     except (urllib.error.URLError, TimeoutError, ConnectionError):
         return {"problem": "ml_unreachable", "faces": []}
-    weights = [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
     if not any(frames):
         return {"problem": None, "faces": []}
     threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in frames if faces) >= 3 else MATCH_THRESHOLD

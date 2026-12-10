@@ -44,6 +44,10 @@ const ask = args => fetch('/graphql', {
 
 await ask({ mode: 'health' });   // { problem: null | "ml_unreachable" | "gallery_empty" | "needs_numpy", ... }
 
+// Simplest: just the scene or image, as an object or a Stash link
+await ask({ mode: 'identify', item: 'http://localhost:9999/scenes/123?t=312' });
+
+// Or send the frame on screen too; it counts double
 await ask({
   mode: 'identify',
   image: jpegBase64,                          // plain base64, no "data:" prefix
@@ -53,7 +57,7 @@ await ask({
 // { faces: [{ box, matches: [{ id, name, score, local, stash_ids }] }] }
 ```
 
-`local: false` means the person isn't in Stash yet; use `stash_ids` to offer creating them.
+`box` is only filled when you send an image. `local: false` means the person isn't in Stash yet; use `stash_ids` to offer creating them.
 
 ## Add more faces
 
