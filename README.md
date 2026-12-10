@@ -65,6 +65,8 @@ await ask({
 
 ## Search by look
 
+<img src="docs/search.svg" alt="How search by look works. Build: markers, images and scenes (from their scrubber tiles) go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Search: words go through the same model, or More like this uses the saved entry of what you're watching; they are compared with every picture and the closest come back first, a scene at its best moment" width="100%">
+
 Find markers, images and scene moments by describing them, or ask for more like the one you're watching. Run *Update search index* first.
 
 ```js

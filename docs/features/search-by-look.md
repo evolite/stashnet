@@ -2,7 +2,7 @@
 
 StashNet can find markers, images and moments in scenes by what they look like. A plugin sends a few words, such as "red dress" or "beach at sunset", or points at something you're watching for "more like this", and gets back the closest items first. No tags are used.
 
-![Update search index: each marker's screenshot, each image's thumbnail and the 81 sprite tiles of each scene go through Immich ML's CLIP image encoder, which turns every picture into 768 numbers saved in the search index. Searching: words go through CLIP's text encoder into the same 768 numbers, or a post uses its own saved numbers; they are compared with every saved picture and the closest come first, a scene once at its best moment](../search.svg)
+![How search by look works. Build: markers, images and scenes (from their scrubber tiles) go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Search: words go through the same model, or More like this uses the saved entry of what you're watching; they are compared with every picture and the closest come back first, a scene at its best moment](../search.svg)
 
 ## Prerequisites
 
