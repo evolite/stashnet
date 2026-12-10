@@ -62,6 +62,7 @@ await ask({
 ## Add more faces
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next rebuild.
+- **External sources:** turn on *Get external sources: StashDB* or *FansDB* in the plugin settings to get 1 to 3 faces of each of that site's performers (about 25 MB and 11 MB), updated weekly and fetched again only when changed. Turning one off removes it. These are face vectors, not images, for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with her StashDB or FansDB id.
 - **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
 
 <details>

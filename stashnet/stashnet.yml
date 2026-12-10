@@ -28,6 +28,14 @@ settings:
     displayName: Rebuild workers
     description: Items read in parallel during a rebuild. Empty uses 3.
     type: NUMBER
+  getStashdb:
+    displayName: "Get external sources: StashDB"
+    description: Download faces of StashDB performers (premade by stashnet-crawler, updated weekly) so StashNet can name performers you don't have yet. Each rebuild fetches the newest version.
+    type: BOOLEAN
+  getFansdb:
+    displayName: "Get external sources: FansDB"
+    description: Download faces of FansDB performers (premade by stashnet-crawler, updated weekly). Each rebuild fetches the newest version.
+    type: BOOLEAN
   databaseUrls:
     displayName: Premade databases
     description: Links to premade face databases (.zip), one per line. Each rebuild downloads new versions into external/. Only databases made with the same face model are used.

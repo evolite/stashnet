@@ -35,6 +35,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 import zipfile
@@ -116,7 +117,7 @@ DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_UR
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MODEL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS
+    global ML_URL, MODEL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -135,6 +136,8 @@ def configure(stash):
         LEARN_FROM_SCENES = False
     if str(settings.get("databaseUrls") or "").strip():
         DATABASE_URLS = [u for u in re.split(r"[\s,]+", str(settings["databaseUrls"])) if u]
+    if any(setting in settings for setting in SOURCES.values()):
+        SUBSCRIBED = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
 
 
 def data_dir(conn):
@@ -597,6 +600,35 @@ def mine(stash, profile_rows, kept_rows, mined, names):
     return new_rows, failed
 
 
+def install_database(root, data, fallback_name):
+    """Unpacks a premade database (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
+    Raises ValueError when the zip isn't one database made with our model."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "manifest.json"]
+        if len(manifests) != 1:
+            raise ValueError("the zip must hold exactly one manifest.json")
+        prefix = manifests[0][: -len("manifest.json")]
+        manifest = json.loads(z.read(manifests[0]))
+        if manifest.get("model") != MODEL:
+            raise ValueError(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
+        site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or fallback_name))
+        target = os.path.join(root, "external", site)
+        tmp = target + ".download"
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        for member in z.namelist():
+            rel = member[len(prefix):]
+            if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == "manifest.json":
+                continue
+            with open(os.path.join(tmp, rel), "wb") as f:
+                f.write(z.read(member))
+        with open(os.path.join(tmp, "manifest.json"), "wb") as f:  # written last, like a source should be
+            f.write(z.read(manifests[0]))
+    shutil.rmtree(target, ignore_errors=True)
+    os.replace(tmp, target)
+    return site, manifest
+
+
 def download_databases(root, urls):
     """Fetch each premade database (a .zip of one external/ folder) into external/<site>/. A database is only
     downloaded again when the server says it changed (ETag / Last-Modified). Returns how many were updated."""
@@ -622,35 +654,80 @@ def download_databases(root, urls):
             log("w", f"database {url}: {e}")
             continue
         try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "manifest.json"]
-                if len(manifests) != 1:
-                    raise ValueError("the zip must hold exactly one manifest.json")
-                prefix = manifests[0][: -len("manifest.json")]
-                manifest = json.loads(z.read(manifests[0]))
-                if manifest.get("model") != MODEL:
-                    raise ValueError(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
-                site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or name))
-                target = os.path.join(root, "external", site)
-                tmp = target + ".download"
-                shutil.rmtree(tmp, ignore_errors=True)
-                os.makedirs(tmp)
-                for member in z.namelist():
-                    rel = member[len(prefix):]
-                    if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == "manifest.json":
-                        continue
-                    with open(os.path.join(tmp, rel), "wb") as f:
-                        f.write(z.read(member))
-                with open(os.path.join(tmp, "manifest.json"), "wb") as f:  # written last, like a source should be
-                    f.write(z.read(manifests[0]))
+            site, manifest = install_database(root, data, name)
         except Exception as e:
             log("w", f"database {url}: {e}")
             continue
-        shutil.rmtree(target, ignore_errors=True)
-        os.replace(tmp, target)
         json.dump({"url": url, "site": site, "etag": etag, "modified": modified}, open(state_path, "w"))
         log("i", f"database {site}: {manifest.get('performers', '?')} people from {url}")
         updated += 1
+    return updated
+
+
+# External sources StashNet can subscribe to: face databases of stash-box sites, built by stashnet-crawler and kept in
+# a private Backblaze B2 bucket. The key below can only read that bucket.
+SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
+SOURCE_BUCKET = "stashnet-faces"
+SOURCE_KEY_ID = "003fc8d31c381da0000000004"
+SOURCE_KEY = "K003IOsgM1eoEIdjU4nEktZMFEUkBAc"
+SOURCE_API = "https://api.backblazeb2.com"
+SUBSCRIBED = [s for s in re.split(r"[\s,]+", os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
+
+
+def b2_get(session, name):
+    req = urllib.request.Request(f"{session['downloadUrl']}/file/{SOURCE_BUCKET}/{urllib.parse.quote(name)}",
+                                 headers={"Authorization": session["authorizationToken"]})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return r.read()
+
+
+def subscribe(root, sites):
+    """Keeps external/<site>/ in step with the subscribed sources: downloads a source when its index entry changed,
+    removes the ones no longer subscribed. A site folder that stashnet-crawler writes itself is never touched.
+    Returns how many were updated."""
+    state_path = os.path.join(root, "external", ".sources.json")
+    try:
+        state = json.load(open(state_path))
+    except (OSError, ValueError):
+        state = {}
+    for site in [s for s in state if s not in sites]:
+        shutil.rmtree(os.path.join(root, "external", site), ignore_errors=True)
+        del state[site]
+        log("i", f"source {site}: unsubscribed, removed")
+    updated = 0
+    if sites:
+        try:
+            basic = base64.b64encode(f"{SOURCE_KEY_ID}:{SOURCE_KEY}".encode()).decode()
+            with urllib.request.urlopen(urllib.request.Request(f"{SOURCE_API}/b2api/v2/b2_authorize_account",
+                                                               headers={"Authorization": f"Basic {basic}"}),
+                                        timeout=60) as r:
+                session = json.load(r)
+            index = json.loads(b2_get(session, "index.json"))["databases"]
+        except Exception as e:
+            log("w", f"external sources unreachable: {e}")
+            index, sites = {}, []
+        for site in sites:
+            entry, folder = index.get(site), os.path.join(root, "external", site)
+            if not entry:
+                log("w", f"source {site}: not available yet")
+            elif os.path.exists(os.path.join(folder, "state.json")) and site not in state:
+                log("w", f"source {site}: external/{site} is built by your own crawler; not replacing it")
+            elif entry.get("model") != MODEL:
+                log("w", f"source {site}: made with {entry.get('model')}, but StashNet uses {MODEL}")
+            elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, "manifest.json")):
+                try:
+                    data = b2_get(session, entry["file"])
+                    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+                        raise ValueError("download is damaged (checksum mismatch)")
+                    _, manifest = install_database(root, data, site)
+                except Exception as e:
+                    log("w", f"source {site}: {e}")
+                    continue
+                state[site] = entry["sha256"]
+                log("i", f"source {site}: {manifest.get('performers', '?')} people")
+                updated += 1
+    with open(state_path, "w") as f:
+        json.dump(state, f)
     return updated
 
 
@@ -659,9 +736,10 @@ def refresh(conn):
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
+    os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
     if DATABASE_URLS:
-        os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
         download_databases(gallery.root, DATABASE_URLS)
+    subscribe(gallery.root, SUBSCRIBED)
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
