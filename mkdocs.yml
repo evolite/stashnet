@@ -40,6 +40,7 @@ nav:
       - Database Format: developers/database-format.md
   - Reference:
       - Accuracy: reference/accuracy.md
+      - Performance: reference/performance.md
       - Troubleshooting: reference/troubleshooting.md
 
 extra_css:

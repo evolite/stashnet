@@ -25,7 +25,7 @@ docker run -d --name immich-ml --network <stash network> \
   -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
 ```
 
-GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
+CPU only works fine; a GPU mostly speeds up the first rebuild. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
     The first request downloads the `buffalo_l` model into the cache volume, so it takes a little longer.
