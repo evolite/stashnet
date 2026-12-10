@@ -7,11 +7,11 @@ exec:
   - "{pluginDir}/stashnet.py"
 interface: raw
 tasks:
-  - name: Build face gallery
+  - name: Update face gallery
     description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're tagged in, for performer suggestions. Only new items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: refresh
-  - name: Build search index
+  - name: Update search index
     description: Learn what each marker, image and moment of each scene looks like, for StashGifs' search by look and "more like this". Only new and changed items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: index
@@ -25,8 +25,8 @@ settings:
     description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to about 0.4 for fewer, surer suggestions.
     type: NUMBER
   workers:
-    displayName: Rebuild workers
-    description: Items read in parallel during a rebuild. Empty uses 3.
+    displayName: Workers
+    description: Items read in parallel while updating the face gallery. Empty uses 3.
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
@@ -38,7 +38,7 @@ settings:
     type: BOOLEAN
   databaseUrls:
     displayName: Premade databases
-    description: Links to premade face databases (.zip), one per line. Each rebuild downloads new versions into external/. Only databases made with the same face model are used.
+    description: Links to premade face databases (.zip), one per line. Each update downloads new versions into external/. Only databases made with the same face model are used.
     type: STRING
   skipSceneLearning:
     displayName: Profile pictures only

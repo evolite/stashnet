@@ -155,7 +155,7 @@ def gallery_nodes(np, db_dir, model, local_performers):
             p = by_id[n.key]
             n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
         else:
-            continue  # a performer deleted since the last rebuild
+            continue  # a performer deleted since the last update
         nodes.append(n)
     have = {n.key for n in nodes if n.site == "local"}
     dim = manifest.get("dim")
@@ -246,7 +246,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
 
 
 def index_state(db_dir, model, gallery_mtime):
-    """(manifest or None, stale): stale when the gallery changed since the build, an external source was added or
+    """(manifest or None, stale): stale when the gallery changed since the index was built, an external source was added or
     removed, or a crawled site is more than STALE_AFTER newer than the index."""
     manifest = read_json(os.path.join(db_dir, "index", "manifest.json"), None)
     if not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model:

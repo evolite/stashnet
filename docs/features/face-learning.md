@@ -1,6 +1,6 @@
 # Face Learning
 
-StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're tagged in. Run **Tasks → StashNet: Build face gallery** to update it. It only reads what's new since the last run.
+StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're tagged in. Run **Tasks → StashNet: Update face gallery** to update it. It only reads what's new since the last run.
 
 ![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
@@ -36,7 +36,7 @@ A performer with no profile picture starts from their tagged items: when the sam
 
 ## Add faces yourself
 
-- **Drop folder:** put photos in `<stash config>/stashnet/faces/<Performer name>/`. The next rebuild adds them. A folder named after one of your performers (name or alias) adds to their faces; any other name becomes a new person StashNet can suggest.
+- **Drop folder:** put photos in `<stash config>/stashnet/faces/<Performer name>/`. The next update adds them. A folder named after one of your performers (name or alias) adds to their faces; any other name becomes a new person StashNet can suggest.
 - **External sources:** StashDB and FansDB performers you don't have. See [External Sources](external-sources.md).
 - **Premade databases:** `.zip` links in the settings. See [Database Format](../developers/database-format.md).
 
@@ -45,5 +45,5 @@ A performer with no profile picture starts from their tagged items: when the sam
 ## Tips
 
 - Tag scenes with every performer in them. Faces are only learned from tagged items, and a missing tag makes StashNet skip the faces it can't place.
-- Rerun the rebuild after tagging; it only reads new items.
+- Run **Update face gallery** again after tagging; it only reads new items.
 - **Profile pictures only** in the settings turns step 2 off, for libraries whose tags aren't reliable.

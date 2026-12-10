@@ -14,7 +14,7 @@ Start with the plugin's log: **Settings → Logs**, filtered to StashNet. A plug
 
 `problem: "gallery_empty"`
 
-- Run **Tasks → StashNet: Build face gallery**.
+- Run **Tasks → StashNet: Update face gallery**.
 - Performers need a profile picture or tagged scenes and images. See [Face Learning](../features/face-learning.md).
 
 ## numpy couldn't be installed
@@ -27,14 +27,14 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That
 
 - Lower **Match threshold** to see more suggestions, or raise it for fewer wrong ones. See [Configuration](../getting-started/configuration.md).
 - Send the scene as well as the frame: 8 frames are steadier than one.
-- Tag more scenes with the performer and rebuild, so they have more faces.
+- Tag more scenes with the performer and update the face gallery, so they have more faces.
 
 ## External sources don't download
 
-- Check the log for `source stashdb.org: ...` lines after a rebuild.
-- `connect StashDB in Stash`: set up the site under **Settings → Metadata Providers** with a valid API key, then rebuild.
+- Check the log for `source stashdb.org: ...` lines after an update.
+- `connect StashDB in Stash`: set up the site under **Settings → Metadata Providers** with a valid API key, then update the face gallery.
 - `external/<site> is managed by another tool`: something else on your machine writes that folder, so StashNet leaves it alone. Move that tool's output elsewhere to use the published source.
-- `external sources unreachable`: StashNet keeps the version it has and tries again on the next rebuild.
+- `external sources unreachable`: StashNet keeps the version it has and tries again on the next update.
 
 ## Still stuck?
 

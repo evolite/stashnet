@@ -5,7 +5,7 @@ StashNet looks at the faces in an image, a video frame or a whole scene, and sug
 ## Prerequisites
 
 - Immich ML running and reachable. See [Installation](../getting-started/installation.md).
-- A face gallery: run **Tasks → StashNet: Build face gallery** at least once.
+- A face gallery: run **Tasks → StashNet: Update face gallery** at least once.
 - A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs). StashNet itself has no buttons; other plugins call its [API](../developers/plugin-api.md).
 
 ---
@@ -61,7 +61,7 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 | External sources | StashDB about 25 MB (growing to about 110 MB), FansDB about 11 MB | Only when turned on. |
 | numpy | 65 MB | Installed into `<stash config>/stashnet/pylib/` on first run. |
 
-- **GPU:** optional. Any GPU that Immich supports (NVIDIA, AMD, Intel) makes identification and rebuilds much faster; the CPU image works everywhere, just slower.
+- **GPU:** optional. Any GPU that Immich supports (NVIDIA, AMD, Intel) makes identification and the first update much faster; the CPU image works everywhere, just slower.
 - **CPU:** ffmpeg decodes the frames of a clip in parallel (7 at once), so more cores help with video, especially 4K.
 - **Memory:** Immich keeps the face model loaded. Measured on a desktop with a 16 GB AMD GPU, the Immich container used 7 GB of RAM and 4 GB of GPU memory, but it also runs other models there, so StashNet alone needs less.
 
@@ -72,7 +72,7 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 - **Score:** the similarity, from 0 to 1. Above about 0.40 is a strong match; between 0.25 and 0.35, check the suggestion.
 - **Order:** best first, up to 3 people per face.
 - **No suggestion:** nobody scored above the match threshold. The performer may not be in the database yet, or the faces were too small or turned away.
-- **Wrong suggestion:** the right performer may have few faces in the gallery. Tag more scenes with them and rebuild; see [Face Learning](face-learning.md).
+- **Wrong suggestion:** the right performer may have few faces in the gallery. Tag more scenes with them and update the face gallery; see [Face Learning](face-learning.md).
 
 ### Settings that change results
 

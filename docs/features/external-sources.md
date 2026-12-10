@@ -16,9 +16,9 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 
 1. Open **Settings → Plugins → StashNet**.
 2. Turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
-3. Run **Tasks → StashNet: Build face gallery**.
+3. Run **Tasks → StashNet: Update face gallery**.
 
-The rebuild downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Later rebuilds check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.
+The update downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Later updates check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.
 
 | Source | Size | Performers |
 |---|---|---|
@@ -42,7 +42,7 @@ When one of your performers is linked to the same StashDB or FansDB entry, or ha
 
 ## How updates work
 
-The databases are rebuilt and published every week. Each rebuild of your face gallery:
+The databases are rebuilt and published every week. Each update of your face gallery:
 
 1. Reads the list of databases and their checksums.
 2. Downloads a database only when its checksum differs from the version you have.

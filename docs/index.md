@@ -15,7 +15,7 @@ StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is 
 
 1. Run the Immich machine-learning container next to Stash.
 2. Install StashNet from the plugin source.
-3. Run *StashNet: Build face gallery*.
+3. Run *StashNet: Update face gallery*.
 
 **Next steps:** [Installation](getting-started/installation.md) · [Configuration](getting-started/configuration.md)
 

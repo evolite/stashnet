@@ -1,29 +1,29 @@
 # Performance
 
-How fast Immich ML reads faces, on a GPU and on CPU only. Use it to pick the image tag and **Rebuild workers**, and to know how long a first rebuild takes.
+How fast Immich ML reads faces, on a GPU and on CPU only. Use it to pick the image tag and **Workers**, and to know how long a first update takes.
 
 ## Measurements
 
 Immich ML v3.4 with `buffalo_l`. CPU: AMD Ryzen 7 3700X (8 cores, 16 threads), running the `release` image limited to 4 or 8 cores. GPU: AMD Radeon RX 9070 XT (16 GB), running `release-rocm`.
 
-- **Rebuild:** 56 frames from real scenes, 1280 pixels wide like the frames StashNet sends, with 1–4 workers.
+- **Update face gallery:** 56 frames from real scenes, 1280 pixels wide like the frames StashNet sends, with 1–4 workers.
 - **Identify:** what clicking identify does, end to end on 15 real scenes: the picture on screen plus 7 keyframes of the clip, decoded by ffmpeg 7 at a time on the same cores as Immich ML.
 
-| Setup | Rebuild, frames per second (1 / 2 / 3 / 4 workers) | Identify, typical (slowest) |
+| Setup | Update face gallery, frames per second (1 / 2 / 3 / 4 workers) | Identify, typical (slowest) |
 |---|---|---|
 | Ryzen 7 3700X, 4 cores | 4.5 / 7.1 / **7.7** / 7.2 | 1.6 s (2.1 s) |
 | Ryzen 7 3700X, 8 cores | 4.5 / 7.1 / 9.2 / **11.2** | 1.0 s (1.4 s) |
 | Radeon RX 9070 XT | 43 / – / **74** / – | 0.3 s (0.5 s) |
 
-- **CPU only works.** A GPU reads faces about 10× faster, but you mostly notice it on the first rebuild; identifying takes a second or two instead of a third of one. On a GPU, decoding the frames is most of an identify.
+- **CPU only works.** A GPU reads faces about 10× faster, but you mostly notice it on the first update; identifying takes a second or two instead of a third of one. On a GPU, decoding the frames is most of an identify.
 - **Workers:** on 4 cores, 2–3 workers is the most you get; more only makes each frame wait longer. With 8 cores, 4 workers helps. The default, `3`, suits most machines.
 - **Memory:** about 0.5–1 GB with `buffalo_l` loaded.
 - **Slower CPUs:** NAS processors such as the Ryzen V1500B or Intel Celeron are slower per core than a desktop CPU, so expect roughly half these numbers: about 3 seconds per identify. Stash also decodes the video frames on the same machine.
 
 ---
 
-## How long a rebuild takes
+## How long an update takes
 
-A rebuild reads each performer's profile picture, up to 8 scenes (4 frames each) and up to 12 images: at most about 45 frames per performer. On 4 CPU cores that is at most about 6 seconds of face reading per performer, plus decoding the frames, so a first rebuild of a few thousand performers takes hours. On a GPU it takes minutes.
+An update reads each performer's profile picture, up to 8 scenes (4 frames each) and up to 12 images: at most about 45 frames per performer. On 4 CPU cores that is at most about 6 seconds of face reading per performer, plus decoding the frames, so a first update of a few thousand performers takes hours. On a GPU it takes minutes.
 
-Later rebuilds only read what's new, so they're quick. If a rebuild stops halfway, the next one carries on: items that failed are retried and what was learned isn't read again.
+Later updates only read what's new, so they're quick. If an update stops halfway, the next one carries on: items that failed are retried and what was learned isn't read again.

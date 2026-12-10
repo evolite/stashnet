@@ -4,7 +4,7 @@ Face detection and embeddings come from an Immich machine-learning container (CU
 reached at the "mlUrl" plugin setting (or FACE_ML_URL). This script keeps a gallery of face embeddings per performer
 (<data>/gallery/, in the same format as an external database) and matches faces against it.
 
-The gallery is built in two phases (task "Build face gallery", incremental):
+The gallery is built in two phases (task "Update face gallery", incremental):
   1. profile pictures and the faces/ drop folder
   2. mining: frames from scenes and images the performer is tagged in. A face is only learned when it matches the
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
@@ -14,7 +14,7 @@ Modes (args.mode):
             (".../scenes/123?t=312"), exclude_ids, top_k}; needs image, item or both
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
             box is [] without an image)
-  refresh   rebuilds the gallery
+  refresh   updates the face gallery
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
             search: {model, items, built_at, marker, image, scene}}
   index     builds the search-by-look index (search.py): a CLIP vector per marker screenshot, image thumbnail and
@@ -89,7 +89,7 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
-WORKERS = env("FACE_WORKERS", "3", int)  # rebuild only
+WORKERS = env("FACE_WORKERS", "3", int)  # face gallery update only
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
 # the frame on screen was picked by the user, so it counts this many times; the other frames come from the
@@ -461,7 +461,7 @@ def is_folder_person(pid):
 
 class Gallery:
     """<data>/gallery/: your faces, in the external database format (manifest.json, centroids.jsonl with one line
-    per performer id, vectors.f16 grouped by performer), plus what a rebuild needs to be incremental:
+    per performer id, vectors.f16 grouped by performer), plus what an update needs to be incremental:
     entries.jsonl, one line per picture read ({key, id, name, url, source, face}, faces in vectors.f16 order), and
     mined.json ({performer id: [item keys already examined]})."""
 
@@ -509,7 +509,7 @@ class Gallery:
             with open(os.path.join(self.dir, name + ".part"), "wb") as f:
                 f.write(data)
             os.replace(os.path.join(self.dir, name + ".part"), os.path.join(self.dir, name))
-        # keep this object in step with the files: the people database is built from them right after a rebuild
+        # keep this object in step with the files: the people database is built from them right after an update
         self.rows, self.vectors, self.mined = entries, vectors, mined
         self.rules, self.updated_at = RULES, manifest["updated_at"]
 
@@ -881,7 +881,7 @@ def subscribe(root, sites, connected=None):
 
 
 def refresh(conn):
-    os.nice(10)  # a background rebuild; ffmpeg children inherit this
+    os.nice(10)  # a background update; ffmpeg children inherit this
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
@@ -905,7 +905,7 @@ def refresh(conn):
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
     faces = sum(1 for _, e in rows if e is not None)
     failed += mine_failed
-    retry = f", {failed} failed and will be retried next rebuild" if failed else ""
+    retry = f", {failed} failed and will be retried next update" if failed else ""
     log("i", f"face gallery: {performers_with_face} performers · {faces} faces "
              f"({len(new_rows)} new from scenes/images{retry})")
     return {"performers": performers_with_face, "faces": faces, "new": len(new_rows), "failed": failed}
@@ -1007,7 +1007,7 @@ def match_entry(score, person):
 
 def relink(stash, match):
     """A person the index doesn't know as yours, but whom Stash now has (e.g. created from a suggestion since the
-    last build): returns them as your performer."""
+    index was built): returns them as your performer."""
     for s in match["stash_ids"]:
         query = ('{ findPerformers(performer_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, '
                  'modifier: EQUALS}}, filter: {per_page: 1}) { performers { id name } } }'
@@ -1084,7 +1084,7 @@ def face_tracks(current, others):
 
 
 def build_search(conn):
-    """Task "Build search index", incremental: reads only what is new or changed since the last build, and drops
+    """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
     what is gone. A failed item is left out and tried again next time."""
     os.nice(10)
     if not ml_reachable():
@@ -1120,10 +1120,10 @@ def build_search(conn):
             except Exception as e:
                 failed += 1
                 log("w", f"search index: {todo[n][0]}: {e}")
-            if n and n % 500 == 0:  # a long first build keeps what it has if it is stopped
+            if n and n % 500 == 0:  # a long first update keeps what it has if it is stopped
                 index.save(rows)
     index.save(rows)
-    retry = f", {failed} items failed and will be retried next build" if failed else ""
+    retry = f", {failed} items failed and will be retried next update" if failed else ""
     log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
              f"{time.time() - started:.0f} s{retry})")
     return {"items": len(rows), "new": added, "failed": failed, **index.counts()}

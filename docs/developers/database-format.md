@@ -23,6 +23,6 @@ external/<name>/
 
 ## Sharing a database
 
-Zip one folder (the zip must hold exactly one `manifest.json`) and put the link under **Premade databases** in the settings. Each rebuild downloads it again only when the server says it changed (ETag or Last-Modified). Or unzip it into `external/` yourself.
+Zip one folder (the zip must hold exactly one `manifest.json`) and put the link under **Premade databases** in the settings. Each update downloads it again only when the server says it changed (ETag or Last-Modified). Or unzip it into `external/` yourself.
 
 A database made with another face model is refused.

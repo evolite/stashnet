@@ -87,11 +87,11 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | problem | Meaning |
 |---|---|
 | `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
-| `gallery_empty` | No faces learned yet; run *Build face gallery*. |
+| `gallery_empty` | No faces learned yet; run *Update face gallery*. |
 | `needs_numpy` | numpy couldn't be installed for the plugin. |
 
 ---
 
 ## refresh
 
-`{mode: 'refresh'}` rebuilds the face gallery, like the task. Prefer starting the task, since a rebuild can take a while.
+`{mode: 'refresh'}` updates the face gallery, like the task. Prefer starting the task, since an update can take a while.

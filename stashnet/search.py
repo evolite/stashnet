@@ -48,7 +48,7 @@ class Index:
         return len(self.keys)
 
     def known(self):
-        """{key: (src, vector)} of what is stored, for an incremental rebuild."""
+        """{key: (src, vector)} of what is stored, for an incremental update."""
         return {k: (s, v) for k, s, v in zip(self.keys, self.srcs, self.vectors)}
 
     def save(self, rows):

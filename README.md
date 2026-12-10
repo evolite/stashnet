@@ -28,7 +28,7 @@ Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer s
      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
    ```
 2. Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash and install **StashNet**.
-3. Run *Tasks → StashNet: Build face gallery*. Rerun after adding performers.
+3. Run *Tasks → StashNet: Update face gallery*. Rerun after adding performers.
 
 Settings are in Stash → Settings → Plugins → StashNet; the defaults work with the command above.
 
@@ -63,7 +63,7 @@ await ask({
 
 ## Add more faces
 
-- **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next rebuild.
+- **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next update.
 - **External sources:** turn on *Fetch external sources: StashDB (female)* or *FansDB (female)* in the plugin settings to add that site's female performer database (StashDB about 25 MB, growing to about 110 MB; FansDB about 11 MB) while Stash is connected to that site under Metadata Providers, updated weekly and fetched again only when changed. Turning one off removes it. It holds face vectors, not images, for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with her StashDB or FansDB id.
 - **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
 
