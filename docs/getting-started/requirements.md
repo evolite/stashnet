@@ -1,0 +1,17 @@
+# System requirements
+
+Best guesses from a library of about 800 scenes, 12,800 images and 2,800 markers. Visual search is optional: without it, only the face column applies.
+
+| | Faces (performer suggestions) | Plus visual search | Notes |
+|---|---|---|---|
+| **CPU** | 64-bit, 4+ cores | Same | x86-64 from about 2012 on (Immich ML needs x86-64-v2) or ARM64. Slow NAS CPUs work at about half speed. |
+| **GPU** | Optional | Optional, recommended | NVIDIA (compute capability 5.2+, driver 545+), AMD (ROCm) or Intel (OpenVINO). Mostly speeds up the first update. |
+| **GPU memory** | ~1 GB | ~2.1 GB | With both models loaded (measured on AMD, `release-rocm`). |
+| **RAM, Immich ML** | 0.5–1.5 GB | +1–2 GB | The CLIP model is 1.8 GB on disk. |
+| **RAM, StashNet** | ~100 MB | ~250 MB during a search | A search loads the whole index for about a second. |
+| **Disk, Immich ML image** | 0.75 GB (`release`) | Same | GPU images are larger: `release-rocm` is about 23 GB and needs 35 GB free to pull. |
+| **Disk, models** | 0.6 GB (`buffalo_l`) | +1.8 GB (CLIP) | Downloaded into the cache volume on first use. |
+| **Disk, StashNet data** | ~60 MB, +45–120 MB with external sources | +~1.7 KB per picture | The search index stores each marker, image and scene moment; 80,000 pictures take 131 MB. |
+| **First update** | Minutes (GPU) to hours (CPU) | ~16 min on a GPU for 80,000 pictures | Later updates only read what's new. See [Performance](../reference/performance.md). |
+
+Immich's own pages cover the container in more detail: [requirements](https://docs.immich.app/install/requirements/#hardware) (their RAM figures are for all of Immich, not just the machine-learning container) and [GPU acceleration](https://docs.immich.app/features/ml-hardware-acceleration/) (drivers and setup per GPU).
