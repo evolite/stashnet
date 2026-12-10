@@ -157,3 +157,25 @@ check(not os.path.exists(os.path.join(root, "escape.txt")) and not os.path.exist
       "files can't escape the database folder")
 check(sn.download_databases(root, [f"{base}/missing.zip"]) == 0, "a missing database is skipped")
 httpd.shutdown()
+
+# identify: frames come from around the moment on screen, and that frame counts double
+class _OneFile:
+    def query(self, q):
+        return {"findScene": {"files": [{"path": "/v.mp4", "duration": 600.0}]}}
+around = [t for _, t in sn.clip_frames(_OneFile(), {"type": "scene", "id": "1", "start": 100, "end": 200, "at": 150})]
+check(len(around) == sn.CLIP_FRAMES - 1 and min(around) >= 144 and max(around) <= 156, f"frames sit around the moment on screen: {around}")
+edge = [t for _, t in sn.clip_frames(_OneFile(), {"type": "scene", "id": "1", "start": 100, "end": 200, "at": 101})]
+check(min(edge) >= 100 and max(edge) <= 112, f"the window stays inside the played range: {edge}")
+spread = [t for _, t in sn.clip_frames(_OneFile(), {"type": "scene", "id": "1", "start": 100, "end": 200})]
+check(min(spread) < 110 and max(spread) > 190, f"without a moment, frames spread over the range: {spread}")
+outside = [t for _, t in sn.clip_frames(_OneFile(), {"type": "scene", "id": "1", "start": 100, "end": 200, "at": 500})]
+check(outside == spread, "a moment outside the range is ignored")
+
+import people as _people
+_idx = _people.Index.__new__(_people.Index)
+_idx.np = numpy
+_idx.lines = ["a", "b"]
+_idx.centroids = numpy.eye(2, dtype=numpy.float32)
+_fa, _fb = [([0, 0, 1, 1, 0.9], numpy.array([1, 0], numpy.float32))], [([0, 0, 1, 1, 0.9], numpy.array([0, 1], numpy.float32))]
+_s = _idx.score([_fa, _fb, []], [2, 1, 1])
+check(abs(_s[0] - 2 / 3) < 1e-6 and abs(_s[1] - 1 / 3) < 1e-6, f"the weighted frame counts double, empty frames don't count: {_s}")

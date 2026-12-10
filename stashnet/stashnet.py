@@ -71,6 +71,10 @@ MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
 WORKERS = env("FACE_WORKERS", "3", int)  # rebuild only
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
+# the frame on screen was picked by the user, so it counts this many times; the other frames come from the
+# CLIP_WINDOW seconds around it when its time is known
+CURRENT_WEIGHT = env("FACE_CURRENT_WEIGHT", "2", float)
+CLIP_WINDOW = env("FACE_CLIP_WINDOW", "12", float)
 IDENTIFY_WORKERS = env("FACE_IDENTIFY_WORKERS", str(max(1, CLIP_FRAMES - 1)), int)
 # Tagging already confirms who is in an item, so a face only has to resemble the tagged performer: different
 # people score >= 0.25 against each other in under 0.1% of pairs (buffalo_l). It's still rejected when it
@@ -678,8 +682,9 @@ def refresh(conn):
 
 
 def clip_frames(stash, item):
-    """(path, seconds) of CLIP_FRAMES - 1 keyframes spread over the post's video: a scene (within the played
-    start/end range) or an image that is a clip. Empty for still images and unknown items."""
+    """(path, seconds) of CLIP_FRAMES - 1 keyframes of the post's video: a scene (within the played start/end
+    range) or an image that is a clip. Spread over the CLIP_WINDOW seconds around `at` (the moment on screen)
+    when given, else over the whole range. Empty for still images and unknown items."""
     kind, item_id = (item or {}).get("type"), str((item or {}).get("id") or "")
     if not item_id.isdigit():
         return []
@@ -698,6 +703,10 @@ def clip_frames(stash, item):
     end = min(float(item.get("end") or file["duration"]), file["duration"])
     if end <= start:
         start, end = 0.0, file["duration"]
+    at = item.get("at")
+    if isinstance(at, (int, float)) and start <= at <= end and end - start > CLIP_WINDOW:
+        start = min(max(at - CLIP_WINDOW / 2, start), end - CLIP_WINDOW)
+        end = start + CLIP_WINDOW
     count = CLIP_FRAMES - 1
     return [(file["path"], round(start + (end - start) * (k + 0.5) / count, 1)) for k in range(count)]
 
@@ -772,16 +781,16 @@ def identify(conn, args):
         raise RuntimeError(f"Immich ML failed: HTTP {e.code}") from e
     except (urllib.error.URLError, TimeoutError, ConnectionError):
         return {"problem": "ml_unreachable", "faces": []}
-    frames = [faces for faces in frames if faces]
-    if not frames:
+    weights = [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
+    if not any(frames):
         return {"problem": None, "faces": []}
-    threshold = MATCH_THRESHOLD_CLIP if len(frames) >= 3 else MATCH_THRESHOLD
-    found = index.top(index.score(frames), exclude, threshold, top_k)
+    threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in frames if faces) >= 3 else MATCH_THRESHOLD
+    found = index.top(index.score(frames, weights), exclude, threshold, top_k)
     matches = [match_entry(score, person) for score, person in found]
     matches = [m if m["local"] else relink(stash, m) for m in matches]
     matches = [m for m in matches if not (m["local"] and m["id"] in exclude)]
     box = max(current, key=lambda f: f[0][4])[0][:4] if current else []
-    return {"problem": None, "faces": [{"box": box, "matches": matches}], "frames": len(frames)}
+    return {"problem": None, "faces": [{"box": box, "matches": matches}], "frames": sum(1 for f in frames if f)}
 
 
 def ml_reachable():

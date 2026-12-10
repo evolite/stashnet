@@ -268,9 +268,11 @@ class Index:
             self.lines = f.read().split(b"\n", n)[:n]
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
 
-    def score(self, frames):
-        """Each person's score: their best face per frame, averaged over the frames."""
+    def score(self, frames, weights=None):
+        """Each person's score: their best face per frame, averaged over the frames (weighted if given)."""
         np = self.np
+        weights = list(weights) if weights is not None else [1.0] * len(frames)
+        weights = [w for faces, w in zip(frames, weights) if faces]
         frames = [faces for faces in frames if faces]
         if not frames:
             return np.zeros(len(self.lines), np.float32)
@@ -278,7 +280,7 @@ class Index:
         embs = np.asarray([emb for faces in frames for _, emb in faces], np.float32)
         starts = np.cumsum([0] + [len(faces) for faces in frames[:-1]])
         best = np.maximum.reduceat(self.centroids @ embs.T, starts, axis=1)
-        return best.mean(axis=1)
+        return best @ (np.asarray(weights, np.float32) / sum(weights))
 
     def top(self, scores, exclude, threshold, top_k):
         np = self.np
