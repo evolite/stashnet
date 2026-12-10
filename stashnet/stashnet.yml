@@ -8,11 +8,11 @@ exec:
 interface: raw
 tasks:
   - name: Rebuild face gallery
-    description: Learn performer faces from profile pictures and tagged scenes and images (needs Immich machine learning)
+    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're tagged in, for performer suggestions. Only new items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: refresh
   - name: Build search index
-    description: Learn what each marker, image and moment of each scene looks like (from the scrubber sprites), for StashGifs' search by look and "more like this" (needs Immich machine learning; only new and changed items are read again)
+    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' search by look and "more like this". Only new and changed items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: index
 settings:
