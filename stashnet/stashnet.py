@@ -15,8 +15,10 @@ Modes (args.mode):
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
             box is [] without an image)
   refresh   updates the face gallery
+  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, notes edits the gallery should learn
+            and queues "Update face gallery" when the last update is that old (health does too)
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
-            search: {model, items, built_at, marker, image, scene}}
+            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, pending}}
   index     builds the search-by-look index (search.py): a CLIP vector per marker screenshot, image thumbnail and
             tile of each scene's scrubber sprite (decoded frames for a scene without one)
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
@@ -47,6 +49,11 @@ import urllib.request
 import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
+
+try:
+    import fcntl
+except ImportError:  # Windows: hooks of a bulk edit may then queue an update twice
+    fcntl = None
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import people  # noqa: E402  (sibling module: the unified people index)
@@ -90,6 +97,9 @@ MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
 WORKERS = env("FACE_WORKERS", "3", int)  # face gallery update only
+AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
+FACE_TASK = "Update face gallery"
+AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
 # the frame on screen was picked by the user, so it counts this many times; the other frames come from the
@@ -135,7 +145,8 @@ DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_UR
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED, \
+        AUTO_UPDATE_HOURS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -148,6 +159,8 @@ def configure(stash):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
     if settings.get("workers"):
         WORKERS = max(1, int(settings["workers"]))
+    if settings.get("autoUpdateHours"):
+        AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
         LEARN_FROM_SCENES = False
     if str(settings.get("databaseUrls") or "").strip():
@@ -881,6 +894,100 @@ def subscribe(root, sites, connected=None):
 
 
 def refresh(conn):
+    started = time.time()
+    with auto_state(conn) as state:
+        state["started_at"] = started
+    ok = False
+    try:
+        result = update_gallery(conn)
+        ok = True
+        return result
+    finally:
+        with auto_state(conn) as state:
+            state["finished_at"] = time.time()
+            if ok and (state.get("changed_at") or 0) <= started:
+                state["changed_at"] = None
+
+
+class auto_state:
+    """<data>/auto_update.json, read and written under a lock: hooks of a bulk edit run at the same time.
+    changed_at: first change since the last update that a new update should learn; started_at: last update
+    queued or started; finished_at: last update ended."""
+    def __init__(self, conn):
+        self.path = os.path.join(data_dir(conn), "auto_update.json")
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.file = open(self.path, "a+")
+        if fcntl:
+            fcntl.flock(self.file, fcntl.LOCK_EX)
+        self.file.seek(0)
+        try:
+            self.state = json.loads(self.file.read() or "{}")
+        except ValueError:
+            self.state = {}
+        self.before = dict(self.state)
+        return self.state
+
+    def __exit__(self, *exc):
+        if self.state != self.before:
+            self.file.seek(0)
+            self.file.truncate()
+            json.dump(self.state, self.file)
+            self.file.flush()
+        self.file.close()
+
+
+def face_change(ctx):
+    """Whether a hook's edit gives the face gallery something to learn: a new performer, a new profile picture,
+    or performers set on a scene or image."""
+    kind, fields = ctx.get("type") or "", set(ctx.get("inputFields") or [])
+    if kind == "Performer.Create.Post":
+        return True
+    if kind == "Performer.Update.Post":
+        return "image" in fields
+    return kind.split(".")[0] in ("Scene", "Image") and "performer_ids" in fields
+
+
+def update_due(state, now):
+    if AUTO_UPDATE_HOURS <= 0 or not state.get("changed_at"):
+        return False
+    started, finished = state.get("started_at") or 0, state.get("finished_at") or 0
+    if started > finished and now - started < AUTO_STALE:
+        return False  # queued or running
+    return now - max(started, finished) >= AUTO_UPDATE_HOURS * 3600
+
+
+def start_update_if_due(conn):
+    """Queues the face gallery task when auto-update is on, something changed, and the last update is at least
+    AUTO_UPDATE_HOURS old. Returns whether it did."""
+    now = time.time()
+    with auto_state(conn) as state:
+        if not update_due(state, now):
+            return False
+        state["started_at"] = now
+    try:
+        Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
+                          {"p": PLUGIN_ID, "t": FACE_TASK})
+    except Exception as e:
+        with auto_state(conn) as state:
+            state["started_at"] = state.get("finished_at") or 0
+        log("w", f"auto-update couldn't start: {e}")
+        return False
+    log("i", f"auto-update: queued {FACE_TASK}")
+    return True
+
+
+def hook(conn, ctx):
+    """A Stash hook: notes an edit the face gallery should learn, and starts an update if one is due."""
+    if AUTO_UPDATE_HOURS <= 0 or not face_change(ctx):
+        return {"queued": False}
+    with auto_state(conn) as state:
+        state["changed_at"] = state.get("changed_at") or time.time()
+    return {"queued": start_update_if_due(conn)}
+
+
+def update_gallery(conn):
     os.nice(10)  # a background update; ffmpeg children inherit this
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
@@ -1222,10 +1329,14 @@ def health(conn):
     except Exception as e:
         log("w", f"people database unavailable: {e}")
     problem = "ml_unreachable" if not ml_reachable() else "gallery_empty" if not performers else None
+    if not problem:
+        start_update_if_due(conn)  # health is asked whenever StashGifs opens: an update the hooks left due starts
+    with auto_state(conn) as state:
+        auto = {"hours": AUTO_UPDATE_HOURS, "pending": bool(state.get("changed_at"))}
     return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
             "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
             "people": index.manifest["people"] if index else performers, "version": VERSION,
-            "search": search_health(conn)}
+            "search": search_health(conn), "auto_update": auto}
 
 
 def main():
@@ -1235,6 +1346,9 @@ def main():
     mode = args.get("mode", "health")
     try:
         configure(Stash(conn))
+        if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
+            print(json.dumps({"output": hook(conn, args["hookContext"])}))
+            return
         np = people.ensure_numpy(data_dir(conn))
         if np is None and mode != "health":
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")

@@ -47,3 +47,13 @@ A performer with no profile picture starts from their tagged items: when the sam
 - Tag scenes with every performer in them. Faces are only learned from tagged items, and a missing tag makes StashNet skip the faces it can't place.
 - Run **Update face gallery** again after tagging; it only reads new items.
 - **Profile pictures only** in the settings turns step 2 off, for libraries whose tags aren't reliable.
+
+---
+
+## Auto-update
+
+Set **Auto-update every N hours** (off by default) and StashNet updates the face gallery by itself, at most once every N hours:
+
+- Stash tells StashNet when a performer is added or gets a new profile picture, or when performers are tagged on a scene or image. Other edits don't count.
+- If the last update is at least N hours old, StashNet starts **Update face gallery** right away. Otherwise it waits, and starts it with the next such edit or the next time StashGifs opens once N hours have passed.
+- Changes made by a scan or by Identify may not reach StashNet. Run the task yourself after those.

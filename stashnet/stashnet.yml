@@ -15,6 +15,16 @@ tasks:
     description: Learn what each marker, image and moment of each scene looks like, for StashGifs' search by look and "more like this". Only new and changed items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: index
+hooks:
+  - name: Auto-update face gallery
+    description: With "Auto-update every N hours" set, notes new performers, profile pictures and performers tagged on scenes and images, and starts Update face gallery when the last update is that old.
+    triggeredBy:
+      - Performer.Create.Post
+      - Performer.Update.Post
+      - Scene.Create.Post
+      - Scene.Update.Post
+      - Image.Create.Post
+      - Image.Update.Post
 settings:
   mlUrl:
     displayName: Immich ML address
@@ -27,6 +37,10 @@ settings:
   workers:
     displayName: Workers
     description: Items read in parallel while updating the face gallery. Empty uses 3.
+    type: NUMBER
+  autoUpdateHours:
+    displayName: Auto-update every N hours
+    description: Update the face gallery by itself after performers, profile pictures or tagged scenes and images change, at most once every N hours. Empty or 0 is off.
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
