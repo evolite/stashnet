@@ -64,7 +64,7 @@ import search  # noqa: E402  (sibling module: the visual search index)
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # or drop one (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh"]
