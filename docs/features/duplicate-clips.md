@@ -8,6 +8,7 @@ This is the only thing StashNet ever changes in your library, and it only runs w
 
 - A search index: run **Tasks → StashNet: Update search index** first. Clips added since then aren't checked.
 - ffmpeg, which Stash already has.
+- Thumbnails for images generated in Stash: candidate pairs come from the search index, which reads each clip's thumbnail. Nothing else from **Generate** is used; the frames are read from the clip files. See [What StashNet needs from your library](../getting-started/stash-library.md).
 
 ---
 
