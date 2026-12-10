@@ -15,10 +15,16 @@ Modes (args.mode):
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
             box is [] without an image)
   refresh   rebuilds the gallery
-  health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}
+  health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
+            search: {model, items, built_at, marker, image, scene}}
+  index     builds the search-by-look index (search.py): a CLIP vector per marker screenshot, image thumbnail and
+            a few frames of each scene
+  search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
+            first; `at` is the second of the scene's best-matching frame
+  similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
-"needs_numpy" (numpy couldn't be installed).
+"needs_numpy" (numpy couldn't be installed); search and similar say "index_empty" before the first index build.
 Matching runs against one database of people (see people.py): your performers plus everyone in the
 external databases (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
 disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
@@ -1017,6 +1023,120 @@ def face_tracks(current, others):
     return tracks
 
 
+def build_search(conn):
+    """Task "Build search index", incremental: reads only what is new or changed since the last build, and drops
+    what is gone. A failed item is left out and tried again next time."""
+    os.nice(10)
+    if not ml_reachable():
+        raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
+    stash = Stash(conn)
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    known = index.known()
+    wanted = stash.search_sources()
+    rows, todo = [], []
+    for key, (src, how) in wanted.items():
+        if key in known and known[key][0] == src:
+            rows.append((key, src, known[key][1]))
+        else:
+            todo.append((key, src, how))
+    log("i", f"search index: {len(rows)} up to date, {len(todo)} to read")
+
+    def read(entry):
+        key, src, how = entry
+        image = stash.get(how) if isinstance(how, str) else extract_frame(*how)
+        return key, src, ml_image_vector(image)
+
+    failed, started = 0, time.time()
+    with ThreadPoolExecutor(WORKERS) as pool:
+        futures = [pool.submit(read, entry) for entry in todo]
+        for n, future in enumerate(futures):
+            if n % 50 == 0:
+                log("p", n / max(len(futures), 1))
+            try:
+                rows.append(future.result())
+            except Exception as e:
+                failed += 1
+                log("w", f"search index: {todo[n][0]}: {e}")
+            if n and n % 2000 == 0:  # a long first build keeps what it has if it is stopped
+                index.save(rows)
+    index.save(rows)
+    retry = f", {failed} failed and will be retried next build" if failed else ""
+    log("i", f"search index: {len(rows)} pictures ({len(todo) - failed} new in {time.time() - started:.0f} s{retry})")
+    return {"items": len(rows), "new": len(todo) - failed, "failed": failed, **index.counts()}
+
+
+def search_types(args):
+    types = [t for t in args.get("types") or search.TYPES if t in search.TYPES]
+    return tuple(types) or search.TYPES
+
+
+def search_text(conn, args):
+    """{text, types?, limit?} -> {problem, results: [{type, id, score, at?}]}, best match first."""
+    text = str(args.get("text") or "").strip()
+    if not text:
+        raise ValueError("search needs a text")
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": []}
+    try:
+        query = ml_text_vector(text)
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return {"problem": "ml_unreachable", "results": []}
+    return {"problem": None, "results": index.rank(query, search_types(args), int(args.get("limit") or 500))}
+
+
+def item_picture(stash, item):
+    """A picture of an item that isn't in the index yet: the marker's screenshot, the image's thumbnail, or the
+    scene's frame at `at` (else its middle)."""
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if not item_id.isdigit():
+        raise ValueError(f"unknown item {item}")
+    if kind == "marker":
+        marker = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ screenshot }} }} }}")
+        found = marker["findSceneMarkers"]["scene_markers"]
+        if found and found[0].get("screenshot"):
+            return stash.get(found[0]["screenshot"])
+    elif kind == "image":
+        image = stash.query(f"{{ findImage(id: {item_id}) {{ paths {{ thumbnail }} }} }}")["findImage"]
+        if image and image["paths"].get("thumbnail"):
+            return stash.get(image["paths"]["thumbnail"])
+    elif kind == "scene":
+        file = item_file(stash, item)
+        if file.get("path") and file.get("duration"):
+            at = item.get("at")
+            at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
+            return extract_frame(file["path"], round(at, 1))
+    raise ValueError(f"no picture of {kind} {item_id}")
+
+
+def similar(conn, args):
+    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
+    how much each item looks like this one (the item itself left out). A scene with `at` is compared by the frame
+    nearest that moment, else by all its frames."""
+    item = args.get("item")
+    item = item if isinstance(item, dict) else parse_item(item)
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if kind not in search.TYPES or not item_id:
+        raise ValueError("similar needs an item: {type: marker|image|scene, id}")
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": []}
+    at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
+    query = index.vector_of(kind, item_id, at)
+    if query is None:
+        try:
+            query = ml_image_vector(item_picture(Stash(conn), item))
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            return {"problem": "ml_unreachable", "results": []}
+    results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=(kind, item_id))
+    return {"problem": None, "results": results}
+
+
+def search_health(conn):
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    return {"model": CLIP_MODEL, "items": len(index), "built_at": index.updated_at or None, **index.counts()}
+
+
 def ml_reachable():
     try:
         with urllib.request.urlopen(f"{ML_URL}/ping", timeout=5) as resp:
@@ -1040,7 +1160,8 @@ def health(conn):
     problem = "ml_unreachable" if not ml_reachable() else "gallery_empty" if not performers else None
     return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
             "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
-            "people": index.manifest["people"] if index else performers, "version": VERSION}
+            "people": index.manifest["people"] if index else performers, "version": VERSION,
+            "search": search_health(conn)}
 
 
 def main():
@@ -1053,7 +1174,9 @@ def main():
         np = people.ensure_numpy(data_dir(conn))
         if np is None and mode != "health":
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn), "health": lambda: health(conn)}
+        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn),
+                    "health": lambda: health(conn), "index": lambda: build_search(conn),
+                    "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
         print(json.dumps({"output": handlers[mode]()}))
