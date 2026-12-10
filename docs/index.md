@@ -6,30 +6,35 @@ For an example of a plugin using it, see [StashGifs](https://github.com/evolite/
 
 ![Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion](overview.svg)
 
-## What it does
+## Name who's on screen
 
-- **Performer identification**: send a frame, a scene or an image, and get the faces in it with the best-matching performers and their scores. [More](features/performer-identification.md)
-- **Face learning**: it learns your performers from their profile pictures and from the scenes and images they're tagged in. There's no database to build by hand. [More](features/face-learning.md)
-- **New people too**: with external sources turned on, it can name StashDB and FansDB performers you don't have yet. [More](features/external-sources.md)
-- **Visual search**: find markers, images and scene moments by describing them, or get more that look like one you're watching. [More](features/visual-search.md)
-- **Duplicate clips**: tags lesser copies of clips that are in your library more than once, keeping the best. [More](features/duplicate-clips.md)
-- **Read-only**: it never changes your library, except the duplicate task you start yourself, which only adds a tag. Other plugins decide what to do with its answers.
+Point at a scene, an image or a paused frame and get the faces in it with the best-matching performers. On a whole scene it checks several frames, which finds the right performer **83 %** of the time in tests on real tagged scenes. It takes about a third of a second on a GPU and a second or two on a CPU. [Performer identification](features/performer-identification.md) · [Accuracy](reference/accuracy.md)
 
-## Getting started
+## No database to build
 
-1. Run the Immich machine-learning container next to Stash.
-2. Install StashNet from the plugin source.
-3. Run *StashNet: Update face gallery*.
+StashNet learns your performers by itself, from their profile pictures and from the scenes and images you've already tagged them in. Turn on auto-update and it keeps learning as your library grows. [Face learning](features/face-learning.md)
 
-**Next steps:** [TL;DR](getting-started/tldr.md) · [Installation](getting-started/installation.md) · [Configuration](getting-started/configuration.md)
+## People you don't have yet
 
-## Requirements
+With external sources on, it also knows StashDB and FansDB performers, so it can name someone who isn't in your Stash yet, with the IDs to add them. [External sources](features/external-sources.md)
 
-| | |
-|---|---|
-| Stash | with Python 3 available to plugins (numpy is installed on first run) |
-| Immich ML | `ghcr.io/immich-app/immich-machine-learning`, CPU or GPU (CUDA, ROCm, OpenVINO) |
-| Face model | `buffalo_l`, fixed: every database is built with it |
+## Find things by describing them
+
+Type "red dress" or "beach at sunset" and get markers, images and the exact moment in a scene that match. No tags needed. Or ask for more like the one you're watching. [Visual search](features/visual-search.md)
+
+![How visual search works](search.svg)
+
+## Clean up duplicate clips
+
+Finds short clips that are in your library more than once, keeps the best copy and tags the rest for you to review. It compares frames, so different clips from the same video are never mistaken for copies. [Duplicate clips](features/duplicate-clips.md)
+
+## Safe by design
+
+- **Private:** everything runs on your hardware, through an [Immich](https://immich.app) machine-learning container.
+- **Read-only:** it never changes your library. The one exception is the duplicate task you start yourself, which only adds a tag.
+- **Easy for plugins:** one call in, names or results out. [Plugin API](developers/plugin-api.md)
+
+**Ready?** [TL;DR](getting-started/tldr.md) gets you running in six steps.
 
 !!! note "Licence"
     StashNet is MIT licensed. The `buffalo_l` face model that Immich runs is licensed separately, for non-commercial use only.

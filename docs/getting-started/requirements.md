@@ -4,6 +4,7 @@ Best guesses from a library of about 800 scenes, 12,800 images and 2,800 markers
 
 | | Faces (performer suggestions) | Plus visual search | Notes |
 |---|---|---|---|
+| **Stash** | Python 3 available to plugins | Same | numpy is installed into StashNet's folder on the first run. |
 | **CPU** | 64-bit, 4+ cores | Same | x86-64 from about 2012 on (Immich ML needs x86-64-v2) or ARM64. Slow NAS CPUs work at about half speed. |
 | **GPU** | Optional | Optional, recommended | NVIDIA (compute capability 5.2+, driver 545+), AMD (ROCm) or Intel (OpenVINO). Mostly speeds up the first update. |
 | **GPU memory** | ~1 GB | ~2.1 GB | With both models loaded (measured on AMD, `release-rocm`). |
