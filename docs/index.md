@@ -10,9 +10,9 @@ For an example of a plugin using it, see [StashGifs](https://github.com/evolite/
 
 Point at a scene, an image or a paused frame and get the faces in it with the best-matching performers. On a whole scene it checks several frames, which finds the right performer **83 %** of the time in tests on real tagged scenes. It takes about a third of a second on a GPU and a second or two on a CPU. [Performer identification](features/performer-identification.md) · [Accuracy](reference/accuracy.md)
 
-## No database to build
+## Learns from what you've already tagged
 
-StashNet learns your performers by itself, from their profile pictures and from the scenes and images you've already tagged them in. Turn on auto-update and it keeps learning as your library grows. [Face learning](features/face-learning.md)
+StashNet builds its face database for you, from your performers' profile pictures and the scenes and images you've already tagged them in. You don't label any faces by hand. Turn on auto-update and it keeps learning as your library grows. [Face learning](features/face-learning.md)
 
 ## People you don't have yet
 
