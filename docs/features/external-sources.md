@@ -4,7 +4,8 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 
 ## Prerequisites
 
-- StashNet 0.7.0 or later.
+- StashNet 0.8.0 or later.
+- The site connected in Stash: **Settings → Metadata Providers**, with your StashDB or FansDB API key. StashNet only fetches a site's database while Stash can sign in to that site. It asks Stash to check the connection, so your key stays in Stash.
 
 ---
 
@@ -14,7 +15,7 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 2. Turn on **Fetch external sources: StashDB**, **FansDB**, or both.
 3. Run **Tasks → StashNet: Rebuild face gallery**.
 
-The rebuild downloads the databases. Later rebuilds check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.
+The rebuild downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Later rebuilds check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.
 
 | Source | Size | Performers |
 |---|---|---|

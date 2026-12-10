@@ -231,3 +231,29 @@ r = sn.identify(conn, {"image": "eA==", "item": {"type": "scene", "id": "1"}})
 check(r["faces"][0]["box"] == [] and r["faces"][0]["matches"][0]["name"] == "Bea", "no face on screen: the clip's faces are pooled, without a box")
 sn.ml_faces, sn.clip_faces, sn.clip_frames = _saved
 shutil.rmtree(tmp)
+
+# external sources: only fetched while Stash is connected to the site (Settings > Metadata Providers)
+class BoxStash:
+    def __init__(self, boxes, valid): self.boxes, self.valid, self.checked = boxes, valid, []
+    def query(self, q, variables=None):
+        if "stashBoxes" in q:
+            return {"configuration": {"general": {"stashBoxes": self.boxes}}}
+        self.checked.append(variables["i"]["endpoint"])
+        return {"validateStashBoxCredentials": {"valid": variables["i"]["endpoint"] in self.valid, "status": ""}}
+boxes = [{"endpoint": "https://stashdb.org/graphql", "api_key": "k1", "name": "StashDB"},
+         {"endpoint": "https://fansdb.cc/graphql", "api_key": "bad", "name": "FansDB"},
+         {"endpoint": "https://theporndb.net/graphql", "api_key": "k3", "name": "TPDB"}]
+bs = BoxStash(boxes, {"https://stashdb.org/graphql"})
+check(sn.connected_sites(bs, ["stashdb.org", "fansdb.cc"]) == {"stashdb.org"}, "a site counts as connected only when Stash validates its key")
+check("https://theporndb.net/graphql" not in bs.checked, "other metadata providers aren't checked")
+check(sn.connected_sites(BoxStash([], set()), ["stashdb.org"]) == set(), "no metadata provider: not connected")
+root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "external", "fansdb.cc"))
+open(os.path.join(root, "external", "fansdb.cc", "manifest.json"), "w").write("{}")
+json.dump({"fansdb.cc": "old"}, open(os.path.join(root, "external", ".sources.json"), "w"))
+_api = sn.SOURCE_API; sn.SOURCE_API = "http://127.0.0.1:9"  # nothing listens: any download attempt would fail loudly
+check(sn.subscribe(root, ["fansdb.cc"], set()) == 0 and os.path.exists(os.path.join(root, "external", "fansdb.cc", "manifest.json")),
+      "not connected: nothing is fetched and the copy you have is kept")
+check(sn.subscribe(root, [], set()) == 0 and not os.path.exists(os.path.join(root, "external", "fansdb.cc")),
+      "turned off: the source is removed")
+sn.SOURCE_API = _api
+shutil.rmtree(root)

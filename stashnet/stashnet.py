@@ -153,10 +153,10 @@ class Stash:
         with urllib.request.urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as resp:
             return resp.read()
 
-    def query(self, query):
+    def query(self, query, variables=None):
         req = urllib.request.Request(
             f"{self.base}/graphql",
-            data=json.dumps({"query": query}).encode(),
+            data=json.dumps({"query": query, "variables": variables or {}}).encode(),
             headers={**self.headers, "Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=300) as resp:
@@ -665,6 +665,7 @@ def download_databases(root, urls):
 # External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and kept in
 # a private Backblaze B2 bucket. The key below can only read that bucket.
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
+SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
 SOURCE_BUCKET = "stashnet-faces"
 SOURCE_KEY_ID = "003fc8d31c381da0000000004"
 SOURCE_KEY = "K003IOsgM1eoEIdjU4nEktZMFEUkBAc"
@@ -679,10 +680,37 @@ def b2_get(session, name):
         return r.read()
 
 
-def subscribe(root, sites):
+def connected_sites(stash, sites):
+    """The sites in `sites` that this Stash is connected to: set up under Settings > Metadata Providers, with
+    credentials Stash itself validates. The key never leaves Stash."""
+    try:
+        boxes = stash.query("{ configuration { general { stashBoxes { endpoint api_key name } } } }")[
+            "configuration"]["general"]["stashBoxes"] or []
+    except Exception as e:
+        log("w", f"couldn't read Stash's metadata providers: {e}")
+        return set()
+    connected = set()
+    for box in boxes:
+        site = urllib.parse.urlparse(box.get("endpoint") or "").hostname
+        if site not in sites or site in connected:
+            continue
+        try:
+            result = stash.query("query($i: StashBoxInput!) { validateStashBoxCredentials(input: $i) { valid status } }",
+                                 {"i": {"endpoint": box["endpoint"], "api_key": box.get("api_key") or "",
+                                        "name": box.get("name") or site}})["validateStashBoxCredentials"]
+        except Exception as e:
+            log("w", f"source {site}: couldn't check the connection: {e}")
+            continue
+        if result.get("valid"):
+            connected.add(site)
+    return connected
+
+
+def subscribe(root, sites, connected=None):
     """Keeps external/<site>/ in step with the subscribed sources: downloads a source when its index entry changed,
-    removes the ones no longer subscribed. A site folder that another tool writes (it has a state.json) is never touched.
-    Returns how many were updated."""
+    removes the ones no longer subscribed. A source is only downloaded while Stash is connected to its site
+    (`connected`; None skips the check); without a connection the copy you have is kept. A site folder that another
+    tool writes (it has a state.json) is never touched. Returns how many were updated."""
     state_path = os.path.join(root, "external", ".sources.json")
     try:
         state = json.load(open(state_path))
@@ -693,6 +721,11 @@ def subscribe(root, sites):
         del state[site]
         log("i", f"source {site}: unsubscribed, removed")
     updated = 0
+    if connected is not None:
+        for site in [s for s in sites if s not in connected]:
+            log("w", f"source {site}: connect {SOURCE_NAMES.get(site, site)} in Stash (Settings > Metadata Providers) "
+                     "to fetch it")
+        sites = [s for s in sites if s in connected]
     if sites:
         try:
             basic = base64.b64encode(f"{SOURCE_KEY_ID}:{SOURCE_KEY}".encode()).decode()
@@ -737,7 +770,7 @@ def refresh(conn):
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
     if DATABASE_URLS:
         download_databases(gallery.root, DATABASE_URLS)
-    subscribe(gallery.root, SUBSCRIBED)
+    subscribe(gallery.root, SUBSCRIBED, connected_sites(stash, SUBSCRIBED) if SUBSCRIBED else set())
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
