@@ -60,8 +60,6 @@ await ask({
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next rebuild.
 - **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
 
-<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
-
 <details>
 <summary>Database format</summary>
 
@@ -79,5 +77,9 @@ external/<name>/
 Write the manifest last.
 
 </details>
+
+## Benchmarking Stats
+
+<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
 
 The `buffalo_l` face model is licensed for non-commercial use.
