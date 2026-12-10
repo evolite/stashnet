@@ -8,6 +8,7 @@ StashNet builds its face gallery from your own library: the profile pictures of 
 
 - Performers with profile pictures, or with scenes and images tagged with them.
 - Immich ML running.
+- Scene covers and marker screenshots generated in Stash make it faster. See [What StashNet needs from your library](../getting-started/stash-library.md).
 
 ---
 
