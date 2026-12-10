@@ -22,7 +22,8 @@ class FakeStash:
     def __init__(self, conn): pass
     def get(self, url): return url.split("/")[-2].encode()  # "image bytes" = performer id
     def query(self, q):
-        assert "configuration" in q and sn.PLUGIN_ID in q
+        assert "configuration" in q
+        assert sn.PLUGIN_ID in q
         return {"configuration": {"plugins": {sn.PLUGIN_ID: SETTINGS}}}
     def performers(self):
         return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a"},
@@ -103,7 +104,7 @@ def _slow_extract(path, seconds):
     raise RuntimeError("no frame")
 _orig_extract, _orig_workers = sn.extract_frame, sn.WORKERS
 sn.extract_frame, sn.WORKERS = _slow_extract, 1
-sn.clip_faces(None, [("/v.mp4", t) for t in range(7)])
+sn.clip_faces([("/v.mp4", t) for t in range(7)])
 sn.extract_frame, sn.WORKERS = _orig_extract, _orig_workers
 check(_peak[0] == 7, f"identify reads all 7 clip frames at once, independent of the rebuild's WORKERS (peak {_peak[0]})")
 
@@ -217,14 +218,14 @@ sn.Stash, sn.extract_frame = FakeStash, _orig_extract
 _saved = (sn.ml_faces, sn.clip_faces, sn.clip_frames)
 _box_a, _box_b = [0, 0, 200, 200, 40000, 0.95], [300, 0, 400, 100, 10000, 0.9]
 sn.ml_faces = lambda image, min_score=0.7: [(_box_a, face("ann"))]
-sn.clip_faces = lambda stash, targets: [[(_box_b, face("bea"))]] * 7
+sn.clip_faces = lambda targets: [[(_box_b, face("bea"))]] * 7
 sn.clip_frames = lambda stash, item: [("/v.mp4", t) for t in range(7)]
 r = sn.identify(conn, {"image": "eA==", "item": {"type": "scene", "id": "1"}})
 check(len(r["faces"]) == 1 and r["faces"][0]["box"] == _box_a[:4] and r["faces"][0]["matches"][0]["name"] == "Ann",
       f"Ann on screen stays Ann although Bea fills the other frames ({[m['name'] for m in r['faces'][0]['matches']]})")
 check(all(m["name"] != "Bea" for m in r["faces"][0]["matches"]), "Bea, who isn't on screen, isn't suggested for Ann's face")
 sn.ml_faces = lambda image, min_score=0.7: [(_box_b, face("bea")), (_box_a, face("ann"))]
-sn.clip_faces = lambda stash, targets: [[(_box_b, face("bea")), (_box_a, face("ann"))]] * 7
+sn.clip_faces = lambda targets: [[(_box_b, face("bea")), (_box_a, face("ann"))]] * 7
 r = sn.identify(conn, {"image": "eA==", "item": {"type": "scene", "id": "1"}})
 check([f["matches"][0]["name"] for f in r["faces"]] == ["Ann", "Bea"] and r["faces"][0]["box"] == _box_a[:4],
       "two people on screen: one entry each, biggest face first, each with its own box")
@@ -272,10 +273,10 @@ _stash, _hours = sn.Stash, sn.AUTO_UPDATE_HOURS; sn.Stash = TaskStash
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 edit = {"type": "Scene.Update.Post", "id": 5, "inputFields": ["id", "tag_ids"]}
 sn.AUTO_UPDATE_HOURS = 0
-check(sn.hook(conn, edit) == {"queued": False} and not TaskStash.queued, "off by default: a hook does nothing")
+check(sn.hook(conn) == {"queued": False} and not TaskStash.queued, "off by default: a hook does nothing")
 sn.AUTO_UPDATE_HOURS = 6
-check(sn.hook(conn, edit) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK], "never updated: any edit queues it")
-check(sn.hook(conn, edit) == {"queued": False} and len(TaskStash.queued) == 1, "queued or running: not queued again")
+check(sn.hook(conn) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK], "never updated: any edit queues it")
+check(sn.hook(conn) == {"queued": False} and len(TaskStash.queued) == 1, "queued or running: not queued again")
 _upd = sn.update_gallery; sn.update_gallery = lambda c: {"ok": 1}
 sn.refresh(conn)
 check(not sn.start_update_if_due(conn) and len(TaskStash.queued) == 1, "just updated: waits")

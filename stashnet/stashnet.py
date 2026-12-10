@@ -69,6 +69,10 @@ VERSION = "0.9.0"
 # or drop one (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh"]
 DATA_DIR = "stashnet"
+MANIFEST = people.MANIFEST
+IMAGE_KEY = "image:"
+ONE_FRAME = ("-frames:v", "1")
+LIST_SPLIT = re.compile(r"[\s,]+")
 
 
 def env(name, default, kind=float):
@@ -146,7 +150,7 @@ def unit(v):
     return v / n if n else v
 
 
-DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_URLS", "")) if u]
+DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
 
 
 def configure(stash):
@@ -172,7 +176,7 @@ def configure(stash):
     if settings.get("skipSceneLearning") is True:
         LEARN_FROM_SCENES = False
     if str(settings.get("databaseUrls") or "").strip():
-        DATABASE_URLS = [u for u in re.split(r"[\s,]+", str(settings["databaseUrls"])) if u]
+        DATABASE_URLS = [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if any(setting in settings for setting in SOURCES.values()):
         SUBSCRIBED = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
 
@@ -359,7 +363,7 @@ def as_picture(data):
         with tempfile.NamedTemporaryFile() as f:  # a file, not stdin: ffmpeg can't probe some formats from a pipe
             f.write(data)
             f.flush()
-            out = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, "-frames:v", "1", "-f", "image2pipe",
+            out = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, *ONE_FRAME, "-f", "image2pipe",
                                   "-c:v", "mjpeg", "-q:v", "2", "-"], capture_output=True, timeout=60)
         if out.returncode == 0 and out.stdout:
             return out.stdout
@@ -429,7 +433,7 @@ def extract_frame(path, seconds):
     """JPEG of one frame (or a still image), longest side at most 1280 px. Videos give the keyframe nearest to
     `seconds` (no decoding forward from it, about 5x less CPU than an exact seek), on one thread."""
     def grab(seek):
-        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, "-frames:v", "1",
+        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,
                "-vf", "scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
         return subprocess.run(cmd, capture_output=True, timeout=60)
     if seconds is None:
@@ -448,7 +452,7 @@ def extract_frame(path, seconds):
 def upscale_small(image_bytes):
     """Small pictures (thumbnails) enlarged so the detector finds their faces; others unchanged."""
     side = PROFILE_UPSCALE_BELOW
-    cmd = ["ffmpeg", "-v", "error", "-i", "-", "-frames:v", "1",
+    cmd = ["ffmpeg", "-v", "error", "-i", "-", *ONE_FRAME,
            "-vf", f"scale='if(lt(max(iw,ih),{side}),iw*{side * 2}/max(iw,ih),iw)':-2:flags=lanczos",
            "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"]
     out = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=60)
@@ -521,7 +525,7 @@ class Gallery:
         self.root = data_dir(conn)
         self.dir = os.path.join(self.root, "gallery")
         self.rows, self.vectors, self.mined, self.rules, self.updated_at = [], np.zeros((0, 0), np.float32), {}, 0, 0
-        manifest = people.read_json(os.path.join(self.dir, "manifest.json"), {})
+        manifest = people.read_json(os.path.join(self.dir, MANIFEST), {})
         if manifest.get("format") == 1 and manifest.get("model") == MODEL:
             with open(os.path.join(self.dir, "entries.jsonl")) as f:
                 self.rows = [json.loads(line) for line in f if line.strip()]
@@ -557,7 +561,7 @@ class Gallery:
                            ("centroids.jsonl", "".join(json.dumps(p) + "\n" for p in performers).encode()),
                            ("entries.jsonl", "".join(json.dumps(e) + "\n" for e in entries).encode()),
                            ("mined.json", json.dumps(mined).encode()),
-                           ("manifest.json", json.dumps(manifest).encode())):  # manifest last
+                           (MANIFEST, json.dumps(manifest).encode())):  # manifest last
             with open(os.path.join(self.dir, name + ".part"), "wb") as f:
                 f.write(data)
             os.replace(os.path.join(self.dir, name + ".part"), os.path.join(self.dir, name))
@@ -611,13 +615,13 @@ def pick_items(items, refs, mined, names):
             continue
         seen = set(mined.get(pid, []))
         scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
-        images_left = MINE_IMAGES - sum(k.startswith("image:") for k in seen)
+        images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
         candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-        candidates.sort(key=lambda c: (len(c[1]) != 1, stable_order(pid, c[0])))
+        candidates.sort(key=lambda c, pid=pid: (len(c[1]) != 1, stable_order(pid, c[0])))
         for key, performer_ids, frames in candidates:
             if key.startswith("scene:") and scenes_left > 0:
                 scenes_left -= 1
-            elif key.startswith("image:") and images_left > 0:
+            elif key.startswith(IMAGE_KEY) and images_left > 0:
                 images_left -= 1
             else:
                 continue
@@ -697,7 +701,7 @@ def bootstrap_faces(frames_by_item):
         for index, faces in enumerate(frames):
             faces = [f for f in faces if learnable(f[0])]
             if faces:
-                box, emb = max(faces, key=lambda f: f[0][4])
+                _, emb = max(faces, key=lambda f: f[0][4])
                 candidates.append((key, index, emb))
     best_group = []
     for _, _, emb in candidates:
@@ -779,10 +783,10 @@ def install_database(root, data, fallback_name):
     """Unpacks a premade database (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
     Raises ValueError when the zip isn't one database made with our model."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == "manifest.json"]
+        manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == MANIFEST]
         if len(manifests) != 1:
             raise ValueError("the zip must hold exactly one manifest.json")
-        prefix = manifests[0][: -len("manifest.json")]
+        prefix = manifests[0][: -len(MANIFEST)]
         manifest = json.loads(z.read(manifests[0]))
         if manifest.get("model") != MODEL:
             raise ValueError(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
@@ -793,11 +797,11 @@ def install_database(root, data, fallback_name):
         os.makedirs(tmp)
         for member in z.namelist():
             rel = member[len(prefix):]
-            if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == "manifest.json":
+            if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == MANIFEST:
                 continue
             with open(os.path.join(tmp, rel), "wb") as f:
                 f.write(z.read(member))
-        with open(os.path.join(tmp, "manifest.json"), "wb") as f:  # written last, like a source should be
+        with open(os.path.join(tmp, MANIFEST), "wb") as f:  # written last, like a source should be
             f.write(z.read(manifests[0]))
     shutil.rmtree(target, ignore_errors=True)
     os.replace(tmp, target)
@@ -844,7 +848,7 @@ def download_databases(root, urls):
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
 SOURCE_API = "https://stashnet-faces.stashnet.workers.dev"
-SUBSCRIBED = [s for s in re.split(r"[\s,]+", os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
+SUBSCRIBED = [s for s in LIST_SPLIT.split(os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
 
 
 def source_get(name, version=None):
@@ -915,7 +919,7 @@ def subscribe(root, sites, connected=None):
                 log("w", f"source {site}: external/{site} is managed by another tool; not replacing it")
             elif entry.get("model") != MODEL:
                 log("w", f"source {site}: made with {entry.get('model')}, but StashNet uses {MODEL}")
-            elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, "manifest.json")):
+            elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, MANIFEST)):
                 try:
                     data = source_get(entry["file"], entry["sha256"])
                     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
@@ -999,7 +1003,7 @@ def start_update_if_due(conn):
     return True
 
 
-def hook(conn, ctx):
+def hook(conn):
     """A Stash hook: any edit starts the face gallery update when one is due."""
     if AUTO_UPDATE_HOURS <= 0:
         return {"queued": False}
@@ -1095,7 +1099,7 @@ def item_frames(stash, item):
     return [(file["path"], None)] if file.get("path") and not file.get("duration") else []
 
 
-def clip_faces(stash, frames):
+def clip_faces(frames):
     """Faces of each readable frame; unreadable frames are skipped (the current frame alone still works)."""
     def read(frame):
         try:
@@ -1163,7 +1167,7 @@ def identify(conn, args):
     try:
         if args.get("image"):
             current = ml_faces(base64.b64decode(args["image"]))
-            frames = [current] + clip_faces(stash, clip_frames(stash, item))
+            frames = [current] + clip_faces(clip_frames(stash, item))
             weights = [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
         else:
             # no frame from the caller: read them all from the item's file; no box, since the caller has no image
@@ -1172,7 +1176,7 @@ def identify(conn, args):
                 raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
             if not ml_reachable():
                 return {"problem": "ml_unreachable", "faces": []}
-            current, frames = [], clip_faces(stash, targets)
+            current, frames = [], clip_faces(targets)
             if not frames:
                 raise RuntimeError("couldn't read any frame of the item's file")
             weights = [1.0] * len(frames)
@@ -1268,7 +1272,7 @@ def frame_hashes(path, duration):
     out = []
     for frac in DUPLICATE_FRAMES:
         r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-ss", f"{duration * frac:.2f}", "-i", path,
-                            "-frames:v", "1", "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                            *ONE_FRAME, "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
                            capture_output=True, timeout=60)
         px = np.frombuffer(r.stdout, np.uint8)
         if px.size != 72:
@@ -1297,7 +1301,8 @@ def find_duplicates(conn):
         f = (i.get("visual_files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             clips[i["id"]] = f
-    rows = [(n, key[6:]) for n, key in enumerate(index.keys) if key.startswith("image:") and key[6:] in clips]
+    rows = [(n, key[len(IMAGE_KEY):]) for n, key in enumerate(index.keys)
+            if key.startswith(IMAGE_KEY) and key[len(IMAGE_KEY):] in clips]
     if not rows:
         return []
     ids = [item_id for _, item_id in rows]
@@ -1486,7 +1491,11 @@ def health(conn):
         index = load_index(Stash(conn), gallery)
     except Exception as e:
         log("w", f"people database unavailable: {e}")
-    problem = "ml_unreachable" if not ml_reachable() else "gallery_empty" if not performers else None
+    problem = None
+    if not ml_reachable():
+        problem = "ml_unreachable"
+    elif not performers:
+        problem = "gallery_empty"
     if not problem:
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
@@ -1507,7 +1516,7 @@ def main():
     try:
         configure(Stash(conn))
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
-            print(json.dumps({"output": hook(conn, args["hookContext"])}))
+            print(json.dumps({"output": hook(conn)}))
             return
         np = people.ensure_numpy(data_dir(conn))
         if np is None and mode != "health":

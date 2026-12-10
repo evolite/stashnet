@@ -29,6 +29,8 @@ FORMAT = 1
 STALE_AFTER = 3600
 
 
+MANIFEST = "manifest.json"
+
 def ensure_numpy(db_dir):
     """numpy for this Python and platform, pip-installed once into <data>/pylib/<python>-<platform>; None if that
     isn't possible (e.g. no internet). Separate folders keep a copy built for another image from being loaded."""
@@ -70,7 +72,7 @@ def site_dirs(db_dir, model):
         return []
     out = []
     for name in sorted(os.listdir(root)):
-        manifest = read_json(os.path.join(root, name, "manifest.json"), {})
+        manifest = read_json(os.path.join(root, name, MANIFEST), {})
         if manifest.get("model") == model and manifest.get("performers"):
             out.append((os.path.join(root, name), manifest))
     return out
@@ -144,7 +146,7 @@ def gallery_nodes(np, db_dir, model, local_performers):
     the faces/ drop folder (ids "folder:<name>") as their own source. Performers without faces of their own still
     take part when Stash links them to an external entry, so that link wins over any name join."""
     path = os.path.join(db_dir, "gallery")
-    manifest = read_json(os.path.join(path, "manifest.json"), {})
+    manifest = read_json(os.path.join(path, MANIFEST), {})
     loaded = load_site(np, path, manifest) if manifest.get("model") == model and manifest.get("performers") else []
     by_id = {p["id"]: p for p in local_performers}
     nodes = []
@@ -237,7 +239,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
     for name, write in (("centroids.f32", lambda f: matrix.tofile(f)),
                         ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
-                        ("manifest.json", lambda f: f.write(json.dumps(manifest).encode()))):
+                        (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
         tmp = os.path.join(out, f".{name}.part")
         with open(tmp, "wb") as f:
             write(f)
@@ -248,7 +250,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
 def index_state(db_dir, model, gallery_mtime):
     """(manifest or None, stale): stale when the gallery changed since the index was built, an external source was added or
     removed, or a crawled site is more than STALE_AFTER newer than the index."""
-    manifest = read_json(os.path.join(db_dir, "index", "manifest.json"), None)
+    manifest = read_json(os.path.join(db_dir, "index", MANIFEST), None)
     if not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model:
         return None, True
     built = manifest["built_at"]
