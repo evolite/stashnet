@@ -247,23 +247,31 @@ class Stash:
         when what the item shows does. how is ("url", url) for a marker screenshot or image thumbnail, ("frame",
         path, seconds) for a picture to decode, or for a scene ("sprite", sprite url, vtt url, path, duration):
         the tiles of Stash's scrubber sprite, or decoded frames when the scene has no sprite."""
-        out = {}
+        return {**self.marker_sources(), **self.image_sources(), **self.scene_sources()}
+
+    def marker_sources(self):
         markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot } } }")
-        for m in markers["findSceneMarkers"]["scene_markers"]:
-            if m.get("screenshot"):
-                out[f"marker:{m['id']}"] = (m["screenshot"], ("url", m["screenshot"]))
+        return {f"marker:{m['id']}": (m["screenshot"], ("url", m["screenshot"]))
+                for m in markers["findSceneMarkers"]["scene_markers"] if m.get("screenshot")}
+
+    def image_sources(self):
         images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
                             "visual_files { ... on ImageFile { path } ... on VideoFile { path duration } } } } }")
+        out = {}
         for i in images["findImages"]["images"]:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
             if thumb:
-                out[f"image:{i['id']}"] = (thumb, ("url", thumb))
+                out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
             elif f.get("path"):
                 seconds = round(f["duration"] / 2, 1) if f.get("duration") else None
-                out[f"image:{i['id']}"] = (f"{f['path']}@{seconds}", ("frame", f["path"], seconds))
+                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}@{seconds}", ("frame", f["path"], seconds))
+        return out
+
+    def scene_sources(self):
         scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
                             "files { path duration size } } } }")
+        out = {}
         for s in scenes["findScenes"]["scenes"]:
             f = (s.get("files") or [None])[0]
             if f and f.get("path") and f.get("duration"):
@@ -1221,23 +1229,39 @@ def build_search(conn):
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    rows, todo = split_known(index, stash.search_sources())
+    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read")
+    started = time.time()
+    added, failed = read_into_index(stash, index, rows, todo)
+    index.save(rows)
+    retry = f", {failed} items failed and will be retried next update" if failed else ""
+    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
+             f"{time.time() - started:.0f} s{retry})")
+    return {"items": len(rows), "new": added, "failed": failed, **index.counts()}
+
+
+def split_known(index, sources):
+    """(rows still up to date, [(item, src, how)] to read): an item is read again when what it shows changed."""
     known = {}  # item -> [(key, src, vector)]; a scene has a row per frame
     for key, (src, vector) in index.known().items():
         known.setdefault(key.split("@")[0], []).append((key, src, vector))
     rows, todo = [], []
-    for item, (src, how) in stash.search_sources().items():
+    for item, (src, how) in sources.items():
         stored = known.get(item)
         if stored and all(s == src for _, s, _ in stored):
             rows.extend(stored)
         else:
             todo.append((item, src, how))
-    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read")
+    return rows, todo
 
+
+def read_into_index(stash, index, rows, todo):
+    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, items failed)."""
     def read(entry):
         item, src, how = entry
         return [(key, src, ml_image_vector(image)) for key, image in search_pictures(stash, item, how)]
 
-    failed, added, started = 0, 0, time.time()
+    failed, added = 0, 0
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
@@ -1252,11 +1276,7 @@ def build_search(conn):
                 log("w", f"search index: {todo[n][0]}: {e}")
             if n and n % 500 == 0:  # a long first update keeps what it has if it is stopped
                 index.save(rows)
-    index.save(rows)
-    retry = f", {failed} items failed and will be retried next update" if failed else ""
-    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
-             f"{time.time() - started:.0f} s{retry})")
-    return {"items": len(rows), "new": added, "failed": failed, **index.counts()}
+    return added, failed
 
 
 DUPLICATE_TAG = "low quality duplicate"
@@ -1407,22 +1427,32 @@ def item_picture(stash, item):
     kind, item_id = item.get("type"), str(item.get("id") or "")
     if not item_id.isdigit():
         raise ValueError(f"unknown item {item}")
-    if kind == "marker":
-        marker = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ screenshot }} }} }}")
-        found = marker["findSceneMarkers"]["scene_markers"]
-        if found and found[0].get("screenshot"):
-            return stash.get(found[0]["screenshot"])
-    elif kind == "image":
-        image = stash.query(f"{{ findImage(id: {item_id}) {{ paths {{ thumbnail }} }} }}")["findImage"]
-        if image and image["paths"].get("thumbnail"):
-            return stash.get(image["paths"]["thumbnail"])
-    elif kind == "scene":
-        file = item_file(stash, item)
-        if file.get("path") and file.get("duration"):
-            at = item.get("at")
-            at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
-            return extract_frame(file["path"], round(at, 1))
-    raise ValueError(f"no picture of {kind} {item_id}")
+    read = {"marker": marker_picture, "image": image_picture, "scene": scene_picture}.get(kind)
+    picture = read(stash, item_id, item) if read else None
+    if picture is None:
+        raise ValueError(f"no picture of {kind} {item_id}")
+    return picture
+
+
+def marker_picture(stash, item_id, _item):
+    marker = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ screenshot }} }} }}")
+    found = marker["findSceneMarkers"]["scene_markers"]
+    return stash.get(found[0]["screenshot"]) if found and found[0].get("screenshot") else None
+
+
+def image_picture(stash, item_id, _item):
+    image = stash.query(f"{{ findImage(id: {item_id}) {{ paths {{ thumbnail }} }} }}")["findImage"]
+    return stash.get(image["paths"]["thumbnail"]) if image and image["paths"].get("thumbnail") else None
+
+
+def scene_picture(stash, _item_id, item):
+    """The scene's frame at `at`, else its middle."""
+    file = item_file(stash, item)
+    if not (file.get("path") and file.get("duration")):
+        return None
+    at = item.get("at")
+    at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
+    return extract_frame(file["path"], round(at, 1))
 
 
 def same_scene(stash, kind, item_id):

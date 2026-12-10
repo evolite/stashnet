@@ -57,6 +57,8 @@ def fake_frame(path, seconds):
     return SCENE_FRAMES[path][times.index(seconds)].encode()
 
 FakeStash.search_sources = sn.Stash.search_sources  # the real query-to-sources mapping, on the fake queries
+for _name in ("marker_sources", "image_sources", "scene_sources"):
+    setattr(FakeStash, _name, getattr(sn.Stash, _name))
 def fake_tiles(sprite, cues):
     assert sprite == b"sprite"
     return [(round((c[0] + c[1]) / 2, 1), SPRITE[i].encode()) for i, c in enumerate(cues)]
