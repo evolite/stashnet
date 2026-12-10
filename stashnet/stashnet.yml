@@ -29,12 +29,12 @@ settings:
     description: Items read in parallel during a rebuild. Empty uses 3.
     type: NUMBER
   getStashdb:
-    displayName: "Get external sources: StashDB"
-    description: Download faces of StashDB performers (premade by stashnet-crawler, updated weekly) so StashNet can name performers you don't have yet. Each rebuild fetches the newest version.
+    displayName: "Fetch external sources: StashDB"
+    description: StashDB performer database, updated weekly.
     type: BOOLEAN
   getFansdb:
-    displayName: "Get external sources: FansDB"
-    description: Download faces of FansDB performers (premade by stashnet-crawler, updated weekly). Each rebuild fetches the newest version.
+    displayName: "Fetch external sources: FansDB"
+    description: FansDB performer database, updated weekly.
     type: BOOLEAN
   databaseUrls:
     displayName: Premade databases
