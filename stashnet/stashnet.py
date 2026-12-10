@@ -494,29 +494,48 @@ def folder_pictures(root, performers):
     base = os.path.join(root, FACES_DIR)
     if not os.path.isdir(base):
         return
-    by_name = {}
-    for p in performers:
-        for name in {p["name"], *(p.get("alias_list") or [])}:
-            by_name.setdefault(people.norm_name(name), set()).add(p["id"])
-    exact = {}
-    for p in performers:
-        exact.setdefault(people.norm_name(p["name"]), set()).add(p["id"])
+    person_of = folder_people(performers)
     for folder in sorted(os.listdir(base)):
         path = os.path.join(base, folder)
         if not os.path.isdir(path) or folder.startswith("."):
             continue
+        person = person_of(folder)
+        if person is None:
+            continue
+        pid, name = person
+        for photo, file, st in folder_photos(path):
+            yield f"{FOLDER_PREFIX}{folder}/{photo}", pid, name, f"file:{file}#{st.st_size}-{st.st_mtime_ns}"
+
+
+def folder_people(performers):
+    """folder name -> (performer id, name): the performer named so (name first, then alias), a new folder person
+    when nobody is, or None (with a warning) when the name fits more than one performer."""
+    by_name, exact = {}, {}
+    for p in performers:
+        exact.setdefault(people.norm_name(p["name"]), set()).add(p["id"])
+        for name in {p["name"], *(p.get("alias_list") or [])}:
+            by_name.setdefault(people.norm_name(name), set()).add(p["id"])
+    names = {p["id"]: p["name"] for p in performers}
+
+    def person_of(folder):
         key = people.norm_name(folder)
         ids = exact.get(key) or by_name.get(key) or set()
         if len(ids) > 1:
             log("w", f"faces/{folder}: matches {len(ids)} performers; rename the folder to tell them apart")
-            continue
-        pid, name = (next(iter(ids)), next(p["name"] for p in performers if p["id"] in ids)) if ids \
-            else (FOLDER_PREFIX + folder, folder)
-        for photo in sorted(os.listdir(path)):
-            file = os.path.join(path, photo)
-            if os.path.splitext(photo)[1].lower() in PHOTO_EXTENSIONS and os.path.isfile(file):
-                st = os.stat(file)
-                yield f"{FOLDER_PREFIX}{folder}/{photo}", pid, name, f"file:{file}#{st.st_size}-{st.st_mtime_ns}"
+            return None
+        if not ids:
+            return FOLDER_PREFIX + folder, folder
+        pid = next(iter(ids))
+        return pid, names[pid]
+    return person_of
+
+
+def folder_photos(path):
+    """(name, path, stat) of the photos in one drop folder, by name."""
+    for photo in sorted(os.listdir(path)):
+        file = os.path.join(path, photo)
+        if os.path.splitext(photo)[1].lower() in PHOTO_EXTENSIONS and os.path.isfile(file):
+            yield photo, file, os.stat(file)
 
 
 def is_folder_person(pid):
@@ -590,13 +609,7 @@ def refresh_profiles(stash, gallery, performers):
         if known_url.get(key) != url or (emb is None and gallery.rules != RULES):
             changed.add(pid)
             try:
-                if url.startswith("file:"):
-                    with open(url[5:].rsplit("#", 1)[0], "rb") as f:
-                        emb = profile_face(f.read())
-                    if emb is None:
-                        log("w", f"{key}: no face found")
-                else:
-                    emb = profile_face(stash.get(url))
+                emb = read_profile(stash, key, url)
             except Exception as e:
                 url = None
                 failed += 1
@@ -604,6 +617,17 @@ def refresh_profiles(stash, gallery, performers):
         rows.append(({"key": key, "id": pid, "name": name, "url": url,
                       "source": "folder" if key.startswith(FOLDER_PREFIX) else "profile"}, emb))
     return rows, failed, changed
+
+
+def read_profile(stash, key, url):
+    """The face of one profile picture: a Stash URL, or a drop-folder file ("file:" URL)."""
+    if not url.startswith("file:"):
+        return profile_face(stash.get(url))
+    with open(url[5:].rsplit("#", 1)[0], "rb") as f:
+        emb = profile_face(f.read())
+    if emb is None:
+        log("w", f"{key}: no face found")
+    return emb
 
 
 def stable_order(pid, key):
@@ -621,20 +645,28 @@ def pick_items(items, refs, mined, names):
     for pid, candidates in by_performer.items():
         if len(refs.get(pid, [])) >= MAX_PER_PERFORMER:
             continue
-        seen = set(mined.get(pid, []))
-        scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
-        images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
-        candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-        candidates.sort(key=lambda c, pid=pid: (len(c[1]) != 1, stable_order(pid, c[0])))
-        for key, performer_ids, frames in candidates:
-            if key.startswith("scene:") and scenes_left > 0:
-                scenes_left -= 1
-            elif key.startswith(IMAGE_KEY) and images_left > 0:
-                images_left -= 1
-            else:
-                continue
+        for key, performer_ids, frames in items_for(pid, candidates, refs, set(mined.get(pid, []))):
             picked.setdefault(key, (performer_ids, frames, set()))[2].add(pid)
     return picked
+
+
+def items_for(pid, candidates, refs, seen):
+    """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
+    profile picture starts from solo items only."""
+    scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
+    images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
+    candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
+    candidates.sort(key=lambda c: (len(c[1]) != 1, stable_order(pid, c[0])))
+    chosen = []
+    for candidate in candidates:
+        if candidate[0].startswith("scene:") and scenes_left > 0:
+            scenes_left -= 1
+        elif candidate[0].startswith(IMAGE_KEY) and images_left > 0:
+            images_left -= 1
+        else:
+            continue
+        chosen.append(candidate)
+    return chosen
 
 
 def read_item(stash, frames):
@@ -1173,38 +1205,49 @@ def identify(conn, args):
         return {"problem": "gallery_empty", "faces": []}
     item = parse_item(args.get("item"))
     try:
-        if args.get("image"):
-            current = ml_faces(base64.b64decode(args["image"]))
-            frames = [current] + clip_faces(clip_frames(stash, item))
-            weights = [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
-        else:
-            # no frame from the caller: read them all from the item's file; no box, since the caller has no image
-            targets = item_frames(stash, item)
-            if not targets:
-                raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
-            if not ml_reachable():
-                return {"problem": "ml_unreachable", "faces": []}
-            current, frames = [], clip_faces(targets)
-            if not frames:
-                raise RuntimeError("couldn't read any frame of the item's file")
-            weights = [1.0] * len(frames)
+        read = identify_frames(stash, args, item)
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"Immich ML failed: HTTP {e.code}") from e
     except (urllib.error.URLError, TimeoutError, ConnectionError):
+        read = None
+    if read is None:
         return {"problem": "ml_unreachable", "faces": []}
+    current, frames, weights = read
     if not any(frames):
         return {"problem": None, "faces": []}
-    def suggest(track):
-        threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
-        found = index.top(index.score(track, weights), exclude, threshold, top_k)
-        matches = [match_entry(score, person) for score, person in found]
-        matches = [m if m["local"] else relink(stash, m) for m in matches]
-        return [m for m in matches if not (m["local"] and m["id"] in exclude)]
-
     # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
     tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
-    faces = [{"box": box, "matches": suggest(track)} for box, track in tracks]
+    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, top_k)}
+             for box, track in tracks]
     return {"problem": None, "faces": faces, "frames": sum(1 for f in frames if f)}
+
+
+def identify_frames(stash, args, item):
+    """(faces on screen, faces per frame, weights) for identify, or None when Immich ML isn't reachable. The frame
+    from the caller counts most; without one, all frames are read from the item's file (no faces on screen then,
+    since the caller has no image to put boxes on)."""
+    if args.get("image"):
+        current = ml_faces(base64.b64decode(args["image"]))
+        frames = [current] + clip_faces(clip_frames(stash, item))
+        return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
+    targets = item_frames(stash, item)
+    if not targets:
+        raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+    if not ml_reachable():
+        return None
+    frames = clip_faces(targets)
+    if not frames:
+        raise RuntimeError("couldn't read any frame of the item's file")
+    return [], frames, [1.0] * len(frames)
+
+
+def suggest_for_track(stash, index, track, weights, exclude, top_k):
+    """The best matches for one face followed through the frames; a longer track gets the clip threshold."""
+    threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
+    found = index.top(index.score(track, weights), exclude, threshold, top_k)
+    matches = [match_entry(score, person) for score, person in found]
+    matches = [m if m["local"] else relink(stash, m) for m in matches]
+    return [m for m in matches if not (m["local"] and m["id"] in exclude)]
 
 
 def face_tracks(current, others):
