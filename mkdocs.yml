@@ -8,8 +8,8 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   variant: classic
-  logo: assets/slashdir/mark.svg
-  favicon: assets/slashdir/favicon.svg
+  logo: icon.svg
+  favicon: icon.svg
   font: false  # Sora and Martian Mono are self-hosted (slashdir design system)
   palette:
     # dark only: the slashdir design system has no light tokens yet
