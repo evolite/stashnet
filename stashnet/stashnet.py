@@ -76,6 +76,7 @@ WORKERS = env("FACE_WORKERS", "3", int)  # rebuild only
 # the frame on screen was picked by the user, so it counts this many times; the other frames come from the
 # CLIP_WINDOW seconds around it when its time is known
 CURRENT_WEIGHT = env("FACE_CURRENT_WEIGHT", "2", float)
+TRACK_SIMILARITY = env("FACE_TRACK_SIMILARITY", "0.4", float)  # how alike a face in another frame must be to count as the same person
 CLIP_WINDOW = env("FACE_CLIP_WINDOW", "12", float)
 IDENTIFY_WORKERS = env("FACE_IDENTIFY_WORKERS", str(max(1, CLIP_FRAMES - 1)), int)
 # Tagging already confirms who is in an item, so a face only has to resemble the tagged performer: different
@@ -794,9 +795,10 @@ def relink(stash, match):
 
 
 def identify(conn, args):
-    """Scores each person by their average face. With an item (`{type: scene|image, id, start, end}`) that is a
-    video, frames spread over it are added and each person's score is averaged over the frames with a face (best
-    face per frame), which is steadier than any single frame. One threshold for everyone."""
+    """Suggests who each face on screen is. With an item (`{type: scene|image, id, start, end, at}`) that is a
+    video, frames around the moment are added: each face on screen is followed through them (the most alike face
+    per frame) and scored by its person's average face over that track, which is steadier than one frame and
+    ignores other people in the clip. One threshold for everyone."""
     gallery = Gallery(conn)
     exclude = {str(i) for i in args.get("exclude_ids") or []}
     top_k = int(args.get("top_k") or 3)
@@ -827,13 +829,31 @@ def identify(conn, args):
         return {"problem": "ml_unreachable", "faces": []}
     if not any(frames):
         return {"problem": None, "faces": []}
-    threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in frames if faces) >= 3 else MATCH_THRESHOLD
-    found = index.top(index.score(frames, weights), exclude, threshold, top_k)
-    matches = [match_entry(score, person) for score, person in found]
-    matches = [m if m["local"] else relink(stash, m) for m in matches]
-    matches = [m for m in matches if not (m["local"] and m["id"] in exclude)]
-    box = max(current, key=lambda f: f[0][4])[0][:4] if current else []
-    return {"problem": None, "faces": [{"box": box, "matches": matches}], "frames": sum(1 for f in frames if f)}
+    def suggest(track):
+        threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
+        found = index.top(index.score(track, weights), exclude, threshold, top_k)
+        matches = [match_entry(score, person) for score, person in found]
+        matches = [m if m["local"] else relink(stash, m) for m in matches]
+        return [m for m in matches if not (m["local"] and m["id"] in exclude)]
+
+    # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
+    tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
+    faces = [{"box": box, "matches": suggest(track)} for box, track in tracks]
+    return {"problem": None, "faces": faces, "frames": sum(1 for f in frames if f)}
+
+
+def face_tracks(current, others):
+    """One track per face on screen: that face, and in each other frame the face most like it (if alike enough).
+    Other people in the clip stay out of the track, so they can't outscore the face being looked at."""
+    tracks = []
+    for face in sorted(current, key=lambda f: f[0][4], reverse=True):
+        track = [[face]]
+        for faces in others:
+            sims = [float(np.dot(face[1], emb)) for _, emb in faces]
+            best = max(range(len(sims)), key=sims.__getitem__) if sims else None
+            track.append([faces[best]] if best is not None and sims[best] >= TRACK_SIMILARITY else [])
+        tracks.append((face[0][:4], track))
+    return tracks
 
 
 def ml_reachable():

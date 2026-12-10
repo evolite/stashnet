@@ -211,3 +211,23 @@ except ValueError:
     check(True, "identify without image or item fails")
 sn.Stash, sn.extract_frame = FakeStash, _orig_extract
 shutil.rmtree(tmp)
+
+# identify: each face on screen is scored on its own track, so someone else filling the other frames can't win
+_saved = (sn.ml_faces, sn.clip_faces, sn.clip_frames)
+_box_a, _box_b = [0, 0, 200, 200, 40000, 0.95], [300, 0, 400, 100, 10000, 0.9]
+sn.ml_faces = lambda image, min_score=0.7: [(_box_a, face("ann"))]
+sn.clip_faces = lambda stash, targets: [[(_box_b, face("bea"))]] * 7
+sn.clip_frames = lambda stash, item: [("/v.mp4", t) for t in range(7)]
+r = sn.identify(conn, {"image": "x", "item": {"type": "scene", "id": "1"}})
+check(len(r["faces"]) == 1 and r["faces"][0]["box"] == _box_a[:4] and r["faces"][0]["matches"][0]["name"] == "Ann",
+      f"Ann on screen stays Ann although Bea fills the other frames ({[m['name'] for m in r['faces'][0]['matches']]})")
+check(all(m["name"] != "Bea" for m in r["faces"][0]["matches"]), "Bea, who isn't on screen, isn't suggested for Ann's face")
+sn.ml_faces = lambda image, min_score=0.7: [(_box_b, face("bea")), (_box_a, face("ann"))]
+sn.clip_faces = lambda stash, targets: [[(_box_b, face("bea")), (_box_a, face("ann"))]] * 7
+r = sn.identify(conn, {"image": "x", "item": {"type": "scene", "id": "1"}})
+check([f["matches"][0]["name"] for f in r["faces"]] == ["Ann", "Bea"] and r["faces"][0]["box"] == _box_a[:4],
+      "two people on screen: one entry each, biggest face first, each with its own box")
+sn.ml_faces = lambda image, min_score=0.7: []
+r = sn.identify(conn, {"image": "x", "item": {"type": "scene", "id": "1"}})
+check(r["faces"][0]["box"] == [] and r["faces"][0]["matches"][0]["name"] == "Bea", "no face on screen: the clip's faces are pooled, without a box")
+sn.ml_faces, sn.clip_faces, sn.clip_frames = _saved
