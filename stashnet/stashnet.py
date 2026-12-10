@@ -43,6 +43,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import people  # noqa: E402  (sibling module: the unified people index)
+import search  # noqa: E402  (sibling module: the search-by-look index)
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
@@ -57,6 +58,11 @@ def env(name, default, kind=float):
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
 LEARN_FROM_SCENES = True
 MODEL = "buffalo_l"  # every database (yours and the external sources) is built with it; not a setting
+# Search by look. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
+# which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
+CLIP_MODEL = "ViT-B-16-SigLIP-384__webli"
+SCENE_FRAME_EVERY = env("SEARCH_SCENE_FRAME_EVERY", "60")  # seconds of video per indexed frame
+SCENE_FRAMES = (3, env("SEARCH_SCENE_FRAMES_MAX", "12", int))  # fewest and most frames per scene
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
@@ -199,6 +205,32 @@ class Stash:
                 items.append((f"image:{i['id']}", [p["id"] for p in i["performers"]], frames))
         return items
 
+    def search_sources(self):
+        """What the search index reads: {key: (src, how)}. how is a Stash URL (marker screenshot, image thumbnail)
+        or (file path, seconds) of a frame to decode; src changes when what it shows does."""
+        out = {}
+        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot } } }")
+        for m in markers["findSceneMarkers"]["scene_markers"]:
+            if m.get("screenshot"):
+                out[f"marker:{m['id']}"] = (m["screenshot"], m["screenshot"])
+        images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
+                            "visual_files { ... on ImageFile { path } ... on VideoFile { path duration } } } } }")
+        for i in images["findImages"]["images"]:
+            thumb = (i.get("paths") or {}).get("thumbnail")
+            f = (i.get("visual_files") or [None])[0] or {}
+            if thumb:
+                out[f"image:{i['id']}"] = (thumb, thumb)
+            elif f.get("path"):
+                seconds = round(f["duration"] / 2, 1) if f.get("duration") else None
+                out[f"image:{i['id']}"] = (f"{f['path']}@{seconds}", (f["path"], seconds))
+        scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { path duration size } } } }")
+        for s in scenes["findScenes"]["scenes"]:
+            f = (s.get("files") or [None])[0]
+            if f and f.get("path") and f.get("duration"):
+                for at in scene_search_times(f["duration"]):
+                    out[f"scene:{s['id']}@{at}"] = (f"{f['path']}#{f.get('size')}@{at}", (f["path"], at))
+        return out
+
 
 def spread(values, count):
     """Up to `count` items evenly spread over `values`."""
@@ -218,6 +250,44 @@ def scene_frames(scene, file):
     return [(url, None) for url in stored] + decoded
 
 
+def scene_search_times(duration):
+    """Seconds of a scene's indexed frames: one per SCENE_FRAME_EVERY seconds, within SCENE_FRAMES, centred in
+    equal parts of the video (so never the black first frame)."""
+    count = min(max(round(duration / SCENE_FRAME_EVERY), SCENE_FRAMES[0]), SCENE_FRAMES[1])
+    return [round(duration * (k + 0.5) / count, 1) for k in range(count)]
+
+
+def ml_predict(entries, image_bytes=None, text=None):
+    """One Immich ML /predict call, with an image or a text; returns its JSON."""
+    boundary = uuid.uuid4().hex
+    part = f'--{boundary}\r\nContent-Disposition: form-data; name='
+    body = f'{part}"entries"\r\n\r\n{json.dumps(entries)}\r\n'.encode()
+    if image_bytes is not None:
+        body += (f'{part}"image"; filename="frame.jpg"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+                 + image_bytes + b"\r\n")
+    if text is not None:
+        body += f'{part}"text"\r\n\r\n'.encode() + text.encode() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"{ML_URL}/predict", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.load(resp)
+
+
+def as_vector(value):
+    """Immich ML sends embeddings as a JSON string of floats (or a list); returns a unit numpy vector."""
+    return unit(np.asarray(json.loads(value) if isinstance(value, str) else value, np.float32))
+
+
+def ml_image_vector(image_bytes):
+    return as_vector(ml_predict({"clip": {"visual": {"modelName": CLIP_MODEL}}}, image_bytes=image_bytes)["clip"])
+
+
+def ml_text_vector(text):
+    return as_vector(ml_predict({"clip": {"textual": {"modelName": CLIP_MODEL}}}, text=text)["clip"])
+
+
 def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
     """Returns [(box, unit embedding)] from Immich ML, highest-confidence face first."""
     entries = {
@@ -226,21 +296,10 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
             "recognition": {"modelName": MODEL},
         }
     }
-    boundary = uuid.uuid4().hex
-    body = (
-        f'--{boundary}\r\nContent-Disposition: form-data; name="entries"\r\n\r\n{json.dumps(entries)}\r\n'
-        f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="frame.jpg"\r\n'
-        "Content-Type: application/octet-stream\r\n\r\n"
-    ).encode() + image_bytes + f"\r\n--{boundary}--\r\n".encode()
-    req = urllib.request.Request(
-        f"{ML_URL}/predict", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        faces = json.load(resp).get("facial-recognition") or []
+    faces = ml_predict(entries, image_bytes=image_bytes).get("facial-recognition") or []
     out = []
     for face in sorted(faces, key=lambda f: f.get("score", 0), reverse=True):
-        emb = face["embedding"]
-        emb = unit(np.asarray(json.loads(emb) if isinstance(emb, str) else emb, np.float32))
+        emb = as_vector(face["embedding"])
         b = face["boundingBox"]
         area = (b["x2"] - b["x1"]) * (b["y2"] - b["y1"])
         box = [round(b["x1"]), round(b["y1"]), round(b["x2"]), round(b["y2"]), area, face.get("score", 0)]
@@ -662,20 +721,18 @@ def download_databases(root, urls):
     return updated
 
 
-# External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and kept in
-# a private Backblaze B2 bucket. The key below can only read that bucket.
+# External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and served from a
+# private bucket through slashdir's download server. index.json lists each database's file and sha256.
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
-SOURCE_BUCKET = "stashnet-faces"
-SOURCE_KEY_ID = "003fc8d31c381da0000000004"
-SOURCE_KEY = "K003IOsgM1eoEIdjU4nEktZMFEUkBAc"
-SOURCE_API = "https://api.backblazeb2.com"
+SOURCE_API = "https://stashnet.slashdir.net"
 SUBSCRIBED = [s for s in re.split(r"[\s,]+", os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
 
 
-def b2_get(session, name):
-    req = urllib.request.Request(f"{session['downloadUrl']}/file/{SOURCE_BUCKET}/{urllib.parse.quote(name)}",
-                                 headers={"Authorization": session["authorizationToken"]})
+def source_get(name, version=None):
+    """A file from the download server. `version` (the sha256 from index.json) makes each version its own cache entry."""
+    url = f"{SOURCE_API}/{urllib.parse.quote(name)}" + (f"?v={version}" if version else "")
+    req = urllib.request.Request(url, headers={"User-Agent": f"StashNet/{VERSION}"})
     with urllib.request.urlopen(req, timeout=300) as r:
         return r.read()
 
@@ -728,12 +785,7 @@ def subscribe(root, sites, connected=None):
         sites = [s for s in sites if s in connected]
     if sites:
         try:
-            basic = base64.b64encode(f"{SOURCE_KEY_ID}:{SOURCE_KEY}".encode()).decode()
-            with urllib.request.urlopen(urllib.request.Request(f"{SOURCE_API}/b2api/v2/b2_authorize_account",
-                                                               headers={"Authorization": f"Basic {basic}"}),
-                                        timeout=60) as r:
-                session = json.load(r)
-            index = json.loads(b2_get(session, "index.json"))["databases"]
+            index = json.loads(source_get("index.json"))["databases"]
         except Exception as e:
             log("w", f"external sources unreachable: {e}")
             index, sites = {}, []
@@ -747,7 +799,7 @@ def subscribe(root, sites, connected=None):
                 log("w", f"source {site}: made with {entry.get('model')}, but StashNet uses {MODEL}")
             elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, "manifest.json")):
                 try:
-                    data = b2_get(session, entry["file"])
+                    data = source_get(entry["file"], entry["sha256"])
                     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
                         raise ValueError("download is damaged (checksum mismatch)")
                     _, manifest = install_database(root, data, site)
