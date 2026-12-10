@@ -92,9 +92,10 @@ The same, starting from an item instead of words: "more like this".
 
 ```js
 await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or type 'marker' / 'image'
+await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase64 });  // the frame on screen
 ```
 
-For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself, and for a marker or scene everything from the same scene, is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
+With `image` (plain base64 JPEG, like `identify`), that picture is compared: use it for what's on screen right now. Without it, the item's saved entry is used. For a scene, `at` picks the moment; without it the scene as a whole is used. `image` needs the `similar.image` capability: older versions ignore it and use the saved entry. The item itself, and for a marker or scene everything from the same scene, is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
 
 ## index
 
@@ -125,13 +126,30 @@ await ask({ mode: 'duplicates' });
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when everything works, otherwise the first broken link:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when everything works, otherwise the first broken link:
 
 | problem | Meaning |
 |---|---|
 | `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
 | `gallery_empty` | No faces learned yet; run *Update face gallery*. |
 | `needs_numpy` | numpy couldn't be installed for the plugin. |
+
+### Capabilities
+
+`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly:
+
+```js
+const health = await ask({ mode: 'health' });
+const can = name => (health.capabilities ?? []).includes(name);
+if (!can('similar.image')) showHint('Update StashNet to search from the frame on screen');
+```
+
+| Name | Means | Since |
+|---|---|---|
+| `identify`, `search`, `similar`, `index`, `duplicates`, `tag_duplicates`, `refresh` | The mode of that name. | before 0.9.0 |
+| `similar.image` | `similar` takes `image`, the frame on screen. | 0.9.0 |
+
+Versions before 0.9.0 don't send `capabilities`: treat a missing list as none of the names above that are newer than the version you need anyway. A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed in a new major version.
 
 ---
 

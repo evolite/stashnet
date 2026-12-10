@@ -60,6 +60,7 @@ r = sn.refresh(conn)
 check(r["performers"] == 2 and r["new"] == 0, f"rebuild learned 2 profile faces, no scene mining ({r})")
 h = sn.health(conn)
 check(h["problem"] is None and h["performers"] == 2 and h["version"] == sn.VERSION, "health: ready, with version")
+check("similar.image" in h["capabilities"], "health: lists what callers can rely on")
 img = lambda n: base64.b64encode(n.encode()).decode()
 m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
 check(m and m[0]["name"] == "Ann" and m[0]["local"] is True, f"identify finds Ann ({m[:1]})")
@@ -127,6 +128,7 @@ check(_g["format"] == 1 and _g["site"] == "local" and [c["id"] for c in _c] == [
 # without numpy, health names the problem
 sn.np = None
 check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")
+check(sn.health(conn)["capabilities"] == sn.CAPABILITIES, "no numpy: capabilities still reported")
 sn.np = numpy
 shutil.rmtree(tmp)
 

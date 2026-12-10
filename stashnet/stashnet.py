@@ -65,6 +65,9 @@ import search  # noqa: E402  (sibling module: the visual search index)
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.8.1"
+# What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
+# or drop one (docs/developers/plugin-api.md, "Capabilities").
+CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh"]
 DATA_DIR = "stashnet"
 
 
@@ -1474,7 +1477,7 @@ def ml_reachable():
 def health(conn):
     if np is None:
         return {"problem": "needs_numpy", "ml_url": ML_URL, "performers": 0, "faces": 0, "built_at": None,
-                "external": [], "people": 0, "version": VERSION}
+                "external": [], "people": 0, "version": VERSION, "capabilities": CAPABILITIES}
     gallery = Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
     performers = len({row["id"] for row in with_face if not is_folder_person(row["id"])})
@@ -1493,7 +1496,7 @@ def health(conn):
     return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
             "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
             "people": index.manifest["people"] if index else performers, "version": VERSION,
-            "search": search_health(conn), "auto_update": auto}
+            "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
 
 
 def main():

@@ -18,7 +18,7 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 1. **Pictures are collected.** Each marker gives its screenshot and each image its thumbnail. Each scene gives the 81 tiles of its scrubber sprite, the small thumbnails Stash already made, with their times from the sprite's `.vtt` file. A scene without a sprite gets 3 to 12 frames read from the video instead.
 2. **Each picture becomes 768 numbers.** Immich ML's CLIP image encoder describes what the picture shows: colours, clothing, setting, lighting, pose and camera angle.
 3. **They're saved in the index.** Later updates only read new and changed items.
-4. **A search becomes the same 768 numbers.** Words go through CLIP's text encoder. "More like this" uses the item's own saved numbers, or for a scene the tile nearest the moment you're at.
+4. **A search becomes the same 768 numbers.** Words go through CLIP's text encoder. "More like this" uses the item's own saved numbers, or for a scene the tile nearest the moment you're at. A plugin can also send the frame on screen, which is then used instead: StashGifs does this to suggest tags for what you're looking at.
 5. **The closest come back first.** Every saved picture is compared. A scene appears once, at its best-matching moment.
 
 ---
