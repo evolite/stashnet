@@ -11,9 +11,9 @@
 ## Why use it in your plugin
 
 - **One call, names back.** Send a frame, get the faces in it with the best-matching performers and scores.
-- **No database to build.** It learns performers from profile pictures and tagged scenes.
+- **No database to build.** It handles the task of learning performers from profile pictures and tagged scenes in your own stash.
 - **Better on video.** Pass the scene and it checks several frames, not just one.
-- **Finds new people too.** Premade databases suggest people not in Stash yet, with their StashDB IDs.
+- **Finds new people too.** Import Premade databases and suggest people not in Stash
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
 - **Read-only.** It never changes the library.
 
