@@ -1,58 +1,65 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this frame?" for other plugins.<br>It runs on your own GPU or CPU; nothing leaves your network.</p>
+<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this frame?" for other plugins.<br>Runs on your own GPU or CPU; nothing leaves your network.</p>
 
-## What it does
+<img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
-StashNet has no UI and never scans your library on its own. It does two things:
+<img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
 
-- **Builds a face database** of your performers when you run *Rebuild face gallery*. It learns from profile pictures and from the scenes and images you've tagged, which is the biggest factor in good suggestions.
-- **Answers other plugins**: give it a frame and it returns the faces in it, each with the top matching performers and scores. If the caller says which scene or clip the frame came from, it reads 8 frames around that moment and averages over them, which is steadier than one frame.
-
-It only reads. Adding a suggested performer is up to you or the plugin that asked. [StashGifs](https://github.com/evolite/stashgifs) uses it for its AI performer suggestions.
+<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
 
 ## Why use it in your plugin
 
-- **One call, names back.** Send a frame and get the faces in it, with the best-matching performers and scores.
-- **No database to build.** It learns your users' performers from their profile pictures and tagged scenes.
+- **One call, names back.** Send a frame, get the faces in it with the best-matching performers and scores.
+- **No database to build.** It learns performers from profile pictures and tagged scenes.
 - **Better on video.** Pass the scene and it checks several frames, not just one.
-- **Finds new people too.** Premade databases suggest people who aren't in Stash yet, with their StashDB IDs.
-- **Tells you what's wrong.** A status check says if it's ready, and if not, why.
-- **No ML setup.** It works on any GPU or CPU, and your plugin doesn't touch any of it.
-- **Safe.** It never changes the library, and nothing leaves the network.
-- **Shared.** One database for every plugin that uses it.
+- **Finds new people too.** Premade databases suggest people not in Stash yet, with their StashDB IDs.
+- **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
+- **Read-only.** It never changes the library.
+
+Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer suggestions.
 
 ## Install
 
-1. Run the Immich machine-learning container next to Stash ([GitHub](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) · [Docker Hub](https://hub.docker.com/r/altran1502/immich-machine-learning)). Pick the tag for your hardware: `release` (CPU), `release-cuda` (NVIDIA), `release-rocm` (AMD) or `release-openvino` (Intel). The GPU tags also need the GPU passed into the container; see [Immich's hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/).
-
+1. Run Immich ML next to Stash. Tags: `release` (CPU), `release-cuda`, `release-rocm`, `release-openvino` ([GPU setup](https://docs.immich.app/features/ml-hardware-acceleration/)).
    ```sh
    docker run -d --name immich-ml --network <stash network> \
      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
    ```
-2. In Stash → Settings → Plugins, add the source `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
-3. Run *Tasks → StashNet: Rebuild face gallery*. Run it again after adding performers; it only reads what's new.
+2. Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash and install **StashNet**.
+3. Run *Tasks → StashNet: Rebuild face gallery*. Rerun after adding performers.
 
-The first run installs numpy into StashNet's data folder, so it needs internet once.
+Settings are in Stash → Settings → Plugins → StashNet; the defaults work with the command above.
 
-## Settings
+## Use it from another plugin
 
-Stash → Settings → Plugins → StashNet. Empty means the default.
+```js
+const ask = args => fetch('/graphql', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    query: 'mutation($a: Map) { runPluginOperation(plugin_id: "stashnet", args: $a) }',
+    variables: { a: args },
+  }),
+}).then(r => r.json()).then(j => j.data.runPluginOperation);
 
-| Setting | Default | |
-|---|---|---|
-| Immich ML address | `http://immich-ml:3003` | Where the Immich container is. |
-| Match threshold | `0.25` | Raise to `0.40` for fewer, surer names. |
-| Face model | `buffalo_l` | Changing it needs a rebuild. Licensed for non-commercial use. |
-| Rebuild workers | `3` | Items read in parallel during a rebuild. |
-| Premade databases | | `.zip` links, one per line. See below. |
-| Profile pictures only | off | Don't learn from tagged scenes and images. |
+await ask({ mode: 'health' });   // { problem: null | "ml_unreachable" | "gallery_empty" | "needs_numpy", ... }
+
+await ask({
+  mode: 'identify',
+  image: jpegBase64,                          // plain base64, no "data:" prefix
+  item: { type: 'scene', id: '123', at: 312 }, // optional: also read frames around `at`
+  exclude_ids: ['45'],                        // optional: performers already on the item
+});
+// { faces: [{ box, matches: [{ id, name, score, local, stash_ids }] }] }
+```
+
+`local: false` means the person isn't in Stash yet; use `stash_ids` to offer creating them.
 
 ## Add more faces
 
-**Drop folder.** Put photos in `<stash config>/stashnet/faces/<Performer name>/`. The next rebuild adds them. A folder named after one of your performers (name or alias) adds to that performer's faces; any other name becomes a new person StashNet can suggest. Good for automating your own collection.
-
-**Premade databases.** A ready-made set of faces, shared by someone or generated by you, made with the same face model. Add its `.zip` link under *Premade databases* and each rebuild downloads new versions, or unzip it into `<stash config>/stashnet/external/` yourself.
+- **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`, added on the next rebuild.
+- **Premade databases:** `.zip` links in the plugin settings, made with the same face model.
 
 <details>
 <summary>Database format</summary>
@@ -68,93 +75,8 @@ external/<name>/
                      each performer's faces at rows offset … offset+count-1
 ```
 
-With an `endpoint` and `stash_id`s (a stash-box site), people link to your performers by Stash ID; otherwise by name and face. Write the manifest last.
+Write the manifest last.
 
 </details>
 
-## Use it from another plugin
-
-Call it through Stash's GraphQL API with `runPluginOperation`, `plugin_id: "stashnet"` and an `args.mode`:
-
-```js
-const ask = async args => {
-  const res = await fetch('/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      query: 'mutation($a: Map) { runPluginOperation(plugin_id: "stashnet", args: $a) }',
-      variables: { a: args },
-    }),
-  });
-  const json = await res.json();
-  if (json.errors) throw new Error(json.errors[0].message);
-  return json.data.runPluginOperation;
-};
-
-// Is it ready? problem is null, or "ml_unreachable", "gallery_empty" or "needs_numpy".
-const { problem } = await ask({ mode: 'health' });
-
-// Who is in this frame?
-const { faces } = await ask({
-  mode: 'identify',
-  image: jpegBase64,                                          // plain base64 JPEG, no "data:" prefix
-  item: { type: 'scene', id: '123', start: 0, end: 600, at: 312.5 }, // optional: also read frames around `at`
-  exclude_ids: ['45'],                                        // optional: performers already on the item
-  top_k: 3,                                                   // optional
-});
-// faces: [{ box: [x1, y1, x2, y2], matches: [{ id, name, score, local, stash_ids, disambiguation }] }]
-```
-
-- `box` is the clearest face, in pixels of the image you sent.
-- `local: true` means `id` is one of the user's performers. `local: false` is someone from a premade database who isn't in Stash yet: `id` is `person:<site>:<stash id>`, and `stash_ids` and `image_url` let you offer to create them.
-- StashNet never writes to the library; adding the performer (e.g. `sceneUpdate`) is up to your plugin.
-- To rebuild from your plugin, start it as a job: `runPluginTask(plugin_id: "stashnet", task_name: "Rebuild face gallery")`.
-- Check it's installed, enabled and new enough with Stash's `plugins { id enabled version }` query before calling.
-
-## How it works
-
-<img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
-
-<img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
-
-## Why this approach
-
-Immich ML and buffalo_l let StashNet stand on the shoulders of giants: easy for users to set up, and no sidecar or tooling of my own to maintain.
-I tested a lot on a real library. buffalo_l is a good model; the trick is getting enough faces per performer from real scenes. Mirroring, per-face matching, extra posed photos and larger databases didn't help.
-
-<img src="docs/experiments.svg" alt="Analytics: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses" width="100%">
-
-## FAQ
-
-**Why Immich ML?**<br>
-It's a ready-made container that runs face detection and recognition on your GPU (AMD, NVIDIA, Intel) or CPU, behind one HTTP call. No CUDA or ONNX setup in Stash, and if you already run Immich you can reuse its container.
-
-**Why not call Immich ML directly from my plugin?**<br>
-Immich ML only turns a face into 512 numbers; it doesn't know who anyone is. StashNet does: it keeps the face database, matches against it, and reads extra frames from the video file on the server, which a plugin running in the browser can't do. The browser usually can't reach the Immich container either.
-
-**Why buffalo_l and not a newer model?**<br>
-It beat the alternatives in my tests (see the chart above), Immich runs it out of the box, and it's battle tested. Newer research models gain about half a point on benchmarks but need their own runtime.
-
-**Why numpy?**<br>
-Matching is one matrix multiply: a frame's faces against everyone's average face. numpy does that in milliseconds. It's the only dependency, installed once with pip into StashNet's data folder, so it never touches Stash's own Python.
-
-**Why not a vector database?**<br>
-It's too small to need one. A few thousand people at 512 numbers each is about 10 MB, searched in full in a few milliseconds. Stash also starts the plugin fresh for every request, so a database server would be one more thing to run for no gain.
-
-**Why one average face per person?**<br>
-Averages are steadier and faster. In my tests, matching every stored face or mirrored faces did no better.
-
-**Why not add every performer from StashDB?**<br>
-More people means more look-alikes. Going from 1.1k to 4.6k people already raised wrong guesses from 4.8% to 8.1%. In my tests with other models, 100k+ people made most guesses wrong. People you tag teach it far more than strangers' profile photos.
-
-**Why is someone never suggested?**<br>
-They need a face it has learned: a profile picture with a clear face, or a tagged scene or image where their face is at least 90 px tall. Tag them on a few scenes and rebuild.
-
-**Why a wrong name?**<br>
-Look-alikes, or someone it doesn't know yet. The top 3 are shown so you can pick; raise the match threshold to `0.40` for fewer, surer names.
-
-**How long does a suggestion take?**<br>
-A single frame takes about a quarter of a second. With a scene, about half a second for 1080p and up to two seconds for 4K, since it reads 8 frames from the part being played.
-
-**Does anything leave my network?**<br>
-No frames or faces. Frames go only to your Immich container. It only goes online to install numpy on the first run and to download a premade database, if you add one.
+The `buffalo_l` face model is licensed for non-commercial use.
