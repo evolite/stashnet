@@ -26,11 +26,11 @@ settings:
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB"
-    description: StashDB performer database, updated weekly.
+    description: StashDB performer database, updated weekly. About 25 MB, growing to about 110 MB.
     type: BOOLEAN
   getFansdb:
     displayName: "Fetch external sources: FansDB"
-    description: FansDB performer database, updated weekly.
+    description: FansDB performer database, updated weekly. About 11 MB.
     type: BOOLEAN
   databaseUrls:
     displayName: Premade databases
