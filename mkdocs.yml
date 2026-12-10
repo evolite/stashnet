@@ -8,23 +8,14 @@ edit_uri: edit/main/docs/
 theme:
   name: material
   variant: classic
-  logo: icon.svg
-  favicon: icon.svg
+  logo: assets/slashdir/mark.svg
+  favicon: assets/slashdir/favicon.svg
+  font: false  # Sora and Martian Mono are self-hosted (slashdir design system)
   palette:
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: deep purple
-      accent: teal
-      toggle:
-        icon: material/weather-night
-        name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: deep purple
-      accent: teal
-      toggle:
-        icon: material/weather-sunny
-        name: Switch to light mode
+    # dark only: the slashdir design system has no light tokens yet
+    - scheme: slate
+      primary: custom
+      accent: custom
   features:
     - navigation.sections
     - navigation.instant
@@ -50,6 +41,10 @@ nav:
   - Reference:
       - Accuracy: reference/accuracy.md
       - Troubleshooting: reference/troubleshooting.md
+
+extra_css:
+  - assets/slashdir/slashdir.css
+  - stylesheets/slashdir-docs.css
 
 markdown_extensions:
   - admonition

@@ -38,7 +38,7 @@ When one of your performers is linked to the same StashDB or FansDB entry, or ha
 
 ## How updates work
 
-The databases are built by [stashnet-crawler](https://github.com/evolite/stashnet-crawler) and published every week. Each rebuild:
+The databases are rebuilt and published every week. Each rebuild of your face gallery:
 
 1. Reads the list of databases and their checksums.
 2. Downloads a database only when its checksum differs from the version you have.
@@ -54,6 +54,3 @@ If the download service can't be reached, StashNet keeps using the version it ha
     The databases are for personal, non-commercial use. The `buffalo_l` face model is licensed for non-commercial use only.
 
 To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID. Removed performers are left out of every later version and never crawled again.
-
-!!! tip "Running stashnet-crawler yourself?"
-    StashNet never replaces a folder in `external/` that a local crawler writes. To use the published databases instead, point the crawler at its own folder with `FACE_DB`.

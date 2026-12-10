@@ -26,6 +26,3 @@ external/<name>/
 Zip one folder (the zip must hold exactly one `manifest.json`) and put the link under **Premade databases** in the settings. Each rebuild downloads it again only when the server says it changed (ETag or Last-Modified). Or unzip it into `external/` yourself.
 
 A database made with another face model is refused.
-
-!!! tip "Building one"
-    [stashnet-crawler](https://github.com/evolite/stashnet-crawler) builds databases in this format from StashDB and FansDB.

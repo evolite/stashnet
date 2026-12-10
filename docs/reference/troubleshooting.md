@@ -32,7 +32,7 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That
 ## External sources don't download
 
 - Check the log for `source stashdb.org: ...` lines after a rebuild.
-- `external/<site> is built by your own crawler`: a local stashnet-crawler writes that folder. Point it at another folder with `FACE_DB`.
+- `external/<site> is managed by another tool`: something else on your machine writes that folder, so StashNet leaves it alone. Move that tool's output elsewhere to use the published source.
 - `external sources unreachable`: StashNet keeps the version it has and tries again on the next rebuild.
 
 ## Still stuck?

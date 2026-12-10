@@ -662,7 +662,7 @@ def download_databases(root, urls):
     return updated
 
 
-# External sources StashNet can subscribe to: face databases of stash-box sites, built by stashnet-crawler and kept in
+# External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and kept in
 # a private Backblaze B2 bucket. The key below can only read that bucket.
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
 SOURCE_BUCKET = "stashnet-faces"
@@ -681,7 +681,7 @@ def b2_get(session, name):
 
 def subscribe(root, sites):
     """Keeps external/<site>/ in step with the subscribed sources: downloads a source when its index entry changed,
-    removes the ones no longer subscribed. A site folder that stashnet-crawler writes itself is never touched.
+    removes the ones no longer subscribed. A site folder that another tool writes (it has a state.json) is never touched.
     Returns how many were updated."""
     state_path = os.path.join(root, "external", ".sources.json")
     try:
@@ -709,7 +709,7 @@ def subscribe(root, sites):
             if not entry:
                 log("w", f"source {site}: not available yet")
             elif os.path.exists(os.path.join(folder, "state.json")) and site not in state:
-                log("w", f"source {site}: external/{site} is built by your own crawler; not replacing it")
+                log("w", f"source {site}: external/{site} is managed by another tool; not replacing it")
             elif entry.get("model") != MODEL:
                 log("w", f"source {site}: made with {entry.get('model')}, but StashNet uses {MODEL}")
             elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, "manifest.json")):
