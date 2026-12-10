@@ -13,7 +13,7 @@
 - **Better on video.** Pass the scene and it checks several frames, not just one.
 - **Finds new people too.** Turn on [external sources](https://evolite.github.io/stashnet/features/external-sources/) (StashDB and FansDB female performers) to get suggestions for people not in your Stash yet.
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
-- **Search by look.** Find markers, images and scene moments by describing them ("red dress", "beach at sunset"), or ask for more that look like one you're watching.
+- **Visual search.** Find markers, images and scene moments by describing them ("red dress", "beach at sunset"), or ask for more that look like one you're watching.
 - **Read-only.** It never changes the library.
 
 <img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
@@ -30,7 +30,7 @@ Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer s
    ```
 2. Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash and install **StashNet**.
 3. Run *Tasks → StashNet: Update face gallery*. Rerun after adding performers.
-4. For search by look, also run *Tasks → StashNet: Update search index*. Rerun after adding scenes, markers or images; only new ones are read.
+4. For visual search, also run *Tasks → StashNet: Update search index*. Rerun after adding scenes, markers or images; only new ones are read.
 
 Settings are in Stash → Settings → Plugins → StashNet; the defaults work with the command above.
 
@@ -63,9 +63,9 @@ await ask({
 
 `box` is only filled when you send an image. `local: false` means the person isn't in Stash yet; use `stash_ids` to offer creating them.
 
-## Search by look
+## Visual search
 
-<img src="docs/search.svg" alt="How search by look works. Build: markers, images and scenes (from their scrubber tiles) go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Search: words go through the same model, or More like this uses the saved entry of what you're watching; they are compared with every picture and the closest come back first, a scene at its best moment" width="100%">
+<img src="docs/search.svg" alt="How visual search works. Build: markers, images and scenes (from their scrubber tiles) go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Search: words go through the same model, or More like this uses the saved entry of what you're watching; they are compared with every picture and the closest come back first, a scene at its best moment" width="100%">
 
 Find markers, images and scene moments by describing them, or ask for more like the one you're watching. Run *Update search index* first.
 
@@ -75,7 +75,7 @@ await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   /
 // { problem: null | "index_empty" | "ml_unreachable", results: [{ type, id, score, at? }] }, closest first
 ```
 
-It works best on things you can see: colours, clothing, setting, lighting, pose and camera angle. How it works, sizes and limits: [Search by look](https://evolite.github.io/stashnet/features/search-by-look/).
+It works best on things you can see: colours, clothing, setting, lighting, pose and camera angle. How it works, sizes and limits: [Visual search](https://evolite.github.io/stashnet/features/visual-search/).
 
 ## Benchmarking Stats
 

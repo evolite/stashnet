@@ -1,5 +1,5 @@
 name: StashNet
-description: Recognises performers' faces and searches your library by look (Immich machine learning on your GPU). Used by StashGifs' AI performer suggestions and AI search.
+description: Recognises performers' faces and adds visual search of your library (Immich machine learning on your GPU). Used by StashGifs' AI performer suggestions and visual search.
 url: https://github.com/evolite/stashnet
 version: 0.8.1
 exec:
@@ -12,7 +12,7 @@ tasks:
     defaultArgs:
       mode: refresh
   - name: Update search index
-    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' search by look and "more like this". Only new and changed items are read again. Needs Immich machine learning.
+    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this". Only new and changed items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: index
 hooks:

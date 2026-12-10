@@ -35,7 +35,7 @@ nav:
       - Performer Identification: features/performer-identification.md
       - Face Learning: features/face-learning.md
       - External Sources: features/external-sources.md
-      - Search by Look: features/search-by-look.md
+      - Visual Search: features/visual-search.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Database Format: developers/database-format.md

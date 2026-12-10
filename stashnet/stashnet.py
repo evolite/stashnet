@@ -19,7 +19,7 @@ Modes (args.mode):
             and queues "Update face gallery" when the last update is that old (health does too)
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
             search: {model, items, built_at, marker, image, scene}, auto_update: {hours, pending}}
-  index     builds the search-by-look index (search.py): a CLIP vector per marker screenshot, image thumbnail and
+  index     builds the visual search index (search.py): a CLIP vector per marker screenshot, image thumbnail and
             tile of each scene's scrubber sprite (decoded frames for a scene without one)
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
@@ -57,7 +57,7 @@ except ImportError:  # Windows: hooks of a bulk edit may then queue an update tw
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import people  # noqa: E402  (sibling module: the unified people index)
-import search  # noqa: E402  (sibling module: the search-by-look index)
+import search  # noqa: E402  (sibling module: the visual search index)
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
@@ -72,7 +72,7 @@ def env(name, default, kind=float):
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
 LEARN_FROM_SCENES = True
 MODEL = "buffalo_l"  # every database (yours and the external sources) is built with it; not a setting
-# Search by look. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
+# Visual search. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
 # which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
 CLIP_MODEL = "ViT-B-16-SigLIP-384__webli"
 SCENE_FRAME_EVERY = env("SEARCH_SCENE_FRAME_EVERY", "60")  # seconds of video per indexed frame

@@ -1,4 +1,4 @@
-"""Offline test of search by look: the index (search.py) and the plugin's index/search/similar modes, with Immich ML
+"""Offline test of visual search: the index (search.py) and the plugin's index/search/similar modes, with Immich ML
 and Stash faked. Run: python3 tests/test_search.py (needs numpy)."""
 import os, shutil, sys, tempfile
 

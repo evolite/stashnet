@@ -78,7 +78,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 
 ## search
 
-Finds markers, images and scene moments that look like a description. Needs the search index ([Search by Look](../features/search-by-look.md)).
+Finds markers, images and scene moments that look like a description. Needs the search index ([Visual Search](../features/visual-search.md)).
 
 ```js
 await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene'], limit: 500 });
