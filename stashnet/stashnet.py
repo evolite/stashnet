@@ -56,7 +56,7 @@ def env(name, default, kind=float):
 
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
 LEARN_FROM_SCENES = True
-MODEL = os.environ.get("FACE_MODEL", "buffalo_l")
+MODEL = "buffalo_l"  # every database (yours and the external sources) is built with it; not a setting
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
@@ -117,7 +117,7 @@ DATABASE_URLS = [u for u in re.split(r"[\s,]+", os.environ.get("FACE_DATABASE_UR
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MODEL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -126,8 +126,6 @@ def configure(stash):
         return
     if str(settings.get("mlUrl") or "").strip():
         ML_URL = str(settings["mlUrl"]).strip().rstrip("/")
-    if str(settings.get("faceModel") or "").strip():
-        MODEL = str(settings["faceModel"]).strip()
     if settings.get("matchThreshold"):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
     if settings.get("workers"):

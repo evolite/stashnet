@@ -20,10 +20,6 @@ settings:
     displayName: Match threshold
     description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to about 0.4 for fewer, surer suggestions.
     type: NUMBER
-  faceModel:
-    displayName: Face model
-    description: Immich face model (buffalo_l, buffalo_m, buffalo_s or antelopev2). Empty uses buffalo_l. Changing it needs a rebuild.
-    type: STRING
   workers:
     displayName: Rebuild workers
     description: Items read in parallel during a rebuild. Empty uses 3.

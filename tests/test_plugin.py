@@ -42,11 +42,11 @@ def reset():
 # settings: empty settings keep env/defaults; set values override them
 reset(); SETTINGS.clear(); sn.configure(FakeStash({}))
 check((sn.ML_URL, sn.MODEL, sn.WORKERS) == (DEFAULTS[0], DEFAULTS[1], DEFAULTS[3]), "empty settings keep env/defaults")
-SETTINGS.update(mlUrl=" http://gpu-box:3003/ ", matchThreshold=0.4, workers=5, skipSceneLearning=True, faceModel="")
+SETTINGS.update(mlUrl=" http://gpu-box:3003/ ", matchThreshold=0.4, workers=5, skipSceneLearning=True, faceModel="antelopev2")
 sn.configure(FakeStash({}))
 check(sn.ML_URL == "http://gpu-box:3003" and sn.MATCH_THRESHOLD == sn.MATCH_THRESHOLD_CLIP == 0.4 and sn.WORKERS == 5,
       "plugin settings override env (address trimmed, threshold for single and clip)")
-check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is False, "empty model keeps default; skipSceneLearning applies")
+check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is False, "the face model is fixed (a faceModel setting is ignored); skipSceneLearning applies")
 class Broken(FakeStash):
     def query(self, q): raise RuntimeError("no session")
 reset(); sn.configure(Broken({})); check(sn.ML_URL == DEFAULTS[0], "unreadable settings fall back to env")
