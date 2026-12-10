@@ -4,16 +4,16 @@ How fast Immich ML reads faces, on a GPU and on CPU only. Use it to pick the ima
 
 ## Measurements
 
-Immich ML v3.4 with `buffalo_l` on an AMD Ryzen 7 3700X; the CPU runs used the `release` image limited to 4 or 8 cores.
+Immich ML v3.4 with `buffalo_l`. CPU: AMD Ryzen 7 3700X (8 cores, 16 threads), running the `release` image limited to 4 or 8 cores. GPU: AMD Radeon RX 9070 XT (16 GB), running `release-rocm`.
 
 - **Rebuild:** 56 frames from real scenes, 1280 pixels wide like the frames StashNet sends, with 1–4 workers.
 - **Identify:** what clicking identify does, end to end on 15 real scenes: the picture on screen plus 7 keyframes of the clip, decoded by ffmpeg 7 at a time on the same cores as Immich ML.
 
 | Setup | Rebuild, frames per second (1 / 2 / 3 / 4 workers) | Identify, typical (slowest) |
 |---|---|---|
-| CPU, 4 cores | 4.5 / 7.1 / **7.7** / 7.2 | 1.6 s (2.1 s) |
-| CPU, 8 cores | 4.5 / 7.1 / 9.2 / **11.2** | 1.0 s (1.4 s) |
-| AMD GPU (`release-rocm`) | 43 / – / **74** / – | 0.3 s (0.5 s) |
+| Ryzen 7 3700X, 4 cores | 4.5 / 7.1 / **7.7** / 7.2 | 1.6 s (2.1 s) |
+| Ryzen 7 3700X, 8 cores | 4.5 / 7.1 / 9.2 / **11.2** | 1.0 s (1.4 s) |
+| Radeon RX 9070 XT | 43 / – / **74** / – | 0.3 s (0.5 s) |
 
 - **CPU only works.** A GPU reads faces about 10× faster, but you mostly notice it on the first rebuild; identifying takes a second or two instead of a third of one. On a GPU, decoding the frames is most of an identify.
 - **Workers:** on 4 cores, 2–3 workers is the most you get; more only makes each frame wait longer. With 8 cores, 4 workers helps. The default, `3`, suits most machines.
