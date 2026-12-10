@@ -28,7 +28,18 @@ docker run -d --name immich-ml --network <stash network> \
 
 Everything else: leave the defaults. See [Configuration](configuration.md).
 
-## 4. Run the tasks (Stash → Settings → Tasks)
+## 4. Generate Stash's pictures (Stash → Settings → Tasks → Generate)
+
+StashNet reads the pictures Stash already makes instead of decoding video. Run **Generate** with:
+
+- **Scrubber sprites** (the important one: visual search reads each scene from its sprite)
+- **Thumbnails for images**
+- **Scene covers**
+- **Marker screenshots**, if you use markers
+
+Tick the same options under **Scan** so new files get them too. Why each one matters: [Your Stash library](stash-library.md).
+
+## 5. Run the StashNet tasks (Stash → Settings → Tasks)
 
 | Task | When | First run |
 |---|---|---|
@@ -38,7 +49,7 @@ Everything else: leave the defaults. See [Configuration](configuration.md).
 
 Later runs only read what's new or changed.
 
-## 5. Use it from StashGifs
+## 6. Use it from StashGifs
 
 In [StashGifs](https://github.com/evolite/stashgifs) settings, turn on **AI Performer Suggestions** and **AI Search**. The status line under each toggle says what's still missing.
 
