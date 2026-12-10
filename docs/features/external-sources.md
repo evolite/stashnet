@@ -2,6 +2,9 @@
 
 External sources let StashNet suggest StashDB and FansDB performers you don't have in your Stash yet. They're ready-made face databases, updated weekly.
 
+!!! note "Female performers only"
+    Both databases contain female performers only. Male and other performers aren't suggested from them; your own performers of any gender still are.
+
 ## Prerequisites
 
 - StashNet 0.8.0 or later.
@@ -12,7 +15,7 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 ## Turning them on
 
 1. Open **Settings → Plugins → StashNet**.
-2. Turn on **Fetch external sources: StashDB**, **FansDB**, or both.
+2. Turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
 3. Run **Tasks → StashNet: Rebuild face gallery**.
 
 The rebuild downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Later rebuilds check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.

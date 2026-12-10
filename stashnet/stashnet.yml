@@ -29,12 +29,12 @@ settings:
     description: Items read in parallel during a rebuild. Empty uses 3.
     type: NUMBER
   getStashdb:
-    displayName: "Fetch external sources: StashDB"
-    description: StashDB performer database, updated weekly. About 25 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.
+    displayName: "Fetch external sources: StashDB (female)"
+    description: StashDB female performer database, updated weekly. About 25 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.
     type: BOOLEAN
   getFansdb:
-    displayName: "Fetch external sources: FansDB"
-    description: FansDB performer database, updated weekly. About 11 MB. Needs FansDB set up under Metadata Providers.
+    displayName: "Fetch external sources: FansDB (female)"
+    description: FansDB female performer database, updated weekly. About 11 MB. Needs FansDB set up under Metadata Providers.
     type: BOOLEAN
   databaseUrls:
     displayName: Premade databases

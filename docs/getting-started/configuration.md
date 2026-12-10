@@ -9,8 +9,8 @@ All settings are in **Stash → Settings → Plugins → StashNet**. The default
 | Immich ML address | `http://immich-ml:3003` | Address of the Immich machine-learning container. |
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
 | Rebuild workers | `3` | Items read in parallel during *Rebuild face gallery*. |
-| Fetch external sources: StashDB | off | Adds the StashDB performer database. About 25 MB, growing to about 110 MB. Needs StashDB under Metadata Providers. |
-| Fetch external sources: FansDB | off | Adds the FansDB performer database. About 11 MB. Needs FansDB under Metadata Providers. |
+| Fetch external sources: StashDB (female) | off | Adds the StashDB female performer database. About 25 MB, growing to about 110 MB. Needs StashDB under Metadata Providers. |
+| Fetch external sources: FansDB (female) | off | Adds the FansDB female performer database. About 11 MB. Needs FansDB under Metadata Providers. |
 | Premade databases | empty | Links to other face databases (`.zip`), one per line. |
 | Profile pictures only | off | Learn only from profile pictures, not from tagged scenes and images. |
 

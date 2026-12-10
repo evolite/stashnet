@@ -728,10 +728,10 @@ def download_databases(root, urls):
 
 
 # External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and served from a
-# private bucket through slashdir's download server. index.json lists each database's file and sha256.
+# private bucket through a small download server (a Cloudflare Worker). index.json lists each database's file and sha256.
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
-SOURCE_API = "https://stashnet.slashdir.net"
+SOURCE_API = "https://stashnet-faces.stashnet.workers.dev"
 SUBSCRIBED = [s for s in re.split(r"[\s,]+", os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
 
 
