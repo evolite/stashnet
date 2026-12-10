@@ -61,7 +61,7 @@ import search  # noqa: E402  (sibling module: the search-by-look index)
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 DATA_DIR = "stashnet"
 
 
