@@ -19,7 +19,7 @@ How fast Immich ML reads faces, on a GPU and on CPU only. Use it to pick the ima
 
 - **CPU only works.** A GPU is about 10× faster, but you only notice it on the first rebuild.
 - **Workers:** on 4 cores, 2–3 workers is the most you get; more only makes each frame wait longer. With 8 cores, 4 workers helps. The default, `3`, suits most machines.
-- **Memory:** about 0.5–1 GB with `buffalo_l` loaded. A memory limit doesn't make it faster.
+- **Memory:** about 0.5–1 GB with `buffalo_l` loaded.
 - **Slower CPUs:** NAS processors such as the Ryzen V1500B or Intel Celeron are slower per core than a desktop CPU, so expect roughly half these numbers. Stash also decodes the video frames on the same machine.
 
 ---
@@ -32,4 +32,12 @@ Later rebuilds only read what's new, so they're quick. If a rebuild stops halfwa
 
 ## Identifying
 
-Identifying a clip reads 8 frames. On 4 CPU cores that takes about a second; on a GPU it's instant.
+Identifying sends the picture on screen plus 7 keyframes of the clip, decoded by ffmpeg in Stash, 7 at a time. Measured end to end on 15 real scenes, with Immich ML and ffmpeg sharing the same cores:
+
+| Setup | Typical | Slowest |
+|---|---|---|
+| CPU, 4 cores | 1.6 s | 2.1 s |
+| CPU, 8 cores | 1.0 s | 1.4 s |
+| AMD GPU | 0.3 s | 0.5 s |
+
+On a GPU, decoding the frames is most of the time; on CPU only, reading the faces is. On a NAS CPU, expect about 3 seconds.
