@@ -9,7 +9,7 @@
 ## Why use it in your plugin
 
 - **One call, names back.** Send a frame, get the faces in it with the best-matching performers and scores.
-- **Builds its face database for you.** It learns your performers from their profile pictures and the scenes you've already tagged; no labelling by hand.
+- **Builds its face database for you.** It learns your performers from their profile pictures and the scenes you've already tagged; nothing extra to prepare.
 - **Better on video.** Pass the scene and it checks several frames, not just one.
 - **Finds new people too.** Turn on [external sources](https://evolite.github.io/stashnet/features/external-sources/) (StashDB and FansDB female performers) to get suggestions for people not in your Stash yet.
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
