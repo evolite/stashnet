@@ -12,7 +12,7 @@ Point at a scene, an image or a paused frame and get the faces in it with the be
 
 ## Learns from what you've already tagged
 
-StashNet builds its face database for you, from your performers' profile pictures and the scenes and images you've already tagged them in. It uses the tagging you've already done, so there's nothing extra to prepare. Turn on auto-update and it keeps learning as your library grows. [Face learning](features/face-learning.md)
+StashNet builds its face database for you, from your performers' profile pictures and the scenes and images you've already tagged them in. Turn on auto-update and it keeps learning as your library grows. [Face learning](features/face-learning.md)
 
 ## People you don't have yet
 
