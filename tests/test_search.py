@@ -1,6 +1,6 @@
 """Offline test of visual search: the index (search.py) and the plugin's index/search/similar modes, with Immich ML
 and Stash faked. Run: python3 tests/test_search.py (needs numpy)."""
-import os, shutil, sys, tempfile
+import base64, os, shutil, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "stashnet"))
@@ -104,6 +104,12 @@ try:
     check(not {("scene", "7"), ("marker", "1")} & {(x["type"], x["id"]) for x in like},
           "similar to a scene leaves out the scene and its markers")
     check(like[0]["type"] == "image" and like[0]["id"] == "1", "a scene at a beach moment: the beach image first")
+    frame = base64.b64encode(b"kitchen").decode()
+    like = sn.similar(conn, {"item": {"type": "marker", "id": "2"}, "image": frame, "types": ["image"]})["results"]
+    check(like[0]["id"] == "2", "a frame from the caller is compared, not the snow marker's screenshot")
+    like = sn.similar(conn, {"item": {"type": "scene", "id": "7", "at": 125}, "image": frame})["results"]
+    check(not {("scene", "7"), ("marker", "1")} & {(x["type"], x["id"]) for x in like},
+          "with a frame, the item's own scene is still left out")
 
     # a changed thumbnail is read again; a removed item leaves the index
     old = FakeStash.query

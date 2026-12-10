@@ -1328,8 +1328,8 @@ def same_scene(stash, kind, item_id):
 def similar(conn, args):
     """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
     how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
-    results come from other videos. A scene with `at` is compared by the frame nearest that moment, else by all
-    its frames."""
+    results come from other videos. With `image` (base64 JPEG, the frame on screen) that picture is compared;
+    else a scene with `at` is compared by the frame nearest that moment, else by all its frames."""
     item = args.get("item")
     item = item if isinstance(item, dict) else parse_item(item)
     kind, item_id = item.get("type"), str(item.get("id") or "")
@@ -1340,10 +1340,11 @@ def similar(conn, args):
         return {"problem": "index_empty", "results": []}
     at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
     stash = Stash(conn)
-    query = index.vector_of(kind, item_id, at)
+    query = None if args.get("image") else index.vector_of(kind, item_id, at)
     if query is None:
         try:
-            query = ml_image_vector(item_picture(stash, item))
+            picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
+            query = ml_image_vector(picture)
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             return {"problem": "ml_unreachable", "results": []}
     exclude = same_scene(stash, kind, item_id)
