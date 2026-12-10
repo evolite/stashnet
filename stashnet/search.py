@@ -88,16 +88,16 @@ class Index:
             rows.sort(key=lambda r: abs((r[1] or 0) - at))
         return self.vectors[rows[0][0]]
 
-    def rank(self, query, types=TYPES, limit=500, exclude=None):
-        """Items best matching the unit vector `query`: [{type, id, score, at?}], best first. A scene counts once,
-        with its best frame (`at` says where it is)."""
+    def rank(self, query, types=TYPES, limit=500, exclude=()):
+        """Items best matching the unit vector `query`: [{type, id, score, at?}], best first, leaving out the
+        (type, id) pairs in `exclude`. A scene counts once, with its best frame (`at` says where it is)."""
         if not len(self.keys):
             return []
         scores = self.vectors @ query
         best = {}
         for i in self.np.argsort(-scores):
             kind, item_id, at = parse_key(self.keys[i])
-            if kind not in types or (kind, item_id) in best or (kind, item_id) == exclude:
+            if kind not in types or (kind, item_id) in best or (kind, item_id) in exclude:
                 continue
             best[(kind, item_id)] = {"type": kind, "id": item_id, "score": round(float(scores[i]), 4),
                                      **({"at": at} if at is not None else {})}

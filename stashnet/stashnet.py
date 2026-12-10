@@ -1311,10 +1311,25 @@ def item_picture(stash, item):
     raise ValueError(f"no picture of {kind} {item_id}")
 
 
+def same_scene(stash, kind, item_id):
+    """The item and everything from its scene: the scene itself and all its markers. An image is only itself."""
+    scene = None
+    if kind == "marker":
+        found = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ scene {{ id scene_markers {{ id }} }} }} }} }}")
+        scene = (found["findSceneMarkers"]["scene_markers"] or [{}])[0].get("scene")
+    elif kind == "scene":
+        scene = stash.query(f"{{ findScene(id: {item_id}) {{ id scene_markers {{ id }} }} }}")["findScene"]
+    items = {(kind, item_id)}
+    if scene:
+        items |= {("scene", scene["id"])} | {("marker", m["id"]) for m in scene.get("scene_markers") or []}
+    return items
+
+
 def similar(conn, args):
     """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
-    how much each item looks like this one (the item itself left out). A scene with `at` is compared by the frame
-    nearest that moment, else by all its frames."""
+    how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
+    results come from other videos. A scene with `at` is compared by the frame nearest that moment, else by all
+    its frames."""
     item = args.get("item")
     item = item if isinstance(item, dict) else parse_item(item)
     kind, item_id = item.get("type"), str(item.get("id") or "")
@@ -1324,13 +1339,15 @@ def similar(conn, args):
     if not len(index):
         return {"problem": "index_empty", "results": []}
     at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
+    stash = Stash(conn)
     query = index.vector_of(kind, item_id, at)
     if query is None:
         try:
-            query = ml_image_vector(item_picture(Stash(conn), item))
+            query = ml_image_vector(item_picture(stash, item))
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             return {"problem": "ml_unreachable", "results": []}
-    results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=(kind, item_id))
+    exclude = same_scene(stash, kind, item_id)
+    results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=exclude)
     return {"problem": None, "results": results}
 
 

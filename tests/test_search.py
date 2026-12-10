@@ -34,6 +34,10 @@ class FakeStash:
     def query(self, q):
         if "configuration" in q:
             return {"configuration": {"plugins": {}}}
+        if "findSceneMarkers(ids: [2])" in q:
+            return {"findSceneMarkers": {"scene_markers": [{"scene": {"id": "8", "scene_markers": [{"id": "2"}]}}]}}
+        if "findScene(id: 7)" in q:
+            return {"findScene": {"id": "7", "scene_markers": [{"id": "1"}]}}
         if "findSceneMarkers" in q:
             return {"findSceneMarkers": {"scene_markers": [{"id": "1", "screenshot": "http://s/marker/m1?t=1"},
                                                            {"id": "2", "screenshot": "http://s/marker/m2?t=1"}]}}
@@ -92,10 +96,14 @@ try:
 
     like = sn.similar(conn, {"item": {"type": "marker", "id": "2"}})["results"]
     check(("marker", "2") not in [(x["type"], x["id"]) for x in like], "similar leaves the item itself out")
-    check({(x["type"], x["id"]) for x in like[:2]} == {("image", "3"), ("scene", "8")},
-          "similar to a snow marker: the snow image and the snowy scene first")
+    check(like[0] == {**like[0], "type": "image", "id": "3"}, "similar to a snow marker: the snow image first")
+    check(("scene", "8") not in [(x["type"], x["id"]) for x in like], "similar leaves out the marker's own scene")
     like = sn.similar(conn, {"item": {"type": "scene", "id": "7", "at": 30}, "types": ["image"]})["results"]
     check(like[0]["type"] == "image" and like[0]["id"] == "2", "a scene at a kitchen moment: the kitchen image first")
+    like = sn.similar(conn, {"item": {"type": "scene", "id": "7", "at": 125}})["results"]
+    check(not {("scene", "7"), ("marker", "1")} & {(x["type"], x["id"]) for x in like},
+          "similar to a scene leaves out the scene and its markers")
+    check(like[0]["type"] == "image" and like[0]["id"] == "1", "a scene at a beach moment: the beach image first")
 
     # a changed thumbnail is read again; a removed item leaves the index
     old = FakeStash.query
