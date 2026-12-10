@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this frame?" for other plugins.<br>Runs on your own GPU or CPU; nothing leaves your network.</p>
+<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this image / video / scene?" for other plugins.<br>Runs on your own GPU or CPU; nothing leaves your network.</p>
 
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
