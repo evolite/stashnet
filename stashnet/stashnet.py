@@ -714,23 +714,28 @@ def accept_faces(matcher, tagged, wanted, frames):
     for index, faces in enumerate(frames):
         best_in_frame = {}
         for box, emb in faces:
-            if not learnable(box):
-                continue
-            scores = sorted(((matcher.best(emb, pid), pid) for pid in known), reverse=True)
-            if not scores:
-                continue
-            score, pid = scores[0]
-            margin = score - scores[1][0] if len(scores) > 1 else 1.0
-            if pid not in wanted or score < threshold or margin < MULTI_MARGIN:
-                continue
-            untagged = matcher.best_untagged(emb, tagged_set)
-            if untagged >= UNTAGGED_GUARD and untagged >= score + MULTI_MARGIN:
-                continue
-            if score > best_in_frame.get(pid, (-1.0,))[0]:
-                best_in_frame[pid] = (score, emb, index)
+            owner = face_owner(matcher, emb, known, tagged_set, threshold) if learnable(box) else None
+            if owner and owner[1] in wanted and owner[0] > best_in_frame.get(owner[1], (-1.0,))[0]:
+                best_in_frame[owner[1]] = (owner[0], emb, index)
         for pid, face in best_in_frame.items():
             accepted.setdefault(pid, []).append(face)
     return accepted
+
+
+def face_owner(matcher, emb, known, tagged, threshold):
+    """(score, performer id) of the tagged performer a face clearly belongs to, or None: the best match must reach
+    `threshold`, beat the next tagged performer by MULTI_MARGIN, and not lose clearly to an untagged one."""
+    scores = sorted(((matcher.best(emb, pid), pid) for pid in known), reverse=True)
+    if not scores:
+        return None
+    score, pid = scores[0]
+    margin = score - scores[1][0] if len(scores) > 1 else 1.0
+    if score < threshold or margin < MULTI_MARGIN:
+        return None
+    untagged = matcher.best_untagged(emb, tagged)
+    if untagged >= UNTAGGED_GUARD and untagged >= score + MULTI_MARGIN:
+        return None
+    return score, pid
 
 
 def bootstrap_faces(frames_by_item):
@@ -772,21 +777,31 @@ def mine(stash, profile_rows, kept_rows, mined, names):
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
     picked = pick_items(stash.tagged_items(), refs, mined, names)
-    matcher = Matcher(refs)
-    new_rows, failed, bootstrap = [], 0, {}
-    faces_now = {pid: list(embs) for pid, embs in refs.items()}
+    read, failed = read_picked(stash, picked, mined)
+    learned = Learned(refs, names)
+    matcher, bootstrap = Matcher(refs), {}
+    for key, tagged, wanted, frames in read:
+        learned.add_item(key, accept_faces(matcher, tagged, wanted, frames))
+        if len(tagged) == 1 and tagged[0] in wanted and tagged[0] not in refs:
+            bootstrap.setdefault(tagged[0], {})[key] = frames
+    for pid, frames_by_item in bootstrap.items():
+        learned.add(pid, bootstrap_faces(frames_by_item))
+    # Second pass over the same frames: faces learned above (other angles, bootstrapped performers) let more of
+    # them be recognised. The matcher is still a fixed snapshot, so this pass can't feed on itself.
+    matcher = Matcher(learned.faces)
+    for key, tagged, wanted, frames in read:
+        learned.add_item(key, accept_faces(matcher, tagged, wanted, frames))
+    return learned.rows, failed
 
+
+def read_picked(stash, picked, mined):
+    """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for.
+    Returns ([(key, tagged, wanted, frames)], failed items)."""
     def work(entry):
         key, (tagged, frames, wanted) = entry
         return key, tagged, wanted, read_item(stash, frames)
 
-    def learn(pid, key, faces):
-        for score, emb, index in add_diverse(faces_now.setdefault(pid, []), faces, MAX_PER_PERFORMER):
-            faces_now[pid].append(emb)
-            new_rows.append(({"key": f"{key}#{index}:{pid}", "id": pid, "name": names[pid], "url": key,
-                              "source": "mined"}, emb))
-
-    read = []
+    read, failed = [], 0
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(work, entry) for entry in picked.items()]
         for n, future in enumerate(futures):
@@ -800,23 +815,26 @@ def mine(stash, profile_rows, kept_rows, mined, names):
             read.append((key, tagged, wanted, frames))
             for pid in wanted:
                 mined.setdefault(pid, []).append(key)
-            for pid, faces in accept_faces(matcher, tagged, wanted, frames).items():
-                learn(pid, key, faces)
-            if len(tagged) == 1 and tagged[0] in wanted and tagged[0] not in refs:
-                bootstrap.setdefault(tagged[0], {})[key] = frames
-    for pid, frames_by_item in bootstrap.items():
-        found = bootstrap_faces(frames_by_item)
-        for score, emb, (key, index) in add_diverse(faces_now.setdefault(pid, []), found, MAX_PER_PERFORMER):
-            faces_now[pid].append(emb)
-            new_rows.append(({"key": f"{key}#{index}:{pid}", "id": pid, "name": names[pid], "url": key,
-                              "source": "mined"}, emb))
-    # Second pass over the same frames: faces learned above (other angles, bootstrapped performers) let more of
-    # them be recognised. The matcher is still a fixed snapshot, so this pass can't feed on itself.
-    matcher = Matcher(faces_now)
-    for key, tagged, wanted, frames in read:
-        for pid, faces in accept_faces(matcher, tagged, wanted, frames).items():
-            learn(pid, key, faces)
-    return new_rows, failed
+    return read, failed
+
+
+class Learned:
+    """The faces each performer has while mining, and the gallery rows of the ones learned on the way."""
+    def __init__(self, refs, names):
+        self.faces = {pid: list(embs) for pid, embs in refs.items()}
+        self.names, self.rows = names, []
+
+    def add_item(self, key, accepted):
+        """Faces accept_faces found in one item: {pid: [(score, emb, frame index)]}."""
+        for pid, faces in accepted.items():
+            self.add(pid, [(score, emb, (key, index)) for score, emb, index in faces])
+
+    def add(self, pid, faces):
+        """Keeps the faces [(score, emb, (item key, frame index))] that add something new, up to the cap."""
+        for _, emb, (key, index) in add_diverse(self.faces.setdefault(pid, []), faces, MAX_PER_PERFORMER):
+            self.faces[pid].append(emb)
+            self.rows.append(({"key": f"{key}#{index}:{pid}", "id": pid, "name": self.names[pid], "url": key,
+                               "source": "mined"}, emb))
 
 
 def install_database(root, data, fallback_name):
@@ -925,6 +943,41 @@ def connected_sites(stash, sites):
     return connected
 
 
+def source_index():
+    """The published sources ({site: entry}), or None with a warning when they can't be fetched."""
+    try:
+        return json.loads(source_get("index.json"))["databases"]
+    except Exception as e:
+        log("w", f"external sources unreachable: {e}")
+        return None
+
+
+def source_problem(site, entry, folder, state):
+    """Why a subscribed source can't be installed, or None."""
+    if not entry:
+        return "not available yet"
+    if os.path.exists(os.path.join(folder, "state.json")) and site not in state:
+        return f"external/{site} is managed by another tool; not replacing it"
+    if entry.get("model") != MODEL:
+        return f"made with {entry.get('model')}, but StashNet uses {MODEL}"
+    return None
+
+
+def install_source(root, site, entry, state):
+    """Downloads and installs one source and records it in `state`; returns 1 when it worked, else 0."""
+    try:
+        data = source_get(entry["file"], entry["sha256"])
+        if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise ValueError("download is damaged (checksum mismatch)")
+        _, manifest = install_database(root, data, site)
+    except Exception as e:
+        log("w", f"source {site}: {e}")
+        return 0
+    state[site] = entry["sha256"]
+    log("i", f"source {site}: {manifest.get('performers', '?')} people")
+    return 1
+
+
 def subscribe(root, sites, connected=None):
     """Keeps external/<site>/ in step with the subscribed sources: downloads a source when its index entry changed,
     removes the ones no longer subscribed. A source is only downloaded while Stash is connected to its site
@@ -945,32 +998,14 @@ def subscribe(root, sites, connected=None):
             log("w", f"source {site}: connect {SOURCE_NAMES.get(site, site)} in Stash (Settings > Metadata Providers) "
                      "to fetch it")
         sites = [s for s in sites if s in connected]
-    if sites:
-        try:
-            index = json.loads(source_get("index.json"))["databases"]
-        except Exception as e:
-            log("w", f"external sources unreachable: {e}")
-            index, sites = {}, []
-        for site in sites:
-            entry, folder = index.get(site), os.path.join(root, "external", site)
-            if not entry:
-                log("w", f"source {site}: not available yet")
-            elif os.path.exists(os.path.join(folder, "state.json")) and site not in state:
-                log("w", f"source {site}: external/{site} is managed by another tool; not replacing it")
-            elif entry.get("model") != MODEL:
-                log("w", f"source {site}: made with {entry.get('model')}, but StashNet uses {MODEL}")
-            elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, MANIFEST)):
-                try:
-                    data = source_get(entry["file"], entry["sha256"])
-                    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-                        raise ValueError("download is damaged (checksum mismatch)")
-                    _, manifest = install_database(root, data, site)
-                except Exception as e:
-                    log("w", f"source {site}: {e}")
-                    continue
-                state[site] = entry["sha256"]
-                log("i", f"source {site}: {manifest.get('performers', '?')} people")
-                updated += 1
+    index = (source_index() if sites else None) or {}
+    for site in sites if index else []:
+        entry, folder = index.get(site), os.path.join(root, "external", site)
+        problem = source_problem(site, entry, folder, state)
+        if problem:
+            log("w", f"source {site}: {problem}")
+        elif state.get(site) != entry["sha256"] or not os.path.exists(os.path.join(folder, MANIFEST)):
+            updated += install_source(root, site, entry, state)
     with open(state_path, "w") as f:
         json.dump(state, f)
     return updated
