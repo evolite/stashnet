@@ -1,4 +1,4 @@
-"""Search by look: one CLIP vector per marker, image and scene frame, so a text ("red dress on a beach") or an item
+"""Search by look: one CLIP vector per marker, image and scene frame (a tile of Stash's scrubber sprite), so a text ("red dress on a beach") or an item
 ("more like this") can rank the library. Vectors come from Immich ML's CLIP task; this module only stores and
 ranks them, so it runs without Stash or a GPU.
 

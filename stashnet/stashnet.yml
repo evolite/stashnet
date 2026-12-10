@@ -12,7 +12,7 @@ tasks:
     defaultArgs:
       mode: refresh
   - name: Build search index
-    description: Learn what each marker, image and scene looks like, for StashGifs' search by look and "more like this" (needs Immich machine learning; only new and changed items are read again)
+    description: Learn what each marker, image and moment of each scene looks like (from the scrubber sprites), for StashGifs' search by look and "more like this" (needs Immich machine learning; only new and changed items are read again)
     defaultArgs:
       mode: index
 settings:

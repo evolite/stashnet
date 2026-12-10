@@ -18,7 +18,7 @@ Modes (args.mode):
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
             search: {model, items, built_at, marker, image, scene}}
   index     builds the search-by-look index (search.py): a CLIP vector per marker screenshot, image thumbnail and
-            a few frames of each scene
+            tile of each scene's scrubber sprite (decoded frames for a scene without one)
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
@@ -39,6 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -68,7 +69,12 @@ MODEL = "buffalo_l"  # every database (yours and the external sources) is built 
 # which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
 CLIP_MODEL = "ViT-B-16-SigLIP-384__webli"
 SCENE_FRAME_EVERY = env("SEARCH_SCENE_FRAME_EVERY", "60")  # seconds of video per indexed frame
-SCENE_FRAMES = (3, env("SEARCH_SCENE_FRAMES_MAX", "12", int))  # fewest and most frames per scene
+SCENE_FRAMES = (3, env("SEARCH_SCENE_FRAMES_MAX", "12", int))  # fewest and most frames per scene without a sprite
+# A scene is read from Stash's scrubber sprite: 81 tiles of 160 px, one every duration/81 seconds. Measured on one
+# scene, each tile's vector is closest to the full 1280 px frame of its moment (0.83-0.87, against at most 0.82 for
+# the scene's other frames), so tiles keep what is shown while covering the whole scene, without decoding video.
+# Bump when the way scenes are read changes: they are read again.
+SCENE_RULES = 2
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
@@ -212,29 +218,33 @@ class Stash:
         return items
 
     def search_sources(self):
-        """What the search index reads: {key: (src, how)}. how is a Stash URL (marker screenshot, image thumbnail)
-        or (file path, seconds) of a frame to decode; src changes when what it shows does."""
+        """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
+        when what the item shows does. how is ("url", url) for a marker screenshot or image thumbnail, ("frame",
+        path, seconds) for a picture to decode, or for a scene ("sprite", sprite url, vtt url, path, duration):
+        the tiles of Stash's scrubber sprite, or decoded frames when the scene has no sprite."""
         out = {}
         markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot } } }")
         for m in markers["findSceneMarkers"]["scene_markers"]:
             if m.get("screenshot"):
-                out[f"marker:{m['id']}"] = (m["screenshot"], m["screenshot"])
+                out[f"marker:{m['id']}"] = (m["screenshot"], ("url", m["screenshot"]))
         images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
                             "visual_files { ... on ImageFile { path } ... on VideoFile { path duration } } } } }")
         for i in images["findImages"]["images"]:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
             if thumb:
-                out[f"image:{i['id']}"] = (thumb, thumb)
+                out[f"image:{i['id']}"] = (thumb, ("url", thumb))
             elif f.get("path"):
                 seconds = round(f["duration"] / 2, 1) if f.get("duration") else None
-                out[f"image:{i['id']}"] = (f"{f['path']}@{seconds}", (f["path"], seconds))
-        scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { path duration size } } } }")
+                out[f"image:{i['id']}"] = (f"{f['path']}@{seconds}", ("frame", f["path"], seconds))
+        scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
+                            "files { path duration size } } } }")
         for s in scenes["findScenes"]["scenes"]:
             f = (s.get("files") or [None])[0]
             if f and f.get("path") and f.get("duration"):
-                for at in scene_search_times(f["duration"]):
-                    out[f"scene:{s['id']}@{at}"] = (f"{f['path']}#{f.get('size')}@{at}", (f["path"], at))
+                paths = s.get("paths") or {}
+                out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}",
+                                           ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"]))
         return out
 
 
@@ -254,6 +264,56 @@ def scene_frames(scene, file):
     missing = max(len(MINE_FRAMES) + 1 - len(stored), 0)
     decoded = [(file["path"], round(file["duration"] * frac, 1)) for frac in spread(MINE_FRAMES, missing)]
     return [(url, None) for url in stored] + decoded
+
+
+def vtt_cues(text):
+    """Cues of Stash's scrubber .vtt: [(start s, end s, x, y, w, h)], each the place of a tile in the sprite."""
+    def seconds(stamp):
+        parts = [float(p) for p in stamp.strip().replace(",", ".").split(":")]
+        return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
+    cues = []
+    for m in re.finditer(r"([\d:.,]+)\s*-->\s*([\d:.,]+)\s*\n[^\n#]*#xywh=(\d+),(\d+),(\d+),(\d+)", text):
+        cues.append((seconds(m.group(1)), seconds(m.group(2)), *map(int, m.groups()[2:])))
+    return cues
+
+
+def sprite_tiles(sprite, cues):
+    """The sprite cut into its tiles: [(seconds in the middle of the tile's cue, jpeg)], in time order. One ffmpeg
+    run (untile) for all of them; tiles without a cue (the empty end of the grid) are skipped."""
+    w, h = cues[0][4], cues[0][5]
+    cols, rows = max(c[2] for c in cues) // w + 1, max(c[3] for c in cues) // h + 1
+    at = {(c[2], c[3]): round((c[0] + c[1]) / 2, 1) for c in cues}
+    with tempfile.TemporaryDirectory() as tmp:
+        out = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"untile={cols}x{rows}", "-q:v", "2",
+                              os.path.join(tmp, "%03d.jpg")], input=sprite, capture_output=True, timeout=60)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg couldn't cut the sprite")
+        tiles = []
+        for k in range(cols * rows):
+            place = ((k % cols) * w, (k // cols) * h)
+            path = os.path.join(tmp, f"{k + 1:03d}.jpg")
+            if place in at and os.path.exists(path):
+                with open(path, "rb") as f:
+                    tiles.append((at[place], f.read()))
+    return sorted(tiles)
+
+
+def search_pictures(stash, item, how):
+    """The pictures of one item to index: [(key, image bytes)]. A scene's keys carry the second of each frame."""
+    kind = how[0]
+    if kind == "url":
+        return [(item, stash.get(how[1]))]
+    if kind == "frame":
+        return [(item, extract_frame(how[1], how[2]))]
+    _, sprite, vtt, path, duration = how
+    if sprite and vtt:
+        try:
+            cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
+            if cues:
+                return [(f"{item}@{at}", tile) for at, tile in sprite_tiles(stash.get(sprite), cues)]
+        except Exception as e:
+            log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
+    return [(f"{item}@{at}", extract_frame(path, at)) for at in scene_search_times(duration)]
 
 
 def scene_search_times(duration):
@@ -1031,38 +1091,42 @@ def build_search(conn):
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    known = index.known()
-    wanted = stash.search_sources()
+    known = {}  # item -> [(key, src, vector)]; a scene has a row per frame
+    for key, (src, vector) in index.known().items():
+        known.setdefault(key.split("@")[0], []).append((key, src, vector))
     rows, todo = [], []
-    for key, (src, how) in wanted.items():
-        if key in known and known[key][0] == src:
-            rows.append((key, src, known[key][1]))
+    for item, (src, how) in stash.search_sources().items():
+        stored = known.get(item)
+        if stored and all(s == src for _, s, _ in stored):
+            rows.extend(stored)
         else:
-            todo.append((key, src, how))
-    log("i", f"search index: {len(rows)} up to date, {len(todo)} to read")
+            todo.append((item, src, how))
+    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read")
 
     def read(entry):
-        key, src, how = entry
-        image = stash.get(how) if isinstance(how, str) else extract_frame(*how)
-        return key, src, ml_image_vector(image)
+        item, src, how = entry
+        return [(key, src, ml_image_vector(image)) for key, image in search_pictures(stash, item, how)]
 
-    failed, started = 0, time.time()
+    failed, added, started = 0, 0, time.time()
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
             if n % 50 == 0:
                 log("p", n / max(len(futures), 1))
             try:
-                rows.append(future.result())
+                new = future.result()
+                rows.extend(new)
+                added += len(new)
             except Exception as e:
                 failed += 1
                 log("w", f"search index: {todo[n][0]}: {e}")
-            if n and n % 2000 == 0:  # a long first build keeps what it has if it is stopped
+            if n and n % 500 == 0:  # a long first build keeps what it has if it is stopped
                 index.save(rows)
     index.save(rows)
-    retry = f", {failed} failed and will be retried next build" if failed else ""
-    log("i", f"search index: {len(rows)} pictures ({len(todo) - failed} new in {time.time() - started:.0f} s{retry})")
-    return {"items": len(rows), "new": len(todo) - failed, "failed": failed, **index.counts()}
+    retry = f", {failed} items failed and will be retried next build" if failed else ""
+    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
+             f"{time.time() - started:.0f} s{retry})")
+    return {"items": len(rows), "new": added, "failed": failed, **index.counts()}
 
 
 def search_types(args):
