@@ -246,14 +246,17 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
 
 
 def index_state(db_dir, model, gallery_mtime):
-    """(manifest or None, stale): stale when the gallery changed since the build, or a crawled site is more than
-    STALE_AFTER newer than the index."""
+    """(manifest or None, stale): stale when the gallery changed since the build, an external source was added or
+    removed, or a crawled site is more than STALE_AFTER newer than the index."""
     manifest = read_json(os.path.join(db_dir, "index", "manifest.json"), None)
     if not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model:
         return None, True
     built = manifest["built_at"]
-    newest_site = max((m.get("updated_at", 0) for _, m in site_dirs(db_dir, model)), default=0)
-    return manifest, (gallery_mtime or 0) > built or newest_site > built + STALE_AFTER
+    sites = [m for _, m in site_dirs(db_dir, model)]
+    newest_site = max((m.get("updated_at", 0) for m in sites), default=0)
+    indexed = set(manifest.get("sources") or {}) - {"local", "folder"}
+    return manifest, ((gallery_mtime or 0) > built or newest_site > built + STALE_AFTER
+                      or indexed != {m.get("site") for m in sites})
 
 
 class Index:
