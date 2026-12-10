@@ -1,7 +1,5 @@
 # TL;DR
 
-What to do, in order. Details are on the linked pages.
-
 ## 1. Run Immich ML next to Stash
 
 ```sh
