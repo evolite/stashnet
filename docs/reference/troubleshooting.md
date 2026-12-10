@@ -1,0 +1,40 @@
+# Troubleshooting
+
+Start with the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin can also call [`health`](../developers/plugin-api.md#health), which names the first problem.
+
+## Immich ML isn't reachable
+
+`problem: "ml_unreachable"`
+
+- Check the container runs: `docker ps | grep immich-ml`.
+- Stash must reach it by the address in **Immich ML address**. In Docker, both need to be on the same network; the default `http://immich-ml:3003` uses the container name.
+- Open `<address>/ping` from the Stash container; it answers `pong`.
+
+## No faces learned
+
+`problem: "gallery_empty"`
+
+- Run **Tasks → StashNet: Rebuild face gallery**.
+- Performers need a profile picture or tagged scenes and images. See [Face Learning](../features/face-learning.md).
+
+## numpy couldn't be installed
+
+`problem: "needs_numpy"`
+
+StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That needs `pip` for Stash's Python and internet access. Install numpy for Stash's Python yourself if it can't.
+
+## No suggestions, or wrong ones
+
+- Lower **Match threshold** to see more suggestions, or raise it for fewer wrong ones. See [Configuration](../getting-started/configuration.md).
+- Send the scene as well as the frame: 8 frames are steadier than one.
+- Tag more scenes with the performer and rebuild, so they have more faces.
+
+## External sources don't download
+
+- Check the log for `source stashdb.org: ...` lines after a rebuild.
+- `external/<site> is built by your own crawler`: a local stashnet-crawler writes that folder. Point it at another folder with `FACE_DB`.
+- `external sources unreachable`: StashNet keeps the version it has and tries again on the next rebuild.
+
+## Still stuck?
+
+[Open an issue](https://github.com/evolite/stashnet/issues) with the log lines.

@@ -1,0 +1,73 @@
+site_name: StashNet
+site_description: Performer face recognition for Stash, on your own GPU or CPU
+site_url: https://evolite.github.io/stashnet/
+repo_url: https://github.com/evolite/stashnet
+repo_name: evolite/stashnet
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  logo: icon.svg
+  favicon: icon.svg
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.instant
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Installation: getting-started/installation.md
+      - Configuration: getting-started/configuration.md
+  - Features:
+      - Performer Identification: features/performer-identification.md
+      - Face Learning: features/face-learning.md
+      - External Sources: features/external-sources.md
+  - Developers:
+      - Plugin API: developers/plugin-api.md
+      - Database Format: developers/database-format.md
+  - Reference:
+      - Accuracy: reference/accuracy.md
+      - Troubleshooting: reference/troubleshooting.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/evolite/stashnet
+
+copyright: StashNet is MIT licensed. The buffalo_l face model is licensed separately, for non-commercial use only.

@@ -1,0 +1,97 @@
+# Plugin API
+
+Other plugins use StashNet through Stash's `runPluginOperation`. There's nothing to install on their side: one GraphQL call returns the faces and suggested performers.
+
+## Calling StashNet
+
+```js
+const ask = args => fetch('/graphql', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    query: 'mutation($a: Map) { runPluginOperation(plugin_id: "stashnet", args: $a) }',
+    variables: { a: args },
+  }),
+}).then(r => r.json()).then(j => j.data.runPluginOperation);
+```
+
+---
+
+## identify
+
+Suggests who the faces in an image, frame or scene are. Send `image`, `item` or both.
+
+=== "Scene link"
+
+    ```js
+    await ask({ mode: 'identify', item: 'http://localhost:9999/scenes/123?t=312' });
+    ```
+
+=== "Frame on screen + scene"
+
+    ```js
+    await ask({
+      mode: 'identify',
+      image: jpegBase64,                           // plain base64, no "data:" prefix
+      item: { type: 'scene', id: '123', at: 312 }, // also read frames around `at`
+      exclude_ids: ['45'],                         // performers already on the item
+    });
+    ```
+
+=== "Image"
+
+    ```js
+    await ask({ mode: 'identify', item: { type: 'image', id: '88' } });
+    ```
+
+| Argument | | |
+|---|---|---|
+| `image` | optional | The frame on screen, base64 JPEG. Counts double. |
+| `item` | optional | `{type: scene\|image, id, start?, end?, at?}` or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
+| `exclude_ids` | optional | Your performer IDs to leave out. |
+| `top_k` | optional | Suggestions per face, default 3. |
+
+**Result:**
+
+```json
+{
+  "problem": null,
+  "frames": 8,
+  "faces": [
+    {
+      "box": [x1, y1, x2, y2],
+      "matches": [
+        { "id": "12", "name": "Ann", "score": 0.61, "local": true, "stash_ids": [...], "disambiguation": "" },
+        { "id": "person:stashdb.org:<id>", "name": "Bea", "score": 0.42, "local": false,
+          "stash_ids": [{ "endpoint": "https://stashdb.org/graphql", "stash_id": "<id>" }],
+          "image_url": "https://...", "disambiguation": "" }
+      ]
+    }
+  ]
+}
+```
+
+- One entry per face on screen, biggest first. `box` is `[]` without an `image`.
+- `local: false` means the person isn't in Stash yet. Use `stash_ids`, `name` and `image_url` to offer creating them.
+
+---
+
+## health
+
+```js
+await ask({ mode: 'health' });
+```
+
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}`. `problem` is `null` when everything works, otherwise the first broken link:
+
+| problem | Meaning |
+|---|---|
+| `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
+| `gallery_empty` | No faces learned yet; run *Rebuild face gallery*. |
+| `needs_numpy` | numpy couldn't be installed for the plugin. |
+
+---
+
+## refresh
+
+`{mode: 'refresh'}` rebuilds the face gallery, like the task. Prefer starting the task, since a rebuild can take a while.

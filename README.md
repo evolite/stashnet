@@ -2,6 +2,8 @@
 
 <p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this image / video / scene?" for other plugins.<br>Runs on your own GPU or CPU; nothing leaves your network.</p>
 
+<p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
+
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
 ## Why use it in your plugin
