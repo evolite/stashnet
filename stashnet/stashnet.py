@@ -10,7 +10,7 @@ The gallery is built in two phases (task "Rebuild face gallery", incremental):
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
 
 Modes (args.mode):
-  identify  {image: base64 jpeg, exclude_ids, top_k, item?: {type: scene|image, id, start?, end?}}
+  identify  {image: base64 jpeg, exclude_ids, top_k, item?: {type: scene|image, id, start?, end?, at?}}
             -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames)
   refresh   rebuilds the gallery
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version}

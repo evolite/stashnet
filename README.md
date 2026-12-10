@@ -1,12 +1,14 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that tells you who is in a scene, image or frame.<br>It runs on your own GPU; nothing leaves your network.</p>
+<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that answers "who is in this frame?" for other plugins.<br>It runs on your own GPU; nothing leaves your network.</p>
 
 ## What it does
 
-- **Finds every face** in frames from across a video (or a single image) and names the performer, with a score.
-- **Knows your library**: it learns from profile pictures and from the scenes and images you've tagged. This is probably the biggest factor in making a robust reccomendation
-- **Read-only**
+StashNet has no UI and never scans your library on its own. It does two things:
+
+- **Builds a face database** of your performers when you run *Rebuild face gallery*. It learns from profile pictures and from the scenes and images you've tagged, which is probably the biggest factor in making robust suggestions.
+- **Answers questions from other plugins**: give it a frame and it returns the faces in it, each with the top 3 matching performers and scores. If the caller says which scene or clip the frame came from, it also reads about 7 frames around that moment and averages over them, which is steadier than one frame.
+- **Read-only**: it suggests names; adding a performer is up to you or the plugin that asked. [StashGifs](https://github.com/evolite/stashgifs) uses it for its AI performer suggestions.
 
 ## How it works
 
@@ -69,10 +71,52 @@ Stash → Settings → Plugins → StashNet:
 
 The `buffalo_l` face model is licensed for non-commercial use.
 
+## Use it from another plugin
+
+Call it through Stash's GraphQL API with `runPluginOperation`, `plugin_id: "stashnet"` and an `args.mode`:
+
+```js
+const ask = async args => {
+  const res = await fetch('/graphql', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      query: 'mutation($a: Map) { runPluginOperation(plugin_id: "stashnet", args: $a) }',
+      variables: { a: args },
+    }),
+  });
+  const json = await res.json();
+  if (json.errors) throw new Error(json.errors[0].message);
+  return json.data.runPluginOperation;
+};
+
+// Is it ready? problem is null, or "ml_unreachable", "gallery_empty" or "needs_numpy".
+const { problem } = await ask({ mode: 'health' });
+
+// Who is in this frame?
+const { faces } = await ask({
+  mode: 'identify',
+  image: jpegBase64,                                          // plain base64 JPEG, no "data:" prefix
+  item: { type: 'scene', id: '123', start: 0, end: 600, at: 312.5 }, // optional: also read frames around `at`
+  exclude_ids: ['45'],                                        // optional: performers already on the item
+  top_k: 3,                                                   // optional
+});
+// faces: [{ box: [x1, y1, x2, y2], matches: [{ id, name, score, local, stash_ids, disambiguation }] }]
+```
+
+- `box` is the clearest face, in pixels of the image you sent.
+- `local: true` means `id` is one of your performers. `local: false` is someone from a premade database, not in your Stash yet: `id` is `person:<site>:<stash id>`, and `stash_ids` and `image_url` let you offer to create them.
+- StashNet never writes to the library; adding the performer (e.g. `sceneUpdate`) is up to your plugin.
+- To rebuild the gallery from your plugin, start it as a job: `runPluginTask(plugin_id: "stashnet", task_name: "Rebuild face gallery")`.
+- Check it's installed and new enough with Stash's `plugins { id enabled version }` query before calling.
+
 ## FAQ
 
 **Why Immich ML?**<br>
 It's a ready-made container that runs face detection and recognition on your GPU (AMD, NVIDIA, Intel) or CPU, behind one HTTP call. No CUDA or ONNX setup in Stash, and if you already run Immich you can reuse its container.
+
+**Why not call Immich ML directly from my plugin?**<br>
+Immich ML only turns a face into 512 numbers; it doesn't know who anyone is. StashNet is the part that does: it builds and keeps the face database from your performers (checking that a face from a tagged scene really is that performer and not a co-star), merges premade databases and links them by Stash ID, matches with tuned thresholds, and pulls extra frames from the video file on the server, which a plugin running in the browser can't do. Every plugin that asks gets the same answers from one shared database instead of each building its own.
 
 **Why buffalo_l and not a newer model?**<br>
 It beat the alternatives in my tests (see the chart above), and Immich runs it out of the box. Battle tested. Newer research models gain about half a point on benchmarks but need their own runtime.
