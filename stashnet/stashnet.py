@@ -336,8 +336,39 @@ def scene_search_times(duration):
     return [round(duration * (k + 0.5) / count, 1) for k in range(count)]
 
 
+PIL_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
+
+
+def as_picture(data):
+    """Bytes Immich ML can open: JPEG, PNG, GIF, WebP and BMP as they are; anything else ffmpeg can read (AVIF,
+    HEIC, a video clip's first frame, ...) as a JPEG. Raises with the reason otherwise, so Immich ML never gets
+    bytes it can't open (it answers those with a stack trace in its log)."""
+    if not data:
+        raise RuntimeError("empty picture")
+    if data.startswith(PIL_SIGNATURES) or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return data
+    try:
+        with tempfile.NamedTemporaryFile() as f:  # a file, not stdin: ffmpeg can't probe some formats from a pipe
+            f.write(data)
+            f.flush()
+            out = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, "-frames:v", "1", "-f", "image2pipe",
+                                  "-c:v", "mjpeg", "-q:v", "2", "-"], capture_output=True, timeout=60)
+        if out.returncode == 0 and out.stdout:
+            return out.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    head = data[:256].lstrip().lower()
+    if head.startswith((b"<!doctype html", b"<html")):
+        raise RuntimeError("got a web page instead of a picture (does Stash want a login? check the API key)")
+    if head.startswith((b"<svg", b"<?xml")):
+        raise RuntimeError("SVG pictures can't be read")
+    raise RuntimeError(f"not a picture ffmpeg can read (starts with {data[:12]!r})")
+
+
 def ml_predict(entries, image_bytes=None, text=None):
     """One Immich ML /predict call, with an image or a text; returns its JSON."""
+    if image_bytes is not None:
+        image_bytes = as_picture(image_bytes)
     boundary = uuid.uuid4().hex
     part = f'--{boundary}\r\nContent-Disposition: form-data; name='
     body = f'{part}"entries"\r\n\r\n{json.dumps(entries)}\r\n'.encode()

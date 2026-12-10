@@ -138,4 +138,22 @@ if shutil.which("ffmpeg"):
           "a real sprite is cut into one jpeg per cue, the cue-less tile skipped")
     check(sn.vtt_cues("WEBVTT\n\n01:02:03.500 --> 01:02:04.000\nx.jpg#xywh=0,0,160,90\n")[0][:2] == (3723.5, 3724.0),
           "vtt times with hours")
+
+    # pictures for Immich ML: readable ones as they are, others converted, the rest refused with a reason
+    check(sn.as_picture(sprite) is sprite, "a jpeg goes to Immich ML unchanged")
+    tiff = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:s=64x64", "-frames:v", "1",
+                           "-f", "image2pipe", "-c:v", "tiff", "-"], capture_output=True).stdout
+    check(sn.as_picture(tiff)[:3] == b"\xff\xd8\xff", "another format ffmpeg reads becomes a jpeg")
+    for data, reason in ((b"<!DOCTYPE html><html><body>Login</body></html>", "web page"),
+                         (b"\x00\x01garbage" * 8, "not a picture"), (b"", "empty")):
+        try:
+            sn.as_picture(data)
+            check(False, f"{reason}: refused")
+        except RuntimeError as e:
+            check(reason in str(e), f"{reason}: refused before Immich ML ({e})")
+    try:
+        svg = sn.as_picture(b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>')
+        check(svg[:3] == b"\xff\xd8\xff", "SVG becomes a jpeg where ffmpeg has librsvg")
+    except RuntimeError as e:
+        check("SVG" in str(e), f"SVG refused where ffmpeg can't read it ({e})")
 print("all search tests passed")
