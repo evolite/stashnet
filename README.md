@@ -13,6 +13,7 @@
 - **Better on video.** Pass the scene and it checks several frames, not just one.
 - **Finds new people too.** Import Premade databases and suggest people not in Stash
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
+- **Search by look.** Find markers, images and scene moments by describing them ("red dress", "beach at sunset"), or ask for more that look like one you're watching.
 - **Read-only.** It never changes the library.
 
 <img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
@@ -29,6 +30,7 @@ Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer s
    ```
 2. Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash and install **StashNet**.
 3. Run *Tasks → StashNet: Update face gallery*. Rerun after adding performers.
+4. For search by look, also run *Tasks → StashNet: Update search index*. Rerun after adding scenes, markers or images; only new ones are read.
 
 Settings are in Stash → Settings → Plugins → StashNet; the defaults work with the command above.
 
@@ -60,6 +62,21 @@ await ask({
 ```
 
 `box` is only filled when you send an image. `local: false` means the person isn't in Stash yet; use `stash_ids` to offer creating them.
+
+## Search by look
+
+<img src="docs/search.svg" alt="Update search index: each marker's screenshot, each image's thumbnail and the 81 sprite tiles of each scene go through Immich ML's CLIP image encoder, which turns every picture into 768 numbers saved in the search index. Searching: words go through CLIP's text encoder into the same 768 numbers, or a post uses its own saved numbers; they are compared with every saved picture and the closest come first, a scene once at its best moment" width="100%">
+
+*Update search index* turns every marker screenshot, image thumbnail and scene sprite tile (81 per scene, the scrubber's own thumbnails) into 768 numbers that describe what the picture shows, using the CLIP model `ViT-B-16-SigLIP-384__webli` in Immich ML. Words go through the same model's text side, so "red dress" lands near pictures of red dresses. No tags are used.
+
+```js
+await ask({ mode: 'search', text: 'red dress', types: ['marker', 'scene'] });  // types optional
+await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or marker / image
+// { problem: null | "index_empty" | "ml_unreachable",
+//   results: [{ type, id, score, at? }] }   closest first; `at` = the scene's best moment in seconds
+```
+
+It's best at things you can see: colours, clothing, setting, lighting, pose and camera angle. A library of ~24,000 markers and images plus ~800 scenes makes about 80,000 pictures, a 131 MB index, and a search takes about a second.
 
 ## Add more faces
 

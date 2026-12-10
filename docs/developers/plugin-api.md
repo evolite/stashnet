@@ -76,6 +76,38 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 
 ---
 
+## search
+
+Finds markers, images and scene moments that look like a description. Needs the search index ([Search by Look](../features/search-by-look.md)).
+
+```js
+await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene'], limit: 500 });
+```
+
+`types` and `limit` are optional (all types, 500). Returns `{problem, results: [{type, id, score, at?}]}`, closest first. A scene appears once, with `at`: the second of its best-matching moment. `problem` is `null`, `index_empty` (run *Update search index*) or `ml_unreachable`.
+
+## similar
+
+The same, starting from an item instead of words: "more like this".
+
+```js
+await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or type 'marker' / 'image'
+```
+
+For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
+
+## index
+
+Updates the search index, as the *Update search index* task does. Only new and changed items are read.
+
+```js
+await ask({ mode: 'index' });
+```
+
+`health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
+
+---
+
 ## health
 
 ```js

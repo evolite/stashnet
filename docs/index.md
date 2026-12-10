@@ -9,6 +9,7 @@ StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is 
 - **Performer identification**: send a frame, a scene or an image, and get the faces in it with the best-matching performers and their scores. [More](features/performer-identification.md)
 - **Face learning**: it learns your performers from their profile pictures and from the scenes and images they're tagged in. There's no database to build by hand. [More](features/face-learning.md)
 - **New people too**: with external sources turned on, it can name StashDB and FansDB performers you don't have yet. [More](features/external-sources.md)
+- **Search by look**: find markers, images and scene moments by describing them, or get more that look like one you're watching. [More](features/search-by-look.md)
 - **Read-only**: it never changes your library. Other plugins decide what to do with its answers.
 
 ## Getting started
