@@ -4,7 +4,7 @@ Face detection and embeddings come from an Immich machine-learning container (CU
 reached at the "mlUrl" plugin setting (or FACE_ML_URL). This script keeps a gallery of face embeddings per performer
 (<data>/gallery/, in the same format as an external database) and matches faces against it.
 
-The gallery is built in two phases (task "Rebuild face gallery", incremental):
+The gallery is built in two phases (task "Build face gallery", incremental):
   1. profile pictures and the faces/ drop folder
   2. mining: frames from scenes and images the performer is tagged in. A face is only learned when it matches the
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.

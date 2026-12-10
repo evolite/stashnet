@@ -87,7 +87,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | problem | Meaning |
 |---|---|
 | `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
-| `gallery_empty` | No faces learned yet; run *Rebuild face gallery*. |
+| `gallery_empty` | No faces learned yet; run *Build face gallery*. |
 | `needs_numpy` | numpy couldn't be installed for the plugin. |
 
 ---

@@ -5,7 +5,7 @@ StashNet looks at the faces in an image, a video frame or a whole scene, and sug
 ## Prerequisites
 
 - Immich ML running and reachable. See [Installation](../getting-started/installation.md).
-- A face gallery: run **Tasks → StashNet: Rebuild face gallery** at least once.
+- A face gallery: run **Tasks → StashNet: Build face gallery** at least once.
 - A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs). StashNet itself has no buttons; other plugins call its [API](../developers/plugin-api.md).
 
 ---

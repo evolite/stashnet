@@ -14,7 +14,7 @@ Start with the plugin's log: **Settings → Logs**, filtered to StashNet. A plug
 
 `problem: "gallery_empty"`
 
-- Run **Tasks → StashNet: Rebuild face gallery**.
+- Run **Tasks → StashNet: Build face gallery**.
 - Performers need a profile picture or tagged scenes and images. See [Face Learning](../features/face-learning.md).
 
 ## numpy couldn't be installed

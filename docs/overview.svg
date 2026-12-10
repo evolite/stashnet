@@ -78,7 +78,7 @@
   <rect x="615" y="50" width="230" height="388" rx="14" fill="#A18169" fill-opacity=".05" stroke="#A18169" stroke-width="2" stroke-dasharray="8 6"/>
   <g transform="translate(636 282) scale(0.15)"><rect width="180" height="180" rx="34" fill="#252525"/><g fill="none" stroke="#A18169" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M34 62 V34 H62"/><path d="M118 34 H146 V62"/><path d="M146 118 V146 H118"/><path d="M62 146 H34 V118"/></g><circle cx="90" cy="76" r="24" fill="#A18169"/><path d="M50 140 C50 106 130 106 130 140 Z" fill="#A18169"/></g>
   <text x="668" y="302" class="n" style="font-size:15px">StashNet</text>
-  <text x="30" y="40" class="k" fill="#A18169">BUILD · Rebuild face gallery</text>
+  <text x="30" y="40" class="k" fill="#A18169">BUILD · Build face gallery</text>
   <text x="30" y="318" class="k" fill="#48aff0">MATCH · about 0.4 s</text>
 
   <rect class="card" x="30" y="62" width="230" height="86" rx="10"/>

@@ -28,7 +28,7 @@ Used by [StashGifs](https://github.com/evolite/stashgifs) for its AI performer s
      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
    ```
 2. Add the plugin source `https://surging9143.codeberg.page/index.yml` in Stash and install **StashNet**.
-3. Run *Tasks → StashNet: Rebuild face gallery*. Rerun after adding performers.
+3. Run *Tasks → StashNet: Build face gallery*. Rerun after adding performers.
 
 Settings are in Stash → Settings → Plugins → StashNet; the defaults work with the command above.
 

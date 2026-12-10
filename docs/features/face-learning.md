@@ -1,6 +1,6 @@
 # Face Learning
 
-StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're tagged in. Run **Tasks → StashNet: Rebuild face gallery** to update it. It only reads what's new since the last run.
+StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're tagged in. Run **Tasks → StashNet: Build face gallery** to update it. It only reads what's new since the last run.
 
 ![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 

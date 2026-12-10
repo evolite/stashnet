@@ -7,7 +7,7 @@ exec:
   - "{pluginDir}/stashnet.py"
 interface: raw
 tasks:
-  - name: Rebuild face gallery
+  - name: Build face gallery
     description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're tagged in, for performer suggestions. Only new items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: refresh

@@ -42,7 +42,7 @@ CPU only works fine; a GPU mostly speeds up the first rebuild. See [Performance]
 
 ## 3. Build the face gallery
 
-Run **Settings → Tasks → StashNet: Rebuild face gallery**. It learns every performer with a profile picture, then the scenes and images they're tagged in. See [Face Learning](../features/face-learning.md).
+Run **Settings → Tasks → StashNet: Build face gallery**. It learns every performer with a profile picture, then the scenes and images they're tagged in. See [Face Learning](../features/face-learning.md).
 
 The first run takes a while on a large library. Later runs only read what's new, so rerun it after adding performers or tagging scenes.
 
