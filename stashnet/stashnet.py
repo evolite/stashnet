@@ -45,7 +45,7 @@ import people  # noqa: E402  (sibling module: the unified people index)
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 DATA_DIR = "stashnet"
 
 
