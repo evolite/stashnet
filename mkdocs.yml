@@ -29,6 +29,7 @@ theme:
 nav:
   - Home: index.md
   - Getting Started:
+      - TL;DR: getting-started/tldr.md
       - System Requirements: getting-started/requirements.md
       - Your Stash Library: getting-started/stash-library.md
       - Installation: getting-started/installation.md

@@ -19,7 +19,7 @@ StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is 
 2. Install StashNet from the plugin source.
 3. Run *StashNet: Update face gallery*.
 
-**Next steps:** [Installation](getting-started/installation.md) · [Configuration](getting-started/configuration.md)
+**Next steps:** [TL;DR](getting-started/tldr.md) · [Installation](getting-started/installation.md) · [Configuration](getting-started/configuration.md)
 
 ## Requirements
 
