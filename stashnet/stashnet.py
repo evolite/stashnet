@@ -595,7 +595,7 @@ def refresh_profiles(stash, gallery, performers):
 
 
 def stable_order(pid, key):
-    return hashlib.sha1(f"{pid}:{key}".encode()).hexdigest()
+    return hashlib.sha1(f"{pid}:{key}".encode(), usedforsecurity=False).hexdigest()
 
 
 def pick_items(items, refs, mined, names):
