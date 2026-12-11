@@ -1,5 +1,5 @@
 site_name: StashNet
-site_description: Performer face recognition for Stash, on your own GPU or CPU
+site_description: Performer recognition, visual search and duplicate clips for Stash, on your own GPU or CPU
 site_url: https://evolite.github.io/stashnet/
 repo_url: https://github.com/evolite/stashnet
 repo_name: evolite/stashnet

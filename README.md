@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> backend plugin that tells other plugins who is in an image, video or scene, and finds things by what they look like.<br>Runs on your own GPU or CPU; nothing leaves your network.</p>
+<p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that other plugins call to name the performers in a scene, image or frame, search your library by what things look like, and find duplicate clips.<br>The machine learning runs on your own machine, on a GPU or the CPU. Your library is never uploaded.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
@@ -11,7 +11,7 @@
 - **External sources:** optionally also suggests StashDB and FansDB performers who aren't in your Stash yet, with the IDs to add them.
 - **Visual search:** find markers, images and scene moments by describing them ("red dress"), ask for more like the one you're watching, or get a feed of what looks like your favourites.
 - **Duplicate clips:** tells plugins which clips are in your library more than once, including shorter cuts, and which copy to keep.
-- **Read-only:** it never changes your library. Machine learning runs in an [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) container.
+- **Local and read-only:** machine learning runs in an [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) container next to Stash, and StashNet never changes your library. Nothing from your library is uploaded; the only downloads are the models, numpy on the first run, and the face databases you turn on.
 
 Used by [StashGifs](https://github.com/evolite/stashgifs).
 

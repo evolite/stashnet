@@ -1,5 +1,5 @@
 name: StashNet
-description: Recognises performers' faces and adds visual search of your library (Immich machine learning on your GPU). Used by StashGifs' ML performer suggestions and visual search.
+description: Recognises performers' faces, adds visual search of your library and finds duplicate clips, with Immich machine learning on your own GPU or CPU. Used by StashGifs' ML performer suggestions and visual search.
 url: https://github.com/evolite/stashnet
 version: 0.11.1
 exec:

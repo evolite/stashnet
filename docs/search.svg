@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 456" width="1110" height="456" role="img" aria-label="How visual search works. Build: the pictures in your library (marker screenshots, image thumbnails and each scene's scrubber sprite tiles) go through Immich ML's CLIP model, which describes each one as numbers saved in StashNet's search index. Search: words such as red dress go through the same model, or More like this uses the saved description of what you're watching; they are compared with every picture in the index, and the closest come back first, a scene once at its best moment.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 456" width="1110" height="456" role="img" aria-label="How visual search works. Build: the pictures in your library (frames across each marker and clip, image thumbnails, and each scene's scrubber sprite tiles) go through Immich ML's CLIP model, on your GPU or CPU, which describes each one as numbers saved in StashNet's search index. Search: words such as red dress go through the same model, or More like this uses the saved description of what you're watching; they are compared with every picture in the index, and the closest come back first, a scene once at its best moment.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .n{font-size:17px;font-weight:800;fill:#f5f8fa}.s{font-size:13px;fill:#a7b6c2}.k{font-size:13px;font-weight:800;letter-spacing:.5px}
@@ -71,14 +71,15 @@
 		c14.78-10.74,27.08-29.9,14.58-47.11C189.99,163.18,189.76,162.86,189.48,162.49z"/>
 </g>
 </svg>
-  <text x="445" y="284" class="s" text-anchor="middle">CLIP model, on your GPU</text>
+  <text x="445" y="284" class="s" text-anchor="middle">CLIP model, on your GPU or CPU</text>
 
   <!-- StashNet boundary -->
   <rect x="615" y="50" width="230" height="388" rx="14" fill="#A18169" fill-opacity=".05" stroke="#A18169" stroke-width="2" stroke-dasharray="8 6"/>
   <g transform="translate(636 282) scale(0.15)"><rect width="180" height="180" rx="34" fill="#252525"/><g fill="none" stroke="#A18169" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"><path d="M34 62 V34 H62"/><path d="M118 34 H146 V62"/><path d="M146 118 V146 H118"/><path d="M62 146 H34 V118"/></g><circle cx="90" cy="76" r="24" fill="#A18169"/><path d="M50 140 C50 106 130 106 130 140 Z" fill="#A18169"/></g>
   <text x="668" y="302" class="n" style="font-size:15px">StashNet</text>
   <text x="30" y="40" class="k" fill="#A18169">BUILD · Update search index</text>
-  <text x="30" y="318" class="k" fill="#48aff0">SEARCH · about 1 s</text>
+  <text x="30" y="318" class="k" fill="#48aff0">SEARCH</text>
+  <path transform="translate(92,306)" d="M7 0 L0 8 H4.5 L3 14 L10 5.5 H5.5 L7 0 Z" fill="#48aff0"/>
 
   <rect class="card" x="30" y="62" width="230" height="86" rx="10"/>
   <text x="50" y="96" class="n">Your library</text>

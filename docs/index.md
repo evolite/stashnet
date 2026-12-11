@@ -1,6 +1,6 @@
 # StashNet
 
-StashNet is a [Stash](https://stashapp.cc) backend plugin that answers *"who is in this image, video or scene?"* and finds things by what they look like, for other plugins to use. It runs on your own GPU or CPU, and nothing leaves your network.
+StashNet is a [Stash](https://stashapp.cc) plugin that other plugins call to name the performers in a scene, image or frame, search your library by what things look like, and find duplicate clips. The machine learning runs on your own machine, on a GPU or the CPU, and your library is never uploaded.
 
 For an example of a plugin using it, see [StashGifs](https://github.com/evolite/stashgifs): its ML performer suggestions and visual search both run on StashNet.
 
@@ -30,7 +30,8 @@ Tells other plugins which short clips are in your library more than once, includ
 
 ## Safe by design
 
-- **Private:** everything runs on your hardware, through an [Immich](https://immich.app) machine-learning container.
+- **Local:** pictures are read on your own machine, by an [Immich](https://immich.app) machine-learning container on your GPU or CPU. Nothing from your library is uploaded.
+- **Only downloads:** the models (once, by Immich), numpy (on the first run), and the [external sources](features/external-sources.md) and premade databases you turn on.
 - **Read-only:** it never changes your library.
 - **Easy for plugins:** one call in, names or results out. [Plugin API](developers/plugin-api.md)
 
