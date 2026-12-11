@@ -2,7 +2,7 @@
 
 **Your Stash, but it knows who's in it and what's happening in it.**
 
-A free add-on for [Stash](https://stashapp.cc) that runs on your own computer and is **easy to set up**. Nothing leaves your computer, and it never changes your library.
+An add-on for [Stash](https://stashapp.cc) that runs on your own computer and is **easy to set up**. Nothing leaves your computer, and it never changes your library.
 
 ## Who is that?
 
