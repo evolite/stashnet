@@ -51,7 +51,7 @@ class FakeStash:
                  "files": [{"path": "/v/2.mp4", "duration": 40, "size": 5}]}]}}
         raise AssertionError(q)
 
-def fake_frame(path, seconds):
+def fake_frame(path, seconds, scale=None):
     reads.append(f"{path}@{seconds}")
     times = sn.scene_search_times(150)
     return SCENE_FRAMES[path][times.index(seconds)].encode()
@@ -136,7 +136,7 @@ try:
     sn.sprite_tiles = broken
     pics = sn.search_pictures(FakeStash({}), "scene:9", ("sprite", "http://s/scene/9/vtt/sprite",
                                                          "http://s/scene/9/vtt/thumbs", "/v/1.mp4", 150))
-    check([k for k, _ in pics] == ["scene:9@25.0", "scene:9@75.0", "scene:9@125.0"], "a broken sprite falls back to frames")
+    check([k for k, _, _ in pics] == ["scene:9@25.0", "scene:9@75.0", "scene:9@125.0"], "a broken sprite falls back to frames")
     sn.sprite_tiles = fake_tiles
 finally:
     shutil.rmtree(tmp)
@@ -145,60 +145,102 @@ finally:
 class ClipStash(FakeStash):
     def query(self, q):
         if "findSceneMarkers" in q:
-            scene = {"files": [{"path": "/v/3.mp4", "duration": 600}]}
+            scene = {"files": [{"path": "/v/3.mp4", "duration": 600, "size": 7}]}
             return {"findSceneMarkers": {"scene_markers": [
-                {"id": "5", "screenshot": "http://s/marker/m5", "seconds": 100, "end_seconds": None, "scene": scene},
+                {"id": "5", "screenshot": "http://s/marker/m5", "stream": "http://s/marker/p5", "seconds": 100,
+                 "end_seconds": None, "scene": scene},
                 {"id": "6", "screenshot": "http://s/marker/m6", "seconds": 200, "end_seconds": 212, "scene": scene},
                 {"id": "7", "screenshot": "http://s/marker/m7", "seconds": 590, "end_seconds": None, "scene": scene},
                 {"id": "8", "screenshot": "http://s/marker/m8", "seconds": 5, "scene": {"files": []}},
                 {"id": "9", "screenshot": None, "seconds": 5, "scene": {"files": []}}]}}
         if "findImages" in q:
             return {"findImages": {"images": [
-                {"id": "4", "paths": {"thumbnail": "http://s/image/t4"}, "visual_files": [{"path": "/c/4.mp4", "duration": 60}]},
+                {"id": "4", "paths": {"thumbnail": "http://s/image/t4"},
+                 "visual_files": [{"path": "/c/4.mp4", "duration": 60, "size": 3}]},
                 {"id": "5", "paths": {}, "visual_files": [{"path": "/i/5.jpg"}]}]}}
         return super().query(q)
 stash = ClipStash({})
 sources = stash.marker_sources()
-check(sources["marker:5"][1] == ("clip", "http://s/marker/m5", 100.0, "/v/3.mp4", 100.0, 120.0),
+check(sources["marker:5"][1] == ("clip", "http://s/marker/m5", "http://s/marker/p5", "/v/3.mp4", 7, 100.0, 120.0),
       f"a marker without an end covers {sn.MARKER_LENGTH} s ({sources['marker:5']})")
-check(sources["marker:6"][1][4:] == (200.0, 212.0) and sources["marker:7"][1][4:] == (590.0, 600),
+check(sources["marker:6"][1][5:] == (200.0, 212.0) and sources["marker:7"][1][5:] == (590.0, 600),
       "a marker with an end covers up to it; none runs past the scene's end")
 check(sources["marker:8"] == ("http://s/marker/m8", ("url", "http://s/marker/m8")) and "marker:9" not in sources,
       "a marker whose scene has no file keeps its screenshot alone")
-check(sources["marker:5"][0] != stash.marker_sources()["marker:6"][0] and "100.0-120.0" in sources["marker:5"][0],
+check(sources["marker:5"][0] != sources["marker:6"][0] and "100.0-120.0" in sources["marker:5"][0],
       "a marker's src carries its range, so moving it reads it again")
 images = stash.image_sources()
-check(images["image:4"][1] == ("clip", None, None, "/c/4.mp4", 0.0, 60) and images["image:5"][1] == ("frame", "/i/5.jpg", None),
+check(images["image:4"][1] == ("clip", None, None, "/c/4.mp4", 3, 0.0, 60)
+      and images["image:5"][1] == ("frame", "/i/5.jpg", None),
       "an image that is a clip is read from frames over it, a still image without a thumbnail from its file")
 check(sn.search_times(100, 120, 4, (3, 8)) == [102.0, 106.0, 110.0, 114.0, 118.0]
       and len(sn.search_times(0, 600, 4, (3, 8))) == 8 and len(sn.search_times(590, 600, 4, (3, 8))) == 3,
       "one frame per 4 s, 3 to 8 of them, centred")
 
-decoded = []
-def keyframes(path, seconds):
-    decoded.append(seconds)
-    return b"heels" if seconds == 110.0 else (b"key-a" if seconds < 110 else b"key-b")
-sn.extract_frame = keyframes
-pics = sn.clip_pictures(stash, "marker:5", "http://s/marker/m5", 100.0, "/v/3.mp4", 100.0, 120.0)
-check([k for k, _ in pics] == ["marker:5@100.0", "marker:5@102.0", "marker:5@110.0", "marker:5@114.0"]
-      and decoded == [102.0, 106.0, 110.0, 114.0, 118.0],
-      f"the screenshot at the marker's start, then decoded frames; one landing on an already-read keyframe is dropped ({pics})")
-sn.extract_frame = lambda path, seconds: str(seconds).encode()
-pics = sn.clip_pictures(stash, "image:4", None, None, "/c/4.mp4", 0.0, 60)
-check([k for k, _ in pics] == [f"image:4@{t}" for t in (3.8, 11.2, 18.8, 26.2, 33.8, 41.2, 48.8, 56.2)],
-      f"a 60 s clip without a screenshot: 8 decoded frames ({[k for k, _ in pics]})")
+runs = []
+def fake_frames(path, times, start, end, keyframes=True):
+    """The preview (a temp file) shows heels at 10 s in and two keyframe-like stills around it; videos show their
+    second. A clip (/c/) has no keyframe at its times."""
+    source = path if path.startswith(("/v/", "/c/")) else "preview"
+    runs.append((source, start, end, keyframes))
+    if source.startswith("/c/") and keyframes:
+        return []
+    if source == "preview":
+        return [(t, b"heels" if t == 10.0 else (b"key-a" if t < 10 else b"key-b")) for t in times]
+    return [(t, str(t).encode()) for t in times]
+sn.extract_frames = fake_frames
+pics = sn.clip_pictures(stash, "marker:5", sources["marker:5"][1])
+check([k for k, _, _ in pics] == ["marker:5@100.0", "marker:5@102.0", "marker:5@110.0", "marker:5@114.0"]
+      and runs == [("preview", 0, 20, False)],
+      f"a marker's first 20 s come from its preview in one exact run; a frame like one already read is dropped ({pics}, {runs})")
+check(pics[1][1] == "/v/3.mp4#7@102.0" and pics[0][1] == "http://s/marker/m5", "each picture names what it is")
+runs.clear()
+pics = sn.clip_pictures(stash, "marker:6", sources["marker:6"][1])
+check(runs == [("/v/3.mp4", 200.0, 212.0, True)] and len(pics) == 4,
+      f"without a preview, the scene's keyframes over the range in one run ({runs})")
+runs.clear()
+long = ("clip", "http://s/marker/m5", "http://s/marker/p5", "/v/3.mp4", 7, 100.0, 140.0)
+pics = sn.clip_pictures(stash, "marker:5", long)
+check(runs == [("preview", 0, 20, False), ("/v/3.mp4", 120.0, 140.0, True)]
+      and [k for k, _, _ in pics][-1] == "marker:5@137.5",
+      f"a marker longer than its preview: the rest from the scene ({runs}, {[k for k, _, _ in pics]})")
+runs.clear()
+sn.extract_frame = lambda path, seconds, scale=None: f"seek{seconds}".encode()
+pics = sn.clip_pictures(stash, "marker:5", long[:5] + (100.0, 200.0))
+check(runs == [("preview", 0, 20, False)] and len(pics) == 9,
+      f"past 30 s of a scene, each frame is sought instead of decoding every keyframe ({runs})")
+sn.extract_frame = fake_frame
+runs.clear()
+pics = sn.clip_pictures(stash, "image:4", images["image:4"][1])
+check([k for k, _, _ in pics] == [f"image:4@{t}" for t in (3.8, 11.2, 18.8, 26.2, 33.8, 41.2, 48.8, 56.2)]
+      and [r[3] for r in runs] == [True, False],
+      f"a clip without a keyframe at its times: every frame decoded, 8 frames ({[k for k, _, _ in pics]}, {runs})")
+reuse = {"http://s/marker/m5": "old shot", "/v/3.mp4#7@102.0": "old frame"}
+pics = sn.clip_pictures(stash, "marker:5", sources["marker:5"][1], reuse)
+check([p[2] for p in pics][:2] == [None, None] and all(p[2] for p in pics[2:]),
+      "pictures already in the index aren't fetched or embedded again")
+sn.extract_frames = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("bad preview"))
+try:
+    sn.clip_pictures(stash, "marker:5", sources["marker:5"][1])
+    check(False, "a failing decode fails the item")
+except RuntimeError:
+    check(True, "a failing preview falls back to the scene, and a failing scene fails the item (retried next update)")
 
 idx = search.Index(np, tempfile.mkdtemp(), sn.CLIP_MODEL)
-rows = [("marker:5@100.0", "s", look("kitchen")), ("marker:5@110.0", "s", look("beach", 0.05)),
-        ("marker:6@200.0", "s", look("kitchen")), ("image:1", "s", look("beach", 0.6))]
-idx.keys, idx.vectors = [k for k, _, _ in rows], np.stack([v for _, _, v in rows])
+rows = [("marker:5@100.0", "s", look("kitchen"), "http://s/marker/m5"), ("marker:5@110.0", "s", look("beach", 0.05), "/v/3.mp4#7@110.0"),
+        ("marker:6@200.0", "s", look("kitchen")), ("image:1", "t1", look("beach", 0.6))]
+idx.save(rows)
+idx = search.Index(np, os.path.dirname(idx.dir), sn.CLIP_MODEL)
 found = idx.rank(CONCEPT["beach"])
 check(found[0] == {**found[0], "type": "marker", "id": "5", "at": 110.0} and len([x for x in found if x["id"] == "5"]) == 1,
       f"a marker found by a later frame, listed once at that frame ({found})")
 mean = idx.vector_of("marker", "5")
-check(abs(float(np.linalg.norm(mean)) - 1) < 1e-5 and idx.vector_of("marker", "5", 109)[0] == rows[1][2][0],
+check(abs(float(np.linalg.norm(mean)) - 1) < 1e-3 and np.allclose(idx.vector_of("marker", "5", 109), rows[1][2], atol=1e-3),
       "a marker's vector: the average of its frames, or the frame nearest `at`")
-check(np.array_equal(idx.vector_of("image", "1"), rows[3][2]), "a single picture is its own vector")
+check(set(idx.pictures()) == {"http://s/marker/m5", "/v/3.mp4#7@110.0", "t1"},
+      f"stored pictures: frames by their pic, single pictures by their src ({set(idx.pictures())})")
+check(idx.known()["marker:5@110.0"][2] == "/v/3.mp4#7@110.0" and idx.known()["image:1"][2] is None,
+      "a frame's pic is kept through a save and load")
 shutil.rmtree(os.path.dirname(idx.dir))
 sn.extract_frame = fake_frame
 

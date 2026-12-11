@@ -47,3 +47,5 @@ Each setting can also come from the environment of the Stash process; a setting 
 | `FACE_SOURCES` | External sources, comma-separated: `stashdb.org,fansdb.cc` |
 | `FACE_DATABASE_URLS` | Premade databases |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |
+| `SEARCH_WORKERS` | Items read in parallel during *Update search index* (default: half the CPU cores) |
+| `SEARCH_ML_REQUESTS` | Pictures sent to Immich ML at once during *Update search index* (default `4`) |

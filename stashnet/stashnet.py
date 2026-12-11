@@ -48,6 +48,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -100,9 +101,25 @@ SCENE_RULES = 2
 # per CLIP_FRAME_EVERY seconds, within CLIP_SEARCH_FRAMES. A marker without an end covers MARKER_LENGTH seconds.
 CLIP_FRAME_EVERY = env("SEARCH_CLIP_FRAME_EVERY", "4")
 CLIP_SEARCH_FRAMES = (3, env("SEARCH_CLIP_FRAMES_MAX", "8", int))
-MARKER_LENGTH = 20
-# Bump when the way markers and clips are read changes: they are read again.
+MARKER_LENGTH = 20  # also the length of Stash's marker preview, which a marker's first 20 s are read from
+# Bump when the way markers and clips are read changes: they are read again (pictures already in the index that are
+# read the same way keep their vectors).
 CLIP_RULES = 1
+# The model sees 384 px, so frames for search are decoded with their short side at most SEARCH_SIDE (faces need
+# more: FACE_SCALE). Measured on a 1080p file: ~15% less ffmpeg CPU and faster Immich ML calls than 1280 px.
+SEARCH_SIDE = 448
+SEARCH_SCALE = (f"scale='if(gt(iw,ih),-2,min({SEARCH_SIDE},iw))':'if(gt(iw,ih),min({SEARCH_SIDE},ih),-2)'"
+                ":flags=bilinear")
+FACE_SCALE = "scale='min(1280,iw)':-2"
+# A clip or a short stretch of a scene is decoded by one ffmpeg run (its keyframes, keeping the ones needed): about
+# 3x less CPU than a run per frame for clips, 1.5x for 20 s of a scene. Past these lengths, decoding every keyframe
+# costs more than seeking to each frame: scenes are larger files (53 s of one took 2.7 s, seeking 1.0 s).
+ONE_RUN_UPTO = {"clip": 120, "scene": 30}
+# The search index build decodes on the CPU and embeds on Immich ML's GPU; with 3 workers both sat half idle.
+# Immich ML takes one picture per request, and 4 at once already reach its throughput, so more are held back
+# (leaving room for identify and search calls during a build).
+SEARCH_WORKERS = env("SEARCH_WORKERS", str(max(2, (os.cpu_count() or 4) // 2)), int)
+ML_SEARCH_SLOTS = threading.Semaphore(env("SEARCH_ML_REQUESTS", "4", int))
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
@@ -255,14 +272,14 @@ class Stash:
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
         when what the item shows does. how is ("url", url) for an image thumbnail (or the screenshot of a marker
         whose scene has no file), ("frame", path, None) for a still to decode, ("clip", screenshot url or None,
-        its second, path, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
+        marker preview url or None, path, file size, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
         url, vtt url, path, duration): the tiles of Stash's scrubber sprite, or decoded frames when the scene has
         no sprite."""
         return {**self.marker_sources(), **self.image_sources(), **self.scene_sources()}
 
     def marker_sources(self):
-        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot seconds "
-                             "end_seconds scene { files { path duration } } } } }")
+        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot stream "
+                             "seconds end_seconds scene { files { path duration size } } } } }")
         out = {}
         for m in markers["findSceneMarkers"]["scene_markers"]:
             shot = m.get("screenshot")
@@ -271,22 +288,22 @@ class Stash:
             if f.get("path") and f.get("duration") and start < f["duration"]:
                 end = min(float(m.get("end_seconds") or 0) or start + MARKER_LENGTH, f["duration"])
                 end = end if end > start else min(start + MARKER_LENGTH, f["duration"])
-                out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{start}-{end}#{CLIP_RULES}",
-                                            ("clip", shot, start, f["path"], start, end))
+                out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
+                                            ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
             elif shot:
                 out[f"marker:{m['id']}"] = (shot, ("url", shot))
         return out
 
     def image_sources(self):
         images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
-                            "visual_files { ... on ImageFile { path } ... on VideoFile { path duration } } } } }")
+                            "visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } } } } }")
         out = {}
         for i in images["findImages"]["images"]:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
             if f.get("path") and f.get("duration"):
-                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f['duration']}#{CLIP_RULES}",
-                                                ("clip", None, None, f["path"], 0.0, f["duration"]))
+                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}",
+                                                ("clip", None, None, f["path"], f.get("size"), 0.0, f["duration"]))
             elif thumb:
                 out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
             elif f.get("path"):
@@ -356,35 +373,101 @@ def sprite_tiles(sprite, cues):
     return sorted(tiles)
 
 
-def search_pictures(stash, item, how):
-    """The pictures of one item to index: [(key, image bytes)]. A scene's keys carry the second of each frame."""
+def search_pictures(stash, item, how, reuse=()):
+    """The pictures of one item to index: [(key, picture, image bytes)]. A scene's, marker's or clip's keys carry
+    the second of each frame. picture names what was read, when it can be told before reading: then a picture in
+    `reuse` (an index's pictures()) isn't read again and its bytes are None. Otherwise picture is None."""
     kind = how[0]
     if kind == "url":
-        return [(item, stash.get(how[1]))]
+        return [(item, how[1], None if how[1] in reuse else stash.get(how[1]))]
     if kind == "frame":
-        return [(item, extract_frame(how[1], how[2]))]
+        return [(item, None, extract_frame(how[1], how[2], SEARCH_SCALE))]
     if kind == "clip":
-        return clip_pictures(stash, item, *how[1:])
+        return clip_pictures(stash, item, how, reuse)
     _, sprite, vtt, path, duration = how
     if sprite and vtt:
         try:
             cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
             if cues:
-                return [(f"{item}@{at}", tile) for at, tile in sprite_tiles(stash.get(sprite), cues)]
+                return [(f"{item}@{at}", None, tile) for at, tile in sprite_tiles(stash.get(sprite), cues)]
         except Exception as e:
             log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
-    return [(f"{item}@{at}", extract_frame(path, at)) for at in scene_search_times(duration)]
+    return [(f"{item}@{at}", None, extract_frame(path, at, SEARCH_SCALE)) for at in scene_search_times(duration)]
 
 
-def clip_pictures(stash, item, shot, shot_at, path, start, end):
-    """A marker's or clip's pictures: its screenshot (no decoding) and frames spread from `start` to `end`. Two
-    times that land on the same keyframe give one picture."""
-    pictures = [(f"{item}@{round(shot_at, 1)}", stash.get(shot))] if shot else []
-    for at in search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES):
-        frame = extract_frame(path, at)
-        if all(frame != seen for _, seen in pictures):
-            pictures.append((f"{item}@{at}", frame))
+def clip_pictures(stash, item, how, reuse=()):
+    """A marker's or clip's pictures: its screenshot (no decoding) and frames spread from `start` to `end`, the
+    first MARKER_LENGTH seconds of a marker from its preview (small, so cheap to decode) when Stash made one. Two
+    times that land on the same frame give one picture."""
+    _, shot, preview, path, size, start, end = how
+    pictures = [(f"{item}@{round(start, 1)}", shot, None if shot in reuse else stash.get(shot))] if shot else []
+    times = search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES)
+    frames, rest = [], start
+    if preview:
+        try:
+            frames = preview_frames(stash, preview, [t for t in times if t < start + MARKER_LENGTH], start)
+            rest = start + MARKER_LENGTH
+        except Exception as e:
+            log("d", f"search index: {item}: no usable marker preview ({e}), decoding the scene instead")
+    later = [t for t in times if t >= rest]
+    if later:
+        frames += video_frames(path, later, rest, end, ONE_RUN_UPTO["scene" if item.startswith("marker:") else "clip"])
+    keys, seen = {k for k, _, _ in pictures}, set()
+    for at, jpeg in frames:
+        key, picture = f"{item}@{at}", f"{path}#{size}@{at}"
+        if key not in keys and jpeg not in seen:
+            keys.add(key)
+            seen.add(jpeg)
+            pictures.append((key, picture, None if picture in reuse else jpeg))
     return pictures
+
+
+def preview_frames(stash, url, times, start):
+    """[(second, jpeg)] at `times` from a marker's preview mp4 (MARKER_LENGTH seconds from `start`): exact frames,
+    one ffmpeg run."""
+    if not times:
+        return []
+    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+        f.write(stash.get(url))
+        f.flush()
+        frames = extract_frames(f.name, [t - start for t in times], 0, MARKER_LENGTH, keyframes=False)
+    if not frames:
+        raise RuntimeError("no frames in the preview")
+    return [(round(start + at, 1), jpeg) for at, jpeg in frames]
+
+
+def video_frames(path, times, start, end, one_run_upto):
+    """[(second, jpeg)] of the keyframes at or after each of `times`, within `start` to `end`. Every frame is
+    decoded when that finds none (a short clip often has a single keyframe, at 0); a range longer than
+    `one_run_upto` seconds seeks per frame."""
+    if end - start > one_run_upto:
+        return [(at, extract_frame(path, at, SEARCH_SCALE)) for at in times]
+    return extract_frames(path, times, start, end) or extract_frames(path, times, start, end, keyframes=False)
+
+
+def extract_frames(path, times, start, end, keyframes=True):
+    """[(second, jpeg)]: one ffmpeg run over `start` to `end` keeping the first frame (keyframe when `keyframes`)
+    at or after each of `times`, with the second it is at; a frame two times land on comes once."""
+    rel = [round(t - start, 3) for t in sorted(times)]
+    pick = "+".join(f"gte(t,{r})*lt(if(isnan(prev_selected_t),-1,prev_selected_t),{r})" for r in rel)
+    with tempfile.TemporaryDirectory() as tmp:
+        cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
+               *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", path,
+               "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-q:v", "3",
+               os.path.join(tmp, "%03d.jpg")]
+        out = subprocess.run(cmd, capture_output=True, timeout=120)
+        log_text = out.stderr.decode(errors="replace")
+        if out.returncode != 0:
+            raise RuntimeError(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
+        ats = [float(a) for a in re.findall(r"Parsed_showinfo.*?pts_time:\s*(-?[\d.]+)", log_text)]
+        names = sorted(os.listdir(tmp))
+        if len(ats) != len(names):
+            raise RuntimeError(f"ffmpeg wrote {len(names)} frames for {len(ats)} times")
+        frames = []
+        for at, name in zip(ats, names):
+            with open(os.path.join(tmp, name), "rb") as f:
+                frames.append((round(start + at, 1), f.read()))
+    return frames
 
 
 def search_times(start, end, every, counts):
@@ -479,12 +562,13 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
     return out
 
 
-def extract_frame(path, seconds):
-    """JPEG of one frame (or a still image), longest side at most 1280 px. Videos give the keyframe nearest to
-    `seconds` (no decoding forward from it, about 5x less CPU than an exact seek), on one thread."""
+def extract_frame(path, seconds, scale=FACE_SCALE):
+    """JPEG of one frame (or a still image), scaled by `scale` (by default 1280 px wide at most). Videos give the
+    keyframe nearest to `seconds` (no decoding forward from it, about 5x less CPU than an exact seek), on one
+    thread."""
     def grab(seek):
         cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,
-               "-vf", "scale='min(1280,iw)':-2", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
+               "-vf", scale, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
         return subprocess.run(cmd, capture_output=True, timeout=60)
     if seconds is None:
         out = grab([])
@@ -1352,7 +1436,7 @@ def build_search(conn):
     rows, todo = split_known(index, stash.search_sources())
     log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read")
     started = time.time()
-    added, failed = read_into_index(stash, index, rows, todo)
+    added, failed = read_into_index(stash, index, rows, todo, index.pictures())
     index.save(rows)
     retry = f", {failed} items failed and will be retried next update" if failed else ""
     log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
@@ -1362,27 +1446,38 @@ def build_search(conn):
 
 def split_known(index, sources):
     """(rows still up to date, [(item, src, how)] to read): an item is read again when what it shows changed."""
-    known = {}  # item -> [(key, src, vector)]; a scene has a row per frame
-    for key, (src, vector) in index.known().items():
-        known.setdefault(key.split("@")[0], []).append((key, src, vector))
+    known = {}  # item -> [(key, src, vector, picture)]; a video has a row per frame
+    for key, (src, vector, picture) in index.known().items():
+        known.setdefault(key.split("@")[0], []).append((key, src, vector, picture))
     rows, todo = [], []
     for item, (src, how) in sources.items():
         stored = known.get(item)
-        if stored and all(s == src for _, s, _ in stored):
+        if stored and all(row[1] == src for row in stored):
             rows.extend(stored)
         else:
             todo.append((item, src, how))
     return rows, todo
 
 
-def read_into_index(stash, index, rows, todo):
-    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, items failed)."""
+def read_into_index(stash, index, rows, todo, reuse=None):
+    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, items failed). A
+    picture in `reuse` ({picture: vector}) keeps its vector."""
+    reuse = reuse or {}
+
     def read(entry):
         item, src, how = entry
-        return [(key, src, ml_image_vector(image)) for key, image in search_pictures(stash, item, how)]
+        out = []
+        for key, picture, image in search_pictures(stash, item, how, reuse):
+            if image is None:
+                vector = reuse[picture]
+            else:
+                with ML_SEARCH_SLOTS:
+                    vector = ml_image_vector(image)
+            out.append((key, src, vector, picture))
+        return out
 
     failed, added = 0, 0
-    with ThreadPoolExecutor(WORKERS) as pool:
+    with ThreadPoolExecutor(SEARCH_WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
             if n % 50 == 0:
@@ -1646,7 +1741,7 @@ def scene_picture(stash, _item_id, item):
         return None
     at = item.get("at")
     at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
-    return extract_frame(file["path"], round(at, 1))
+    return extract_frame(file["path"], round(at, 1), SEARCH_SCALE)
 
 
 def same_scene(stash, kind, item_id):
