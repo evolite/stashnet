@@ -14,7 +14,7 @@ Pause on a scene and it names the performer, right **83 %** of the time in our t
 
 ## Find a moment by describing it
 
-Type "red dress" or "beach at sunset" and jump to the exact moment. No tagging needed. [Learn more](features/visual-search.md)
+Type "red dress" or "beach at sunset" and find exactly what you're looking for, down to the right moment in a scene. No tagging needed. [Learn more](features/visual-search.md)
 
 ![StashNet reads your library once to build a search index, then answers searches from it](search.svg)
 
