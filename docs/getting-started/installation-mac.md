@@ -18,7 +18,7 @@ This guide is for Stash installed as a normal Mac app. If Stash runs in Docker t
 | **Acceleration** | CPU only | CPU, and CoreML is available to ONNX Runtime |
 | **Status** | Official Immich image | Unofficial: Immich's own code, run outside Docker |
 
-Most people should use **Path A**. Choose **Path B** if you're comfortable in Terminal and want to try CoreML acceleration instead of the CPU. CoreML can use Apple's GPU or Neural Engine, but its speedup for Immich ML hasn't been measured here. Path B is untested with StashNet, and you maintain it yourself, including updates.
+Most people should use **Path A**. Choose **Path B** if you're comfortable in Terminal and want Immich ML to use CoreML, which makes Apple's GPU and Neural Engine available to it. Path B is untested with StashNet, and you maintain it yourself, including updates.
 
 ---
 
