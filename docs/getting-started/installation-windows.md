@@ -16,19 +16,36 @@ You'll need:
 
 ---
 
-## 1. Install Docker Desktop
+## 1. Install WSL 2 and Docker Desktop
 
-1. Open **PowerShell** (press the Windows key, type `PowerShell`, press Enter) and run:
+Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Linux), so set WSL up first.
+
+1. Check whether WSL is installed. Open **PowerShell** (press the Windows key, type `PowerShell`, press Enter) and run:
+
+    ```powershell
+    wsl --status
+    ```
+
+    If it prints a WSL version and a default version of 2, skip to step 3. If it says WSL isn't installed or shows an error, continue.
+
+2. Install WSL. Open PowerShell **as administrator** (right-click it and choose **Run as administrator**) and run:
+
+    ```powershell
+    wsl --install
+    ```
+
+    This installs WSL 2 and a Linux distribution. Restart the PC when it asks, then finish the Linux setup window if one opens.
+
+3. Install Docker Desktop, either with:
 
     ```powershell
     winget install -e --id Docker.DockerDesktop
     ```
 
-    Or download it from [docker.com](https://www.docker.com/products/docker-desktop/).
+    or by downloading it from [docker.com](https://www.docker.com/products/docker-desktop/). Keep the default **WSL 2** option. Restart if Windows asks.
 
-2. Keep the default **WSL 2** option. If Windows asks you to restart, restart.
-3. Start **Docker Desktop**, accept the terms, and wait until the bottom-left corner says **Engine running**.
-4. Check it works. In PowerShell:
+4. Start **Docker Desktop**, accept the terms, and wait until the bottom-left corner says **Engine running**.
+5. Check it works. In PowerShell:
 
     ```powershell
     docker run --rm hello-world
