@@ -26,7 +26,7 @@ Finds clips you have twice, even at a different quality and length, and tells yo
 
 ## Easy to set up
 
-Copy one file to start the helper app, install StashNet from Stash's plugin list, then press a few buttons. No coding, no settings to fiddle with. A normal computer is enough; a graphics card just makes it faster.
+Install StashNet from Stash's plugin list in a few clicks, add the small helper app that runs the AI using a ready-made file, then press a few buttons. No coding, no settings to fiddle with. A normal computer is enough; a graphics card just makes it faster.
 
 [Start here: six easy steps](getting-started/tldr.md)
 
