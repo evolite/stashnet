@@ -21,6 +21,7 @@ Format 1 (vectors.f16 + entries.jsonl for the whole index) is still read, and th
 """
 
 import json
+import math
 import os
 import re
 import time
@@ -32,8 +33,10 @@ ID_BITS = 40
 CHUNK = 1 << 18  # rows scored at a time, so memory stays flat however big the index is
 MERGE = 4  # segments merged at once as they pile up
 DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
+VECTORS = "vectors.f16"
+SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", "items.jsonl")
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
-LEGACY_FILES = ("vectors.f16", "entries.jsonl")
+LEGACY_FILES = (VECTORS, "entries.jsonl")
 
 
 def parse_key(key):
@@ -79,7 +82,7 @@ class Segment:
         path = os.path.join(folder, name)
         codes = np.load(path + ".codes.npy")
         at = np.load(path + ".at.npy")
-        vectors = np.memmap(path + ".vectors.f16", "<f2", "r", shape=(len(codes), dim)) if len(codes) else \
+        vectors = np.memmap(f"{path}.{VECTORS}", "<f2", "r", shape=(len(codes), dim)) if len(codes) else \
             np.zeros((0, dim), "<f2")
         deleted = entry.get("deleted") or 0
         dead = np.load(f"{path}.del{deleted}.npy") if deleted else None
@@ -110,6 +113,47 @@ class Segment:
 
     def floats(self, a, b):
         return self.np.asarray(self.vectors[a:b], self.np.float32)
+
+    def group_sums(self, sel):
+        """The sum of each selected group's vectors (sel: a mask over the groups), in group order."""
+        np = self.np
+        picked = np.flatnonzero(sel)
+        if len(picked) < 1000:  # few: read just their rows
+            return np.stack([self.floats(int(self.starts[g]), int(self.ends[g])).sum(axis=0) for g in picked])
+        parts = []
+        for g0, g1 in self.chunks():
+            if sel[g0:g1].any():
+                a, b = int(self.starts[g0]), int(self.ends[g1 - 1])
+                parts.append(np.add.reduceat(self.floats(a, b), self.starts[g0:g1] - a, axis=0)[sel[g0:g1]])
+        return np.concatenate(parts)
+
+    def group_best(self, score, ok):
+        """Each group's best score (-inf where ok, a mask over the groups, is False)."""
+        np = self.np
+        top = np.full(len(self.starts), -np.inf, np.float32)
+        for g0, g1 in self.chunks():
+            if ok[g0:g1].any():
+                a, b = int(self.starts[g0]), int(self.ends[g1 - 1])
+                top[g0:g1] = np.maximum.reduceat(score(self.floats(a, b)), self.starts[g0:g1] - a)
+        return top
+
+    def best_frame(self, g, score):
+        """{type, id, at?} of group g, at its best-scoring frame."""
+        a, b = int(self.starts[g]), int(self.ends[g])
+        row = a + (int(self.np.argmax(score(self.floats(a, b)))) if b - a > 1 else 0)
+        kind, item_id = item_of(self.gcodes[g])
+        at = float(self.at[row])
+        return {"type": kind, "id": item_id, **({} if math.isnan(at) else {"at": at})}
+
+    def group_pictures(self, g):
+        """(picture, row) of group g's rows that name what they are: a frame's pic, a single picture's src."""
+        item = self.items()[g]
+        a = int(self.starts[g])
+        pics = item.get("pics") or [None] * int(self.ends[g] - a)
+        for row, pic in enumerate(pics, a):
+            picture = pic or (item["src"] if math.isnan(self.at[row]) else None)
+            if picture:
+                yield picture, row
 
 
 class Pictures:
@@ -175,7 +219,7 @@ class Index:
         codes = np.array([item_code(k) for k in keys], np.int64)
         at = np.array([(parse_key(k)[2] if "@" in k else np.nan) for k in keys], np.float64)
         order = np.argsort(codes, kind="stable")  # an item's rows next to each other
-        vectors = np.fromfile(os.path.join(self.dir, "vectors.f16"), "<f2", count=count * dim).reshape(count, dim)
+        vectors = np.fromfile(os.path.join(self.dir, VECTORS), "<f2", count=count * dim).reshape(count, dim)
         codes, at, vectors = codes[order], at[order], vectors[order]
         items, last = [], None
         for i in order:
@@ -203,7 +247,7 @@ class Index:
                 kind, item_id = item_of(seg.gcodes[g])
                 for row in range(seg.starts[g], seg.ends[g]):
                     at = float(seg.at[row])
-                    yield f"{kind}:{item_id}" if at != at else f"{kind}:{item_id}@{at}"
+                    yield f"{kind}:{item_id}" if math.isnan(at) else f"{kind}:{item_id}@{at}"
 
     def counts(self):
         np = self.np
@@ -249,20 +293,11 @@ class Index:
                 sel &= (seg.gcodes >> ID_BITS) == KIND[kind]
             if wanted is not None:
                 sel &= np.isin(seg.gcodes, wanted)
-            picked = np.flatnonzero(sel)
-            if not len(picked):
+            if not sel.any():
                 continue
-            if len(picked) < 1000:  # few: read just their rows
-                sums = np.stack([seg.floats(int(seg.starts[g]), int(seg.ends[g])).sum(axis=0) for g in picked])
-            else:
-                parts = []
-                for g0, g1 in seg.chunks():
-                    if sel[g0:g1].any():
-                        a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
-                        parts.append(np.add.reduceat(seg.floats(a, b), seg.starts[g0:g1] - a, axis=0)[sel[g0:g1]])
-                sums = np.concatenate(parts)
+            sums = seg.group_sums(sel)
             sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
-            found.extend(item_of(c) for c in seg.gcodes[picked])
+            found.extend(item_of(c) for c in seg.gcodes[sel])
             out.append(sums)
         return found, (np.concatenate(out) if out else np.zeros((0, self.dim), np.float32))
 
@@ -284,24 +319,13 @@ class Index:
                 ok &= ~np.isin(seg.gcodes, left_out)
             if not ok.any():
                 continue
-            top = np.full(len(seg.starts), -np.inf, np.float32)
-            for g0, g1 in seg.chunks():
-                if ok[g0:g1].any():
-                    a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
-                    top[g0:g1] = np.maximum.reduceat(score(seg.floats(a, b)), seg.starts[g0:g1] - a)
+            top = seg.group_best(score, ok)
             groups = np.flatnonzero(ok)
             if len(groups) > limit:
                 groups = groups[np.argpartition(-top[groups], limit - 1)[:limit]]
             best.extend((float(top[g]), seg, int(g)) for g in groups)
         best.sort(key=lambda b: -b[0])
-        out = []
-        for value, seg, g in best[:limit]:
-            a, b = int(seg.starts[g]), int(seg.ends[g])
-            row = a + (int(np.argmax(score(seg.floats(a, b)))) if b - a > 1 else 0)
-            kind, item_id = item_of(seg.gcodes[g])
-            at = float(seg.at[row])
-            out.append({"type": kind, "id": item_id, "score": round(value, 4), **({"at": at} if at == at else {})})
-        return out
+        return [{**seg.best_frame(g, score), "score": round(value, 4)} for value, seg, g in best[:limit]]
 
     # updating
 
@@ -320,18 +344,10 @@ class Index:
         where = {}
         wanted = None if items is None else set(items)
         for seg in self.segments:
-            seg_items = seg.items()
+            items = seg.items()
             for g in self.np.flatnonzero(seg.alive):
-                item = seg_items[g]
-                if wanted is not None and item["key"] not in wanted:
-                    continue
-                a = int(seg.starts[g])
-                pics = item.get("pics") or [None] * int(seg.ends[g] - a)
-                for row, pic in enumerate(pics, a):
-                    single = seg.at[row] != seg.at[row]
-                    picture = pic or (item["src"] if single else None)
-                    if picture:
-                        where[picture] = (seg, row)
+                if wanted is None or items[g]["key"] in wanted:
+                    where.update((picture, (seg, row)) for picture, row in seg.group_pictures(g))
         return Pictures(where)
 
     def update(self, items, drop=()):
@@ -400,7 +416,7 @@ class Index:
         np = self.np
         path = os.path.join(self.dir, name)
         codes, at = [], []
-        with open(path + ".vectors.f16", "wb") as vf, open(path + ".items.jsonl", "w") as jf:
+        with open(f"{path}.{VECTORS}", "wb") as vf, open(path + ".items.jsonl", "w") as jf:
             for part_codes, part_at, part_vectors, lines in parts:
                 codes.append(part_codes)
                 at.append(part_at)
@@ -449,8 +465,7 @@ class Index:
         os.replace(os.path.join(self.dir, "manifest.json.part"), os.path.join(self.dir, "manifest.json"))
         # the manifest is in place: files it doesn't name are left-overs (a call reading them keeps its copy
         # open on Linux and macOS; on Windows the file stays until a later update)
-        live = {f"{s.name}.{ext}" for s in self.segments for ext in ("vectors.f16", "codes.npy", "at.npy",
-                                                                    "items.jsonl")}
+        live = {f"{s.name}.{part}" for s in self.segments for part in SEGMENT_PARTS}
         live |= {f"{s.name}.del{s.deleted}.npy" for s in self.segments if s.deleted}
         for name in os.listdir(self.dir):
             if (SEGMENT_FILE.match(name) or name in LEGACY_FILES) and name not in live:

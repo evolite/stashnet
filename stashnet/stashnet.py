@@ -412,7 +412,23 @@ def clip_pictures(stash, item, how, reuse=()):
     first MARKER_LENGTH seconds of a marker from its preview (small, so cheap to decode) when Stash made one. Two
     times that land on the same frame give one picture."""
     _, shot, preview, path, size, start, end = how
-    pictures = [(f"{item}@{round(start, 1)}", shot, None if shot in reuse else stash.get(shot))] if shot else []
+    pictures = []
+    if shot:
+        pictures.append((f"{item}@{round(start, 1)}", shot, None if shot in reuse else stash.get(shot)))
+    frames = clip_frames_over(stash, item, preview, path, start, end)
+    keys, seen = {k for k, _, _ in pictures}, set()
+    for at, jpeg in frames:
+        key, picture = f"{item}@{at}", f"{path}#{size}@{at}"
+        if key not in keys and jpeg not in seen:
+            keys.add(key)
+            seen.add(jpeg)
+            pictures.append((key, picture, None if picture in reuse else jpeg))
+    return pictures
+
+
+def clip_frames_over(stash, item, preview, path, start, end):
+    """[(second, jpeg)] spread from `start` to `end`: the first MARKER_LENGTH seconds from the marker's preview when
+    there is a usable one, the rest from the video."""
     times = search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES)
     frames, rest = [], start
     if preview:
@@ -423,15 +439,9 @@ def clip_pictures(stash, item, how, reuse=()):
             log("d", f"search index: {item}: no usable marker preview ({e}), decoding the scene instead")
     later = [t for t in times if t >= rest]
     if later:
-        frames += video_frames(path, later, rest, end, ONE_RUN_UPTO["scene" if item.startswith("marker:") else "clip"])
-    keys, seen = {k for k, _, _ in pictures}, set()
-    for at, jpeg in frames:
-        key, picture = f"{item}@{at}", f"{path}#{size}@{at}"
-        if key not in keys and jpeg not in seen:
-            keys.add(key)
-            seen.add(jpeg)
-            pictures.append((key, picture, None if picture in reuse else jpeg))
-    return pictures
+        kind = "scene" if item.startswith("marker:") else "clip"
+        frames += video_frames(path, later, rest, end, ONE_RUN_UPTO[kind])
+    return frames
 
 
 def preview_frames(stash, url, times, start):
@@ -1487,7 +1497,7 @@ def read_into_index(stash, index, todo, reuse=None):
     reuse = reuse or {}
 
     def read(entry):
-        item, src, how = entry
+        item, _, how = entry
         out = []
         for key, picture, image in search_pictures(stash, item, how, reuse):
             if image is None:
@@ -1641,8 +1651,8 @@ def find_duplicates(conn):
     out = []
     for members in same_clip_groups(same_clip_pairs(index.dir, clips, pairs)):
         longest = max(clips[c]["duration"] for c in members)
-        members.sort(key=lambda c: (clips[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest,
-                                    clip_quality(c, clips[c])), reverse=True)
+        members.sort(key=lambda c, longest=longest: (clips[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest,
+                                                     clip_quality(c, clips[c])), reverse=True)
         out.append({"keep": members[0], "others": members[1:]})
     return sorted(out, key=lambda g: int(g["keep"]))
 
@@ -1693,14 +1703,7 @@ def same_clip_pairs(folder, clips, pairs):
     todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])})  # older caches lack "seq"
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
-        futures = {pool.submit(frame_hashes, clips[c]["path"]): c for c in todo}
-        for n, future in enumerate(futures):
-            if n % 100 == 0:
-                log("p", n / max(len(todo), 1))
-            try:
-                cache[key[futures[future]]] = future.result()
-            except Exception as e:
-                log("w", f"duplicates: image {futures[future]}: {e}")
+        read_openings(pool, clips, todo, key, cache)
         verdicts, pending = [], {}
         for a, b in pairs:
             short, long = sorted((a, b), key=lambda c: (clips[c]["duration"], int(c)))
@@ -1725,6 +1728,18 @@ def same_clip_pairs(folder, clips, pairs):
     os.replace(cache_path + ".tmp", cache_path)
     ids = {k: c for c, k in key.items()}
     return [tuple(ids[part] for part in k.split("\n")) for k in verdicts if cache[k]["same"]]
+
+
+def read_openings(pool, clips, todo, key, cache):
+    """Reads the opening hashes of the clips in `todo` into cache[key[clip]]; a clip that can't be read is left out."""
+    futures = {pool.submit(frame_hashes, clips[c]["path"]): c for c in todo}
+    for n, future in enumerate(futures):
+        if n % 100 == 0:
+            log("p", n / max(len(todo), 1))
+        try:
+            cache[key[futures[future]]] = future.result()
+        except Exception as e:
+            log("w", f"duplicates: image {futures[future]}: {e}")
 
 
 def same_clip_groups(pairs):
