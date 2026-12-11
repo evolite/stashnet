@@ -10,7 +10,7 @@ How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML imag
 | **Search**, from Stash, on 158,000 pictures | 0.69 s | 0.38 s | 0.35 s |
 
 - **Updates:** a GPU is about 10× faster for faces and about 45× for visual search. That decides whether a first update takes minutes or hours, and later ones only read what's new.
-- **Identify and search** are timed end to end, from Stash through the plugin to Immich ML. Identify reads the picture on screen plus 7 keyframes, decoded by ffmpeg on the same cores as Immich ML.
+- **Identify and search** are timed end to end, from Stash through the plugin to Immich ML. Identify reads the picture on screen plus 7 keyframes from the video, decoded by ffmpeg.
 - **Workers:** the figures use the default, half your CPU cores (2 on 4 cores, 4 on 8). Raising it speeds up search index updates on CPU by about 40% (1.9 to 2.6 pictures per second on 4 cores with 4 workers), but takes more of the machine.
 - **Slower CPUs:** NAS processors (Ryzen V1500B, Intel Celeron) manage about half these numbers, and Stash decodes video on the same machine.
 
