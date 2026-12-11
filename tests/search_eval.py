@@ -64,7 +64,7 @@ def compare(old_dir, new_dir, least):
             tagged.setdefault(name, set()).add(m["id"])
     tags = sorted((t for t, ids in tagged.items() if len(ids) >= least and not t.startswith("StashGifs")),
                   key=lambda t: -len(tagged[t]))
-    indexes = [search.Index(np, d, sn.CLIP_MODEL) for d in (old_dir, new_dir)]
+    indexes = [search.Index(np, os.path.join(d, sn.DATA_DIR), sn.CLIP_MODEL) for d in (old_dir, new_dir)]
     print(f"{len(markers)} markers; vectors per index: {[i.counts()['marker'] for i in indexes]} markers, "
           f"{[sum(k.startswith('marker:') for k in i.keys) for i in indexes]} marker frames\n")
     print(f"{'tag':34} {'markers':>7}  {'AP old':>6} {'AP new':>6}  {'P@' + str(TOP) + ' old':>8} {'new':>5}")
