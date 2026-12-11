@@ -145,7 +145,30 @@ Pick how you run containers, then your hardware:
             name: <stash network>
         ```
 
-    If Stash doesn't run in Docker, drop `networks` and publish the port instead (`ports: ["3003:3003"]`), then set **Immich ML address** to that machine. Immich ML has no login, so keep it off the open internet.
+    ??? note "Stash isn't in Docker?"
+
+        Remove both `networks` parts:
+
+        ```yaml
+            networks:
+              - stash
+        ```
+
+        ```yaml
+        networks:
+          stash:
+            external: true
+            name: <stash network>
+        ```
+
+        and publish the port in the service instead:
+
+        ```yaml
+            ports:
+              - "127.0.0.1:3003:3003"
+        ```
+
+        Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `"3003:3003"` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
 === "Podman Quadlet"
 
@@ -246,6 +269,22 @@ Pick how you run containers, then your hardware:
         [Install]
         WantedBy=default.target
         ```
+
+    ??? note "Stash isn't in Podman?"
+
+        Replace this line:
+
+        ```ini
+        Network=<stash network>
+        ```
+
+        with:
+
+        ```ini
+        PublishPort=127.0.0.1:3003:3003
+        ```
+
+        Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `PublishPort=3003:3003` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
