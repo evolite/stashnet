@@ -44,11 +44,27 @@ settings:
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
-    description: StashDB female performer database, updated weekly. About 25 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.
+    description: StashDB female performer database, updated weekly. About 50 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.
+    type: BOOLEAN
+  getStashdbMale:
+    displayName: "Fetch external sources: StashDB (male)"
+    description: StashDB male performer database, updated weekly. Growing to about 60 MB while it's being built. Needs StashDB set up under Metadata Providers.
+    type: BOOLEAN
+  getStashdbOther:
+    displayName: "Fetch external sources: StashDB (other)"
+    description: StashDB trans, non-binary and intersex performers and those without a gender, updated weekly. About 10 MB when complete. Needs StashDB set up under Metadata Providers.
     type: BOOLEAN
   getFansdb:
     displayName: "Fetch external sources: FansDB (female)"
     description: FansDB female performer database, updated weekly. About 11 MB. Needs FansDB set up under Metadata Providers.
+    type: BOOLEAN
+  getFansdbMale:
+    displayName: "Fetch external sources: FansDB (male)"
+    description: FansDB male performer database, updated weekly. About 4 MB when complete. Needs FansDB set up under Metadata Providers.
+    type: BOOLEAN
+  getFansdbOther:
+    displayName: "Fetch external sources: FansDB (other)"
+    description: FansDB trans, non-binary and intersex performers and those without a gender, updated weekly. About 1 MB when complete. Needs FansDB set up under Metadata Providers.
     type: BOOLEAN
   databaseUrls:
     displayName: Premade databases
