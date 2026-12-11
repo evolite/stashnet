@@ -48,7 +48,7 @@ settings:
     type: NUMBER
   duplicateTag:
     displayName: Duplicate tag
-    description: Tag that Tag duplicate clips adds to the lesser copies. Empty uses "low quality duplicate".
+    description: Tag that Tag duplicate clips adds to the lesser copies and shorter cuts. Empty uses "low quality duplicate".
     type: STRING
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"

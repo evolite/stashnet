@@ -1361,36 +1361,67 @@ DUPLICATE_TAG = "low quality duplicate"
 DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
 DUPLICATE_FRAMES = (0.2, 0.4, 0.6, 0.8)  # where in each clip the frames are compared
 DUPLICATE_BITS = 10  # most differing bits (of 64) for two frames to count as the same
-DUPLICATE_LENGTH = 0.1  # most a copy's length may differ: a longer clip with matching frames can be an extended cut
+DUPLICATE_LENGTH = 0.1  # clips within this much of each other's length count as equally long
+DUPLICATE_RATE = 4  # frames per second read from the start of each clip to find cuts
+DUPLICATE_WINDOW = 10  # seconds read from the start of each clip: a cut must start within this much of the longer
+DUPLICATE_CUT_SECONDS = 3  # the opening a shorter clip must share with the longer one; shorter clips never count
+DUPLICATE_SHARE = 0.8  # share of those opening frames that must match
+
+
+def _dhash_rows(raw):
+    """64-bit difference hashes of the 9x8 grey frames in `raw`: the same clip at another resolution or bitrate
+    hashes alike."""
+    px = np.frombuffer(raw, np.uint8)
+    px = px[:px.size // 72 * 72].reshape(-1, 8, 9).astype(int)
+    return [int("".join("1" if d else "0" for d in (f[:, 1:] > f[:, :-1]).ravel()), 2) for f in px]
+
+
+def _dhash(path, at):
+    """Hash of the frame at `at` seconds, None if it couldn't be read."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-ss", f"{at:.2f}", "-i", path,
+                        *ONE_FRAME, "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=60)
+    return (_dhash_rows(r.stdout) or [None])[0] if len(r.stdout) == 72 else None
 
 
 def frame_hashes(path, duration):
-    """A 64-bit difference hash of the frame at each of DUPLICATE_FRAMES of a clip (None for a frame that
-    couldn't be read). Tiny 9x8 grey thumbnails: the same clip at another resolution or bitrate hashes alike."""
-    out = []
-    for frac in DUPLICATE_FRAMES:
-        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-ss", f"{duration * frac:.2f}", "-i", path,
-                            *ONE_FRAME, "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
-                           capture_output=True, timeout=60)
-        px = np.frombuffer(r.stdout, np.uint8)
-        if px.size != 72:
-            out.append(None)
-            continue
-        px = px.reshape(8, 9).astype(int)
-        out.append(int("".join("1" if d else "0" for d in (px[:, 1:] > px[:, :-1]).ravel()), 2))
-    return out
+    """{"pct": hashes at DUPLICATE_FRAMES of the clip's length (None for a frame that couldn't be read),
+    "seq": hex hashes of its first DUPLICATE_WINDOW seconds at DUPLICATE_RATE, 16 digits each}."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-i", path,
+                        "-t", str(DUPLICATE_WINDOW), "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True, timeout=120)
+    return {"pct": [_dhash(path, duration * frac) for frac in DUPLICATE_FRAMES],
+            "seq": "".join(f"{h:016x}" for h in _dhash_rows(r.stdout))}
 
 
 def same_clip(a, b):
+    """Frames at the same fractions of two clips' lengths all match."""
     return None not in a + b and all(bin(x ^ y).count("1") <= DUPLICATE_BITS for x, y in zip(a, b))
 
 
+def _seq(h):
+    return np.array([int(h["seq"][i:i + 16], 16) for i in range(0, len(h["seq"]), 16)], np.uint64)
+
+
+def is_cut(a, b, duration_a, duration_b):
+    """The shorter of two clips is a cut of the longer one: its opening DUPLICATE_CUT_SECONDS turn up somewhere in
+    the longer clip's first DUPLICATE_WINDOW seconds (DUPLICATE_SHARE of the frames matching). Catches a cut that
+    starts a little later in the longer clip, not only one that opens the same way."""
+    (_, short), (_, long) = sorted(((duration_a, _seq(a)), (duration_b, _seq(b))), key=lambda x: x[0])
+    n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
+    if len(short) < n or len(long) < n:
+        return False
+    dist = np.unpackbits((short[:n, None] ^ long[None, :]).view(np.uint8), axis=-1).reshape(n, len(long), 64).sum(-1)
+    rows = np.arange(n)
+    return any((dist[rows, rows + k] <= DUPLICATE_BITS).mean() >= DUPLICATE_SHARE for k in range(len(long) - n + 1))
+
+
 def find_duplicates(conn):
-    """Clips (videos Stash lists as images) that are the same clip more than once, e.g. at another resolution:
-    [{keep, others}], keep being the best copy (resolution, then bitrate, size, length, lowest id). Candidates are
-    clips that look alike in the search index; they count as the same when they're about as long (within 10 %) and
-    their frames at 20/40/60/80 % match, which tells real copies from other clips cut from the same video and
-    from longer cuts. Frame hashes are kept between runs."""
+    """Clips (videos Stash lists as images) that are in the library more than once: [{keep, others}]. Candidates
+    are clips that look alike in the search index. They count as the same when they're about as long (within 10 %)
+    and their frames at 20/40/60/80 % match, or when one is a cut of the other (its opening turns up early in the longer one).
+    Frame checks tell copies from other clips cut from the same video. keep is the longest clip (within 10 %), then
+    the best copy (resolution, bitrate, size, length, lowest id). Frame hashes are kept between runs."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     clips = video_clips(Stash(conn))
     pairs = lookalike_pairs(index, clips)
@@ -1400,7 +1431,9 @@ def find_duplicates(conn):
     groups = same_clip_groups(pairs, clips, hashes)
     out = []
     for members in groups:
-        members.sort(key=lambda c: clip_quality(c, clips[c]), reverse=True)
+        longest = max(clips[c]["duration"] for c in members)
+        members.sort(key=lambda c: (clips[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest,
+                                    clip_quality(c, clips[c])), reverse=True)
         out.append({"keep": members[0], "others": members[1:]})
     return sorted(out, key=lambda g: int(g["keep"]))
 
@@ -1447,7 +1480,8 @@ def clip_hashes(folder, clips, pairs):
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    todo = sorted({c for pair in pairs for c in pair if clip_cache_key(clips[c]) not in cache})
+    todo = sorted({c for pair in pairs for c in pair
+                   if "seq" not in (cache.get(clip_cache_key(clips[c])) or [])})  # older caches lack "seq"
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
         futures = {pool.submit(frame_hashes, clips[c]["path"], clips[c]["duration"]): c for c in todo}
@@ -1462,12 +1496,12 @@ def clip_hashes(folder, clips, pairs):
     with open(cache_path + ".tmp", "w") as f:
         json.dump({k: v for k, v in cache.items() if k in live}, f)
     os.replace(cache_path + ".tmp", cache_path)
-    return {c: cache.get(clip_cache_key(clips[c])) or [None] for pair in pairs for c in pair}
+    return {c: cache.get(clip_cache_key(clips[c])) for pair in pairs for c in pair}
 
 
 def same_clip_groups(pairs, clips, hashes):
-    """Groups of clips that are the same clip: look-alike pairs about as long (DUPLICATE_LENGTH) whose frames
-    match, joined transitively."""
+    """Groups of clips that are the same clip, joined transitively: look-alike pairs about as long
+    (DUPLICATE_LENGTH) whose frames match, or where the shorter is a cut of the longer."""
     parent = {}
 
     def root(x):
@@ -1475,8 +1509,12 @@ def same_clip_groups(pairs, clips, hashes):
             x = parent[x]
         return x
     for a, b in pairs:
+        ha, hb = hashes[a], hashes[b]
+        if not ha or not hb:
+            continue
         long, short = sorted((clips[a]["duration"], clips[b]["duration"]), reverse=True)
-        if long - short <= DUPLICATE_LENGTH * long and same_clip(hashes[a], hashes[b]):
+        if (long - short <= DUPLICATE_LENGTH * long and same_clip(ha["pct"], hb["pct"])) \
+                or is_cut(ha, hb, clips[a]["duration"], clips[b]["duration"]):
             parent[root(a)] = root(b)
     groups = {}
     for c in parent:
