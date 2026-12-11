@@ -27,6 +27,36 @@ docker run -d --name immich-ml --network <stash network> \
   -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
 ```
 
+Or with Docker Compose:
+
+```yaml
+services:
+  immich-ml:
+    image: ghcr.io/immich-app/immich-machine-learning:release
+    container_name: immich-ml
+    restart: unless-stopped
+    volumes:
+      - immich-ml-cache:/cache
+    networks:
+      - stash
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  immich-ml-cache:
+
+networks:
+  stash:
+    external: true
+    name: <stash network>
+```
+
+If Stash doesn't run in Docker, drop `networks` and publish the port instead (`ports: ["3003:3003"]`), then set **Immich ML address** to that machine. Immich ML has no login, so keep it off the open internet.
+
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
