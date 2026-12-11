@@ -27,7 +27,7 @@ An interrupted update carries on where it stopped.
 
 The comparison runs on the CPU in Stash's plugin process, with about 200 MB of memory however big the index is. The GPU only turns the query text into a vector.
 
-With the index in the file cache it takes about 0.8 seconds per million pictures on 4 cores (1.8 on 1), so 5 million pictures take about 4 seconds. It uses up to 4 of the **Workers** cores; more doesn't help because the search waits on memory.
+With the index in the file cache it takes about 0.8 seconds per million pictures on 4 cores (1.8 on 1), so 5 million pictures take about 4 seconds. It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
 
 ## Duplicate clips
 
