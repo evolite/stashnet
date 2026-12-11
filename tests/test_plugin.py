@@ -292,3 +292,12 @@ with sn.auto_state(conn) as st:
     check(st["finished_at"] >= st["started_at"], "a failed update ends too, and the next is due N hours later")
 sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
 SETTINGS.clear(); shutil.rmtree(tmp)
+
+# Stash refuses to load the plugin when its yml doesn't parse (e.g. an unquoted ": " in a description)
+try:
+    import yaml
+    manifest = yaml.safe_load(open(os.path.join(ROOT, "stashnet", "stashnet.yml")))
+    check(manifest["name"] == "StashNet" and all(t.get("description") for t in manifest["tasks"]),
+          "stashnet.yml parses, every task described")
+except ImportError:
+    print("SKIP stashnet.yml parse (no PyYAML)")
