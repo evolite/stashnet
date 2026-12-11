@@ -28,11 +28,13 @@ An update reads each performer's profile picture, up to 8 scenes (5 frames each)
 
 Later updates only read what's new. An interrupted update carries on where it stopped: failed items are retried and nothing already learned is read again.
 
-## Search index
+## Search index update
 
-**Update:** Immich ML reads about 80,000 pictures in a quarter of an hour on a GPU. On a large library most of a first update is ffmpeg decoding frames of every marker and clip, which can take hours; scenes with a scrubber sprite need no decoding (see [Your Stash library](../getting-started/stash-library.md)). Later updates only read what's new or changed.
+Immich ML reads about 80,000 pictures in a quarter of an hour on a GPU. On a large library most of a first update is ffmpeg decoding frames of every marker and clip, which can take hours; scenes with a scrubber sprite need no decoding (see [Your Stash library](../getting-started/stash-library.md)). Later updates only read what's new or changed.
 
-**Search:** every picture in the index is compared on the CPU, in Stash's plugin process, using about 200 MB of memory however big the index is. The GPU isn't involved beyond turning the query text into a vector, which takes a fraction of a second.
+## Search
+
+Every picture in the index is compared on the CPU, in Stash's plugin process, using about 200 MB of memory however big the index is. The GPU isn't involved beyond turning the query text into a vector, which takes a fraction of a second.
 
 - **Time:** with the index in the file cache, about 0.8 seconds per million pictures on 4 cores and 1.8 on 1 (desktop CPU). 5 million pictures take about 4 seconds.
 - **Cores:** it uses up to 4 of the **Workers** cores. More doesn't help, since the search waits on memory.
