@@ -2,7 +2,7 @@
 
 **Your Stash, but it knows who's in it and what's happening in it.**
 
-A free add-on for [Stash](https://stashapp.cc) that runs on your own computer. Nothing leaves it, and it never changes your library.
+A free add-on for [Stash](https://stashapp.cc) that runs on your own computer and is **easy to set up**. Nothing leaves your computer, and it never changes your library.
 
 ## Who is that?
 
@@ -16,9 +16,11 @@ Type "red dress" or "beach at sunset" and jump to the exact moment. No tagging n
 
 Finds clips you have twice, even at a different quality, and tells you which copy is best. [Learn more](features/duplicate-clips.md)
 
-## Ready?
+## Easy to set up
 
-You need Stash and a small helper app. A normal computer is enough; a graphics card just makes setup faster. The [quick start](getting-started/tldr.md) takes six steps.
+Copy one file to start the helper app, install StashNet from Stash's plugin list, then press a few buttons. No coding, no settings to fiddle with. A normal computer is enough; a graphics card just makes it faster.
+
+[Start here: six easy steps](getting-started/tldr.md)
 
 StashNet does the thinking; plugins such as [StashGifs](https://github.com/evolite/stashgifs) show you the results in Stash.
 
