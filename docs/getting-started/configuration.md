@@ -15,7 +15,7 @@ All settings are in **Stash → Settings → Plugins → StashNet**. The default
 | Premade databases | empty | Links to other face databases (`.zip`), one per line. See [Database Format](../developers/database-format.md). |
 | Profile pictures only | off | Learn only from profile pictures, not from tagged scenes and images. |
 
-The face model is always `buffalo_l`. Every database, yours and the external sources, is built with it, so it can't be changed.
+The models are fixed. Faces always use `buffalo_l`: every face database, yours and the external sources, is built with it. Visual search always uses the CLIP model `ViT-B-16-SigLIP-384__webli`. See [Visual search](../features/visual-search.md#the-model).
 
 ---
 

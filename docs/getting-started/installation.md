@@ -30,7 +30,7 @@ docker run -d --name immich-ml --network <stash network> \
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
-    The first request for each model downloads it into the cache volume (`buffalo_l` 0.6 GB for faces, the CLIP model 1.8 GB for visual search), so it takes a little longer.
+    The first request for each model downloads it into the cache volume (`buffalo_l` 0.6 GB for faces, `ViT-B-16-SigLIP-384__webli` 1.8 GB for visual search), so it takes a little longer.
 
 ---
 

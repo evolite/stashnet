@@ -11,7 +11,7 @@ Best guesses from a library of about 800 scenes, 12,800 images and 2,800 markers
 | **RAM, Immich ML** | 0.5–1.5 GB | +1–2 GB | The CLIP model is 1.8 GB on disk. |
 | **RAM, StashNet** | ~100 MB | ~200 MB during a search | A search reads the index a chunk at a time, so this stays the same however big it gets. |
 | **Disk, Immich ML image** | 0.75 GB (`release`) | Same | GPU images are larger: `release-rocm` is about 23 GB and needs 35 GB free to pull. |
-| **Disk, models** | 0.6 GB (`buffalo_l`) | +1.8 GB (CLIP) | Downloaded into the cache volume on first use. |
+| **Disk, models** | 0.6 GB (`buffalo_l`) | +1.8 GB (`ViT-B-16-SigLIP-384__webli`) | Downloaded into the cache volume on first use. |
 | **Disk, StashNet data** | ~60 MB, +45–120 MB with external sources | +~1.7 KB per picture | The face gallery is about 1 KB per face, the people database about 2.3 KB per person. The search index keeps every picture it read; 80,000 pictures take 131 MB, plus up to a quarter more for replaced pictures until they're cleared out. |
 | **First update** | Minutes (GPU) to hours (CPU) | Hours on a large library | Later updates only read what's new. See [Performance](../reference/performance.md). |
 

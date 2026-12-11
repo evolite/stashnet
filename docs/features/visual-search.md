@@ -6,10 +6,18 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 ## Prerequisites
 
-- Immich ML running and reachable. See [Installation](../getting-started/installation.md). The CLIP model (`ViT-B-16-SigLIP-384__webli`, 1.8 GB) is downloaded the first time it's needed.
+- Immich ML running and reachable. See [Installation](../getting-started/installation.md). The CLIP model (1.8 GB) is downloaded the first time it's needed.
 - A search index: run **Tasks → StashNet: Update search index**.
 - Scrubber sprites, image thumbnails and markers generated in Stash. Without sprites, scenes are slow to read and only a few of their moments are found. See [Your Stash library](../getting-started/stash-library.md).
 - A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs) (turn on **Visual search** in its settings).
+
+---
+
+## The model
+
+Visual search uses a CLIP model: one that has learned from pictures and their captions to describe both as the same kind of numbers, so a picture and the words for what it shows come out close together. That's why it can search by words without any tags, and compare pictures with each other for "more like this".
+
+StashNet uses `ViT-B-16-SigLIP-384__webli` (SigLIP, a CLIP variant, reading pictures at 384 pixels), which Immich ML runs. It's always this model, so the index stays comparable: it can't be changed in the settings. Bigger models such as SigLIP2 and SO400M have text parts of 1.1 GB and more, which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
 
 ---
 
