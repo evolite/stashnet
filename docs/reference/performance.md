@@ -27,3 +27,7 @@ Immich ML v3.4 with `buffalo_l`. CPU: AMD Ryzen 7 3700X (8 cores, 16 threads), r
 An update reads each performer's profile picture, up to 8 scenes (4 frames each) and up to 12 images: at most about 45 frames per performer. On 4 CPU cores that is at most about 6 seconds of face reading per performer, plus decoding the frames, so a first update of a few thousand performers takes hours. On a GPU it takes minutes.
 
 Later updates only read what's new, so they're quick. If an update stops halfway, the next one carries on: items that failed are retried and what was learned isn't read again.
+
+## Duplicate clips
+
+*Update search index* ends by reading what the `duplicates` mode needs: the first 10 seconds of each new or changed look-alike clip (about 1.75 seconds of work per clip), and 2 seconds at two points further in for pairs that open alike. The first time, that's about a quarter of an hour for 4,000 look-alike clips; after that only new clips are read. A `duplicates` call then only compares saved fingerprints: about 10 seconds for 13,000 clips and 59,000 look-alike pairs. See [Duplicate clips](../features/duplicate-clips.md).

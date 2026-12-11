@@ -42,7 +42,7 @@ Tick the same options under **Scan** so new files get them too. Why each one mat
 | Task | When | First run |
 |---|---|---|
 | **StashNet: Update face gallery** | Now, then after adding performers (or let auto-update do it) | Minutes on a GPU, hours on a CPU |
-| **StashNet: Update search index** | For visual search; again after adding content | ~16 min on a GPU for 80,000 pictures, plus decoding frames of every marker and clip: can be hours on a large library |
+| **StashNet: Update search index** | For visual search and duplicate clips; again after adding content | ~16 min on a GPU for 80,000 pictures, plus decoding frames of every marker and clip: can be hours on a large library. The duplicate clip check adds about a quarter of an hour for 4,000 look-alike clips |
 
 Later runs only read what's new or changed.
 
