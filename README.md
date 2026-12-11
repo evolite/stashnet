@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br>Powered by <a href="https://immich.app">Immich</a> machine learning, on your own GPU or CPU.</p>
+<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br><a href="https://immich.app">Immich</a> ML runs the models on your own GPU or CPU. StashNet does the rest: it learns your performers from what you've tagged, indexes every marker, clip, image and scene, and gives other plugins the answers.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 

@@ -1,6 +1,6 @@
 # StashNet
 
-StashNet brings machine-learning features to your [Stash](https://stashapp.cc), powered by [Immich](https://immich.app) machine learning on your own GPU or CPU.
+StashNet brings machine-learning features to your [Stash](https://stashapp.cc). [Immich](https://immich.app) ML runs the models on your own GPU or CPU; StashNet does the rest: it learns your performers from what you've tagged, indexes every marker, clip, image and scene, and gives other plugins the answers.
 
 For an example of a plugin using it, see [StashGifs](https://github.com/evolite/stashgifs): its ML performer suggestions and visual search both run on StashNet.
 
