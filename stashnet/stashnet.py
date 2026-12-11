@@ -115,10 +115,9 @@ FACE_SCALE = "scale='min(1280,iw)':-2"
 # 3x less CPU than a run per frame for clips, 1.5x for 20 s of a scene. Past these lengths, decoding every keyframe
 # costs more than seeking to each frame: scenes are larger files (53 s of one took 2.7 s, seeking 1.0 s).
 ONE_RUN_UPTO = {"clip": 120, "scene": 30}
-# The search index build decodes on the CPU and embeds on Immich ML's GPU; with 3 workers both sat half idle.
-# Immich ML takes one picture per request, and 4 at once already reach its throughput, so more are held back
-# (leaving room for identify and search calls during a build).
-SEARCH_WORKERS = env("SEARCH_WORKERS", str(max(2, (os.cpu_count() or 4) // 2)), int)
+# The search index build decodes on the CPU and embeds on Immich ML's GPU; with 3 workers both sat half idle, so
+# it reads WORKERS items at once. Immich ML takes one picture per request, and 4 at once already reach its
+# throughput, so more are held back (leaving room for identify and search calls during a build).
 ML_SEARCH_SLOTS = threading.Semaphore(env("SEARCH_ML_REQUESTS", "4", int))
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
@@ -134,7 +133,13 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
-WORKERS = env("FACE_WORKERS", "3", int)  # face gallery update only
+def worker_count(value):
+    """Items read at once by the face gallery and search index updates; 0 (the default) is half the CPU cores."""
+    count = int(float(value))
+    return count if count > 0 else max(1, (os.cpu_count() or 2) // 2)
+
+
+WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
 FACE_TASK = "Update face gallery"
 AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
@@ -195,8 +200,8 @@ def configure(stash):
         ML_URL = str(settings["mlUrl"]).strip().rstrip("/")
     if settings.get("matchThreshold"):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
-    if settings.get("workers"):
-        WORKERS = max(1, int(settings["workers"]))
+    if str(settings.get("workers") if settings.get("workers") is not None else "").strip():
+        WORKERS = worker_count(settings["workers"])
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
@@ -1477,7 +1482,7 @@ def read_into_index(stash, index, rows, todo, reuse=None):
         return out
 
     failed, added = 0, 0
-    with ThreadPoolExecutor(SEARCH_WORKERS) as pool:
+    with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
             if n % 50 == 0:

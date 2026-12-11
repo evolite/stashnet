@@ -48,6 +48,10 @@ sn.configure(FakeStash({}))
 check(sn.ML_URL == "http://gpu-box:3003" and sn.MATCH_THRESHOLD == sn.MATCH_THRESHOLD_CLIP == 0.4 and sn.WORKERS == 5,
       "plugin settings override env (address trimmed, threshold for single and clip)")
 check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is False, "the face model is fixed (a faceModel setting is ignored); skipSceneLearning applies")
+half = max(1, (os.cpu_count() or 2) // 2)
+check(DEFAULTS[3] == half or "FACE_WORKERS" in os.environ, f"workers default to half the CPU cores ({DEFAULTS[3]})")
+SETTINGS.update(workers=0); sn.configure(FakeStash({}))
+check(sn.WORKERS == half and sn.worker_count("3") == 3, "workers 0 is half the CPU cores, any other number is itself")
 class Broken(FakeStash):
     def query(self, q): raise RuntimeError("no session")
 reset(); sn.configure(Broken({})); check(sn.ML_URL == DEFAULTS[0], "unreadable settings fall back to env")
