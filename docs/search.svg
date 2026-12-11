@@ -71,7 +71,8 @@
 		c14.78-10.74,27.08-29.9,14.58-47.11C189.99,163.18,189.76,162.86,189.48,162.49z"/>
 </g>
 </svg>
-  <text x="445" y="284" class="s" text-anchor="middle">CLIP model, on your GPU or CPU</text>
+  <text x="445" y="280" class="s" text-anchor="middle" style="fill:#f5f8fa">ViT-B-16-SigLIP-384 CLIP model</text>
+  <text x="445" y="298" class="s" text-anchor="middle">on your GPU or CPU</text>
 
   <!-- StashNet boundary -->
   <rect x="615" y="50" width="230" height="388" rx="14" fill="#A18169" fill-opacity=".05" stroke="#A18169" stroke-width="2" stroke-dasharray="8 6"/>
