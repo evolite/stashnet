@@ -156,19 +156,19 @@ For AMD or Intel graphics, see [Installation (Windows, AMD or Intel graphics)](i
 
 ---
 
-## 4. Install Python for Stash
+## 4. Check Python for Stash
 
-StashNet is a Python program, and Stash runs it with `python3`. Check it in a Command Prompt (Windows key, type `cmd`):
+StashNet is a Python program, and Stash runs it with the command `python3`. Stash doesn't include Python, so you may already have it. What matters is that `python3` works. Check it in a Command Prompt (Windows key, type `cmd`):
 
 ```bat
 python3 --version
 ```
 
-- If it prints `Python 3.x`, you're done.
+- If it prints `Python 3.x`, you're done. Python installed from python.org can also work if this command succeeds.
 - If it says `not recognized`, install **Python 3** from the **Microsoft Store** (search for "Python 3"). That install provides the `python3` command. Then restart Stash.
 
 !!! warning
-    The installer from python.org doesn't always provide `python3`. If you use it, `python3 --version` may still fail.
+    The installer from python.org doesn't always provide `python3`. If you use it and `python3 --version` still fails, install the Microsoft Store version as well.
 
 ---
 
