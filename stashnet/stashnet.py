@@ -1250,8 +1250,14 @@ def hook(conn):
     return {"queued": start_update_if_due(conn)}
 
 
+def lower_priority():
+    """A background update runs at a lower priority, and ffmpeg children inherit it. Windows has no os.nice."""
+    if hasattr(os, "nice"):
+        os.nice(10)
+
+
 def update_gallery(conn):
-    os.nice(10)  # a background update; ffmpeg children inherit this
+    lower_priority()
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
@@ -1468,7 +1474,7 @@ def build_search(conn):
     """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
     what is gone, then prepares the duplicates mode (prepare_duplicates()). A failed item is left out and tried again next time, except one that can't be read as it is
     (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
-    os.nice(10)
+    lower_priority()
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     with search.update_lock(data_dir(conn)):
