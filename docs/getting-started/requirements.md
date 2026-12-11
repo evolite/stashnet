@@ -24,7 +24,7 @@ Visual search grows with your library: about 1.7 KB of disk per picture, so 80,0
 
 ## GPU
 
-A GPU is optional. The first update takes minutes with a GPU and hours on a CPU, and visual search benefits most.
+A GPU is optional. How long the first update takes depends on your library size: with a GPU it's minutes for most libraries, and on a CPU a large library can take hours. Visual search benefits most.
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
 - **Windows:** NVIDIA only. See [Installation (Windows)](installation-windows.md).
