@@ -17,7 +17,7 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4+ cores:
 
 - **GPU:** optional, recommended for visual search. NVIDIA (driver 545+), AMD (ROCm) or Intel (OpenVINO). It mostly speeds up the first update.
 - **GPU images are much bigger:** `release-rocm` is about 23 GB and needs 35 GB free to pull. Use that instead of the 0.75 GB image in the disk total.
-- **Scales with your library:** a search reads the index a chunk at a time, so RAM stays at about 200 MB however many pictures it holds. Only disk grows (about 1.7 KB per picture, so 80,000 pictures take about 131 MB) and searches take longer: about 0.8 seconds per million pictures on 4 cores, with the index in the file cache. Free RAM for that cache makes searches faster. Later updates only read what's new. See [Performance](../reference/performance.md).
+- **Scales with your library:** a search reads the index a chunk at a time, so RAM stays at about 200 MB however many pictures it holds. Only disk grows (about 1.7 KB per picture, so 80,000 pictures take about 131 MB) and searches take longer: about 1 second per million pictures on 4 cores, with the index in the file cache. Free RAM for that cache makes searches faster. Later updates only read what's new. See [Performance](../reference/performance.md).
 - **First update:** minutes with a GPU, hours on a CPU. Later updates only read what's new. See [Performance](../reference/performance.md).
 
 Immich's own pages cover the container in more detail: [requirements](https://docs.immich.app/install/requirements/#hardware) and [GPU acceleration](https://docs.immich.app/features/ml-hardware-acceleration/).
