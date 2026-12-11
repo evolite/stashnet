@@ -69,6 +69,22 @@ try:
     sn.for_you(conn, {})
     check(encoded == ["sunset"], "only a new word is read")
 
+    check(next(q for q in queries if "ratedScenes" in q).count("per_page: -1") == 4, "every liked item is read")
+
+    # the random pick: different picks on different calls, the same with the same seed, a better liked item likelier
+    liked = [("image", str(n), 0.1) for n in range(10, 16)] + [("image", "9", 3.0), ("scene", "1", 1.0)]
+    pick = lambda seed: sorted(round(float(v[0]), 5) for v, _ in sn.liked_sample(index, liked, np.random.default_rng(seed), 3))
+    check(len(pick(1)) == 3 and pick(1) == pick(1), "the same seed gives the same pick")
+    check(len({tuple(pick(seed)) for seed in range(20)}) > 1, "different calls pick differently")
+    snow = round(float(index.vector_of("image", "9")[0]), 5)
+    hits = sum(snow in pick(seed) for seed in range(200))
+    check(hits > 180, f"a much better liked item is nearly always picked ({hits}/200)")
+    scene = sn.liked_sample(index, [("scene", "1", 1.0), ("image", "404", 1.0)], np.random.default_rng(0))
+    check(len(scene) == 1 and np.allclose(scene[0][0], index.vector_of("scene", "1")),
+          "a scene is the average of its frames; an item missing from the index is skipped")
+    out1, out2 = sn.for_you(conn, {"seed": 7}), sn.for_you(conn, {"seed": 7})
+    check(out1 == out2, "for_you with the same seed gives the same words")
+
     LIKED["ratedScenes"]["scenes"], LIKED["lovedScenes"]["scenes"] = [], []
     check(sn.for_you(conn, {})["problem"] == "nothing_liked", "no rated or O-counted picture: nothing_liked")
 finally:

@@ -24,15 +24,15 @@ Modes (args.mode):
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
-  for_you   {limit?} -> {problem, terms: [{term, score}]}: words to search for, best first, picked by what sets
-            the pictures of your rated and O-counted scenes and images apart from the library as a whole
+  for_you   {limit?, seed?} -> {problem, terms: [{term, score}]}: words to search for, best first, picked by what
+            sets a random pick of your rated and O-counted scenes and images apart from the library as a whole
   duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first
   tag_duplicates  (task) adds the "low quality duplicate" tag to every copy in `duplicates` but the best one;
                   the only mode that changes the library, and it only adds a tag
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
-"needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index build; for_you says "nothing_liked"
-when no rated or O-counted scene or image is in the index yet.
+"needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index
+build; for_you says "nothing_liked" when no rated or O-counted scene or image is in the index yet.
 Matching runs against one database of people (see people.py): your performers plus everyone in the
 external databases (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
 disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
@@ -1654,7 +1654,7 @@ def search_health(conn):
 FOR_YOU_LIMIT = 20
 FOR_YOU_MAX_ENCODE = 400  # new words read from Immich ML per call; the rest follow on the next call
 FOR_YOU_TAG_MIN = 5  # a tag is a candidate word once this many scenes or markers use it
-FOR_YOU_LIKED = 200  # rated and O-counted items read per kind
+FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the words change from call to call
 FOR_YOU_TERMS = (
     "red dress", "black dress", "white dress", "summer dress", "short skirt", "school uniform", "nurse outfit",
     "maid outfit", "cheerleader", "business suit", "yoga pants", "leggings", "jeans", "denim shorts", "crop top",
@@ -1687,20 +1687,16 @@ def tidy_term(name):
 
 
 def liked_items(stash):
-    """[(kind, id, weight)] for scenes and images rated above 60 or with an O-count: rating/100 + 0.3 per O (up to
-    five), the weights StashGifs uses for "what you like"."""
+    """[(kind, id, weight)] for every scene and image rated above 60 or with an O-count: rating/100 + 0.3 per O
+    (up to five), the weights StashGifs uses for "what you like"."""
     rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
-    top = f"per_page: {FOR_YOU_LIKED}, direction: DESC"
+    every = "filter: {per_page: -1}"
     data = stash.query(
-        "{ ratedScenes: findScenes(filter: {" + top + ', sort: "rating"}, scene_filter: ' + rated + ") "
-        "{ scenes { id rating100 o_counter } } "
-        "lovedScenes: findScenes(filter: {" + top + ', sort: "o_counter"}, scene_filter: ' + loved + ") "
-        "{ scenes { id rating100 o_counter } } "
-        "ratedImages: findImages(filter: {" + top + ', sort: "rating"}, image_filter: ' + rated + ") "
-        "{ images { id rating100 o_counter } } "
-        "lovedImages: findImages(filter: {" + top + ', sort: "o_counter"}, image_filter: ' + loved + ") "
-        "{ images { id rating100 o_counter } } }")
+        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") { scenes { id rating100 o_counter } } "
+        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") { scenes { id rating100 o_counter } } "
+        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") { images { id rating100 o_counter } } "
+        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") { images { id rating100 o_counter } } }")
     out = {}
     for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
                               ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
@@ -1744,15 +1740,30 @@ def term_vectors(conn, terms):
     return {t: np.frombuffer(base64.b64decode(cache[t]), "<f2").astype(np.float32) for t in terms if t in cache}
 
 
+def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
+    """[(unit vector, weight)] of up to `size` liked items that are in the index, picked at random, a better liked
+    item more often. A scene's vector is the average of its frames."""
+    rows = {}
+    for n, key in enumerate(index.keys):
+        kind, item_id, _ = search.parse_key(key)
+        rows.setdefault((kind, item_id), []).append(n)
+    found = [(rows[(kind, item_id)], weight) for kind, item_id, weight in liked if (kind, item_id) in rows]
+    if len(found) > size:
+        weights = np.array([weight for _, weight in found])
+        found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
+    return [(unit(index.vectors[r].mean(axis=0)), weight) for r, weight in found]
+
+
 def for_you(conn, args):
-    """{limit?} -> {problem, terms: [{term, score}]}: words whose CLIP meaning is closest to the pictures you like
-    and furthest from your library as a whole (score = word·liked − word·library), best first."""
+    """{limit?, seed?} -> {problem, terms: [{term, score}]}: words whose CLIP meaning is closest to the pictures you
+    like and furthest from your library as a whole (score = word·liked − word·library), best first. The liked
+    pictures are a random pick each call (FOR_YOU_SAMPLE, a better liked one more often), so the words vary; the same
+    `seed` gives the same pick."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "terms": []}
     stash = Stash(conn)
-    liked = [(index.vector_of(kind, item_id), weight) for kind, item_id, weight in liked_items(stash)]
-    liked = [(vector, weight) for vector, weight in liked if vector is not None]
+    liked = liked_sample(index, liked_items(stash), np.random.default_rng(args.get("seed")))
     if not liked:
         return {"problem": "nothing_liked", "terms": []}
     taste = unit(sum(vector * weight for vector, weight in liked))
