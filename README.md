@@ -14,7 +14,7 @@
 
 ## Find things by how they look
 
-<img src="docs/search.svg" alt="How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words go through the same model; more like this, For you and duplicate clips start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies" width="100%">
+<img src="docs/search.svg" alt="How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words, or the frame on screen, go through the same model; more like this, For you and duplicate clips otherwise start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies" width="100%">
 
 - **Visual search:** find markers, images and scene moments by describing them ("red dress"), ask for more like the one you're watching, or get a feed of what looks like your favourites.
 - **Duplicate clips:** tells plugins which clips are in your library more than once, including shorter cuts, and which copy to keep.
