@@ -9,6 +9,9 @@
 - **Performer identification:** send a frame, a scene or both, and get the faces in it with the best-matching performers.
 - **Learns your performers by itself** from their profile pictures and the scenes and images you've already tagged them in.
 - **External sources:** optionally also suggests StashDB and FansDB performers who aren't in your Stash yet, with the IDs to add them.
+
+<img src="docs/search.svg" alt="Markers, images and scenes go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index; words, or the item you're watching, are compared with every picture and the closest come back first" width="100%">
+
 - **Visual search:** find markers, images and scene moments by describing them ("red dress"), ask for more like the one you're watching, or get a feed of what looks like your favourites.
 - **Duplicate clips:** tells plugins which clips are in your library more than once, including shorter cuts, and which copy to keep.
 - **Local and read-only:** machine learning runs in an [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) container next to Stash, and StashNet never changes your library. Nothing from your library is uploaded; the only downloads are the models, numpy on the first run, and the face databases you turn on.
