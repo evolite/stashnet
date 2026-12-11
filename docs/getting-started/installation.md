@@ -148,26 +148,112 @@ Pick how you run containers, then your hardware:
 
     ??? note "Stash isn't in Docker?"
 
-        Remove both `networks` parts:
+        === "CPU"
 
-        ```yaml
-            networks:
-              - stash
-        ```
+            ```yaml
+            services:
+              immich-ml:
+                image: ghcr.io/immich-app/immich-machine-learning:release
+                container_name: immich-ml
+                restart: unless-stopped
+                volumes:
+                  - immich-ml-cache:/cache
+                ports:
+                  - "127.0.0.1:3003:3003"
+                healthcheck:
+                  test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 3
+                  start_period: 60s
 
-        ```yaml
-        networks:
-          stash:
-            external: true
-            name: <stash network>
-        ```
+            volumes:
+              immich-ml-cache:
+            ```
 
-        and publish the port in the service instead:
+        === "NVIDIA"
 
-        ```yaml
-            ports:
-              - "127.0.0.1:3003:3003"
-        ```
+            ```yaml
+            services:
+              immich-ml:
+                image: ghcr.io/immich-app/immich-machine-learning:release-cuda
+                container_name: immich-ml
+                restart: unless-stopped
+                volumes:
+                  - immich-ml-cache:/cache
+                ports:
+                  - "127.0.0.1:3003:3003"
+                deploy:
+                  resources:
+                    reservations:
+                      devices:
+                        - driver: nvidia
+                          count: all
+                          capabilities: [gpu]
+                healthcheck:
+                  test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 3
+                  start_period: 60s
+
+            volumes:
+              immich-ml-cache:
+            ```
+
+            !!! warning
+                Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host.
+
+        === "AMD"
+
+            ```yaml
+            services:
+              immich-ml:
+                image: ghcr.io/immich-app/immich-machine-learning:release-rocm
+                container_name: immich-ml
+                restart: unless-stopped
+                volumes:
+                  - immich-ml-cache:/cache
+                ports:
+                  - "127.0.0.1:3003:3003"
+                devices:
+                  - /dev/kfd:/dev/kfd
+                  - /dev/dri:/dev/dri
+                healthcheck:
+                  test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 3
+                  start_period: 60s
+
+            volumes:
+              immich-ml-cache:
+            ```
+
+        === "Intel"
+
+            ```yaml
+            services:
+              immich-ml:
+                image: ghcr.io/immich-app/immich-machine-learning:release-openvino
+                container_name: immich-ml
+                restart: unless-stopped
+                volumes:
+                  - immich-ml-cache:/cache
+                ports:
+                  - "127.0.0.1:3003:3003"
+                devices:
+                  - /dev/dri:/dev/dri
+                healthcheck:
+                  test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+                  interval: 10s
+                  timeout: 5s
+                  retries: 3
+                  start_period: 60s
+
+            volumes:
+              immich-ml-cache:
+            ```
 
         Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `"3003:3003"` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
@@ -274,17 +360,102 @@ Pick how you run containers, then your hardware:
 
     ??? note "Stash isn't in Podman?"
 
-        Replace this line:
+        === "CPU"
 
-        ```ini
-        Network=<stash network>
-        ```
+            ```ini
+            [Unit]
+            Description=Immich machine learning for StashNet
 
-        with:
+            [Container]
+            Image=ghcr.io/immich-app/immich-machine-learning:release
+            ContainerName=immich-ml
+            PublishPort=127.0.0.1:3003:3003
+            Volume=immich-ml-cache:/cache
+            HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+            HealthInterval=10s
+            HealthStartPeriod=60s
 
-        ```ini
-        PublishPort=127.0.0.1:3003:3003
-        ```
+            [Service]
+            Restart=on-failure
+
+            [Install]
+            WantedBy=default.target
+            ```
+
+        === "NVIDIA"
+
+            ```ini
+            [Unit]
+            Description=Immich machine learning for StashNet
+
+            [Container]
+            Image=ghcr.io/immich-app/immich-machine-learning:release-cuda
+            ContainerName=immich-ml
+            PublishPort=127.0.0.1:3003:3003
+            Volume=immich-ml-cache:/cache
+            AddDevice=nvidia.com/gpu=all
+            HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+            HealthInterval=10s
+            HealthStartPeriod=60s
+
+            [Service]
+            Restart=on-failure
+
+            [Install]
+            WantedBy=default.target
+            ```
+
+            !!! warning
+                Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host, then once: `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
+
+        === "AMD"
+
+            ```ini
+            [Unit]
+            Description=Immich machine learning for StashNet
+
+            [Container]
+            Image=ghcr.io/immich-app/immich-machine-learning:release-rocm
+            ContainerName=immich-ml
+            PublishPort=127.0.0.1:3003:3003
+            Volume=immich-ml-cache:/cache
+            AddDevice=/dev/kfd
+            AddDevice=/dev/dri
+            GroupAdd=keep-groups
+            HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+            HealthInterval=10s
+            HealthStartPeriod=60s
+
+            [Service]
+            Restart=on-failure
+
+            [Install]
+            WantedBy=default.target
+            ```
+
+        === "Intel"
+
+            ```ini
+            [Unit]
+            Description=Immich machine learning for StashNet
+
+            [Container]
+            Image=ghcr.io/immich-app/immich-machine-learning:release-openvino
+            ContainerName=immich-ml
+            PublishPort=127.0.0.1:3003:3003
+            Volume=immich-ml-cache:/cache
+            AddDevice=/dev/dri
+            GroupAdd=keep-groups
+            HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+            HealthInterval=10s
+            HealthStartPeriod=60s
+
+            [Service]
+            Restart=on-failure
+
+            [Install]
+            WantedBy=default.target
+            ```
 
         Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `PublishPort=3003:3003` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
