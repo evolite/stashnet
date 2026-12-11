@@ -157,7 +157,7 @@ try:
     check("tag_duplicates" not in sn.CAPABILITIES and not hasattr(sn, "tag_duplicates"),
           "there's no tagging mode: what to do with the copies is up to the caller")
 finally:
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)
 
 # scenes and markers: scene 20 is clip 1 again (as sharp as clip 2, so it's kept over it); scene 21 is a long scene
 # with clip 7 at 30 s, marked twice (markers 30 and 31); scene 22 shows something else
@@ -247,7 +247,7 @@ try:
     except ValueError:
         check(True, "an unknown type is refused")
 finally:
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)
 
 # the real hashing (needs ffmpeg): one test clip at two sizes and bitrates matches, a cut of it later in a longer
 # clip matches, a different clip and one that only shares the opening don't
@@ -303,4 +303,4 @@ if shutil.which("ffmpeg"):
         check(sn.cut_start(from_preview, from_scene) == 0 and sn.cut_start(from_scene, real_hashes(later["path"]))
               is not None, "a marker read from its preview matches the same span read from the scene")
     finally:
-        shutil.rmtree(tmp)
+        shutil.rmtree(tmp, ignore_errors=True)

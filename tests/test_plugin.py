@@ -135,7 +135,7 @@ sn.np = None
 check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")
 check(sn.health(conn)["capabilities"] == sn.CAPABILITIES, "no numpy: capabilities still reported")
 sn.np = numpy
-shutil.rmtree(tmp)
+shutil.rmtree(tmp, ignore_errors=True)
 
 # premade databases: downloaded from a URL into external/, again only when changed
 import http.server, threading, zipfile, functools
@@ -237,7 +237,7 @@ sn.ml_faces = lambda image, min_score=0.7: []
 r = sn.identify(conn, {"image": "eA==", "item": {"type": "scene", "id": "1"}})
 check(r["faces"][0]["box"] == [] and r["faces"][0]["matches"][0]["name"] == "Bea", "no face on screen: the clip's faces are pooled, without a box")
 sn.ml_faces, sn.clip_faces, sn.clip_frames = _saved
-shutil.rmtree(tmp)
+shutil.rmtree(tmp, ignore_errors=True)
 
 # external sources: only fetched while Stash is connected to the site (Settings > Metadata Providers)
 class BoxStash:
@@ -263,7 +263,7 @@ check(sn.subscribe(root, ["fansdb.cc"], set()) == 0 and os.path.exists(os.path.j
 check(sn.subscribe(root, [], set()) == 0 and not os.path.exists(os.path.join(root, "external", "fansdb.cc")),
       "turned off: the source is removed")
 sn.SOURCE_API = _api
-shutil.rmtree(root)
+shutil.rmtree(root, ignore_errors=True)
 
 # auto-update: any hook or health call queues "Update face gallery" once the last update is N hours old
 class TaskStash:
@@ -295,7 +295,7 @@ except RuntimeError: pass
 with sn.auto_state(conn) as st:
     check(st["finished_at"] >= st["started_at"], "a failed update ends too, and the next is due N hours later")
 sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
-SETTINGS.clear(); shutil.rmtree(tmp)
+SETTINGS.clear(); shutil.rmtree(tmp, ignore_errors=True)
 
 # Stash refuses to load the plugin when its yml doesn't parse (e.g. an unquoted ": " in a description)
 try:

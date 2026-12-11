@@ -63,5 +63,5 @@ try:
         LIKED[k] = {"scenes": []} if "Scenes" in k else {"images": []}
     check(sn.for_you(conn, {})["problem"] == "nothing_liked", "no rated or O-counted picture: nothing_liked")
 finally:
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)
 print("for_you: all passed")

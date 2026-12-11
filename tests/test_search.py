@@ -139,7 +139,7 @@ try:
     check([k for k, _, _ in pics] == ["scene:9@25.0", "scene:9@75.0", "scene:9@125.0"], "a broken sprite falls back to frames")
     sn.sprite_tiles = fake_tiles
 finally:
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)
 
 # failures: an unreadable item waits until it changes (or StashNet's version does); others are retried
 import json, urllib.error
@@ -184,7 +184,7 @@ try:
     check(failed == {}, f"an item read at last leaves failed.json ({failed})")
 finally:
     sn.Stash, sn.extract_frame = _stash, _frame
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)
 
 # markers and clips: frames spread over them, not only their first moment
 class ClipStash(FakeStash):
@@ -294,7 +294,7 @@ check(set(idx.pictures()) == {"http://s/marker/m5", "/v/3.mp4#7@110.0", "t1"},
 check(set(idx.pictures(["marker:5"])) == {"http://s/marker/m5", "/v/3.mp4#7@110.0"}
       and np.allclose(idx.pictures()["/v/3.mp4#7@110.0"], rows[1][2], atol=1e-3),
       "a frame's pic is kept through a save and load, with its vector")
-shutil.rmtree(os.path.dirname(idx.dir))
+shutil.rmtree(os.path.dirname(idx.dir), ignore_errors=True)
 sn.extract_frame = fake_frame
 
 # the index on disk: segments, merged and compacted as updates pile up; a format-1 index is read, then converted
@@ -367,9 +367,9 @@ try:
             search.THREADS = threads
     finally:
         search.CHUNK = old
-        shutil.rmtree(os.path.dirname(many.dir))
+        shutil.rmtree(os.path.dirname(many.dir), ignore_errors=True)
 finally:
-    shutil.rmtree(root)
+    shutil.rmtree(root, ignore_errors=True)
 
 # the real cutting, on a 2x2 sprite of solid colours (needs ffmpeg)
 if shutil.which("ffmpeg"):
