@@ -4,7 +4,8 @@ under <data>/external/. All of them are folders in the same format (README, "Dat
 Each person appears once. Joins:
   1. Stash IDs: your performer linked to an entry of a source (same endpoint and ID) is that entry.
   2. Name or alias (normalized) plus faces agreeing at the match threshold: an unlinked entry joins your performer,
-     or entries of two sources join. A person never holds two IDs from the same source.
+     or entries of two sources join. A person never holds two IDs from the same source, nor from the same stash-box
+     (a site's female, male and other databases are separate sources with one endpoint).
 
 Index, in <data>/index/ (written files first, manifest last):
   people.jsonl   one line per person: {local_id, name, disambiguation, image_url, ids: {site: stash_id},
@@ -114,12 +115,17 @@ def load_site(np, path, manifest):
             for i, r in enumerate(rows)]
 
 
+def origin(node):
+    """Where an entry comes from, for "one entry per source": its stash-box endpoint, else its source folder."""
+    return node.endpoint or node.site
+
+
 class Groups:
-    """Union-find over nodes; a group may hold at most one entry per source."""
+    """Union-find over nodes; a group may hold at most one entry per origin."""
 
     def __init__(self, nodes):
         self.parent = list(range(len(nodes)))
-        self.sources = [{n.site} for n in nodes]
+        self.sources = [{origin(n)} for n in nodes]
 
     def find(self, i):
         while self.parent[i] != i:
@@ -172,9 +178,9 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
     """Builds <data>/index from the gallery and the external databases. local_performers: [{id, name, alias_list,
     stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
     faces and source keys (for evaluation)."""
-    nodes, sources, endpoints = load_nodes(np, db_dir, model, local_performers)
+    nodes, sources = load_nodes(np, db_dir, model, local_performers)
     groups = Groups(nodes)
-    link_stash_ids(groups, nodes, local_performers, endpoints)
+    link_stash_ids(groups, nodes, local_performers)
     link_names(np, groups, nodes, threshold)
     people, vectors, local_rows = make_people(np, nodes, groups, totals)
     dim = int(vectors[0].shape[0]) if vectors else 0
@@ -186,28 +192,26 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
 
 
 def load_nodes(np, db_dir, model, local_performers):
-    """Every person from the gallery and each external database: (nodes, faces per source, endpoint -> site)."""
+    """Every person from the gallery and each external database: (nodes, faces per source)."""
     nodes = gallery_nodes(np, db_dir, model, local_performers)
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
                "folder": sum(n.faces for n in nodes if n.site == "folder")}
-    endpoints = {}
     for path, manifest in site_dirs(db_dir, model):
         site_nodes = load_site(np, path, manifest)
         nodes += site_nodes
         sources[manifest["site"]] = sum(n.faces for n in site_nodes)
-        if manifest.get("endpoint"):
-            endpoints[manifest["endpoint"].rstrip("/")] = manifest["site"]
-    return nodes, sources, endpoints
+    return nodes, sources
 
 
-def link_stash_ids(groups, nodes, local_performers, endpoints):
+def link_stash_ids(groups, nodes, local_performers):
     """Step 1: Stash IDs on your performers (also for performers without a face of their own: their crawled entry
-    then becomes theirs)."""
-    index = {(n.site, n.key): i for i, n in enumerate(nodes)}
+    then becomes theirs). An ID is looked up by endpoint, so it is found in whichever of the site's databases has it."""
+    own = {n.key: i for i, n in enumerate(nodes) if n.site == "local"}
+    index = {(n.endpoint.rstrip("/"), n.key): i for i, n in enumerate(nodes) if n.endpoint}
     for p in local_performers:
-        i = index.get(("local", p["id"]))
+        i = own.get(p["id"])
         for s in p.get("stash_ids") or []:
-            j = index.get((endpoints.get((s.get("endpoint") or "").rstrip("/")), s.get("stash_id")))
+            j = index.get(((s.get("endpoint") or "").rstrip("/"), s.get("stash_id")))
             if i is not None and j is not None:
                 groups.union(i, j)
 
@@ -220,10 +224,10 @@ def link_names(np, groups, nodes, threshold):
         for name in {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}:
             by_name.setdefault(name, []).append(i)
     for members in by_name.values():
-        if len(members) < 2 or len({nodes[i].site for i in members}) < 2:
+        if len(members) < 2 or len({origin(nodes[i]) for i in members}) < 2:
             continue
         pairs = sorted(((float(directions[a] @ directions[b]), a, b) for x, a in enumerate(members)
-                        for b in members[x + 1:] if nodes[a].site != nodes[b].site), reverse=True)
+                        for b in members[x + 1:] if origin(nodes[a]) != origin(nodes[b])), reverse=True)
         for score, a, b in pairs:
             if score >= threshold:
                 groups.union(a, b)
@@ -251,8 +255,8 @@ def make_people(np, nodes, groups, totals):
 def make_person(nodes, members):
     """The person a group stands for: named after your performer if one is in it, else the first source (StashDB
     before others); sorts `members` that way."""
-    order = {"local": 0, "stashdb.org": 1}
-    members.sort(key=lambda i: order.get(nodes[i].site, 2))
+    order = {"local": 0, "stashdb.org": 1}  # a site's male and other databases ("stashdb.org-male") rank as the site
+    members.sort(key=lambda i: order.get(nodes[i].site.split("-")[0], 2))
     local_node = next((nodes[i] for i in members if nodes[i].site == "local"), None)
     lead = local_node or nodes[members[0]]
     site_nodes = [nodes[i] for i in members if nodes[i].site != "local"]

@@ -253,6 +253,8 @@ boxes = [{"endpoint": "https://stashdb.org/graphql", "api_key": "k1", "name": "S
 bs = BoxStash(boxes, {"https://stashdb.org/graphql"})
 check(sn.connected_sites(bs, ["stashdb.org", "fansdb.cc"]) == {"stashdb.org"}, "a site counts as connected only when Stash validates its key")
 check("https://theporndb.net/graphql" not in bs.checked, "other metadata providers aren't checked")
+check(sn.connected_sites(bs, ["stashdb.org-male", "stashdb.org-other", "fansdb.cc-male"]) == {"stashdb.org-male", "stashdb.org-other"},
+      "a site's male and other databases need the same connection as its female one")
 check(sn.connected_sites(BoxStash([], set()), ["stashdb.org"]) == set(), "no metadata provider: not connected")
 root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "external", "fansdb.cc"))
 open(os.path.join(root, "external", "fansdb.cc", "manifest.json"), "w").write("{}")
