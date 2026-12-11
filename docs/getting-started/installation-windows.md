@@ -1,50 +1,42 @@
 # Installation (Windows)
 
-StashNet has two parts. The plugin runs inside Stash, which is what you already use. The other part is **Immich ML**, the program that does the face and picture recognition. On Windows, Immich ML runs in a **container**: a self-contained package that Docker starts for you, so you don't install its Python packages or models yourself.
+StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the face and picture recognition, and on Windows it runs in a **container**: a self-contained package that Docker starts for you.
 
-This guide is for Stash installed as a normal Windows app. If Stash runs in Docker too, see [Stash isn't in Docker?](#troubleshooting) below.
+!!! success "A GPU isn't required"
+    Immich ML runs fine on the CPU. A graphics card only speeds up the first update. Stash doesn't need a GPU either.
 
-You'll need:
+This guide is for Stash installed as a normal Windows app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
 
-- Windows 10 (version 22H2) or Windows 11, 64-bit.
-- Stash on this PC, and the time to follow each step once.
-- About 2.5 GB of free disk space for the CPU version, more for NVIDIA. See [System requirements](requirements.md).
+**You'll need:** Windows 10 (version 22H2) or Windows 11, 64-bit, and about 2.5 GB of free disk space (more for NVIDIA). See [System requirements](requirements.md).
 
 !!! note "New to containers?"
-    - **Docker Desktop** is the app that runs containers on Windows. Keep it running while you use StashNet.
-    - A **compose file** (`compose.yml`) is a text file that describes a container. You run `docker compose up -d` in its folder to start it, and it keeps running after you close the window.
+    - **Docker Desktop** runs containers on Windows. Keep it running while you use StashNet.
+    - **`compose.yml`** is a text file that describes a container. `docker compose up -d` starts it, and it keeps running after you close the window.
 
 ---
 
 ## 1. Install WSL 2 and Docker Desktop
 
-Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Linux), so set WSL up first.
+Docker Desktop runs containers inside WSL 2 (Windows Subsystem for Linux).
 
-1. Check whether WSL is installed. Open **PowerShell** (press the Windows key, type `PowerShell`, press Enter) and run:
+1. Check whether WSL is installed. In PowerShell (Windows key, type `PowerShell`, Enter), run:
 
     ```powershell
     wsl --status
     ```
 
-    If it prints a WSL version and a default version of 2, skip to step 3. If it says WSL isn't installed or shows an error, continue.
+    If it shows a default version of 2, skip to step 3.
 
-2. Install WSL. Open PowerShell **as administrator** (right-click it and choose **Run as administrator**) and run:
+2. If WSL isn't installed, open PowerShell **as administrator** (right-click, **Run as administrator**) and run:
 
     ```powershell
     wsl --install
     ```
 
-    This installs WSL 2 and a Linux distribution. Restart the PC when it asks, then finish the Linux setup window if one opens.
+    Restart the PC when it asks, then finish the Linux setup window if one opens.
 
-3. Install Docker Desktop, either with:
-
-    ```powershell
-    winget install -e --id Docker.DockerDesktop
-    ```
-
-    or by downloading it from [docker.com](https://www.docker.com/products/docker-desktop/). Keep the default **WSL 2** option. Restart if Windows asks.
-
-4. Start **Docker Desktop**, accept the terms, and wait until the bottom-left corner says **Engine running**.
+3. Install Docker Desktop, either with `winget install -e --id Docker.DockerDesktop` or from [docker.com](https://www.docker.com/products/docker-desktop/). Keep the default **WSL 2** option.
+4. Start Docker Desktop, accept the terms, and wait until the bottom-left corner says **Engine running**.
 5. Check it works. In PowerShell:
 
     ```powershell
@@ -54,20 +46,20 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
     You should see `Hello from Docker!`.
 
 !!! tip
-    If Docker Desktop says virtualization is disabled, turn on **SVM** (AMD) or **Intel VT-x** in your BIOS/UEFI settings, then start Docker Desktop again.
+    If Docker Desktop says virtualization is disabled, turn on **SVM** (AMD) or **Intel VT-x** in the BIOS/UEFI settings, then start Docker Desktop again.
 
 ---
 
 ## 2. Make the compose file
 
 1. Create a folder, for example `C:\StashNet`.
-2. Open **Notepad**, paste the file for your hardware below, then choose **File → Save As**.
-3. Set **File name** to `compose.yml` and **Save as type** to **All files**. If you leave it as *Text Documents*, Windows saves `compose.yml.txt` and Docker won't find it.
+2. Open **Notepad**, paste the file for your graphics card (tabs below), and choose **File → Save As**.
+3. Set **File name** to `compose.yml` and **Save as type** to **All files**. With *Text Documents*, Windows saves `compose.yml.txt` and Docker won't find it.
 4. Save it in `C:\StashNet`.
 
 === "CPU"
 
-    Works on any PC. A GPU mostly speeds up the first update.
+    Works on any PC.
 
     ```yaml
     services:
@@ -92,7 +84,7 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
 
 === "NVIDIA"
 
-    For NVIDIA graphics cards. Install the latest NVIDIA driver for Windows first. Docker Desktop uses that driver directly.
+    Install the latest NVIDIA driver for Windows first. Docker Desktop uses that driver directly.
 
     ```yaml
     services:
@@ -152,14 +144,13 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
       immich-ml-cache:
     ```
 
-The port line `127.0.0.1:3003:3003` means only this PC can reach Immich ML. Immich ML has no login, so keep it that way.
-
+The port line `127.0.0.1:3003:3003` lets only this PC reach Immich ML. Immich ML has no login, so keep it that way.
 
 ---
 
 ## 3. Start Immich ML
 
-1. In File Explorer, open `C:\StashNet`, click the address bar, type `powershell`, and press Enter. A PowerShell window opens in that folder.
+1. In File Explorer, open `C:\StashNet`, click the address bar, type `powershell`, and press Enter.
 2. Run:
 
     ```powershell
@@ -168,34 +159,23 @@ The port line `127.0.0.1:3003:3003` means only this PC can reach Immich ML. Immi
 
     The first run downloads the image, so it can take a few minutes.
 
-3. Check that it's running:
-
-    ```powershell
-    docker compose ps
-    ```
-
-    After about a minute, `immich-ml` should show `running (healthy)`.
-
+3. Check it's running. After about a minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
 4. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
 
-!!! note "Docker Desktop must be running"
-    Immich ML runs only while Docker Desktop is running. Docker Desktop starts when you sign in by default; you can check under **Settings → General**. To stop Immich ML, run `docker compose stop` in the same folder. To start it again, run `docker compose up -d`.
+Immich ML runs only while Docker Desktop is running. Docker Desktop starts when you sign in by default. To stop Immich ML, run `docker compose stop` in `C:\StashNet`; to start it again, run `docker compose up -d`.
 
 ---
 
 ## 4. Check Python for Stash
 
-StashNet is a Python program, and Stash runs it with the command `python3`. Stash doesn't include Python, so you may already have it. What matters is that `python3` works. Check it in a Command Prompt (Windows key, type `cmd`):
+StashNet is a Python program, and Stash runs it with the command `python3`. Stash doesn't include Python, so you may already have it. What matters is that `python3` works. In a Command Prompt (Windows key, type `cmd`), run:
 
 ```bat
 python3 --version
 ```
 
-- If it prints `Python 3.x`, you're done. Python installed from python.org can also work if this command succeeds.
-- If it says `not recognized`, install **Python 3** from the **Microsoft Store** (search for "Python 3"). That install provides the `python3` command. Then restart Stash.
-
-!!! warning
-    The installer from python.org doesn't always provide `python3`. If you use it and `python3 --version` still fails, install the Microsoft Store version as well.
+- If it prints `Python 3.x`, you're done.
+- If it says `not recognized`, install **Python 3** from the **Microsoft Store** (search "Python 3"), which provides the `python3` command, then restart Stash. The python.org installer doesn't always provide `python3`, so if that command still fails after using it, install the Store version too.
 
 ---
 
@@ -203,15 +183,9 @@ python3 --version
 
 1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. Open **Settings → Plugins → StashNet** and set **Immich ML address** to:
+3. Open **Settings → Plugins → StashNet** and set **Immich ML address** to `http://localhost:3003`.
 
-    ```
-    http://localhost:3003
-    ```
-
-    The default address only works when Stash runs in Docker. For a Windows install, it must be `localhost`.
-
-numpy is installed into StashNet's folder the first time it runs, which needs internet access. See [Configuration](configuration.md) for the other settings.
+The default address only works when Stash runs in Docker, so for a Windows install it must be `localhost`. numpy is installed into StashNet's folder the first time it runs, which needs internet access. See [Configuration](configuration.md) for the other settings.
 
 ---
 
@@ -235,12 +209,12 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 
 **`docker` isn't recognized.** Docker Desktop isn't running, or PowerShell was open before you installed it. Start Docker Desktop, then open a new PowerShell window.
 
-**`http://localhost:3003/ping` doesn't load.** Run `docker compose ps` in `C:\StashNet`. If `immich-ml` isn't running, run `docker compose logs immich-ml` and look for the last error.
+**`http://localhost:3003/ping` doesn't load.** Run `docker compose ps` in `C:\StashNet`. If `immich-ml` isn't running, run `docker compose logs immich-ml` and read the last error.
 
-**Port 3003 is already in use.** Change the first `3003` in the `ports:` line to another number, such as `3103`. Then run `docker compose up -d` again and set **Immich ML address** to `http://localhost:3103`.
+**Port 3003 is already in use.** Change the first `3003` in the `ports:` line to another number, such as `3103`. Run `docker compose up -d` again, and set **Immich ML address** to `http://localhost:3103`.
 
-**Stash says `ml_unreachable`.** Make sure Docker Desktop is running, then check the address in **Immich ML address** is `http://localhost:3003` (or your changed port). See [Troubleshooting](../reference/troubleshooting.md).
+**Stash says `ml_unreachable`.** Make sure Docker Desktop is running, and check that **Immich ML address** matches the port above.
 
-**`python3` isn't recognized in Stash's log.** Install Python from the Microsoft Store, as in step 4, then restart Stash.
+**Stash's log says `python3` isn't found.** Follow step 4, then restart Stash.
 
-**Stash runs in Docker too?** Use `http://immich-ml:3003` as the address and put both containers on the same Docker network, as shown in [Installation (Linux)](installation-linux.md). This guide doesn't cover Podman on Windows, and Podman Quadlet files only work on Linux.
+**Stash runs in Docker too?** Use `http://immich-ml:3003` as the address and put both containers on the same Docker network, as shown in [Installation (Linux)](installation-linux.md). This guide doesn't cover Podman on Windows, and Quadlet files only work on Linux.
