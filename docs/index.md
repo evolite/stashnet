@@ -8,9 +8,17 @@ A free add-on for [Stash](https://stashapp.cc) that runs on your own computer an
 
 Pause on a scene and it names the performer, right **83 %** of the time in our tests. It learns from the performers you've already added, so it keeps getting better. [Learn more](features/performer-identification.md)
 
+![Your library teaches StashNet who's who; each scene or frame is compared with that to suggest a performer](overview.svg)
+
+*Enables performer suggestions.*
+
 ## Find a moment by describing it
 
 Type "red dress" or "beach at sunset" and jump to the exact moment. No tagging needed. [Learn more](features/visual-search.md)
+
+![StashNet reads your library once to build a search index, then answers searches from it](search.svg)
+
+*Enables visual search, "more like this" and finding duplicates.*
 
 ## Clear out duplicates
 
