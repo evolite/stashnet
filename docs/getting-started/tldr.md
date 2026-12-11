@@ -48,7 +48,7 @@ Later runs only read what's new or changed.
 
 ## 6. Use it from StashGifs
 
-In [StashGifs](https://github.com/evolite/stashgifs) settings, turn on **AI Performer Suggestions** and **AI Search**. The status line under each toggle says what's still missing.
+In [StashGifs](https://github.com/evolite/stashgifs) settings, under **ML**, turn on **Suggest performers** and **Visual search**. The status line under each toggle says what's still missing.
 
 ## If something's wrong
 
