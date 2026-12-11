@@ -57,6 +57,30 @@ networks:
 
 If Stash doesn't run in Docker, drop `networks` and publish the port instead (`ports: ["3003:3003"]`), then set **Immich ML address** to that machine. Immich ML has no login, so keep it off the open internet.
 
+Or with a Podman Quadlet, in `~/.config/containers/systemd/immich-ml.container`:
+
+```ini
+[Unit]
+Description=Immich machine learning for StashNet
+
+[Container]
+Image=ghcr.io/immich-app/immich-machine-learning:release
+ContainerName=immich-ml
+Network=<stash network>
+Volume=immich-ml-cache:/cache
+HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+HealthInterval=10s
+HealthStartPeriod=60s
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
+```
+
+Then run `systemctl --user daemon-reload && systemctl --user start immich-ml`.
+
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
