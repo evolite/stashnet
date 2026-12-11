@@ -97,4 +97,6 @@ _moved = os.path.join(db, "fansdb.cc.off"); os.rename(os.path.join(db, "external
 check(people.index_state(db, "buffalo_l", 0)[1], "a removed source makes it stale (its people mustn't be suggested)")
 os.rename(_moved, os.path.join(db, "external", "fansdb.cc"))
 check(not people.index_state(db, "buffalo_l", 0)[1], "with the source back it's fresh again")
+del idx  # Windows can't delete the memory-mapped centroids while the index is open
+import gc; gc.collect()
 shutil.rmtree(db)
