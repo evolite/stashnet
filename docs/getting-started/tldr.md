@@ -31,18 +31,18 @@ Everything else: leave the defaults. See [Configuration](configuration.md).
 StashNet reads the pictures Stash already makes instead of decoding video. Run **Generate** with:
 
 - **Scrubber sprites** (the important one: visual search reads each scene from its sprite)
-- **Thumbnails for images**
 - **Scene covers**
-- **Marker screenshots**, if you use markers
+- **Image thumbnails**
+- **Markers** with **Marker screenshots**, if you use markers
 
 Tick the same options under **Scan** so new files get them too. Why each one matters: [Your Stash library](stash-library.md).
 
 ## 5. Run the StashNet tasks (Stash → Settings → Tasks)
 
-| Task | When | First run |
+| Task | What for | First run |
 |---|---|---|
-| **StashNet: Update face gallery** | Now, then after adding performers (or let auto-update do it) | Minutes on a GPU, hours on a CPU |
-| **StashNet: Update search index** | For visual search and duplicate clips; again after adding content | ~16 min on a GPU for 80,000 pictures, plus decoding frames of every marker and clip: can be hours on a large library. The duplicate clip check adds about a quarter of an hour for 4,000 look-alike clips |
+| **StashNet: Update face gallery** | Performer suggestions. Run it now, then let auto-update keep it current. | Minutes on a GPU, hours on a CPU. |
+| **StashNet: Update search index** | Visual search and duplicate clips. Run it again after adding content. | Can be hours on a large library: ffmpeg reads frames from every marker and clip. |
 
 Later runs only read what's new or changed.
 

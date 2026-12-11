@@ -8,18 +8,18 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 - Immich ML running and reachable. See [Installation](../getting-started/installation.md). The CLIP model (`ViT-B-16-SigLIP-384__webli`, 1.8 GB) is downloaded the first time it's needed.
 - A search index: run **Tasks → StashNet: Update search index**.
-- Scrubber sprites, image thumbnails and marker screenshots generated in Stash. Without sprites, scenes are slow to read and only a few of their moments are found. See [What StashNet needs from your library](../getting-started/stash-library.md).
+- Scrubber sprites, image thumbnails and markers generated in Stash. Without sprites, scenes are slow to read and only a few of their moments are found. See [Your Stash library](../getting-started/stash-library.md).
 - A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs) (turn on **Visual search** in its settings).
 
 ---
 
 ## How it works
 
-1. **Pictures are collected.** Each marker gives its screenshot and a frame about every 4 seconds up to its end, or for 20 seconds if it has none (3 to 8 frames), so it's found by what happens after its first moment too. An image that's a video clip gives frames spread the same way, and a still image its thumbnail. Each scene gives the 81 tiles of its scrubber sprite, the small thumbnails Stash already made, with their times from the sprite's `.vtt` file. A scene without a sprite gets 3 to 12 frames read from the video instead.
+1. **Pictures are collected.** Each marker gives its screenshot and a frame about every 4 seconds up to its end, or for 20 seconds if it has none (3 to 8 frames), so it's found by what happens after its first moment too. A clip gives frames spread the same way over its whole length, and a still image its thumbnail. Each scene gives the 81 tiles of its scrubber sprite, the small thumbnails Stash already made, with their times from the sprite's `.vtt` file. A scene without a sprite gets 3 to 12 frames read from the video instead. Details per item: [Your Stash library](../getting-started/stash-library.md#how-each-item-is-read).
 2. **Each picture becomes 768 numbers.** Immich ML's CLIP image encoder describes what the picture shows: colours, clothing, setting, lighting, pose and camera angle.
-3. **They're saved in the index.** Later updates only read new and changed items.
-4. **A search becomes the same 768 numbers.** Words go through CLIP's text encoder. "More like this" uses the item's own saved numbers: the average of its frames, or for a scene the tile nearest the moment you're at. A plugin can also send the frame on screen, which is then used instead: StashGifs does this to suggest tags for what you're looking at.
-5. **The closest come back first.** Every saved picture is compared. An item scores as its best-matching frame and appears once, at that moment.
+3. **They're saved in the index.** Later updates only read new and changed items, and drop what's gone.
+4. **A search becomes the same 768 numbers.** Words go through CLIP's text encoder. "More like this" uses the item's own saved numbers: the average of its frames, or for a scene the frame nearest the moment you're at. A plugin can also send the frame on screen, which is then used instead: StashGifs does this to suggest tags for what you're looking at.
+5. **The closest come back first.** Every saved picture is compared. An item scores as its best-matching frame and appears once, at that moment. For "more like this", the item itself and everything else from the same scene are left out.
 
 ---
 
@@ -40,13 +40,12 @@ A new sample is taken every time, so the results change. No words and no Immich 
 - **It knows what it sees.** Plain, visible things work best. Short descriptive phrases do better than single words.
 - **It always ranks.** There's no cut-off: the best matches come first and later ones get looser.
 - **"More like this" is the strongest part.** It needs no words, so it finds the same pose, angle or setting even when that's hard to describe.
-- **Only indexed pictures count.** Markers and images are judged by one picture each; scenes by their sprite tiles, which cover a 30-minute scene about every 22 seconds.
+- **Only indexed pictures count.** A marker or clip is judged by a frame about every 4 seconds, a still image by its thumbnail, a scene by its sprite tiles, which cover a 30-minute scene about every 22 seconds.
 
 ## Size
 
-A library of about 24,000 markers and images and 800 scenes makes 79,784 pictures: a 131 MB index on disk. The first update took 16 minutes on a GPU (AMD, ROCm).
+Each picture takes about 1.7 KB: a library of about 24,000 markers and images and 800 scenes makes about 80,000 pictures, a 131 MB index on disk. A first update spends most of its time decoding frames of markers and clips with ffmpeg, which can take hours on a large library; on a GPU, Immich ML reads 80,000 pictures in about a quarter of an hour.
 
-A search compares every picture in the index, a chunk at a time, so it needs about 200 MB of memory however big the index is. The index is read from disk as needed rather than loaded whole, and stays in the system's file cache between searches. Updates add what they read to the index without rewriting what's already there.
+A search compares every picture in the index, a chunk at a time, so it needs about 200 MB of memory however big the index is. The index is read from disk as needed rather than loaded whole, and stays in the system's file cache between searches. Updates add what they read without rewriting what's already there, and only one update runs at a time.
 
-!!! note "Upgrading from 0.10.1 or earlier"
-    The index is stored differently from 0.11 on. Searches keep using the old one, and the next *Update search index* converts it in a few seconds without reading anything again. If you go back to an older StashNet afterwards, it builds the index again from scratch.
+An item that fails is tried again on the next update. One whose file can't be read as it is (a broken or missing video) is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`.

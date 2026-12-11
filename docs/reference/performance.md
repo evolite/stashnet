@@ -1,6 +1,6 @@
 # Performance
 
-How fast Immich ML reads faces, on a GPU and on CPU only. Use it to pick the image tag and **Workers**, and to know how long a first update takes.
+How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML image tag and **Workers**, and to know how long a first update takes.
 
 ## Measurements
 
@@ -22,11 +22,17 @@ Immich ML v3.4 with `buffalo_l`. CPU: AMD Ryzen 7 3700X (8 cores, 16 threads), r
 
 ---
 
-## How long an update takes
+## How long a face gallery update takes
 
-An update reads each performer's profile picture, up to 8 scenes (4 frames each) and up to 12 images: at most about 45 frames per performer. On 4 CPU cores that is at most about 6 seconds of face reading per performer, plus decoding the frames, so a first update of a few thousand performers takes hours. On a GPU it takes minutes.
+An update reads each performer's profile picture, up to 8 scenes (5 frames each) and up to 12 images: about 50 frames per performer, more when their images are clips. On 4 CPU cores that is about 7 seconds of face reading per performer, plus decoding the frames, so a first update of a few thousand performers takes hours. On a GPU it takes minutes.
 
 Later updates only read what's new, so they're quick. If an update stops halfway, the next one carries on: items that failed are retried and what was learned isn't read again.
+
+## How long a search index update takes
+
+Immich ML reads about 80,000 pictures in a quarter of an hour on a GPU. On a large library most of a first update is ffmpeg decoding frames of every marker and clip, which can take hours; scenes with a scrubber sprite need no decoding. See [Your Stash library](../getting-started/stash-library.md). Later updates only read what's new or changed.
+
+A search compares every picture in the index and takes about a second, using **Workers** CPU cores and about 200 MB of memory however big the index is.
 
 ## Duplicate clips
 

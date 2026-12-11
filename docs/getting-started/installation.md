@@ -1,6 +1,6 @@
 # Installation
 
-StashNet has two parts: the Immich machine-learning container, which finds faces and turns them into vectors, and the plugin in Stash, which learns your performers and matches faces against them.
+StashNet has two parts: the Immich machine-learning container, which finds faces and describes pictures as numbers, and the plugin in Stash, which learns your performers, keeps the search index and answers other plugins. For the short version, see [TL;DR](tldr.md).
 
 ## Prerequisites
 
@@ -30,7 +30,7 @@ docker run -d --name immich-ml --network <stash network> \
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
-    The first request downloads the `buffalo_l` model into the cache volume, so it takes a little longer.
+    The first request for each model downloads it into the cache volume (`buffalo_l` 0.6 GB for faces, the CLIP model 1.8 GB for visual search), so it takes a little longer.
 
 ---
 
@@ -40,13 +40,27 @@ CPU only works fine; a GPU mostly speeds up the first update. See [Performance](
 2. Install **StashNet**.
 3. If Immich ML isn't reachable at `http://immich-ml:3003`, set **Immich ML address** in the plugin's settings. See [Configuration](configuration.md).
 
+numpy is installed into StashNet's folder the first time it runs, which needs internet access.
+
 ---
 
-## 3. Build the face gallery
+## 3. Generate Stash's pictures
+
+Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of decoding video; see [Your Stash library](stash-library.md).
+
+---
+
+## 4. Build the face gallery
 
 Run **Settings → Tasks → StashNet: Update face gallery**. It learns every performer with a profile picture, then the scenes and images they're tagged in. See [Face Learning](../features/face-learning.md).
 
-The first run takes a while on a large library. Later runs only read what's new, so rerun it after adding performers or tagging scenes.
+The first run takes a while on a large library. Later runs only read what's new, so rerun it after adding performers or tagging scenes, or turn on **Auto-update every N hours**.
+
+---
+
+## 5. Build the search index
+
+For [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. Run it again after adding content.
 
 !!! success "Check it works"
     Other plugins call `health`, which returns `problem: null` when everything is ready. See [Troubleshooting](../reference/troubleshooting.md) if it reports a problem.

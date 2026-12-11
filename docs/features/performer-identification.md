@@ -13,7 +13,7 @@ StashNet looks at the faces in an image, a video frame or a whole scene, and sug
 ## How it works
 
 1. **A plugin asks.** It sends the frame on screen, a scene or image, or both.
-2. **Frames are read.** For a video, StashNet reads 8 frames. With a moment given (`at`, or `?t=` in a link), they're spread over the 12 seconds around it; otherwise over the whole scene, or the part being played.
+2. **Frames are read.** For a video, StashNet reads 8 frames (7 when the frame on screen is sent too). With a moment given (`at`, or `?t=` in a link), they're spread over the 12 seconds around it; otherwise over the whole scene, or the part being played (`start`/`end`).
 3. **Faces are found.** Immich ML finds every face in every frame and turns each into a 512-number vector with the `buffalo_l` model.
 4. **Each face on screen gets its own track.** StashNet follows every face in the frame on screen through the other frames: in each one, it takes the face most like it, if they're similar enough (0.4) to be the same person. Someone else in the clip stays out of that track.
 5. **People are scored.** Each person's score is how close their average face is to the track's faces, averaged over the frames. The frame on screen counts double.
@@ -45,25 +45,10 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 
 ---
 
-## Performance
+## Speed and accuracy
 
-- **Speed:** the frames of a clip are decoded together and sent to Immich at once. With a GPU and a 16-core CPU, a 4K scene takes about 0.6 seconds.
-- **Accuracy:** with 8 frames at the default threshold, the right performer is suggested 83% of the time. See [Accuracy](../reference/accuracy.md) for more measurements.
-
-### What it needs
-
-| | Size | |
-|---|---|---|
-| Immich ML image | CPU 0.3 GB, OpenVINO 0.7 GB, CUDA 2.8 GB, ROCm 7.8 GB | Download size; GPU images are several times larger once unpacked (ROCm: 23 GB). |
-| Face model (`buffalo_l`) | 0.6 GB | Downloaded once into Immich's cache. |
-| Face gallery | about 1 KB per face | 5 MB for 1,130 performers with 4,475 faces. |
-| People index | about 2.3 KB per person | 51 MB for 22,000 people (your performers plus external sources). |
-| External sources | StashDB about 25 MB (growing to about 110 MB), FansDB about 11 MB | Only when turned on. |
-| numpy | 65 MB | Installed into `<stash config>/stashnet/pylib/` on first run. |
-
-- **GPU:** optional. Any GPU that Immich supports (NVIDIA, AMD, Intel) makes identification and the first update much faster; the CPU image works everywhere, just slower.
-- **CPU:** ffmpeg decodes the frames of a clip in parallel (7 at once), so more cores help with video, especially 4K.
-- **Memory:** Immich keeps the face model loaded. Measured on a desktop with a 16 GB AMD GPU, the Immich container used 7 GB of RAM and 4 GB of GPU memory, but it also runs other models there, so StashNet alone needs less.
+- **Speed:** ffmpeg decodes the frames of a clip in parallel (7 at once) and they're sent to Immich ML together. On a GPU an identify takes about a third of a second, on 4 to 8 CPU cores a second or two; more cores help with 4K video. See [Performance](../reference/performance.md).
+- **Accuracy:** with 8 frames at the default threshold, the right performer is suggested 83% of the time. See [Accuracy](../reference/accuracy.md).
 
 ---
 

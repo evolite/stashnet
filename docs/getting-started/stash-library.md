@@ -1,15 +1,15 @@
 # What StashNet needs from your library
 
-StashNet reads the pictures Stash has already made, so it doesn't have to decode your videos itself. Some of Stash's **Generate** options make a big difference; others aren't used at all.
+StashNet reads the pictures Stash has already made where it can, and decodes video with ffmpeg only for the rest. Some of Stash's **Generate** options make a big difference; others aren't used at all.
 
 ## In short
 
 Before the first **StashNet: Update search index** or **Update face gallery**, run **Tasks → Generate** with:
 
-- **Generate scrubber sprites**
-- **Generate thumbnails for images**
-- **Generate scene covers**
-- **Marker screenshots**, for libraries with markers
+- **Scrubber sprites**
+- **Scene covers**
+- **Image thumbnails**
+- **Markers**, with **Marker screenshots**, for libraries with markers
 
 Tick the same options under **Scan** so new files get them as they're added.
 
@@ -17,17 +17,23 @@ Tick the same options under **Scan** so new files get them as they're added.
 
 | Stash option | Used by | Without it |
 |---|---|---|
-| **Generate scrubber sprites** | Visual search: a scene is read from the 81 tiles of its sprite, one about every 22 seconds of a 30-minute scene. | The most important one. Each scene's video is decoded instead: much slower, and only 3 to 12 frames per scene, so "more like this" and searches find fewer moments. |
-| **Generate thumbnails for images** | Visual search and duplicate clips: each image and clip is read from its thumbnail. | Stash makes each thumbnail when StashNet first asks for it, so the first update is slower. |
-| **Generate scene covers** | Face learning: a tagged scene's cover is the first frame read, without decoding video. | The frames are decoded from the video instead. Slower, same result. |
-| **Marker screenshots** | Visual search: a marker is its screenshot. Face learning also reads them for tagged scenes. | A marker without a screenshot can't be read. It's left out of the search index, and every update logs it as failed and tries again. |
-| Generate previews, animated image previews, previews for image clips | Not used. | No difference. |
-| Video and image perceptual hashes (phash) | Not used. Duplicate clips makes its own fingerprints, because Stash's video phash doesn't tell short clips apart. | No difference. |
+| **Scrubber sprites** | Visual search: a scene is read from the 81 tiles of its sprite, one about every 22 seconds of a 30-minute scene. | The most important one. Frames are decoded from each scene's video instead: much slower, and only 3 to 12 per scene (one a minute), so "more like this" and searches find fewer moments. |
+| **Scene covers** | Face learning: a tagged scene's cover is its first frame, read without decoding video. | One more frame is decoded from the video. Slower, same result. |
+| **Image thumbnails** | Visual search: a still image is read from its thumbnail. | Stash makes each thumbnail when StashNet first asks for it, so the first update is slower. |
+| **Markers** (the 20-second marker previews) | Visual search: a marker's first 20 seconds are read from its small preview video. | Those frames are decoded from the scene's video instead. Slower, same result. |
+| **Marker screenshots** | Visual search: the screenshot is a marker's first picture. Face learning also reads them as frames of tagged scenes. | The marker is read from its other frames. A marker whose scene has no video file can't be read at all. |
+| Previews, animated image previews, image clip previews | Not used. | No difference. |
+| Perceptual hashes (phash) | Not used. Duplicate clips makes its own fingerprints, because Stash's video phash doesn't tell short clips apart. | No difference. |
+
+## How each item is read
+
+| Item | Visual search | Face learning |
+|---|---|---|
+| Scene | Its 81 sprite tiles, or 3 to 12 decoded frames without a sprite. | 5 frames: its cover, up to 4 marker screenshots, and decoded frames for the rest. |
+| Marker | Its screenshot, plus a frame about every 4 seconds from its start to its end (20 seconds when it has no end), 3 to 8 frames. | Through its scene. |
+| Clip (a video Stash lists as an image) | A frame about every 4 seconds across the clip, 3 to 8 frames, decoded from the file. | 4 frames decoded from the file. |
+| Still image | Its thumbnail. | The file itself. |
 
 ## Files
 
-StashNet runs inside Stash and reads video files with ffmpeg for face learning, scenes without a sprite and duplicate clips. It uses the paths Stash has, so any file Stash can play works. Files on a slow drive (USB, network share) mostly slow down the first update. Later updates only read what's new.
-
-## A clip is one picture
-
-Stash lists short clips as images, so the search index has one picture per clip: its thumbnail, a single frame. Searches and "more like this" judge a clip by that one frame. Scenes are judged by their sprite tiles across the whole video.
+StashNet runs inside Stash and uses the paths Stash has, so any file Stash can play works. Files on a slow drive (USB, network share) mostly slow down the first update; later updates only read what's new or changed.

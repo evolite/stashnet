@@ -7,7 +7,6 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 
 ## Prerequisites
 
-- StashNet 0.8.0 or later.
 - The site connected in Stash: **Settings → Metadata Providers**, with your StashDB or FansDB API key. StashNet only fetches a site's database while Stash can sign in to that site. It asks Stash to check the connection, so your key stays in Stash.
 
 ---
@@ -18,7 +17,7 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 2. Turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
 3. Run **Tasks → StashNet: Update face gallery**.
 
-The update downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Later updates check whether a new version is out and download it only then, so each database is fetched at most once a week. Turning a source off removes it.
+The update downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Turning a source off removes it on the next update.
 
 | Source | Size | Performers |
 |---|---|---|
@@ -45,10 +44,10 @@ When one of your performers is linked to the same StashDB or FansDB entry, or ha
 The databases are rebuilt and published every week. Each update of your face gallery:
 
 1. Reads the list of databases and their checksums.
-2. Downloads a database only when its checksum differs from the version you have.
+2. Downloads a database only when its checksum differs from the version you have, so each one is fetched at most once a week.
 3. Checks the download against the checksum before using it.
 
-If the download service can't be reached, StashNet keeps using the version it has.
+If the download service can't be reached, StashNet keeps using the version it has. With **Auto-update every N hours** on, new versions arrive by themselves.
 
 ---
 

@@ -1,6 +1,6 @@
 # Plugin API
 
-Other plugins use StashNet through Stash's `runPluginOperation`. There's nothing to install on their side: one GraphQL call returns the faces and suggested performers.
+Other plugins use StashNet through Stash's `runPluginOperation`. There's nothing to install on their side: each mode is one GraphQL call. StashNet never changes the library; what to do with its answers is up to the calling plugin.
 
 ## Calling StashNet
 
@@ -71,7 +71,8 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 }
 ```
 
-- One entry per face on screen, biggest first. `box` is `[]` without an `image`.
+- `problem` is `null`, `gallery_empty` (run *Update face gallery*) or `ml_unreachable`.
+- One entry per face on screen, biggest first. Without an `image`, or with no face in it, the faces of the whole clip are pooled into one entry with `box: []`.
 - `local: false` means the person isn't in Stash yet. Use `stash_ids`, `name` and `image_url` to offer creating them.
 
 ---
@@ -95,28 +96,28 @@ await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   /
 await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase64 });  // the frame on screen
 ```
 
-With `image` (plain base64 JPEG, like `identify`), that picture is compared: use it for what's on screen right now. Without it, the item's saved entry is used. For a scene, `at` picks the moment; without it the scene as a whole is used. `image` needs the `similar.image` capability: older versions ignore it and use the saved entry. The item itself, and for a marker or scene everything from the same scene, is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
+With `image` (plain base64 JPEG, like `identify`), that picture is compared: use it for what's on screen right now. Without it, the item's saved entry is used, or, for an item not in the index yet, its screenshot, thumbnail or the scene's frame at `at`. For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself, and for a marker or scene everything from the same scene, is left out of the results. Takes `types` and `limit` too, and returns the same shape as `search`.
 
 ## index
 
-Updates the search index, as the *Update search index* task does, then reads what [`duplicates`](#duplicates) needs from new and changed clips. Only new and changed items are read. An item that fails is tried again next update, unless its file can't be read as it is (a broken or missing video, not a picture): that one is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`.
+Updates the search index, as the *Update search index* task does, then reads what [`duplicates`](#duplicates) needs from new and changed clips. Only new and changed items are read, and only one update runs at a time. An item that fails is tried again next update, unless its file can't be read as it is (a broken or missing video, not a picture): that one is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`. Prefer starting the task, since an update can take hours.
 
 ```js
 await ask({ mode: 'index' });
 ```
 
-`health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
+Returns `{items, new, failed, unreadable, marker, image, scene, duplicate_groups}`. `health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
 
 ## duplicates
 
-Clips (videos Stash lists as images) that are in the library more than once. StashNet doesn't act on them; what to do with the `others` (tag, hide, delete) is up to your plugin.
+Clips (videos Stash lists as images) that are in the library more than once. What to do with the `others` (tag, hide, delete) is up to your plugin.
 
 ```js
 await ask({ mode: 'duplicates' });
 // { groups: [{ keep: '12', others: ['34', '56'] }] }
 ```
 
-A group is copies of one clip, or a clip and shorter cuts of it (their opening turns up early in the longer clip). `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index. *Update search index* also reads what this mode needs from new and changed clips (the first 10 seconds of every look-alike clip, and 2 seconds at two points further in for pairs that open alike), so the call itself only compares what's saved and answers in about 10 seconds. Clips added since the last index update aren't in the result yet. Only a call made before the first index update with StashNet 0.11.1 or later reads clips itself, which takes about a quarter of an hour for 4,000 look-alike clips. How it decides: [Duplicate clips](../features/duplicate-clips.md).
+A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index: *Update search index* reads what this mode needs, so the call only compares what's saved and answers in about 10 seconds. Clips added since the last index update aren't in the result yet. How it decides: [Duplicate clips](../features/duplicate-clips.md).
 
 ## for_you
 
@@ -138,7 +139,7 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when everything works, otherwise the first broken link:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link:
 
 | problem | Meaning |
 |---|---|
@@ -148,7 +149,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 
 ### Capabilities
 
-`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly:
+`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly. Treat a missing list as empty.
 
 ```js
 const health = await ask({ mode: 'health' });
@@ -156,17 +157,16 @@ const can = name => (health.capabilities ?? []).includes(name);
 if (!can('similar.image')) showHint('Update StashNet to search from the frame on screen');
 ```
 
-| Name | Means | Since |
-|---|---|---|
-| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. | before 0.9.0 |
-| `tag_duplicates` | The *Tag duplicate clips* task. Removed in 0.10.0: tag from your own plugin with `duplicates`. | before 0.9.0, until 0.10.0 |
-| `similar.image` | `similar` takes `image`, the frame on screen. | 0.9.0 |
-| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. | 0.10.0 |
+| Name | Means |
+|---|---|
+| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. |
+| `similar.image` | `similar` takes `image`, the frame on screen. |
+| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
 
-Versions before 0.9.0 don't send `capabilities`: treat a missing list as none of the names above that are newer than the version you need anyway. A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
+A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 
 ---
 
 ## refresh
 
-`{mode: 'refresh'}` updates the face gallery, like the task. Prefer starting the task, since an update can take a while.
+`{mode: 'refresh'}` updates the face gallery, like the task, and returns `{performers, faces, new, failed}`. Prefer starting the task, since an update can take a while.

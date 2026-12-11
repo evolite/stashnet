@@ -29,6 +29,19 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That
 - Send the scene as well as the frame: 8 frames are steadier than one.
 - Tag more scenes with the performer and update the face gallery, so they have more faces.
 
+## Visual search finds nothing
+
+`search.items` is 0 in `health`, or a search returns `problem: "index_empty"`.
+
+- Run **Tasks → StashNet: Update search index**.
+- Only one update runs at a time: a second one stops with `the search index is already being updated`. Let the first finish.
+
+## Some items never get into the search index
+
+- The log lists each item that failed. Those are tried again on the next update.
+- An item whose file can't be read as it is (a broken or missing video) is skipped until it changes. They're listed with the reason in `<stash config>/stashnet/search/failed.json`.
+- A marker whose scene has no video file needs a marker screenshot. See [Your Stash library](../getting-started/stash-library.md).
+
 ## External sources don't download
 
 - Check the log for `source stashdb.org: ...` lines after an update.
