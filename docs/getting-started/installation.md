@@ -15,12 +15,12 @@ See [System requirements](requirements.md) for CPU, GPU, memory and disk.
 
 Pick the image tag for your hardware:
 
-| Tag | Hardware |
-|---|---|
-| `release` | CPU |
-| `release-cuda` | NVIDIA |
-| `release-rocm` | AMD |
-| `release-openvino` | Intel |
+| Tag | Hardware | Add to `docker run` |
+|---|---|---|
+| `release` | CPU | nothing |
+| `release-cuda` | NVIDIA | `--gpus all` |
+| `release-rocm` | AMD | `--device /dev/kfd --device /dev/dri` |
+| `release-openvino` | Intel | `--device /dev/dri` |
 
 ```sh
 docker run -d --name immich-ml --network <stash network> \
@@ -81,7 +81,7 @@ WantedBy=default.target
 
 Then run `systemctl --user daemon-reload && systemctl --user start immich-ml`.
 
-CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). GPU images need the device passed in; see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
+CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). The flags above pass the GPU in: in Compose use `devices:` (or `gpus: all`), in a Quadlet `AddDevice=` lines. NVIDIA needs the NVIDIA Container Toolkit installed. For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
     The first request for each model downloads it into the cache volume (`buffalo_l` 0.6 GB for faces, `ViT-B-16-SigLIP-384__webli` 1.8 GB for visual search), so it takes a little longer.
