@@ -2,7 +2,7 @@
 
 How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML image tag and **Workers**, and to know how long a first update takes.
 
-| Immich ML v3.4 | Ryzen 7 3700X, 4 cores (`release`) | Ryzen 7 3700X, 8 cores (`release`) | Radeon RX 9070 XT (`release-rocm`) |
+| Immich ML v3.4 | Ryzen 7 3700X, 4 cores | Ryzen 7 3700X, 8 cores | Radeon RX 9070 XT |
 |---|---|---|---|
 | **Face gallery update** (frames per second) | 7.1 | 11.2 | 74 |
 | **Identify**, from Stash, typical (slowest) | 1.8 s (2.3 s) | 1.5 s (1.8 s) | 0.6 s (0.8 s) |
