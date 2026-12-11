@@ -54,6 +54,6 @@ A new sample is taken every time, so the results change. No words and no Immich 
 
 Each picture takes about 1.7 KB: a library of about 24,000 markers and images and 800 scenes makes about 80,000 pictures, a 131 MB index on disk. A first update spends most of its time decoding frames of markers and clips with ffmpeg, which can take hours on a large library; on a GPU, Immich ML reads 80,000 pictures in about a quarter of an hour.
 
-A search compares every picture in the index, a chunk at a time, so it needs about 200 MB of memory however big the index is. The index is read from disk as needed rather than loaded whole, and stays in the system's file cache between searches. Updates add what they read without rewriting what's already there, and only one update runs at a time.
+A search compares every picture in the index, a chunk at a time, so it needs about 200 MB of memory however big the index is. The comparison runs on the CPU, on up to 4 of the **Workers** cores, and a bigger index takes proportionally longer (see [Performance](../reference/performance.md)). The index is read from disk as needed rather than loaded whole, and stays in the system's file cache between searches. Updates add what they read without rewriting what's already there, and only one update runs at a time.
 
 An item that fails is tried again on the next update. One whose file can't be read as it is (a broken or missing video) is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`.
