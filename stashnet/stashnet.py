@@ -222,6 +222,13 @@ class Stash:
         self.base = f"{conn.get('Scheme', 'http')}://localhost:{conn.get('Port', 9999)}"
         cookie = conn.get("SessionCookie") or {}
         self.headers = {"Cookie": f"{cookie['Name']}={cookie['Value']}"} if cookie.get("Name") else {}
+        if self.headers:  # the session cookie expires (Stash's default: 1 hour) while a long task still runs
+            try:
+                key = self.query("{ configuration { general { apiKey } } }")["configuration"]["general"]["apiKey"]
+            except Exception:
+                key = ""
+            if key:
+                self.headers = {"ApiKey": key}
 
     def get(self, url):
         with urllib.request.urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as resp:
