@@ -22,7 +22,7 @@ With external sources on, it also knows StashDB and FansDB performers, so it can
 
 Type "red dress" or "beach at sunset" and get markers, images and the exact moment in a scene that match. No tags needed. Or ask for more like the one you're watching. [Visual search](features/visual-search.md)
 
-![How visual search works](search.svg)
+![How the search index works: built once from your library, then used for visual search, more like this, For you and duplicate clips](search.svg)
 
 ## Clean up duplicate clips
 
