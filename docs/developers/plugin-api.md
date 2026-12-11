@@ -99,7 +99,7 @@ With `image` (plain base64 JPEG, like `identify`), that picture is compared: use
 
 ## index
 
-Updates the search index, as the *Update search index* task does. Only new and changed items are read.
+Updates the search index, as the *Update search index* task does. Only new and changed items are read. An item that fails is tried again next update, unless its file can't be read as it is (a broken or missing video, not a picture): that one is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`.
 
 ```js
 await ask({ mode: 'index' });

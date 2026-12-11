@@ -443,11 +443,15 @@ def preview_frames(stash, url, times, start):
 
 def video_frames(path, times, start, end, one_run_upto):
     """[(second, jpeg)] of the keyframes at or after each of `times`, within `start` to `end`. Every frame is
-    decoded when that finds none (a short clip often has a single keyframe, at 0); a range longer than
-    `one_run_upto` seconds seeks per frame."""
+    decoded when that finds none (a short clip often has a single keyframe, at 0: ffmpeg then fails, as its JPEG
+    encoder never gets a frame); a range longer than `one_run_upto` seconds seeks per frame."""
     if end - start > one_run_upto:
         return [(at, extract_frame(path, at, SEARCH_SCALE)) for at in times]
-    return extract_frames(path, times, start, end) or extract_frames(path, times, start, end, keyframes=False)
+    try:
+        frames = extract_frames(path, times, start, end)
+    except Unreadable:
+        frames = []
+    return frames or extract_frames(path, times, start, end, keyframes=False)
 
 
 def extract_frames(path, times, start, end, keyframes=True):
@@ -463,7 +467,7 @@ def extract_frames(path, times, start, end, keyframes=True):
         out = subprocess.run(cmd, capture_output=True, timeout=120)
         log_text = out.stderr.decode(errors="replace")
         if out.returncode != 0:
-            raise RuntimeError(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
+            raise Unreadable(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
         ats = [float(a) for a in re.findall(r"Parsed_showinfo.*?pts_time:\s*(-?[\d.]+)", log_text)]
         names = sorted(os.listdir(tmp))
         if len(ats) != len(names):
@@ -489,12 +493,16 @@ def scene_search_times(duration):
 PIL_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
 
 
+class Unreadable(RuntimeError):
+    """A file or picture that can't be read as it is: reading it again won't help until it changes."""
+
+
 def as_picture(data):
     """Bytes Immich ML can open: JPEG, PNG, GIF, WebP and BMP as they are; anything else ffmpeg can read (AVIF,
     HEIC, a video clip's first frame, ...) as a JPEG. Raises with the reason otherwise, so Immich ML never gets
     bytes it can't open (it answers those with a stack trace in its log)."""
     if not data:
-        raise RuntimeError("empty picture")
+        raise Unreadable("empty picture")
     if data.startswith(PIL_SIGNATURES) or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
         return data
     try:
@@ -511,8 +519,8 @@ def as_picture(data):
     if head.startswith((b"<!doctype html", b"<html")):
         raise RuntimeError("got a web page instead of a picture (does Stash want a login? check the API key)")
     if head.startswith((b"<svg", b"<?xml")):
-        raise RuntimeError("SVG pictures can't be read")
-    raise RuntimeError(f"not a picture ffmpeg can read (starts with {data[:12]!r})")
+        raise Unreadable("SVG pictures can't be read")
+    raise Unreadable(f"not a picture ffmpeg can read (starts with {data[:12]!r})")
 
 
 def ml_predict(entries, image_bytes=None, text=None):
@@ -584,7 +592,7 @@ def extract_frame(path, seconds, scale=FACE_SCALE):
             # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
             out = grab(["-ss", str(seconds)])
     if out.returncode != 0 or not out.stdout:
-        raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
+        raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
     return out.stdout
 
 
@@ -1432,21 +1440,33 @@ def face_tracks(current, others):
 
 def build_search(conn):
     """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
-    what is gone. A failed item is left out and tried again next time."""
+    what is gone. A failed item is left out and tried again next time, except one that can't be read as it is
+    (Unreadable): it waits in failed.json until it changes or StashNet's version does."""
     os.nice(10)
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     rows, todo = split_known(index, stash.search_sources())
-    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read")
+    unreadable = people.read_json(os.path.join(index.dir, "failed.json"), {})
+    waiting = {item: unreadable[item] for item, src, _ in todo
+               if (unreadable.get(item) or {}).get("src") == src and unreadable[item].get("version") == VERSION}
+    todo = [entry for entry in todo if entry[0] not in waiting]
+    skipped = f"; {len(waiting)} unreadable items skipped until they change (failed.json)" if waiting else ""
+    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read{skipped}")
     started = time.time()
     added, failed = read_into_index(stash, index, rows, todo, index.pictures())
     index.save(rows)
-    retry = f", {failed} items failed and will be retried next update" if failed else ""
-    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - failed} items in "
-             f"{time.time() - started:.0f} s{retry})")
-    return {"items": len(rows), "new": added, "failed": failed, **index.counts()}
+    unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
+                                for item, src, error, lasting in failed if lasting}}
+    with open(os.path.join(index.dir, "failed.json.part"), "w") as f:
+        json.dump(unreadable, f)
+    os.replace(os.path.join(index.dir, "failed.json.part"), os.path.join(index.dir, "failed.json"))
+    retry = sum(1 for *_, lasting in failed if not lasting)
+    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - len(failed)} items in "
+             f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
+             f"{len(unreadable)} unreadable until they change)")
+    return {"items": len(rows), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts()}
 
 
 def split_known(index, sources):
@@ -1465,8 +1485,9 @@ def split_known(index, sources):
 
 
 def read_into_index(stash, index, rows, todo, reuse=None):
-    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, items failed). A
-    picture in `reuse` ({picture: vector}) keeps its vector."""
+    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, [(item, src, error,
+    lasting)] of the items that failed: lasting when the item can't be read as it is). A picture in `reuse`
+    ({picture: vector}) keeps its vector."""
     reuse = reuse or {}
 
     def read(entry):
@@ -1481,7 +1502,7 @@ def read_into_index(stash, index, rows, todo, reuse=None):
             out.append((key, src, vector, picture))
         return out
 
-    failed, added = 0, 0
+    failed, added = [], 0
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
@@ -1492,7 +1513,7 @@ def read_into_index(stash, index, rows, todo, reuse=None):
                 rows.extend(new)
                 added += len(new)
             except Exception as e:
-                failed += 1
+                failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
                 log("w", f"search index: {todo[n][0]}: {e}")
             if n and n % 500 == 0:  # a long first update keeps what it has if it is stopped
                 index.save(rows)

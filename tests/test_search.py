@@ -141,6 +141,51 @@ try:
 finally:
     shutil.rmtree(tmp)
 
+# failures: an unreadable item waits until it changes (or StashNet's version does); others are retried
+import json, urllib.error
+class FailStash(FakeStash):
+    SRC = {"image:20": "bad"}
+    def search_sources(self):
+        return {"image:1": ("t1", ("url", "http://s/image/t1")),
+                "image:20": (self.SRC["image:20"], ("frame", "/broken.mp4", None)),
+                "image:21": ("flaky", ("url", "http://s/flaky"))}
+    def get(self, url):
+        reads.append(url)
+        if url.endswith("flaky"):
+            raise urllib.error.URLError("Immich ML restarting")
+        return url.split("/")[-1].encode()
+def broken_frame(path, seconds, scale=None):
+    reads.append(path)
+    raise sn.Unreadable("moov atom not found")
+_stash, _frame = sn.Stash, sn.extract_frame
+sn.Stash, sn.extract_frame = FailStash, broken_frame
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
+try:
+    r = sn.build_search(conn)
+    failed = json.load(open(os.path.join(sn.data_dir(conn), "search", "failed.json")))
+    check(r["failed"] == 1 and r["unreadable"] == 1 and set(failed) == {"image:20"} and failed["image:20"]["src"] == "bad",
+          f"an unreadable file is remembered, a network error isn't ({r}, {failed})")
+    reads.clear()
+    r = sn.build_search(conn)
+    check("/broken.mp4" not in reads and "http://s/flaky" in reads and r["unreadable"] == 1,
+          f"next update: the unreadable item is skipped, the other failure retried ({reads})")
+    FailStash.SRC["image:20"] = "bad, replaced"
+    reads.clear()
+    sn.build_search(conn)
+    check("/broken.mp4" in reads, "an unreadable item is read again once it changes")
+    reads.clear()
+    version, sn.VERSION = sn.VERSION, "99"
+    sn.build_search(conn)
+    sn.VERSION = version
+    check("/broken.mp4" in reads, "and again after StashNet's version changes")
+    sn.extract_frame = fake_frame
+    sn.build_search(conn)
+    failed = json.load(open(os.path.join(sn.data_dir(conn), "search", "failed.json")))
+    check(failed == {}, f"an item read at last leaves failed.json ({failed})")
+finally:
+    sn.Stash, sn.extract_frame = _stash, _frame
+    shutil.rmtree(tmp)
+
 # markers and clips: frames spread over them, not only their first moment
 class ClipStash(FakeStash):
     def query(self, q):
@@ -219,6 +264,13 @@ reuse = {"http://s/marker/m5": "old shot", "/v/3.mp4#7@102.0": "old frame"}
 pics = sn.clip_pictures(stash, "marker:5", sources["marker:5"][1], reuse)
 check([p[2] for p in pics][:2] == [None, None] and all(p[2] for p in pics[2:]),
       "pictures already in the index aren't fetched or embedded again")
+def no_keyframe(path, times, start, end, keyframes=True):
+    if keyframes:
+        raise sn.Unreadable("Conversion failed!")  # what ffmpeg says when no keyframe is at or after the times
+    return [(t, str(t).encode()) for t in times]
+sn.extract_frames = no_keyframe
+check(len(sn.video_frames("/c/4.mp4", [1.0, 3.0], 0, 4.4, 120)) == 2,
+      "a short clip whose keyframe pass fails is decoded frame by frame")
 sn.extract_frames = lambda *a, **k: (_ for _ in ()).throw(RuntimeError("bad preview"))
 try:
     sn.clip_pictures(stash, "marker:5", sources["marker:5"][1])
