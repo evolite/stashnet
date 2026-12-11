@@ -1,6 +1,6 @@
 # StashNet
 
-StashNet is a [Stash](https://stashapp.cc) plugin that other plugins call to name the performers in a scene, image or frame, search your library by what things look like, and find duplicate clips. The machine learning runs on your own machine, on a GPU or the CPU, and your library is never uploaded.
+StashNet is a [Stash](https://stashapp.cc) plugin that provides machine-learning features for other plugins to use. It runs on your own machine, on a GPU or the CPU, and your library is never uploaded.
 
 For an example of a plugin using it, see [StashGifs](https://github.com/evolite/stashgifs): its ML performer suggestions and visual search both run on StashNet.
 

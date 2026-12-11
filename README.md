@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that other plugins call to name the performers in a scene, image or frame, search your library by what things look like, and find duplicate clips.<br>The machine learning runs on your own machine, on a GPU or the CPU. Your library is never uploaded.</p>
+<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a> plugins.<br>Runs on your own machine, on a GPU or the CPU. Your library is never uploaded.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
