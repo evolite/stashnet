@@ -8,7 +8,7 @@ Your own gallery, the external sources and premade databases all share one folde
 external/<name>/
   manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "<name>",
                      "performers": N, "faces": F, "updated_at": <unix time>,
-                     "endpoint": "https://stashdb.org/graphql"?, "genders": ["MALE"]?}
+                     "endpoint": "https://stashdb.org/graphql"?}
   centroids.jsonl   one line per performer: {"name", "offset", "count",
                      "stash_id"? or "id"?, "disambiguation"?, "image_url"?, "aliases"?}
   vectors.f16       F × dim little-endian float16 face vectors from Immich ML (same model),
@@ -18,7 +18,6 @@ external/<name>/
 
 - Only the first `performers` lines and `faces` vectors count, so files can be appended to safely. **Write the manifest last.**
 - With an `endpoint` and `stash_id`s (a stash-box site), people link to your performers by Stash ID. Otherwise they're joined by name and face.
-- Several folders may share an endpoint (the external sources have one per site and gender: `stashdb.org`, `stashdb.org-male`, `stashdb.org-other`). A Stash ID is found in whichever of them has it, and two entries of one endpoint are never joined into one person. `genders` (stash-box genders in the folder) is informational.
 
 ---
 

@@ -79,5 +79,5 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 | Setting | Effect |
 |---|---|
 | Match threshold | Higher gives fewer, surer suggestions. |
-| Fetch external sources | Adds StashDB and FansDB performers you don't have: female, male and other, each its own database. |
+| Fetch external sources | Adds StashDB and FansDB female performers you don't have. |
 | Profile pictures only | Learns less, so suggestions are weaker; for libraries with unreliable tags. |

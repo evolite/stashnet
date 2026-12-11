@@ -9,7 +9,7 @@ import people
 
 rng = np.random.default_rng(7)
 unit = lambda v: (v / np.linalg.norm(v)).astype(np.float32)
-BASE = {n: unit(rng.normal(size=512)) for n in ["ann", "bea", "cat", "cat2", "dee", "eve", "gus", "max"]}
+BASE = {n: unit(rng.normal(size=512)) for n in ["ann", "bea", "cat", "cat2", "dee", "eve", "gus"]}
 noisy = lambda n, k=0.6: unit(BASE[n] + rng.normal(size=512) * k / np.sqrt(512))
 def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
@@ -40,13 +40,10 @@ write_site(db, "stashdb.org", SDB, [("s-ann", "Ann", ["ann", "ann"]), ("s-bea", 
            aliases={"s-eve": ["Evie"]})
 write_site(db, "fansdb.cc", FDB, [("f-bea", "Béa", ["bea"]), ("f-cat", "Cat", ["cat2"]), ("f-eve", "Evie", ["eve"]),
                                   ("f-dee", "Dee", ["dee"])])
-# StashDB's male database: same endpoint as its female one ("stashdb.org"), its own folder
-write_site(db, "stashdb.org-male", SDB, [("s-max", "Max", ["max"]), ("s-ann-m", "Ann", ["ann"])])
 write_site(db, "other.site", "https://x/graphql", [("o-1", "Ann", ["ann"])], model="antelopev2")
 local = [{"id": "1", "name": "Ann", "alias_list": [], "stash_ids": [{"endpoint": SDB, "stash_id": "s-ann"}]},
          {"id": "2", "name": "Dee", "alias_list": [], "stash_ids": []},
-         {"id": "3", "name": "Zoe", "alias_list": [], "stash_ids": [{"endpoint": FDB, "stash_id": "f-dee"}]},
-         {"id": "4", "name": "Maximilian", "alias_list": [], "stash_ids": [{"endpoint": SDB, "stash_id": "s-max"}]}]
+         {"id": "3", "name": "Zoe", "alias_list": [], "stash_ids": [{"endpoint": FDB, "stash_id": "f-dee"}]}]
 # your gallery: a source folder in the same format (ids are your performer ids)
 _gd = os.path.join(db, "gallery"); os.makedirs(_gd)
 np.stack([noisy("ann"), noisy("dee")]).astype("<f2").tofile(f"{_gd}/vectors.f16")
@@ -66,16 +63,11 @@ rows = [json.loads(l) for l in open(f"{db}/index/people.jsonl")]
 by = lambda name: [r for r in rows if r["name"] == name]
 check(m["people"] == len(rows) and m["sources"]["stashdb.org"] == 5 and "other.site" not in m["sources"],
       f"index built from both sites, other model ignored ({m})")
-ann = [r for r in by("Ann") if r["local_id"]]; check(len(ann) == 1 and ann[0]["local_id"] == "1" and ann[0]["ids"] == {"stashdb.org": "s-ann"}
+ann = by("Ann"); check(len(ann) == 1 and ann[0]["local_id"] == "1" and ann[0]["ids"] == {"stashdb.org": "s-ann"}
                        and ann[0]["faces"] == 3, f"Stash ID link: your Ann + StashDB Ann are one person ({ann})")
 bea = by("Bea"); check(len(bea) == 1 and bea[0]["ids"] == {"stashdb.org": "s-bea", "fansdb.cc": "f-bea"},
                        "same name (accents ignored) and same face: StashDB + FansDB joined")
 check(len(by("Cat")) == 2, "same name, different faces: two people")
-mx = [r for r in rows if r["local_id"] == "4"]
-check(len(mx) == 1 and mx[0]["ids"] == {"stashdb.org-male": "s-max"} and mx[0]["endpoints"] == {"stashdb.org-male": SDB},
-      f"a Stash ID is found in the site's male database too ({mx})")
-check([r["ids"] for r in by("Ann") if not r["local_id"]] == [{"stashdb.org-male": "s-ann-m"}],
-      "two entries of one stash-box never join, even from different databases of the site")
 gus = by("Gus"); check(len(gus) == 1 and gus[0]["ids"] == {"my-db": "g1"} and gus[0]["endpoints"] == {"my-db": None},
                        f"a premade database without endpoint or Stash IDs is read ({gus})")
 eve = [r for r in rows if r["ids"].get("stashdb.org") == "s-eve"]
