@@ -4,9 +4,9 @@ How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML imag
 
 | Immich ML v3.4 | Ryzen 7 3700X, 4 cores (`release`) | Ryzen 7 3700X, 8 cores (`release`) | Radeon RX 9070 XT (`release-rocm`) |
 |---|---|---|---|
-| **Face gallery update** (frames per second, `buffalo_l`) | 7.7 | 11.2 | 74 |
+| **Face gallery update** (frames per second) | 7.7 | 11.2 | 74 |
 | **Identify** (typical, slowest) | 1.6 s (2.1 s) | 1.0 s (1.4 s) | 0.3 s (0.5 s) |
-| **Search index update** (pictures per second, `ViT-B-16-SigLIP-384__webli`) | 2.6 | 3.9 | about 90 |
+| **Search index update** (pictures per second) | 2.6 | 3.9 | about 90 |
 | **Search**, query text to vector | 0.04 s | 0.04 s | 0.006 s |
 
 - **Updates:** a GPU is about 10× faster for faces and about 35× for visual search. That decides whether a first update takes minutes or hours, and later ones only read what's new.
