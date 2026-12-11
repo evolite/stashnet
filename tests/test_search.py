@@ -360,6 +360,11 @@ try:
         check(len(top) == 10 and all(int(r["id"]) % 7 == 0 for r in top) and len(names) == 2999
               and np.allclose(means[names.index(("marker", "7"))], many.vector_of("marker", "7"), atol=1e-3),
               "ranking and item averages read in chunks agree with the whole")
+        threads, search.THREADS = search.THREADS, 4
+        try:
+            check(many.rank(CONCEPT["beach"], limit=10) == top, "a search on several threads ranks the same")
+        finally:
+            search.THREADS = threads
     finally:
         search.CHUNK = old
         shutil.rmtree(os.path.dirname(many.dir))

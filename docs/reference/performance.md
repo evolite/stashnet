@@ -32,7 +32,7 @@ Later updates only read what's new, so they're quick. If an update stops halfway
 
 Immich ML reads about 80,000 pictures in a quarter of an hour on a GPU. On a large library most of a first update is ffmpeg decoding frames of every marker and clip, which can take hours; scenes with a scrubber sprite need no decoding. See [Your Stash library](../getting-started/stash-library.md). Later updates only read what's new or changed.
 
-A search compares every picture in the index and takes about a second, using **Workers** CPU cores and about 200 MB of memory however big the index is.
+A search compares every picture in the index, using up to 4 of the **Workers** cores (half your cores by default) and about 200 MB of memory however big the index is. With the index in the file cache, that takes about 0.8 seconds per million pictures on 4 cores and 1.8 seconds on 1 (measured on a desktop CPU), so 5 million pictures take about 4 seconds. More than 4 cores doesn't help: the search waits on memory.
 
 ## Duplicate clips
 

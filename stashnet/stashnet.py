@@ -146,6 +146,7 @@ def worker_count(value):
 
 
 WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
+search.THREADS = WORKERS
 AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
 FACE_TASK = "Update face gallery"
 AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
@@ -208,6 +209,7 @@ def configure(stash):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
     if str(settings.get("workers") if settings.get("workers") is not None else "").strip():
         WORKERS = worker_count(settings["workers"])
+        search.THREADS = WORKERS
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:

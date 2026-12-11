@@ -26,12 +26,15 @@ import math
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 FORMAT = 2
 TYPES = ("marker", "image", "scene")
 KIND = {t: n for n, t in enumerate(TYPES)}
 ID_BITS = 40
-CHUNK = 1 << 16  # rows scored at a time (200 MB as float32), so memory stays flat however big the index is
+CHUNK = 1 << 16  # rows scored at a time across all scan threads (200 MB as float32), so memory stays flat
+THREADS = 1  # scan threads, set from the Workers setting; more than MAX_THREADS only waits on memory
+MAX_THREADS = 4
 MERGE = 4  # segments merged at once as they pile up
 DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
 VECTORS = "vectors.f16"
@@ -123,12 +126,12 @@ class Segment:
                                    f"{len(self.starts)} groups; run Update search index again")
         return self._items
 
-    def chunks(self):
-        """(first group, end group) ranges covering whole groups, about CHUNK rows each."""
+    def chunks(self, size=CHUNK):
+        """(first group, end group) ranges covering whole groups, about `size` rows each."""
         np = self.np
         if not len(self.starts):
             return []
-        cuts = np.unique(np.searchsorted(self.starts, np.arange(0, self.rows, CHUNK)))
+        cuts = np.unique(np.searchsorted(self.starts, np.arange(0, self.rows, max(1, size))))
         bounds = [int(c) for c in cuts] + [len(self.starts)]
         return list(zip(bounds[:-1], bounds[1:]))
 
@@ -152,10 +155,20 @@ class Segment:
         """Each group's best score (-inf where ok, a mask over the groups, is False)."""
         np = self.np
         top = np.full(len(self.starts), -np.inf, np.float32)
-        for g0, g1 in self.chunks():
-            if ok[g0:g1].any():
-                a, b = int(self.starts[g0]), int(self.ends[g1 - 1])
-                top[g0:g1] = np.maximum.reduceat(score(self.floats(a, b)), self.starts[g0:g1] - a)
+        threads = max(1, min(THREADS, MAX_THREADS))
+
+        def scan(span):
+            g0, g1 = span
+            a, b = int(self.starts[g0]), int(self.ends[g1 - 1])
+            top[g0:g1] = np.maximum.reduceat(score(self.floats(a, b)), self.starts[g0:g1] - a)
+
+        spans = [(g0, g1) for g0, g1 in self.chunks(CHUNK // threads) if ok[g0:g1].any()]
+        if threads > 1 and len(spans) > 1:
+            with ThreadPoolExecutor(threads) as pool:
+                list(pool.map(scan, spans))
+        else:
+            for span in spans:
+                scan(span)
         return top
 
     def best_frame(self, g, score):
