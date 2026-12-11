@@ -108,24 +108,15 @@
   <path d="M832 379 H872" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
 
-  <text x="50" y="100" class="n">Your library</text>
-  <text x="50" y="123" class="s">profile pictures, tagged items</text>
-  <text x="340" y="100" class="n">Read faces</text>
-  <text x="340" y="123" class="s">faces become numbers</text>
-  <text x="730" y="140" class="n" text-anchor="middle">People</text>
-  <text x="730" y="160" class="n" text-anchor="middle">database</text>
-  <text x="730" y="186" class="s" text-anchor="middle">learns from your tags</text>
-  <text x="980" y="140" class="n" text-anchor="middle">External</text>
-  <text x="980" y="160" class="n" text-anchor="middle">databases</text>
-  <text x="980" y="186" class="s" text-anchor="middle">StashDB, FansDB</text>
-  <text x="50" y="374" class="n">A scene or frame</text>
-  <text x="50" y="397" class="s">or an image</text>
-  <text x="340" y="374" class="n">Find faces</text>
-  <text x="340" y="397" class="s">in every frame</text>
-  <text x="650" y="374" class="n">Match</text>
-  <text x="650" y="397" class="s">against every person</text>
-  <text x="980" y="366" class="n" text-anchor="middle">Suggestion</text>
-  <text x="980" y="389" class="s" text-anchor="middle">who it is</text>
-  <text x="980" y="407" class="s" text-anchor="middle" style="fill:#A18169">tag it → it learns</text>
+  <text x="50" y="111" class="n">Your library</text>
+  <text x="340" y="111" class="n">Read faces</text>
+  <text x="730" y="159" class="n" text-anchor="middle">People</text>
+  <text x="730" y="179" class="n" text-anchor="middle">database</text>
+  <text x="980" y="159" class="n" text-anchor="middle">External</text>
+  <text x="980" y="179" class="n" text-anchor="middle">databases</text>
+  <text x="50" y="385" class="n">A scene or frame</text>
+  <text x="340" y="385" class="n">Find faces</text>
+  <text x="650" y="385" class="n">Match</text>
+  <text x="980" y="385" class="n" text-anchor="middle">Suggestion</text>
 
 </svg>

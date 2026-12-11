@@ -106,22 +106,13 @@
   <path d="M832 379 H872" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
 
-  <text x="50" y="100" class="n">Your library</text>
-  <text x="50" y="123" class="s">markers, clips, images, scenes</text>
-  <text x="340" y="100" class="n">Describe</text>
-  <text x="340" y="123" class="s">pictures become numbers</text>
-  <text x="730" y="150" class="n" text-anchor="middle">Search index</text>
-  <text x="730" y="173" class="s" text-anchor="middle">one entry per picture</text>
-  <text x="980" y="140" class="n" text-anchor="middle">What it sees</text>
-  <text x="980" y="163" class="s" text-anchor="middle">clothing · setting · pose</text>
-  <text x="980" y="181" class="s" text-anchor="middle" style="fill:#5c7080">no tags needed</text>
-  <text x="50" y="374" class="n">Ask</text>
-  <text x="50" y="397" class="s">words, a picture, “For you”</text>
-  <text x="340" y="374" class="n">Describe</text>
-  <text x="340" y="397" class="s">new words or pictures</text>
-  <text x="650" y="374" class="n">Rank</text>
-  <text x="650" y="397" class="s">against every picture</text>
-  <text x="980" y="374" class="n" text-anchor="middle">Results</text>
-  <text x="980" y="397" class="s" text-anchor="middle">closest first</text>
+  <text x="50" y="111" class="n">Your library</text>
+  <text x="340" y="111" class="n">Describe</text>
+  <text x="730" y="169" class="n" text-anchor="middle">Search index</text>
+  <text x="980" y="169" class="n" text-anchor="middle">No tags needed</text>
+  <text x="50" y="385" class="n">Ask</text>
+  <text x="340" y="385" class="n">Describe</text>
+  <text x="650" y="385" class="n">Rank</text>
+  <text x="980" y="385" class="n" text-anchor="middle">Results</text>
 
 </svg>
