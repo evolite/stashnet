@@ -28,9 +28,14 @@ Type "red dress" or "beach at sunset" and get markers, images and the exact mome
 
 Tells other plugins which short clips are in your library more than once, including shorter cuts, and which copy is best. It compares frames, so different clips from the same video aren't mistaken for copies. [Duplicate clips](features/duplicate-clips.md)
 
+## What runs where
+
+- **Immich ML** runs the two models on your GPU or CPU: it finds faces, and turns faces, pictures and words into numbers.
+- **StashNet** does everything else: it picks which frames to read, learns each performer's faces from your tags, joins your performers with StashDB and FansDB, follows faces across frames to score them, keeps and ranks the search index, builds For you, and checks clips frame by frame for duplicates.
+
 ## Safe by design
 
-- **Local:** pictures are read on your own machine, by an [Immich](https://immich.app) machine-learning container on your GPU or CPU. Nothing from your library is uploaded.
+- **Local:** everything runs on your own machine. Nothing from your library is uploaded.
 - **Only downloads:** the models (once, by Immich), numpy (on the first run), and the [external sources](features/external-sources.md) and premade databases you turn on.
 - **Read-only:** it never changes your library.
 - **Easy for plugins:** one call in, names or results out. [Plugin API](developers/plugin-api.md)

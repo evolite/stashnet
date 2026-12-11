@@ -93,9 +93,11 @@
   <text x="340" y="135" class="s">numbers for what it shows</text>
 
   <rect x="630" y="62" width="200" height="202" rx="12" fill="#30404d" stroke="#A18169" stroke-width="3"/>
-  <text x="730" y="156" class="n" text-anchor="middle">Search index</text>
-  <text x="730" y="180" class="s" text-anchor="middle">one entry per picture,</text>
-  <text x="730" y="197" class="s" text-anchor="middle">only new ones are read</text>
+  <text x="730" y="138" class="n" text-anchor="middle">Search index</text>
+  <text x="730" y="164" class="s" text-anchor="middle">picks the frames to read,</text>
+  <text x="730" y="181" class="s" text-anchor="middle">keeps one entry per</text>
+  <text x="730" y="198" class="s" text-anchor="middle">picture, only reads</text>
+  <text x="730" y="215" class="s" text-anchor="middle">what's new</text>
 
   <rect x="880" y="62" width="200" height="202" rx="12" fill="none" stroke="#394b59" stroke-width="2" stroke-dasharray="6 5"/>
   <text x="980" y="122" class="n" text-anchor="middle">What it sees</text>
@@ -118,8 +120,9 @@
   <text x="340" y="409" class="s">the rest use saved entries</text>
 
   <rect class="card" x="630" y="336" width="200" height="86" rx="10"/>
-  <text x="650" y="370" class="n">Compare</text>
-  <text x="650" y="392" class="s">with every picture</text>
+  <text x="650" y="370" class="n">Rank</text>
+  <text x="650" y="392" class="s">every picture; copies are</text>
+  <text x="650" y="409" class="s">checked frame by frame</text>
 
   <rect x="880" y="336" width="200" height="86" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="3"/>
   <text x="980" y="364" class="n" text-anchor="middle">Results</text>
