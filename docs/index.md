@@ -22,7 +22,7 @@ Type "red dress" or "beach at sunset" and find exactly what you're looking for, 
 
 ## Clear out duplicates
 
-Finds clips you have twice, even at a different quality, and tells you which copy is best. [Learn more](features/duplicate-clips.md)
+Finds clips you have twice, even at a different quality and length, and tells you which copy is best. [Learn more](features/duplicate-clips.md)
 
 ## Easy to set up
 
