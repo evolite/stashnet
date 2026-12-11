@@ -3,22 +3,37 @@ scrubber sprite) and one per still image, so a text ("red dress on a beach") or 
 the library. An item scores as its best-matching frame. Vectors come from Immich ML's CLIP task; this module only
 stores and ranks them, so it runs without Stash or a GPU.
 
-Index, in <data>/search/ (written files first, manifest last):
-  entries.jsonl  one line per vector: {key, src}. key is "<marker|image|scene>:<id>@<seconds>" for a frame of a
-                 video (a marker's seconds are in its scene's time) or "<marker|image>:<id>" for a single
-                 picture; src says what was read, so a changed screenshot, thumbnail, file or marker range is
-                 read again. A frame may add pic: the picture it is (file, size and second), so a re-read item keeps
-                 the vectors of pictures it still has. A single picture's pic is its src
-  vectors.f16    one unit-length vector per entry, same order, little-endian float16
-  manifest.json  {format, model, dim, items, updated_at}
+Index, in <data>/search/, as segments: an update writes a new segment with what it read and marks the replaced and
+removed items dead in the older ones, so nothing already stored is written again. Segments are merged four at a
+time as they pile up, and a segment that is a quarter dead is rewritten without its dead rows. Each segment is
+  s<n>.vectors.f16  one unit-length vector per row, little-endian float16, read through a memory map
+  s<n>.codes.npy    int64 per row: kind << 40 | id (kind is the index in TYPES); an item's rows are next to each
+                    other, and an item lives in one segment only
+  s<n>.at.npy       float64 per row: the second of a video frame (a marker's is in its scene's time), NaN for a
+                    single picture
+  s<n>.items.jsonl  one line per item, in row order, read only by updates: {key, src, pics?}. src says what was
+                    read, so a changed screenshot, thumbnail, file or marker range is read again; pics names the
+                    picture of each row (file, size and second), so a re-read item keeps the vectors of pictures
+                    it still has. A single picture's picture is its src
+  s<n>.del<g>.npy   optional: codes of the segment's items that are dead
+manifest.json lists the segments and is written last; files it doesn't list are left-overs and get removed.
+Format 1 (vectors.f16 + entries.jsonl for the whole index) is still read, and the next update converts it.
 """
 
 import json
 import os
+import re
 import time
 
-FORMAT = 1
+FORMAT = 2
 TYPES = ("marker", "image", "scene")
+KIND = {t: n for n, t in enumerate(TYPES)}
+ID_BITS = 40
+CHUNK = 1 << 18  # rows scored at a time, so memory stays flat however big the index is
+MERGE = 4  # segments merged at once as they pile up
+DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
+SEGMENT_FILE = re.compile(r"^s\d{6}\.")
+LEGACY_FILES = ("vectors.f16", "entries.jsonl")
 
 
 def parse_key(key):
@@ -28,92 +43,418 @@ def parse_key(key):
     return kind, item_id, float(at) if at else None
 
 
+def code_of(kind, item_id):
+    return (KIND[kind] << ID_BITS) | int(item_id)
+
+
+def item_of(code):
+    """("scene", "12") from a code."""
+    code = int(code)
+    return TYPES[code >> ID_BITS], str(code & ((1 << ID_BITS) - 1))
+
+
+def item_code(item):
+    """The code of an item key ("scene:12" or "scene:12@31.5")."""
+    kind, item_id, _ = parse_key(item)
+    return code_of(kind, item_id)
+
+
+class Segment:
+    """One segment's rows: codes and seconds in memory, vectors read through a memory map. Groups are the items."""
+
+    def __init__(self, np, name, codes, at, vectors, dead=None, deleted=0, items=None, folder=None):
+        self.np, self.name, self.codes, self.at, self.vectors = np, name, codes, at, vectors
+        self.deleted, self.folder, self._items = deleted, folder, items
+        n = len(codes)
+        self.starts = np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]]) if n else np.zeros(0, np.int64)
+        self.ends = np.r_[self.starts[1:], n].astype(np.int64)
+        self.gcodes = codes[self.starts]
+        self.dead_codes = np.zeros(0, np.int64) if dead is None else np.asarray(dead, np.int64)
+        self.alive = ~np.isin(self.gcodes, self.dead_codes)
+        self.live_rows = int((self.ends - self.starts)[self.alive].sum())
+
+    @classmethod
+    def load(cls, np, folder, entry, dim):
+        name = entry["name"]
+        path = os.path.join(folder, name)
+        codes = np.load(path + ".codes.npy")
+        at = np.load(path + ".at.npy")
+        vectors = np.memmap(path + ".vectors.f16", "<f2", "r", shape=(len(codes), dim)) if len(codes) else \
+            np.zeros((0, dim), "<f2")
+        deleted = entry.get("deleted") or 0
+        dead = np.load(f"{path}.del{deleted}.npy") if deleted else None
+        return cls(np, name, codes, at, vectors, dead, deleted, folder=folder)
+
+    @property
+    def rows(self):
+        return len(self.codes)
+
+    def items(self):
+        """One {key, src, pics?} per group, in order (read from items.jsonl the first time)."""
+        if self._items is None:
+            with open(os.path.join(self.folder, self.name + ".items.jsonl")) as f:
+                self._items = [json.loads(line) for line in f if line.strip()]
+            if len(self._items) != len(self.starts):
+                raise RuntimeError(f"search index: {self.name} has {len(self._items)} items for "
+                                   f"{len(self.starts)} groups; run Update search index again")
+        return self._items
+
+    def chunks(self):
+        """(first group, end group) ranges covering whole groups, about CHUNK rows each."""
+        np = self.np
+        if not len(self.starts):
+            return []
+        cuts = np.unique(np.searchsorted(self.starts, np.arange(0, self.rows, CHUNK)))
+        bounds = [int(c) for c in cuts] + [len(self.starts)]
+        return list(zip(bounds[:-1], bounds[1:]))
+
+    def floats(self, a, b):
+        return self.np.asarray(self.vectors[a:b], self.np.float32)
+
+
+class Pictures:
+    """{picture: vector} of stored pictures, read from the segments when asked for."""
+
+    def __init__(self, where):
+        self.where = where  # picture -> (segment, row)
+
+    def __contains__(self, picture):
+        return picture in self.where
+
+    def __getitem__(self, picture):
+        seg, row = self.where[picture]
+        return seg.floats(row, row + 1)[0]
+
+    def __iter__(self):
+        return iter(self.where)
+
+    def __len__(self):
+        return len(self.where)
+
+
 class Index:
     def __init__(self, np, root, model):
         self.np, self.dir, self.model = np, os.path.join(root, "search"), model
-        self.keys, self.srcs, self.pics, self.vectors, self.updated_at = [], [], [], np.zeros((0, 0), np.float32), 0
+        self.segments, self.dim, self.next, self.updated_at = [], 0, 0, 0
+        for attempt in range(3):  # an update may replace a segment between reading the manifest and its files
+            try:
+                self._load()
+                return
+            except FileNotFoundError:
+                if attempt == 2:
+                    raise
+                self.segments = []
+                time.sleep(0.2)
+
+    def _load(self):
+        np = self.np
         try:
             with open(os.path.join(self.dir, "manifest.json")) as f:
                 manifest = json.load(f)
         except (OSError, ValueError):
             return
-        if manifest.get("format") != FORMAT or manifest.get("model") != model or not manifest.get("items"):
+        if manifest.get("model") != self.model:
+            return
+        if manifest.get("format") == 1:
+            return self._load_legacy(manifest)
+        if manifest.get("format") != FORMAT:
+            return
+        self.dim, self.next, self.updated_at = manifest["dim"], manifest.get("next", 0), manifest.get("updated_at", 0)
+        self.segments = [Segment.load(np, self.dir, entry, self.dim) for entry in manifest.get("segments", [])]
+
+    def _load_legacy(self, manifest):
+        """Format 1: one vectors.f16 and entries.jsonl for the whole index. Read as one segment; the next update
+        writes it out as a proper one."""
+        np = self.np
+        if not manifest.get("items"):
             return
         with open(os.path.join(self.dir, "entries.jsonl")) as f:
             rows = [json.loads(line) for line in f if line.strip()]
         count, dim = manifest["items"], manifest["dim"]
-        self.vectors = np.fromfile(os.path.join(self.dir, "vectors.f16"), "<f2", count=count * dim) \
-            .reshape(count, dim).astype(np.float32)
-        self.keys, self.srcs, self.pics = [r["key"] for r in rows], [r["src"] for r in rows], [r.get("pic") for r in rows]
-        self.updated_at = manifest.get("updated_at", 0)
+        keys = [r["key"] for r in rows]
+        codes = np.array([item_code(k) for k in keys], np.int64)
+        at = np.array([(parse_key(k)[2] if "@" in k else np.nan) for k in keys], np.float64)
+        order = np.argsort(codes, kind="stable")  # an item's rows next to each other
+        vectors = np.fromfile(os.path.join(self.dir, "vectors.f16"), "<f2", count=count * dim).reshape(count, dim)
+        codes, at, vectors = codes[order], at[order], vectors[order]
+        items, last = [], None
+        for i in order:
+            key = rows[i]["key"]
+            item = key.split("@")[0]
+            if item != last:
+                items.append({"key": item, "src": rows[i]["src"], "pics": []})
+                last = item
+            items[-1]["pics"].append(rows[i].get("pic"))
+        for item in items:
+            if not any(item["pics"]):
+                del item["pics"]
+        self.dim, self.updated_at = dim, manifest.get("updated_at", 0)
+        self.segments = [Segment(np, "legacy", codes, at, vectors, items=items)]
+
+    # reading
 
     def __len__(self):
-        return len(self.keys)
+        return sum(seg.live_rows for seg in self.segments)
 
-    def known(self):
-        """{key: (src, vector, pic)} of what is stored, for an incremental update."""
-        return {k: (s, v, p) for k, s, v, p in zip(self.keys, self.srcs, self.vectors, self.pics)}
-
-    def pictures(self):
-        """{picture: vector} of every stored picture that names what it is: a frame's pic, a single picture's src."""
-        out = {s: v for k, s, v in zip(self.keys, self.srcs, self.vectors) if "@" not in k}
-        out.update((p, v) for p, v in zip(self.pics, self.vectors) if p)
-        return out
-
-    def save(self, rows):
-        """rows: [(key, src, unit vector)] or [(key, src, unit vector, pic or None)]."""
-        np = self.np
-        pics = [r[3] if len(r) > 3 and r[3] != r[1] else None for r in rows]
-        vectors = np.asarray([r[2] for r in rows], np.float32) if rows else np.zeros((0, 0), np.float32)
-        manifest = {"format": FORMAT, "model": self.model, "dim": int(vectors.shape[1]) if len(rows) else 0,
-                    "items": len(rows), "updated_at": time.time()}
-        os.makedirs(self.dir, exist_ok=True)
-        for name, data in (("vectors.f16", vectors.astype("<f2").tobytes()),
-                           ("entries.jsonl", "".join(json.dumps({"key": r[0], "src": r[1], **({"pic": p} if p else {})})
-                                                     + "\n" for r, p in zip(rows, pics)).encode()),
-                           ("manifest.json", json.dumps(manifest).encode())):  # manifest last
-            with open(os.path.join(self.dir, name + ".part"), "wb") as f:
-                f.write(data)
-            os.replace(os.path.join(self.dir, name + ".part"), os.path.join(self.dir, name))
-        self.keys, self.srcs, self.pics, self.vectors = [r[0] for r in rows], [r[1] for r in rows], pics, vectors
-        self.updated_at = manifest["updated_at"]
+    def keys(self):
+        """Every stored key, as "<kind>:<id>@<seconds>" or "<kind>:<id>"."""
+        for seg in self.segments:
+            for g in self.np.flatnonzero(seg.alive):
+                kind, item_id = item_of(seg.gcodes[g])
+                for row in range(seg.starts[g], seg.ends[g]):
+                    at = float(seg.at[row])
+                    yield f"{kind}:{item_id}" if at != at else f"{kind}:{item_id}@{at}"
 
     def counts(self):
-        out = {t: set() for t in TYPES}
-        for key in self.keys:
-            kind, item_id, _ = parse_key(key)
-            out.setdefault(kind, set()).add(item_id)
-        return {t: len(ids) for t, ids in out.items()}
+        np = self.np
+        total = np.zeros(len(TYPES), np.int64)
+        for seg in self.segments:
+            total += np.bincount(seg.gcodes[seg.alive] >> ID_BITS, minlength=len(TYPES))[:len(TYPES)]
+        return {t: int(n) for t, n in zip(TYPES, total)}
+
+    def _find(self, code):
+        for seg in self.segments:
+            hit = self.np.flatnonzero((seg.gcodes == code) & seg.alive)
+            if len(hit):
+                return seg, int(hit[0])
+        return None, None
 
     def vector_of(self, kind, item_id, at=None):
         """The stored vector of an item: of one with several frames, the frame nearest `at`, or their average."""
-        rows = [(i, parse_key(k)[2]) for i, k in enumerate(self.keys)
-                if k == f"{kind}:{item_id}" or k.startswith(f"{kind}:{item_id}@")]
-        if not rows:
+        np = self.np
+        if kind not in KIND or not str(item_id).isdigit():
             return None
-        if len(rows) > 1:
-            if at is None:
-                mean = self.vectors[[i for i, _ in rows]].mean(axis=0)
-                return mean / (self.np.linalg.norm(mean) or 1.0)
-            rows.sort(key=lambda r: abs((r[1] or 0) - at))
-        return self.vectors[rows[0][0]]
+        seg, g = self._find(code_of(kind, item_id))
+        if seg is None:
+            return None
+        a, b = int(seg.starts[g]), int(seg.ends[g])
+        vectors = seg.floats(a, b)
+        if b - a == 1:
+            return vectors[0]
+        if at is None:
+            mean = vectors.mean(axis=0)
+            return mean / (np.linalg.norm(mean) or 1.0)
+        return vectors[int(np.argmin(np.abs(np.nan_to_num(seg.at[a:b]) - at)))]
+
+    def item_vectors(self, kind=None, items=None):
+        """([(kind, id)], unit vectors) of the stored items, each the average of its frames: all of them, those of
+        one kind, or those in `items` ([(kind, id)])."""
+        np = self.np
+        wanted = None if items is None else np.array(
+            [code_of(k, i) for k, i in items if k in KIND and str(i).isdigit()], np.int64)
+        found, out = [], []
+        for seg in self.segments:
+            sel = seg.alive.copy()
+            if kind is not None:
+                sel &= (seg.gcodes >> ID_BITS) == KIND[kind]
+            if wanted is not None:
+                sel &= np.isin(seg.gcodes, wanted)
+            picked = np.flatnonzero(sel)
+            if not len(picked):
+                continue
+            if len(picked) < 1000:  # few: read just their rows
+                sums = np.stack([seg.floats(int(seg.starts[g]), int(seg.ends[g])).sum(axis=0) for g in picked])
+            else:
+                parts = []
+                for g0, g1 in seg.chunks():
+                    if sel[g0:g1].any():
+                        a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+                        parts.append(np.add.reduceat(seg.floats(a, b), seg.starts[g0:g1] - a, axis=0)[sel[g0:g1]])
+                sums = np.concatenate(parts)
+            sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
+            found.extend(item_of(c) for c in seg.gcodes[picked])
+            out.append(sums)
+        return found, (np.concatenate(out) if out else np.zeros((0, self.dim), np.float32))
 
     def rank(self, query, types=TYPES, limit=500, exclude=()):
         """Items best matching the unit vector `query`: [{type, id, score, at?}], best first, leaving out the
         (type, id) pairs in `exclude`. A scene counts once, with its best frame (`at` says where it is)."""
-        if not len(self.keys):
-            return []
-        return self.rank_scores(self.vectors @ query, types, limit, exclude)
+        query = self.np.asarray(query, self.np.float32)
+        return self.rank_by(lambda vectors: vectors @ query, types, limit, exclude)
 
-    def rank_scores(self, scores, types=TYPES, limit=500, exclude=()):
-        """Like rank, with a score per stored vector given instead of a query."""
-        best = {}
-        for i in self.np.argsort(-scores):
-            kind, item_id, at = parse_key(self.keys[i])
-            if kind not in types or (kind, item_id) in best or (kind, item_id) in exclude:
+    def rank_by(self, score, types=TYPES, limit=500, exclude=()):
+        """Like rank, with score(float32 vectors) giving a score per vector."""
+        np = self.np
+        kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
+        left_out = np.array([code_of(k, i) for k, i in exclude if k in KIND and str(i).isdigit()], np.int64)
+        best = []  # (score, segment, group)
+        for seg in self.segments:
+            ok = seg.alive & np.isin(seg.gcodes >> ID_BITS, kinds)
+            if len(left_out):
+                ok &= ~np.isin(seg.gcodes, left_out)
+            if not ok.any():
                 continue
-            best[(kind, item_id)] = {"type": kind, "id": item_id, "score": round(float(scores[i]), 4),
-                                     **({"at": at} if at is not None else {})}
-            if len(best) >= limit:
-                break
-        return list(best.values())
+            top = np.full(len(seg.starts), -np.inf, np.float32)
+            for g0, g1 in seg.chunks():
+                if ok[g0:g1].any():
+                    a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+                    top[g0:g1] = np.maximum.reduceat(score(seg.floats(a, b)), seg.starts[g0:g1] - a)
+            groups = np.flatnonzero(ok)
+            if len(groups) > limit:
+                groups = groups[np.argpartition(-top[groups], limit - 1)[:limit]]
+            best.extend((float(top[g]), seg, int(g)) for g in groups)
+        best.sort(key=lambda b: -b[0])
+        out = []
+        for value, seg, g in best[:limit]:
+            a, b = int(seg.starts[g]), int(seg.ends[g])
+            row = a + (int(np.argmax(score(seg.floats(a, b)))) if b - a > 1 else 0)
+            kind, item_id = item_of(seg.gcodes[g])
+            at = float(seg.at[row])
+            out.append({"type": kind, "id": item_id, "score": round(value, 4), **({"at": at} if at == at else {})})
+        return out
+
+    # updating
+
+    def sources(self):
+        """{item: src} of every stored item, for an incremental update."""
+        out = {}
+        for seg in self.segments:
+            items = seg.items()
+            for g in self.np.flatnonzero(seg.alive):
+                out[items[g]["key"]] = items[g]["src"]
+        return out
+
+    def pictures(self, items=None):
+        """{picture: vector} of the stored pictures that name what they are (a frame's pic, a single picture's
+        src), of all items or those in `items`. Vectors are read when asked for, and stay readable after updates."""
+        where = {}
+        wanted = None if items is None else set(items)
+        for seg in self.segments:
+            seg_items = seg.items()
+            for g in self.np.flatnonzero(seg.alive):
+                item = seg_items[g]
+                if wanted is not None and item["key"] not in wanted:
+                    continue
+                a = int(seg.starts[g])
+                pics = item.get("pics") or [None] * int(seg.ends[g] - a)
+                for row, pic in enumerate(pics, a):
+                    single = seg.at[row] != seg.at[row]
+                    picture = pic or (item["src"] if single else None)
+                    if picture:
+                        where[picture] = (seg, row)
+        return Pictures(where)
+
+    def update(self, items, drop=()):
+        """Stores `items` ([(item, src, [(key, vector, pic or None)])], replacing what was stored for them) and
+        forgets the items in `drop`. Writes a segment for the new rows; nothing already stored is rewritten except
+        when segments are merged or compacted."""
+        np = self.np
+        items = [entry for entry in items if entry[2]]
+        kill = np.array(sorted({item_code(item) for item in drop} | {item_code(entry[0]) for entry in items}),
+                        np.int64)
+        os.makedirs(self.dir, exist_ok=True)
+        if len(kill):
+            for seg in self.segments:
+                hit = seg.gcodes[seg.alive & np.isin(seg.gcodes, kill)]
+                if len(hit) and seg.name != "legacy":
+                    seg.deleted += 1
+                    dead = np.union1d(seg.dead_codes, hit)
+                    np.save(os.path.join(self.dir, f"{seg.name}.del{seg.deleted}.npy"), dead)
+                    seg.dead_codes = dead
+                elif len(hit):  # legacy: rewritten below anyway
+                    seg.dead_codes = np.union1d(seg.dead_codes, hit)
+                if len(hit):
+                    seg.alive = ~np.isin(seg.gcodes, seg.dead_codes)
+                    seg.live_rows = int((seg.ends - seg.starts)[seg.alive].sum())
+        if items:
+            self.segments.append(self._write_new(items))
+        self._tidy()
+        self._write_manifest()
+
+    def save(self, rows):
+        """Replaces the whole index. rows: [(key, src, unit vector)] or [(key, src, unit vector, pic or None)]."""
+        grouped = {}
+        for r in rows:
+            item = r[0].split("@")[0]
+            grouped.setdefault(item, (r[1], []))[1].append((r[0], r[2], r[3] if len(r) > 3 else None))
+        self.segments = []
+        self.update([(item, src, frames) for item, (src, frames) in grouped.items()])
+
+    def _name(self):
+        self.next += 1
+        return f"s{self.next:06d}"
+
+    def _write_new(self, items):
+        """A segment of freshly read items."""
+        np = self.np
+        codes, at, lines, vectors = [], [], [], []
+        for item, src, frames in items:
+            code = item_code(item)
+            pics = []
+            for key, vector, pic in frames:
+                seconds = parse_key(key)[2]
+                codes.append(code)
+                at.append(np.nan if seconds is None else seconds)
+                vectors.append(np.asarray(vector, np.float32))
+                pics.append(pic if pic != src else None)
+            lines.append({"key": item, "src": src, **({"pics": pics} if any(pics) else {})})
+        vectors = np.stack(vectors)
+        if self.dim and vectors.shape[1] != self.dim:
+            raise RuntimeError(f"search index: vectors of {vectors.shape[1]} numbers in an index of {self.dim}")
+        self.dim = int(vectors.shape[1])
+        return self._write(self._name(), [(np.array(codes, np.int64), np.array(at, np.float64),
+                                           vectors.astype("<f2"), lines)])
+
+    def _write(self, name, parts):
+        """Writes a segment from parts [(codes, at, float16 vectors, item lines)] and returns it."""
+        np = self.np
+        path = os.path.join(self.dir, name)
+        codes, at = [], []
+        with open(path + ".vectors.f16", "wb") as vf, open(path + ".items.jsonl", "w") as jf:
+            for part_codes, part_at, part_vectors, lines in parts:
+                codes.append(part_codes)
+                at.append(part_at)
+                vf.write(np.ascontiguousarray(part_vectors, "<f2").tobytes())
+                jf.write("".join(json.dumps(line) + "\n" for line in lines))
+        codes = np.concatenate(codes) if codes else np.zeros(0, np.int64)
+        at = np.concatenate(at) if at else np.zeros(0, np.float64)
+        np.save(path + ".codes.npy", codes)
+        np.save(path + ".at.npy", at)
+        return Segment.load(np, self.dir, {"name": name}, self.dim)
+
+    def _rewrite(self, segments):
+        """One segment holding the live rows of `segments`, read and written a chunk at a time."""
+        np = self.np
+
+        def parts():
+            for seg in segments:
+                items = seg.items()
+                for g0, g1 in seg.chunks():
+                    alive = seg.alive[g0:g1]
+                    if not alive.any():
+                        continue
+                    a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+                    keep = np.repeat(alive, seg.ends[g0:g1] - seg.starts[g0:g1])
+                    yield (seg.codes[a:b][keep], seg.at[a:b][keep], np.asarray(seg.vectors[a:b])[keep],
+                           [items[g] for g in range(g0, g1) if alive[g - g0]])
+        return self._write(self._name(), parts())
+
+    def _tidy(self):
+        """Drops empty segments, rewrites mostly-dead and format-1 ones, and merges the newest MERGE segments once
+        they add up to the one before them (so each row is rewritten about log4(rows) times in all)."""
+        segs = [s for s in self.segments if s.live_rows]
+        segs = [self._rewrite([s]) if s.name == "legacy" or s.live_rows < (1 - DEAD_SHARE) * s.rows else s
+                for s in segs]
+        while len(segs) >= MERGE and sum(s.live_rows for s in segs[1 - MERGE:]) >= segs[-MERGE].live_rows:
+            segs[-MERGE:] = [self._rewrite(segs[-MERGE:])]
+        self.segments = segs
+
+    def _write_manifest(self):
+        self.updated_at = time.time()
+        manifest = {"format": FORMAT, "model": self.model, "dim": self.dim, "next": self.next,
+                    "rows": len(self), "updated_at": self.updated_at,
+                    "segments": [{"name": s.name, "rows": s.rows, "deleted": s.deleted} for s in self.segments]}
+        with open(os.path.join(self.dir, "manifest.json.part"), "w") as f:
+            json.dump(manifest, f)
+        os.replace(os.path.join(self.dir, "manifest.json.part"), os.path.join(self.dir, "manifest.json"))
+        # the manifest is in place: files it doesn't name are left-overs (a call reading them keeps its copy
+        # open on Linux and macOS; on Windows the file stays until a later update)
+        live = {f"{s.name}.{ext}" for s in self.segments for ext in ("vectors.f16", "codes.npy", "at.npy",
+                                                                    "items.jsonl")}
+        live |= {f"{s.name}.del{s.deleted}.npy" for s in self.segments if s.deleted}
+        for name in os.listdir(self.dir):
+            if (SEGMENT_FILE.match(name) or name in LEGACY_FILES) and name not in live:
+                try:
+                    os.remove(os.path.join(self.dir, name))
+                except OSError:
+                    pass

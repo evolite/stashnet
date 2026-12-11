@@ -78,7 +78,7 @@ try:
     r = sn.build_search(conn)
     check(r["items"] == 12 and r["new"] == 12 and (r["marker"], r["image"], r["scene"]) == (2, 3, 2),
           f"build reads 2 markers, 3 thumbnails, 3 decoded frames and 4 sprite tiles ({r})")
-    check(sorted(k for k in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).keys if k.startswith("scene:8@"))
+    check(sorted(k for k in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).keys() if k.startswith("scene:8@"))
           == ["scene:8@15.0", "scene:8@25.0", "scene:8@35.0", "scene:8@5.0"], "sprite tiles keyed at their cue's middle")
     reads.clear()
     r = sn.build_search(conn)
@@ -291,10 +291,72 @@ check(abs(float(np.linalg.norm(mean)) - 1) < 1e-3 and np.allclose(idx.vector_of(
       "a marker's vector: the average of its frames, or the frame nearest `at`")
 check(set(idx.pictures()) == {"http://s/marker/m5", "/v/3.mp4#7@110.0", "t1"},
       f"stored pictures: frames by their pic, single pictures by their src ({set(idx.pictures())})")
-check(idx.known()["marker:5@110.0"][2] == "/v/3.mp4#7@110.0" and idx.known()["image:1"][2] is None,
-      "a frame's pic is kept through a save and load")
+check(set(idx.pictures(["marker:5"])) == {"http://s/marker/m5", "/v/3.mp4#7@110.0"}
+      and np.allclose(idx.pictures()["/v/3.mp4#7@110.0"], rows[1][2], atol=1e-3),
+      "a frame's pic is kept through a save and load, with its vector")
 shutil.rmtree(os.path.dirname(idx.dir))
 sn.extract_frame = fake_frame
+
+# the index on disk: segments, merged and compacted as updates pile up; a format-1 index is read, then converted
+root = tempfile.mkdtemp()
+try:
+    folder = os.path.join(root, "search")
+    os.makedirs(folder)
+    old_rows = [{"key": "scene:3@5.0", "src": "s3"}, {"key": "scene:3@15.0", "src": "s3", "pic": "/v/3#1@15.0"},
+                {"key": "image:4", "src": "t4"}]
+    vecs = np.stack([look("snow"), look("beach", 0.05), look("kitchen")]).astype("<f2")
+    vecs.tofile(os.path.join(folder, "vectors.f16"))
+    with open(os.path.join(folder, "entries.jsonl"), "w") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in old_rows))
+    with open(os.path.join(folder, "manifest.json"), "w") as f:
+        json.dump({"format": 1, "model": sn.CLIP_MODEL, "dim": D, "items": 3, "updated_at": 1}, f)
+    idx = search.Index(np, root, sn.CLIP_MODEL)
+    found = idx.rank(CONCEPT["beach"])
+    check(len(idx) == 3 and found[0] == {**found[0], "type": "scene", "id": "3", "at": 15.0}
+          and idx.sources() == {"scene:3": "s3", "image:4": "t4"} and set(idx.pictures()) == {"/v/3#1@15.0", "t4"},
+          f"a format-1 index is read as it is ({found})")
+    idx.update([])
+    check(not {"vectors.f16", "entries.jsonl"} & set(os.listdir(folder))
+          and json.load(open(os.path.join(folder, "manifest.json")))["format"] == search.FORMAT,
+          "the next update converts it to segments")
+    idx = search.Index(np, root, sn.CLIP_MODEL)
+    check(len(idx) == 3 and idx.rank(CONCEPT["beach"])[0]["at"] == 15.0 and set(idx.pictures()) == {"/v/3#1@15.0", "t4"},
+          "converted, it ranks and remembers its pictures the same")
+
+    for n in range(100, 160):  # updates of one item each: segments are merged as they pile up
+        idx.update([(f"image:{n}", f"t{n}", [(f"image:{n}", look("kitchen"), None)])])
+    segments = len(idx.segments)
+    check(segments < 12 and len(idx) == 63 and idx.counts() == {"marker": 0, "image": 61, "scene": 1},
+          f"60 updates leave a few segments ({segments}), and every row")
+    idx.update([("image:4", "t4b", [("image:4", look("snow"), None)])], drop=[f"image:{n}" for n in range(100, 150)])
+    idx = search.Index(np, root, sn.CLIP_MODEL)
+    check(len(idx) == 13 and idx.sources()["image:4"] == "t4b" and "image:120" not in idx.sources()
+          and sum(s.rows for s in idx.segments) < 13 / (1 - search.DEAD_SHARE) + 1,
+          f"a replaced item keeps its new rows only; dropped rows are compacted away ({[s.rows for s in idx.segments]})")
+    check(idx.rank(CONCEPT["snow"], ("image",))[0]["id"] == "4" and idx.vector_of("image", "120") is None,
+          "a replaced item ranks by its new vector, a dropped one is gone")
+    named = {f for f in os.listdir(folder) if f.startswith("s")}
+    live = {f"{s.name}.{e}" for s in idx.segments for e in ("vectors.f16", "codes.npy", "at.npy", "items.jsonl")}
+    live |= {f"{s.name}.del{s.deleted}.npy" for s in idx.segments if s.deleted}
+    check(named == live, f"files of replaced segments are removed ({named - live})")
+    reuse = idx.pictures(["scene:3"])
+    idx.update([], drop=["scene:3"])
+    check(np.allclose(reuse["/v/3#1@15.0"], vecs[1].astype(np.float32), atol=1e-3),
+          "pictures taken before an update stay readable after it")
+    many = search.Index(np, tempfile.mkdtemp(), sn.CLIP_MODEL)
+    many.save([(f"marker:{n}@{t}.0", "m", look("kitchen" if n % 7 else "beach")) for n in range(1, 3000) for t in (1, 2)])
+    old, search.CHUNK = search.CHUNK, 64  # several chunks per segment
+    try:
+        top = many.rank(CONCEPT["beach"], limit=10)
+        names, means = many.item_vectors("marker")
+        check(len(top) == 10 and all(int(r["id"]) % 7 == 0 for r in top) and len(names) == 2999
+              and np.allclose(means[names.index(("marker", "7"))], many.vector_of("marker", "7"), atol=1e-3),
+              "ranking and item averages read in chunks agree with the whole")
+    finally:
+        search.CHUNK = old
+        shutil.rmtree(os.path.dirname(many.dir))
+finally:
+    shutil.rmtree(root)
 
 # the real cutting, on a 2x2 sprite of solid colours (needs ffmpeg)
 if shutil.which("ffmpeg"):

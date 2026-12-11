@@ -54,8 +54,10 @@ try:
     pick = lambda seed: sorted(round(float(v[0]), 5) for v in sn.liked_sample(index, liked, np.random.default_rng(seed), 3))
     check(len(pick(1)) == 3 and pick(1) == pick(1), "the same seed gives the same sample")
     check(len({tuple(pick(seed)) for seed in range(20)}) > 1, "different calls sample differently")
-    snow = round(float(index.vector_of("image", "9")[0]), 5)
-    check(sum(snow in pick(seed) for seed in range(200)) > 150, "a better liked item is sampled more often")
+    snow = index.vector_of("image", "9")
+    has_snow = lambda seed: any(np.allclose(v, snow, atol=1e-3)
+                                for v in sn.liked_sample(index, liked, np.random.default_rng(seed), 3))
+    check(sum(has_snow(seed) for seed in range(200)) > 150, "a better liked item is sampled more often")
 
     for k in LIKED:
         LIKED[k] = {"scenes": []} if "Scenes" in k else {"images": []}

@@ -1454,46 +1454,35 @@ def build_search(conn):
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    rows, todo = split_known(index, stash.search_sources())
+    stored, sources = index.sources(), stash.search_sources()
+    todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src]
+    stale = [item for item, src in stored.items() if item not in sources or sources[item][0] != src]
     unreadable = people.read_json(os.path.join(index.dir, "failed.json"), {})
     waiting = {item: unreadable[item] for item, src, _ in todo
                if (unreadable.get(item) or {}).get("src") == src and unreadable[item].get("version") == VERSION}
     todo = [entry for entry in todo if entry[0] not in waiting]
     skipped = f"; {len(waiting)} unreadable items skipped until they change (failed.json)" if waiting else ""
-    log("i", f"search index: {len(rows)} pictures up to date, {len(todo)} items to read{skipped}")
+    log("i", f"search index: {len(stored) - len(stale)} items up to date, {len(todo)} items to read{skipped}")
     started = time.time()
-    added, failed = read_into_index(stash, index, rows, todo, index.pictures())
-    index.save(rows)
+    reuse = index.pictures(set(stale))  # a re-read item keeps the vectors of pictures it still has
+    index.update([], drop=stale)
+    added, failed = read_into_index(stash, index, todo, reuse)
     unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
                                 for item, src, error, lasting in failed if lasting}}
+    os.makedirs(index.dir, exist_ok=True)
     with open(os.path.join(index.dir, "failed.json.part"), "w") as f:
         json.dump(unreadable, f)
     os.replace(os.path.join(index.dir, "failed.json.part"), os.path.join(index.dir, "failed.json"))
     retry = sum(1 for *_, lasting in failed if not lasting)
-    log("i", f"search index: {len(rows)} pictures ({added} new from {len(todo) - len(failed)} items in "
+    log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
-    return {"items": len(rows), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts()}
+    return {"items": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts()}
 
 
-def split_known(index, sources):
-    """(rows still up to date, [(item, src, how)] to read): an item is read again when what it shows changed."""
-    known = {}  # item -> [(key, src, vector, picture)]; a video has a row per frame
-    for key, (src, vector, picture) in index.known().items():
-        known.setdefault(key.split("@")[0], []).append((key, src, vector, picture))
-    rows, todo = [], []
-    for item, (src, how) in sources.items():
-        stored = known.get(item)
-        if stored and all(row[1] == src for row in stored):
-            rows.extend(stored)
-        else:
-            todo.append((item, src, how))
-    return rows, todo
-
-
-def read_into_index(stash, index, rows, todo, reuse=None):
-    """Reads each item of `todo` into `rows`, saving now and then; returns (pictures added, [(item, src, error,
-    lasting)] of the items that failed: lasting when the item can't be read as it is). A picture in `reuse`
+def read_into_index(stash, index, todo, reuse=None):
+    """Reads each item of `todo` into the index, storing them now and then; returns (pictures added, [(item, src,
+    error, lasting)] of the items that failed: lasting when the item can't be read as it is). A picture in `reuse`
     ({picture: vector}) keeps its vector."""
     reuse = reuse or {}
 
@@ -1506,10 +1495,10 @@ def read_into_index(stash, index, rows, todo, reuse=None):
             else:
                 with ML_SEARCH_SLOTS:
                     vector = ml_image_vector(image)
-            out.append((key, src, vector, picture))
+            out.append((key, vector, picture))
         return out
 
-    failed, added = [], 0
+    failed, added, batch = [], 0, []
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
@@ -1517,13 +1506,15 @@ def read_into_index(stash, index, rows, todo, reuse=None):
                 log("p", n / max(len(futures), 1))
             try:
                 new = future.result()
-                rows.extend(new)
+                batch.append((todo[n][0], todo[n][1], new))
                 added += len(new)
             except Exception as e:
                 failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
                 log("w", f"search index: {todo[n][0]}: {e}")
-            if n and n % 500 == 0:  # a long first update keeps what it has if it is stopped
-                index.save(rows)
+            if len(batch) >= 500:  # a long first update keeps what it has if it is stopped
+                index.update(batch)
+                batch = []
+    index.update(batch)  # also turns a format-1 index into segments
     return added, failed
 
 
@@ -1670,15 +1661,11 @@ def video_clips(stash):
 def lookalike_pairs(index, clips):
     """Pairs of clips whose search-index pictures (averaged over each clip's frames) look alike (DUPLICATE_LOOK),
     each pair once; None when no clip is in the index."""
-    rows = {}
-    for n, key in enumerate(index.keys):
-        kind, item_id, _ = search.parse_key(key)
-        if kind == "image" and item_id in clips:
-            rows.setdefault(item_id, []).append(n)
-    if not rows:
+    found, vectors = index.item_vectors("image")
+    keep = [n for n, (_, item_id) in enumerate(found) if item_id in clips]
+    if not keep:
         return None
-    ids = list(rows)
-    vectors = np.stack([unit(index.vectors[r].mean(axis=0)) for r in rows.values()])
+    ids, vectors = [found[n][1] for n in keep], vectors[keep]
     pairs = []
     for start in range(0, len(ids), 2000):
         look = vectors[start:start + 2000] @ vectors.T
@@ -1892,15 +1879,13 @@ def liked_items(stash):
 def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
     """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
     often. An item with several frames is the average of them."""
-    rows = {}
-    for n, key in enumerate(index.keys):
-        kind, item_id, _ = search.parse_key(key)
-        rows.setdefault((kind, item_id), []).append(n)
-    found = [(rows[(kind, item_id)], weight) for kind, item_id, weight in liked if (kind, item_id) in rows]
+    stored, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in liked])
+    weight = {(kind, item_id): w for kind, item_id, w in liked}
+    found = [(vectors[n], weight[item]) for n, item in enumerate(stored)]
     if len(found) > size:
-        weights = np.array([weight for _, weight in found])
+        weights = np.array([w for _, w in found])
         found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
-    return [unit(index.vectors[r].mean(axis=0)) for r, _ in found]
+    return [vector for vector, _ in found]
 
 
 def for_you(conn, args):
@@ -1915,10 +1900,11 @@ def for_you(conn, args):
     sample = liked_sample(index, liked, np.random.default_rng(args.get("seed")))
     if not sample:
         return {"problem": "nothing_liked", "results": []}
-    scores = (index.vectors @ np.stack(sample).T).max(axis=1)
+    sample = np.stack(sample).T
     exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
     return {"problem": None,
-            "results": index.rank_scores(scores, search_types(args), int(args.get("limit") or 500), exclude)}
+            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), search_types(args),
+                                     int(args.get("limit") or 500), exclude)}
 
 
 def ml_reachable():
