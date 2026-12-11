@@ -36,7 +36,7 @@ settings:
     type: NUMBER
   workers:
     displayName: Workers
-    description: Items read in parallel while updating the face gallery and the search index. 0 or empty uses half the CPU cores.
+    description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores.
     type: NUMBER
   autoUpdateHours:
     displayName: Auto-update every N hours

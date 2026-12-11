@@ -339,6 +339,14 @@ try:
     live = {f"{s.name}.{e}" for s in idx.segments for e in ("vectors.f16", "codes.npy", "at.npy", "items.jsonl")}
     live |= {f"{s.name}.del{s.deleted}.npy" for s in idx.segments if s.deleted}
     check(named == live, f"files of replaced segments are removed ({named - live})")
+    with search.update_lock(root):
+        try:
+            with search.update_lock(root):
+                check(False, "a second update while one runs is refused")
+        except RuntimeError as e:
+            check("already being updated" in str(e), f"a second update while one runs is refused ({e})")
+    with search.update_lock(root):
+        check(True, "the lock is free again once the update ends")
     reuse = idx.pictures(["scene:3"])
     idx.update([], drop=["scene:3"])
     check(np.allclose(reuse["/v/3#1@15.0"], vecs[1].astype(np.float32), atol=1e-3),

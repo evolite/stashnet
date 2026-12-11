@@ -44,4 +44,9 @@ A new sample is taken every time, so the results change. No words and no Immich 
 
 ## Size
 
-A library of about 24,000 markers and images and 800 scenes makes 79,784 pictures: a 131 MB index on disk. The first update took 16 minutes on a GPU (AMD, ROCm); a search takes about a second, most of it loading the index.
+A library of about 24,000 markers and images and 800 scenes makes 79,784 pictures: a 131 MB index on disk. The first update took 16 minutes on a GPU (AMD, ROCm).
+
+A search compares every picture in the index, a chunk at a time, so it needs about 200 MB of memory however big the index is. The index is read from disk as needed rather than loaded whole, and stays in the system's file cache between searches. Updates add what they read to the index without rewriting what's already there.
+
+!!! note "Upgrading from 0.10.1 or earlier"
+    The index is stored differently from 0.11 on. Searches keep using the old one, and the next *Update search index* converts it in a few seconds without reading anything again. If you go back to an older StashNet afterwards, it builds the index again from scratch.

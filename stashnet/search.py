@@ -20,6 +20,7 @@ manifest.json lists the segments and is written last; files it doesn't list are 
 Format 1 (vectors.f16 + entries.jsonl for the whole index) is still read, and the next update converts it.
 """
 
+import contextlib
 import json
 import math
 import os
@@ -30,13 +31,33 @@ FORMAT = 2
 TYPES = ("marker", "image", "scene")
 KIND = {t: n for n, t in enumerate(TYPES)}
 ID_BITS = 40
-CHUNK = 1 << 18  # rows scored at a time, so memory stays flat however big the index is
+CHUNK = 1 << 16  # rows scored at a time (200 MB as float32), so memory stays flat however big the index is
 MERGE = 4  # segments merged at once as they pile up
 DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
 VECTORS = "vectors.f16"
 SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", "items.jsonl")
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
 LEGACY_FILES = (VECTORS, "entries.jsonl")
+
+
+@contextlib.contextmanager
+def update_lock(root):
+    """Held while the index in <root>/search is updated: a second update at the same time would write segments of
+    the same name. Raises RuntimeError when another update holds it."""
+    folder = os.path.join(root, "search")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "update.lock"), "a+") as f:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                f.seek(0)
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise RuntimeError("the search index is already being updated") from None
+        yield  # closing the file releases the lock
 
 
 def parse_key(key):

@@ -1458,10 +1458,15 @@ def face_tracks(current, others):
 def build_search(conn):
     """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
     what is gone. A failed item is left out and tried again next time, except one that can't be read as it is
-    (Unreadable): it waits in failed.json until it changes or StashNet's version does."""
+    (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
     os.nice(10)
     if not ml_reachable():
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
+    with search.update_lock(data_dir(conn)):
+        return update_search(conn)
+
+
+def update_search(conn):
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     stored, sources = index.sources(), stash.search_sources()
@@ -1959,6 +1964,9 @@ def health(conn):
             "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
 
 
+BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+
+
 def main():
     global np
     payload = json.load(sys.stdin)
@@ -1969,6 +1977,8 @@ def main():
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn)}))
             return
+        for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
+            os.environ.setdefault(name, str(WORKERS))
         np = people.ensure_numpy(data_dir(conn))
         if np is None and mode != "health":
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
