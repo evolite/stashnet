@@ -9,7 +9,7 @@
     <marker id="vio" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#9179f2"/></marker>
     <marker id="blu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#48aff0"/></marker>
   </defs>
-  <rect x="1" y="1" width="1108" height="454" rx="14" fill="#202b33" stroke="#394b59"/>
+  <rect x="1" y="1" width="1108" height="454" rx="14" fill="#251f35" stroke="#5a4a85" stroke-width="2"/>
 
   <!-- Immich ML boundary -->
   <rect x="300" y="50" width="290" height="388" rx="14" fill="#1E83F7" fill-opacity=".06" stroke="#1E83F7" stroke-width="2" stroke-dasharray="8 6"/>
