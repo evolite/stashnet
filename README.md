@@ -14,7 +14,7 @@
 
 ## Find things by how they look
 
-<img src="docs/search.svg" alt="How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words, or the frame on screen, go through the same model; more like this, For you and duplicate clips otherwise start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies" width="100%">
+<img src="docs/search.svg" alt="How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words, or the frame on screen, go through the same model; “more like this”, “For you” and duplicate clips otherwise start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies" width="100%">
 
 - **Visual search:** find markers, images and scene moments by describing them ("red dress"), ask for more like the one you're watching, or get a feed of what looks like your favourites.
 - **Duplicate clips:** tells plugins which clips are in your library more than once, including shorter cuts, and which copy to keep.
@@ -25,7 +25,7 @@
 - **Reads your library smartly:** sprite tiles, marker previews, covers and frames across clips, so it rarely decodes video, and only reads what's new.
 - **Learns your performers** from your tags, leaving out faces that don't fit, and joins them with StashDB and FansDB into one people database.
 - **Matches across frames:** follows each face through a scene and scores it against every person.
-- **Keeps a search index** and ranks it for words, "more like this" and For you.
+- **Keeps a search index** and ranks it for words, "more like this" and "For you".
 - **Finds duplicate clips** by checking look-alikes frame by frame.
 - **One API** for other plugins: [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/).
 - **Local and read-only:** StashNet never changes your library, and nothing from it is uploaded. The only downloads are the models, numpy on the first run, and the face databases you turn on.

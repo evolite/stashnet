@@ -22,7 +22,7 @@ With external sources on, it also knows StashDB and FansDB performers, so it can
 
 Type "red dress" or "beach at sunset" and get markers, images and the exact moment in a scene that match. No tags needed. Or ask for more like the one you're watching. [Visual search](features/visual-search.md)
 
-![How the search index works: built once from your library, then used for visual search, more like this, For you and duplicate clips](search.svg)
+![How the search index works: built once from your library, then used for visual search, "more like this", "For you" and duplicate clips](search.svg)
 
 ## Clean up duplicate clips
 
@@ -30,7 +30,7 @@ Tells other plugins which short clips are in your library more than once, includ
 
 ## What StashNet provides
 
-Immich ML runs the models; StashNet turns them into features for your Stash. It picks which frames to read so it rarely decodes video, learns each performer's faces from your tags, joins your performers with StashDB and FansDB, follows faces across frames to score them, keeps and ranks the search index, builds For you, and checks clips frame by frame for duplicates.
+Immich ML runs the models; StashNet turns them into features for your Stash. It picks which frames to read so it rarely decodes video, learns each performer's faces from your tags, joins your performers with StashDB and FansDB, follows faces across frames to score them, keeps and ranks the search index, builds "For you", and checks clips frame by frame for duplicates.
 
 ## Safe by design
 
