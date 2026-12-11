@@ -126,7 +126,7 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
 
 The port line `127.0.0.1:3003:3003` means only this PC can reach Immich ML. Immich ML has no login, so keep it that way.
 
-Docker Desktop passes graphics cards through to containers only for NVIDIA, so use the CPU file for AMD. Intel graphics sometimes work through WSL, but that isn't tested here, so use the CPU file for Intel too.
+For AMD or Intel graphics, see [Installation (Windows, AMD or Intel graphics)](installation-windows-amd-intel.md), which uses the CPU file.
 
 ---
 
