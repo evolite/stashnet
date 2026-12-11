@@ -1,12 +1,12 @@
 # Face Learning
 
-StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're tagged in. Run **Tasks → StashNet: Update face gallery** to update it. It only reads what's new since the last run, and an update that stops halfway carries on next time.
+StashNet builds its face gallery from your own library: the profile pictures of your performers, and the scenes and images they're added to. Run **Tasks → StashNet: Update face gallery** to update it. It only reads what's new since the last run, and an update that stops halfway carries on next time.
 
-![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies](../learning.svg)
+![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits when it looks like one of the item's performers, clearly more than its other performers, with no look-alike who isn't on the item; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
 ## Prerequisites
 
-- Performers with profile pictures, or with scenes and images tagged with them.
+- Performers with profile pictures, or added to scenes and images.
 - Immich ML running.
 - Scene covers and marker screenshots generated in Stash make it faster. See [Your Stash library](../getting-started/stash-library.md).
 
@@ -18,20 +18,20 @@ StashNet builds its face gallery from your own library: the profile pictures of 
 
 Every performer's profile picture is read first. Its biggest clear face becomes the first face of that performer; small pictures are upscaled so their faces can be found.
 
-### 2. Tagged scenes and images
+### 2. Scenes and images they're in
 
-Then StashNet reads up to 8 scenes and 12 images per performer that they're tagged in. A scene gives 5 frames: its cover and up to 4 marker screenshots, with frames decoded from the video for the rest. A clip gives 4 frames, a still image itself. A face in them is learned only when all of these hold:
+Then StashNet reads up to 8 scenes and 12 images per performer that they're added to. A scene gives 5 frames: its cover and up to 4 marker screenshots, with frames decoded from the video for the rest. A clip gives 4 frames, a still image itself. A face in them is learned only when all of these hold:
 
 - **It's large and clear:** at least 90 pixels high, with a detection score of at least 0.8.
-- **It fits the tag:** it looks like the tagged performer, at least 0.25 when they're alone in the item and 0.30 with others.
-- **It's not someone else:** it looks clearly more like this performer than like the others tagged on the item, and no known performer who isn't tagged looks clearly more like it. Untagged co-stars are never learned.
+- **It fits the performer:** it looks like the performer added to the item, at least 0.25 when they're its only performer and 0.30 with others.
+- **It's not someone else:** it looks clearly more like this performer than like the item's other performers, and no known performer who isn't on the item looks clearly more like it. Co-stars who aren't added are never learned.
 - **It's new:** not a near-copy of a face already learned.
 
 Each performer keeps up to 16 faces.
 
 ### 3. Performers without a profile picture
 
-A performer with no profile picture starts from their tagged items: when the same face appears in at least 3 frames where they're the only one tagged, that face becomes their first.
+A performer with no profile picture starts from the items they're added to: when the same face appears in at least 3 frames where they're the only performer, that face becomes their first.
 
 ---
 
@@ -45,9 +45,9 @@ A performer with no profile picture starts from their tagged items: when the sam
 
 ## Tips
 
-- Tag scenes with every performer in them. Faces are only learned from tagged items, and a missing tag makes StashNet skip the faces it can't place.
-- Run **Update face gallery** again after tagging; it only reads new items.
-- **Profile pictures only** in the settings turns step 2 off, for libraries whose tags aren't reliable.
+- Add every performer in a scene to it. Faces are only learned from items with performers, and a missing one makes StashNet skip the faces it can't place.
+- Run **Update face gallery** again after adding performers to scenes; it only reads new items.
+- **Profile pictures only** in the settings turns step 2 off, for libraries whose performers aren't reliably added.
 
 ---
 

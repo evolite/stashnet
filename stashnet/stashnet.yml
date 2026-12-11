@@ -8,7 +8,7 @@ exec:
 interface: raw
 tasks:
   - name: Update face gallery
-    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're tagged in, for performer suggestions. Only new items are read again. Needs Immich machine learning.
+    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions. Only new items are read again. Needs Immich machine learning.
     defaultArgs:
       mode: refresh
   - name: Update search index
@@ -56,5 +56,5 @@ settings:
     type: STRING
   skipSceneLearning:
     displayName: Profile pictures only
-    description: Learn faces from profile pictures only, not from frames of tagged scenes and images.
+    description: Learn faces from profile pictures only, not from frames of the scenes and images they're added to.
     type: BOOLEAN

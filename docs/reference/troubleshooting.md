@@ -15,7 +15,7 @@ Start with the plugin's log: **Settings → Logs**, filtered to StashNet. A plug
 `problem: "gallery_empty"`
 
 - Run **Tasks → StashNet: Update face gallery**.
-- Performers need a profile picture or tagged scenes and images. See [Face Learning](../features/face-learning.md).
+- Performers need a profile picture, or to be added to scenes and images. See [Face Learning](../features/face-learning.md).
 
 ## numpy couldn't be installed
 
@@ -27,7 +27,7 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That
 
 - Lower **Match threshold** to see more suggestions, or raise it for fewer wrong ones. See [Configuration](../getting-started/configuration.md).
 - Send the scene as well as the frame: 8 frames are steadier than one.
-- Tag more scenes with the performer and update the face gallery, so they have more faces.
+- Add the performer to more scenes and update the face gallery, so they have more faces.
 
 ## Visual search finds nothing
 

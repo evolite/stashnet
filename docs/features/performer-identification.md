@@ -57,7 +57,7 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 - **Score:** the similarity, from 0 to 1. Above about 0.40 is a strong match; between 0.25 and 0.35, check the suggestion.
 - **Order:** best first, up to 3 people per face.
 - **No suggestion:** nobody scored above the match threshold. The performer may not be in the database yet, or the faces were too small or turned away.
-- **Wrong suggestion:** the right performer may have few faces in the gallery. Tag more scenes with them and update the face gallery; see [Face Learning](face-learning.md).
+- **Wrong suggestion:** the right performer may have few faces in the gallery. Add them to more scenes and update the face gallery; see [Face Learning](face-learning.md).
 
 ### Settings that change results
 
@@ -65,4 +65,4 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 |---|---|
 | Match threshold | Higher gives fewer, surer suggestions. |
 | Fetch external sources | Adds StashDB and FansDB female performers you don't have. |
-| Profile pictures only | Learns less, so suggestions are weaker; for libraries with unreliable tags. |
+| Profile pictures only | Learns less, so suggestions are weaker; for libraries where performers aren't reliably added. |

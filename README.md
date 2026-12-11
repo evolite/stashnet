@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br><a href="https://immich.app">Immich</a> ML runs the models on your own GPU or CPU. StashNet does the rest: it learns your performers from what you've tagged, indexes every marker, clip, image and scene, and gives other plugins the answers.</p>
+<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br><a href="https://immich.app">Immich</a> ML runs the models on your own GPU or CPU. StashNet does the rest: it learns your performers from the scenes you've added them to, indexes every marker, clip, image and scene, and gives other plugins the answers.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
@@ -9,7 +9,7 @@
 <img src="docs/overview.svg" alt="Your library (through learning) and outside sources feed one people database; each image or clip is compared with it to give a suggestion" width="100%">
 
 - **Performer identification:** send a frame, a scene or both, and get the faces in it with the best-matching performers.
-- **Learns your performers by itself** from their profile pictures and the scenes and images you've already tagged them in.
+- **Learns your performers by itself** from their profile pictures and the scenes and images you've already added them to.
 - **External sources:** optionally also suggests StashDB and FansDB performers who aren't in your Stash yet, with the IDs to add them.
 
 ## Find things by how they look
@@ -23,7 +23,7 @@
 [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning) runs the models; StashNet turns them into features for your Stash:
 
 - **Reads your library smartly:** sprite tiles, marker previews, covers and frames across clips, so it rarely decodes video, and only reads what's new.
-- **Learns your performers** from your tags, leaving out faces that don't fit, and joins them with StashDB and FansDB into one people database.
+- **Learns your performers** from the scenes they're in, leaving out faces that don't fit, and joins them with StashDB and FansDB into one people database.
 - **Matches across frames:** follows each face through a scene and scores it against every person.
 - **Keeps a search index** and ranks it for words, "more like this" and "For you".
 - **Finds duplicate clips** by checking look-alikes frame by frame.
