@@ -83,55 +83,45 @@
   <path transform="translate(66,306)" d="M7 0 L0 8 H4.5 L3 14 L10 5.5 H5.5 L7 0 Z" fill="#48aff0"/>
 
   <rect class="card" x="30" y="62" width="230" height="86" rx="10"/>
-  <text x="50" y="96" class="n">Your library</text>
-  <text x="50" y="118" class="s">markers, clips and images,</text>
-  <text x="50" y="135" class="s">scenes from their sprite tiles</text>
 
   <rect class="card" x="320" y="62" width="250" height="86" rx="10"/>
-  <text x="340" y="96" class="n">Describe</text>
-  <text x="340" y="118" class="s">turns each picture into</text>
-  <text x="340" y="135" class="s">numbers for what it shows</text>
 
   <rect x="630" y="62" width="200" height="202" rx="12" fill="#30404d" stroke="#A18169" stroke-width="3"/>
-  <text x="730" y="138" class="n" text-anchor="middle">Search index</text>
-  <text x="730" y="164" class="s" text-anchor="middle">picks the frames to read,</text>
-  <text x="730" y="181" class="s" text-anchor="middle">keeps one entry per</text>
-  <text x="730" y="198" class="s" text-anchor="middle">picture, only reads</text>
-  <text x="730" y="215" class="s" text-anchor="middle">what's new</text>
 
   <rect x="880" y="62" width="200" height="202" rx="12" fill="none" stroke="#394b59" stroke-width="2" stroke-dasharray="6 5"/>
-  <text x="980" y="122" class="n" text-anchor="middle">What it sees</text>
-  <text x="980" y="150" class="s" text-anchor="middle">colours · clothing</text>
-  <text x="980" y="170" class="s" text-anchor="middle">setting · lighting</text>
-  <text x="980" y="190" class="s" text-anchor="middle">pose · camera angle</text>
-  <text x="980" y="222" class="s" text-anchor="middle" style="fill:#5c7080">no tags needed</text>
 
   <path d="M262 105 H312" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
   <path d="M572 105 H622" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
 
   <rect class="card" x="30" y="336" width="230" height="86" rx="10"/>
-  <text x="50" y="370" class="n">Ask</text>
-  <text x="50" y="392" class="s">“red dress”, more like this,</text>
-  <text x="50" y="409" class="s">for you, duplicate clips</text>
 
   <rect class="card" x="320" y="336" width="250" height="86" rx="10"/>
-  <text x="340" y="370" class="n">Describe what's new</text>
-  <text x="340" y="392" class="s">words, or the frame on screen;</text>
-  <text x="340" y="409" class="s">the rest use saved entries</text>
 
   <rect class="card" x="630" y="336" width="200" height="86" rx="10"/>
-  <text x="650" y="370" class="n">Rank</text>
-  <text x="650" y="392" class="s">every picture; copies are</text>
-  <text x="650" y="409" class="s">checked frame by frame</text>
 
   <rect x="880" y="336" width="200" height="86" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="3"/>
-  <text x="980" y="364" class="n" text-anchor="middle">Results</text>
-  <text x="980" y="386" class="s" text-anchor="middle">closest first, a feed,</text>
-  <text x="980" y="406" class="s" text-anchor="middle">or groups of copies</text>
 
   <path d="M262 379 H312" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M572 379 H622" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M832 379 H872" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
+
+  <text x="50" y="100" class="n">Your library</text>
+  <text x="50" y="123" class="s">markers, clips, images, scenes</text>
+  <text x="340" y="100" class="n">Describe</text>
+  <text x="340" y="123" class="s">pictures become numbers</text>
+  <text x="730" y="150" class="n" text-anchor="middle">Search index</text>
+  <text x="730" y="173" class="s" text-anchor="middle">one entry per picture</text>
+  <text x="980" y="140" class="n" text-anchor="middle">What it sees</text>
+  <text x="980" y="163" class="s" text-anchor="middle">clothing · setting · pose</text>
+  <text x="980" y="181" class="s" text-anchor="middle" style="fill:#5c7080">no tags needed</text>
+  <text x="50" y="374" class="n">Ask</text>
+  <text x="50" y="397" class="s">words, a picture, “For you”</text>
+  <text x="340" y="374" class="n">Describe</text>
+  <text x="340" y="397" class="s">new words or pictures</text>
+  <text x="650" y="374" class="n">Rank</text>
+  <text x="650" y="397" class="s">against every picture</text>
+  <text x="980" y="374" class="n" text-anchor="middle">Results</text>
+  <text x="980" y="397" class="s" text-anchor="middle">closest first</text>
 
 </svg>

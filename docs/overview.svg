@@ -84,54 +84,48 @@
   <path transform="translate(86,306)" d="M7 0 L0 8 H4.5 L3 14 L10 5.5 H5.5 L7 0 Z" fill="#48aff0"/>
 
   <rect class="card" x="30" y="62" width="230" height="86" rx="10"/>
-  <text x="50" y="96" class="n">Your library</text>
-  <text x="50" y="118" class="s">profile pictures, tagged</text>
-  <text x="50" y="135" class="s">content, faces/ folder</text>
 
   <rect class="card" x="320" y="62" width="250" height="86" rx="10"/>
-  <text x="340" y="96" class="n">Read faces</text>
-  <text x="340" y="118" class="s">finds each face and turns</text>
-  <text x="340" y="135" class="s">it into 512 numbers</text>
 
   <rect x="630" y="62" width="200" height="202" rx="12" fill="#30404d" stroke="#A18169" stroke-width="3"/>
-  <text x="730" y="124" class="n" text-anchor="middle">People</text>
-  <text x="730" y="144" class="n" text-anchor="middle">database</text>
-  <text x="730" y="170" class="s" text-anchor="middle">learns the faces that</text>
-  <text x="730" y="187" class="s" text-anchor="middle">fit the tag; one entry per</text>
-  <text x="730" y="204" class="s" text-anchor="middle">person, linked by Stash</text>
-  <text x="730" y="221" class="s" text-anchor="middle">ID or name</text>
 
   <rect class="card" x="880" y="62" width="200" height="202" rx="12"/>
-  <text x="980" y="146" class="n" text-anchor="middle">External</text>
-  <text x="980" y="166" class="n" text-anchor="middle">databases</text>
-  <text x="980" y="190" class="s" text-anchor="middle">premade, made with</text>
-  <text x="980" y="207" class="s" text-anchor="middle">the same Immich model</text>
 
   <path d="M262 105 H312" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
   <path d="M572 105 H622" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
   <path d="M878 163 H852" stroke="#9179f2" stroke-width="6" marker-end="url(#vio)"/>
 
   <rect class="card" x="30" y="336" width="230" height="86" rx="10"/>
-  <text x="50" y="370" class="n">A video</text>
-  <text x="50" y="392" class="s">frames from across the scene</text>
 
   <rect class="card" x="320" y="336" width="250" height="86" rx="10"/>
-  <text x="340" y="370" class="n">Find faces</text>
-  <text x="340" y="392" class="s">in every frame, as numbers</text>
 
   <rect class="card" x="630" y="336" width="200" height="86" rx="10"/>
-  <text x="650" y="370" class="n">Match</text>
-  <text x="650" y="392" class="s">follows faces over frames,</text>
-  <text x="650" y="409" class="s">scores every person</text>
 
   <rect x="880" y="336" width="200" height="86" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="3"/>
-  <text x="980" y="364" class="n" text-anchor="middle">Suggestion</text>
-  <text x="980" y="386" class="s" text-anchor="middle">who it is · 82%</text>
-  <text x="980" y="406" class="s" text-anchor="middle" style="fill:#A18169">tag it → learned on next update</text>
 
   <path d="M262 379 H312" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M572 379 H622" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M832 379 H872" stroke="#48aff0" stroke-width="6" marker-end="url(#blu)"/>
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
+
+  <text x="50" y="100" class="n">Your library</text>
+  <text x="50" y="123" class="s">profile pictures, tagged items</text>
+  <text x="340" y="100" class="n">Read faces</text>
+  <text x="340" y="123" class="s">faces become numbers</text>
+  <text x="730" y="140" class="n" text-anchor="middle">People</text>
+  <text x="730" y="160" class="n" text-anchor="middle">database</text>
+  <text x="730" y="186" class="s" text-anchor="middle">learns from your tags</text>
+  <text x="980" y="140" class="n" text-anchor="middle">External</text>
+  <text x="980" y="160" class="n" text-anchor="middle">databases</text>
+  <text x="980" y="186" class="s" text-anchor="middle">StashDB, FansDB</text>
+  <text x="50" y="374" class="n">A scene or frame</text>
+  <text x="50" y="397" class="s">or an image</text>
+  <text x="340" y="374" class="n">Find faces</text>
+  <text x="340" y="397" class="s">in every frame</text>
+  <text x="650" y="374" class="n">Match</text>
+  <text x="650" y="397" class="s">against every person</text>
+  <text x="980" y="366" class="n" text-anchor="middle">Suggestion</text>
+  <text x="980" y="389" class="s" text-anchor="middle">who it is</text>
+  <text x="980" y="407" class="s" text-anchor="middle" style="fill:#A18169">tag it → it learns</text>
 
 </svg>
