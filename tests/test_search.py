@@ -338,7 +338,10 @@ try:
     named = {f for f in os.listdir(folder) if f.startswith("s")}
     live = {f"{s.name}.{e}" for s in idx.segments for e in ("vectors.f16", "codes.npy", "at.npy", "items.jsonl")}
     live |= {f"{s.name}.del{s.deleted}.npy" for s in idx.segments if s.deleted}
-    check(named == live, f"files of replaced segments are removed ({named - live})")
+    # on Windows, a vector file that an open index still maps stays until a later update (see Index._write_manifest)
+    leftover = named - live
+    check(leftover == set() or (os.name == "nt" and all(f.endswith(".vectors.f16") for f in leftover)),
+          f"files of replaced segments are removed ({leftover})")
     with search.update_lock(root):
         try:
             with search.update_lock(root):
