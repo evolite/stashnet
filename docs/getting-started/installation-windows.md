@@ -124,9 +124,36 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
 
     The NVIDIA image is several GB. If `docker compose up` reports a GPU error, use the CPU file instead.
 
+=== "AMD or Intel"
+
+    !!! warning "Immich ML runs on the CPU with this setup"
+        Docker Desktop on Windows passes graphics cards through to containers only for **NVIDIA**. With an AMD or Intel card, Immich ML uses the CPU, and the GPU sits idle.
+
+        Intel graphics sometimes work through WSL. That isn't tested here, so this file uses the CPU image. If you want to try Intel acceleration, do it on a copy of the file and keep the CPU version if anything breaks. AMD isn't supported this way on Windows.
+
+    ```yaml
+    services:
+      immich-ml:
+        image: ghcr.io/immich-app/immich-machine-learning:release
+        container_name: immich-ml
+        restart: unless-stopped
+        volumes:
+          - immich-ml-cache:/cache
+        ports:
+          - "127.0.0.1:3003:3003"
+        healthcheck:
+          test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+          interval: 10s
+          timeout: 5s
+          retries: 3
+          start_period: 60s
+
+    volumes:
+      immich-ml-cache:
+    ```
+
 The port line `127.0.0.1:3003:3003` means only this PC can reach Immich ML. Immich ML has no login, so keep it that way.
 
-For AMD or Intel graphics, see [Installation (Windows, AMD or Intel graphics)](installation-windows-amd-intel.md), which uses the CPU file.
 
 ---
 
