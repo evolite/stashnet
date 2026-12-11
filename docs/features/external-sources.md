@@ -2,9 +2,6 @@
 
 External sources let StashNet suggest StashDB and FansDB performers you don't have in your Stash yet. They're ready-made face databases, updated weekly.
 
-!!! note "Female performers only"
-    Both databases contain female performers only. Male and other performers aren't suggested from them; your own performers of any gender still are.
-
 ## Prerequisites
 
 - The site connected in Stash: **Settings → Metadata Providers**, with your StashDB or FansDB API key. StashNet only fetches a site's database while Stash can sign in to that site. It asks Stash to check the connection, so your key stays in Stash.
@@ -19,16 +16,16 @@ External sources let StashNet suggest StashDB and FansDB performers you don't ha
 
 The update downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Turning a source off removes it on the next update.
 
-| Source | Size | Performers |
-|---|---|---|
-| StashDB | about 25 MB, growing to about 110 MB | female performers, most popular first |
-| FansDB | about 11 MB | female performers |
+| Source | Size |
+|---|---|
+| StashDB | about 25 MB, growing to about 110 MB |
+| FansDB | about 11 MB |
 
 ---
 
 ## What's in them
 
-For each performer, 1 to 3 faces: the profile picture, plus up to 2 scene covers where the face clearly matches that picture. Male co-stars on covers are never learned.
+For each performer, 1 to 3 faces: the profile picture, plus up to 2 scene covers where the face clearly matches that picture.
 
 Each database holds:
 
