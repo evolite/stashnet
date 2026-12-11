@@ -12,7 +12,7 @@ tasks:
     defaultArgs:
       mode: refresh
   - name: Update search index
-    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this". Only new and changed items are read again. Needs Immich machine learning.
+    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this". The first run can take hours on a large library: ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs Immich machine learning.
     defaultArgs:
       mode: index
 hooks:

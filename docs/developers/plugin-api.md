@@ -84,7 +84,7 @@ Finds markers, images and scene moments that look like a description. Needs the 
 await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene'], limit: 500 });
 ```
 
-`types` and `limit` are optional (all types, 500). Returns `{problem, results: [{type, id, score, at?}]}`, closest first. A scene appears once, with `at`: the second of its best-matching moment. `problem` is `null`, `index_empty` (run *Update search index*) or `ml_unreachable`.
+`types` and `limit` are optional (all types, 500). Returns `{problem, results: [{type, id, score, at?}]}`, closest first. Each item appears once; a scene, marker or clip with `at`, the second of its best-matching frame (in the scene's time for a marker, the clip's for a clip). `problem` is `null`, `index_empty` (run *Update search index*) or `ml_unreachable`.
 
 ## similar
 

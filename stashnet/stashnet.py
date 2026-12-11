@@ -19,10 +19,11 @@ Modes (args.mode):
             when the last update is that old (health does too)
   health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
             search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}}
-  index     builds the visual search index (search.py): a CLIP vector per marker screenshot, image thumbnail and
-            tile of each scene's scrubber sprite (decoded frames for a scene without one)
+  index     builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
+            screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
+            scene's scrubber sprite (decoded frames for a scene without one)
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
-            first; `at` is the second of the scene's best-matching frame
+            first; `at` is the second of the item's best-matching frame (in the scene's time for a marker)
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
   for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
             images, leaving those out; a random sample of them each call, so the order changes
@@ -95,6 +96,13 @@ SCENE_FRAMES = (3, env("SEARCH_SCENE_FRAMES_MAX", "12", int))  # fewest and most
 # the scene's other frames), so tiles keep what is shown while covering the whole scene, without decoding video.
 # Bump when the way scenes are read changes: they are read again.
 SCENE_RULES = 2
+# A marker or clip is read from frames spread over it, so a search finds what it shows after its first moment: one
+# per CLIP_FRAME_EVERY seconds, within CLIP_SEARCH_FRAMES. A marker without an end covers MARKER_LENGTH seconds.
+CLIP_FRAME_EVERY = env("SEARCH_CLIP_FRAME_EVERY", "4")
+CLIP_SEARCH_FRAMES = (3, env("SEARCH_CLIP_FRAMES_MAX", "8", int))
+MARKER_LENGTH = 20
+# Bump when the way markers and clips are read changes: they are read again.
+CLIP_RULES = 1
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
@@ -245,15 +253,29 @@ class Stash:
 
     def search_sources(self):
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
-        when what the item shows does. how is ("url", url) for a marker screenshot or image thumbnail, ("frame",
-        path, seconds) for a picture to decode, or for a scene ("sprite", sprite url, vtt url, path, duration):
-        the tiles of Stash's scrubber sprite, or decoded frames when the scene has no sprite."""
+        when what the item shows does. how is ("url", url) for an image thumbnail (or the screenshot of a marker
+        whose scene has no file), ("frame", path, None) for a still to decode, ("clip", screenshot url or None,
+        its second, path, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
+        url, vtt url, path, duration): the tiles of Stash's scrubber sprite, or decoded frames when the scene has
+        no sprite."""
         return {**self.marker_sources(), **self.image_sources(), **self.scene_sources()}
 
     def marker_sources(self):
-        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot } } }")
-        return {f"marker:{m['id']}": (m["screenshot"], ("url", m["screenshot"]))
-                for m in markers["findSceneMarkers"]["scene_markers"] if m.get("screenshot")}
+        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot seconds "
+                             "end_seconds scene { files { path duration } } } } }")
+        out = {}
+        for m in markers["findSceneMarkers"]["scene_markers"]:
+            shot = m.get("screenshot")
+            f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
+            start = float(m.get("seconds") or 0)
+            if f.get("path") and f.get("duration") and start < f["duration"]:
+                end = min(float(m.get("end_seconds") or 0) or start + MARKER_LENGTH, f["duration"])
+                end = end if end > start else min(start + MARKER_LENGTH, f["duration"])
+                out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{start}-{end}#{CLIP_RULES}",
+                                            ("clip", shot, start, f["path"], start, end))
+            elif shot:
+                out[f"marker:{m['id']}"] = (shot, ("url", shot))
+        return out
 
     def image_sources(self):
         images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
@@ -262,11 +284,13 @@ class Stash:
         for i in images["findImages"]["images"]:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
-            if thumb:
+            if f.get("path") and f.get("duration"):
+                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f['duration']}#{CLIP_RULES}",
+                                                ("clip", None, None, f["path"], 0.0, f["duration"]))
+            elif thumb:
                 out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
             elif f.get("path"):
-                seconds = round(f["duration"] / 2, 1) if f.get("duration") else None
-                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}@{seconds}", ("frame", f["path"], seconds))
+                out[f"{IMAGE_KEY}{i['id']}"] = (f["path"], ("frame", f["path"], None))
         return out
 
     def scene_sources(self):
@@ -339,6 +363,8 @@ def search_pictures(stash, item, how):
         return [(item, stash.get(how[1]))]
     if kind == "frame":
         return [(item, extract_frame(how[1], how[2]))]
+    if kind == "clip":
+        return clip_pictures(stash, item, *how[1:])
     _, sprite, vtt, path, duration = how
     if sprite and vtt:
         try:
@@ -350,11 +376,26 @@ def search_pictures(stash, item, how):
     return [(f"{item}@{at}", extract_frame(path, at)) for at in scene_search_times(duration)]
 
 
+def clip_pictures(stash, item, shot, shot_at, path, start, end):
+    """A marker's or clip's pictures: its screenshot (no decoding) and frames spread from `start` to `end`. Two
+    times that land on the same keyframe give one picture."""
+    pictures = [(f"{item}@{round(shot_at, 1)}", stash.get(shot))] if shot else []
+    for at in search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES):
+        frame = extract_frame(path, at)
+        if all(frame != seen for _, seen in pictures):
+            pictures.append((f"{item}@{at}", frame))
+    return pictures
+
+
+def search_times(start, end, every, counts):
+    """Seconds of indexed frames from `start` to `end`: one per `every` seconds, within (fewest, most) `counts`,
+    centred in equal parts (so never a scene's black first frame)."""
+    count = min(max(round((end - start) / every), counts[0]), counts[1])
+    return [round(start + (end - start) * (k + 0.5) / count, 1) for k in range(count)]
+
+
 def scene_search_times(duration):
-    """Seconds of a scene's indexed frames: one per SCENE_FRAME_EVERY seconds, within SCENE_FRAMES, centred in
-    equal parts of the video (so never the black first frame)."""
-    count = min(max(round(duration / SCENE_FRAME_EVERY), SCENE_FRAMES[0]), SCENE_FRAMES[1])
-    return [round(duration * (k + 0.5) / count, 1) for k in range(count)]
+    return search_times(0, duration, SCENE_FRAME_EVERY, SCENE_FRAMES)
 
 
 PIL_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
@@ -1461,14 +1502,17 @@ def video_clips(stash):
 
 
 def lookalike_pairs(index, clips):
-    """Pairs of clips whose search-index pictures look alike (DUPLICATE_LOOK), each pair once; None when no clip
-    is in the index."""
-    rows = [(n, key[len(IMAGE_KEY):]) for n, key in enumerate(index.keys)
-            if key.startswith(IMAGE_KEY) and key[len(IMAGE_KEY):] in clips]
+    """Pairs of clips whose search-index pictures (averaged over each clip's frames) look alike (DUPLICATE_LOOK),
+    each pair once; None when no clip is in the index."""
+    rows = {}
+    for n, key in enumerate(index.keys):
+        kind, item_id, _ = search.parse_key(key)
+        if kind == "image" and item_id in clips:
+            rows.setdefault(item_id, []).append(n)
     if not rows:
         return None
-    ids = [item_id for _, item_id in rows]
-    vectors = index.vectors[[n for n, _ in rows]]
+    ids = list(rows)
+    vectors = np.stack([unit(index.vectors[r].mean(axis=0)) for r in rows.values()])
     pairs = []
     for start in range(0, len(ids), 2000):
         look = vectors[start:start + 2000] @ vectors.T
@@ -1680,7 +1724,7 @@ def liked_items(stash):
 
 def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
     """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
-    often. A scene's vector is the average of its frames."""
+    often. An item with several frames is the average of them."""
     rows = {}
     for n, key in enumerate(index.keys):
         kind, item_id, _ = search.parse_key(key)

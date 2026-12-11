@@ -1,11 +1,13 @@
-"""Visual search: one CLIP vector per marker, image and scene frame (a tile of Stash's scrubber sprite), so a text ("red dress on a beach") or an item
-("more like this") can rank the library. Vectors come from Immich ML's CLIP task; this module only stores and
-ranks them, so it runs without Stash or a GPU.
+"""Visual search: CLIP vectors of several frames of each marker, clip and scene (a scene's are the tiles of Stash's
+scrubber sprite) and one per still image, so a text ("red dress on a beach") or an item ("more like this") can rank
+the library. An item scores as its best-matching frame. Vectors come from Immich ML's CLIP task; this module only
+stores and ranks them, so it runs without Stash or a GPU.
 
 Index, in <data>/search/ (written files first, manifest last):
-  entries.jsonl  one line per vector: {key, src}. key is "marker:<id>", "image:<id>" or "scene:<id>@<seconds>"
-                 (a scene has several frames); src says what was read, so a changed screenshot, thumbnail or file
-                 is read again
+  entries.jsonl  one line per vector: {key, src}. key is "<marker|image|scene>:<id>@<seconds>" for a frame of a
+                 video (a marker's seconds are in its scene's time) or "<marker|image>:<id>" for a single
+                 picture; src says what was read, so a changed screenshot, thumbnail, file or marker range is
+                 read again
   vectors.f16    one unit-length vector per entry, same order, little-endian float16
   manifest.json  {format, model, dim, items, updated_at}
 """
@@ -76,12 +78,12 @@ class Index:
         return {t: len(ids) for t, ids in out.items()}
 
     def vector_of(self, kind, item_id, at=None):
-        """The stored vector of an item: for a scene, its frame nearest `at`, or the average of its frames."""
+        """The stored vector of an item: of one with several frames, the frame nearest `at`, or their average."""
         rows = [(i, parse_key(k)[2]) for i, k in enumerate(self.keys)
                 if k == f"{kind}:{item_id}" or k.startswith(f"{kind}:{item_id}@")]
         if not rows:
             return None
-        if kind == "scene":
+        if len(rows) > 1:
             if at is None:
                 mean = self.vectors[[i for i, _ in rows]].mean(axis=0)
                 return mean / (self.np.linalg.norm(mean) or 1.0)

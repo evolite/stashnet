@@ -63,7 +63,8 @@ sn.Stash = FakeStash
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 try:
     index = search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL)
-    index.save([(f"image:{i}", f"src{i}", v.astype(np.float32)) for i, v in VEC.items()]
+    index.save([(f"image:{i}", f"src{i}", v.astype(np.float32)) for i, v in VEC.items() if i != "2"]
+               + [(f"image:2@{t}", "src2", VEC["2"].astype(np.float32)) for t in (1.0, 3.0)]
                + [("marker:1", "m", VEC["1"].astype(np.float32))])
     check(sn.cut_start(h("/c/8.mp4"), h("/c/7.mp4")) == 1.0 and sn.cut_start(h("/c/2.mp4"), h("/c/1.mp4")) == 0
           and sn.cut_start(h("/c/10.mp4"), h("/c/7.mp4")) is None and sn.cut_start(h("/c/11.mp4"), h("/c/7.mp4")) is None

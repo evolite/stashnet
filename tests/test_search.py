@@ -141,6 +141,67 @@ try:
 finally:
     shutil.rmtree(tmp)
 
+# markers and clips: frames spread over them, not only their first moment
+class ClipStash(FakeStash):
+    def query(self, q):
+        if "findSceneMarkers" in q:
+            scene = {"files": [{"path": "/v/3.mp4", "duration": 600}]}
+            return {"findSceneMarkers": {"scene_markers": [
+                {"id": "5", "screenshot": "http://s/marker/m5", "seconds": 100, "end_seconds": None, "scene": scene},
+                {"id": "6", "screenshot": "http://s/marker/m6", "seconds": 200, "end_seconds": 212, "scene": scene},
+                {"id": "7", "screenshot": "http://s/marker/m7", "seconds": 590, "end_seconds": None, "scene": scene},
+                {"id": "8", "screenshot": "http://s/marker/m8", "seconds": 5, "scene": {"files": []}},
+                {"id": "9", "screenshot": None, "seconds": 5, "scene": {"files": []}}]}}
+        if "findImages" in q:
+            return {"findImages": {"images": [
+                {"id": "4", "paths": {"thumbnail": "http://s/image/t4"}, "visual_files": [{"path": "/c/4.mp4", "duration": 60}]},
+                {"id": "5", "paths": {}, "visual_files": [{"path": "/i/5.jpg"}]}]}}
+        return super().query(q)
+stash = ClipStash({})
+sources = stash.marker_sources()
+check(sources["marker:5"][1] == ("clip", "http://s/marker/m5", 100.0, "/v/3.mp4", 100.0, 120.0),
+      f"a marker without an end covers {sn.MARKER_LENGTH} s ({sources['marker:5']})")
+check(sources["marker:6"][1][4:] == (200.0, 212.0) and sources["marker:7"][1][4:] == (590.0, 600),
+      "a marker with an end covers up to it; none runs past the scene's end")
+check(sources["marker:8"] == ("http://s/marker/m8", ("url", "http://s/marker/m8")) and "marker:9" not in sources,
+      "a marker whose scene has no file keeps its screenshot alone")
+check(sources["marker:5"][0] != stash.marker_sources()["marker:6"][0] and "100.0-120.0" in sources["marker:5"][0],
+      "a marker's src carries its range, so moving it reads it again")
+images = stash.image_sources()
+check(images["image:4"][1] == ("clip", None, None, "/c/4.mp4", 0.0, 60) and images["image:5"][1] == ("frame", "/i/5.jpg", None),
+      "an image that is a clip is read from frames over it, a still image without a thumbnail from its file")
+check(sn.search_times(100, 120, 4, (3, 8)) == [102.0, 106.0, 110.0, 114.0, 118.0]
+      and len(sn.search_times(0, 600, 4, (3, 8))) == 8 and len(sn.search_times(590, 600, 4, (3, 8))) == 3,
+      "one frame per 4 s, 3 to 8 of them, centred")
+
+decoded = []
+def keyframes(path, seconds):
+    decoded.append(seconds)
+    return b"heels" if seconds == 110.0 else (b"key-a" if seconds < 110 else b"key-b")
+sn.extract_frame = keyframes
+pics = sn.clip_pictures(stash, "marker:5", "http://s/marker/m5", 100.0, "/v/3.mp4", 100.0, 120.0)
+check([k for k, _ in pics] == ["marker:5@100.0", "marker:5@102.0", "marker:5@110.0", "marker:5@114.0"]
+      and decoded == [102.0, 106.0, 110.0, 114.0, 118.0],
+      f"the screenshot at the marker's start, then decoded frames; one landing on an already-read keyframe is dropped ({pics})")
+sn.extract_frame = lambda path, seconds: str(seconds).encode()
+pics = sn.clip_pictures(stash, "image:4", None, None, "/c/4.mp4", 0.0, 60)
+check([k for k, _ in pics] == [f"image:4@{t}" for t in (3.8, 11.2, 18.8, 26.2, 33.8, 41.2, 48.8, 56.2)],
+      f"a 60 s clip without a screenshot: 8 decoded frames ({[k for k, _ in pics]})")
+
+idx = search.Index(np, tempfile.mkdtemp(), sn.CLIP_MODEL)
+rows = [("marker:5@100.0", "s", look("kitchen")), ("marker:5@110.0", "s", look("beach", 0.05)),
+        ("marker:6@200.0", "s", look("kitchen")), ("image:1", "s", look("beach", 0.6))]
+idx.keys, idx.vectors = [k for k, _, _ in rows], np.stack([v for _, _, v in rows])
+found = idx.rank(CONCEPT["beach"])
+check(found[0] == {**found[0], "type": "marker", "id": "5", "at": 110.0} and len([x for x in found if x["id"] == "5"]) == 1,
+      f"a marker found by a later frame, listed once at that frame ({found})")
+mean = idx.vector_of("marker", "5")
+check(abs(float(np.linalg.norm(mean)) - 1) < 1e-5 and idx.vector_of("marker", "5", 109)[0] == rows[1][2][0],
+      "a marker's vector: the average of its frames, or the frame nearest `at`")
+check(np.array_equal(idx.vector_of("image", "1"), rows[3][2]), "a single picture is its own vector")
+shutil.rmtree(os.path.dirname(idx.dir))
+sn.extract_frame = fake_frame
+
 # the real cutting, on a 2x2 sprite of solid colours (needs ffmpeg)
 if shutil.which("ffmpeg"):
     import subprocess
