@@ -1665,13 +1665,17 @@ def _opening(text, after=0):
         return seq, 0
     bits = _bit_counts(seq)
     flat = (bits < DUPLICATE_FLAT) | (bits > 64 - DUPLICATE_FLAT)
-    windows = range(after, len(seq) - n + 1)
-    lively = [s for s in windows if flat[s:s + n].sum() * 4 <= n
-              and (_bit_counts(seq[s:s + n] ^ seq[s]) > DUPLICATE_BITS).sum() * 4 >= n]
-    plain = [s for s in windows if flat[s:s + n].sum() * 4 <= n]
-    if not plain:
+    starts = np.arange(after, len(seq) - n + 1)
+    if not len(starts):
         return seq[:0], 0
-    s = (lively or plain)[0]
+    plain = np.convolve(flat, np.ones(n, np.int64), "valid")[starts] * 4 <= n
+    # changed[a, b]: frame b differs from frame a; summed from a over the window by a running total
+    changed = (_bit_counts((seq[:, None] ^ seq[None, :]).ravel()).reshape(len(seq), len(seq)) > DUPLICATE_BITS)
+    total = np.concatenate([np.zeros((len(seq), 1), np.int64), np.cumsum(changed, axis=1)], axis=1)
+    lively = plain & ((total[starts, starts + n] - total[starts, starts]) * 4 >= n)
+    if not plain.any():
+        return seq[:0], 0
+    s = int(starts[np.argmax(lively)] if lively.any() else starts[np.argmax(plain)])
     return seq[s:s + n], s
 
 
@@ -1962,15 +1966,24 @@ def lookalike_pairs(index, items, of, against):
     if not rows_of or not rows_against:
         return []
     vectors = np.concatenate(vectors)
+    by_rank = sorted(keys, key=lambda c: _order(*c.split(":")))
+    rank = np.array([r for r, _ in sorted(enumerate(keys), key=lambda e: _order(*e[1].split(":")))])
+    rank = np.argsort(rank)  # rank[row]: the row's place in by_rank
+    marker = np.array([items[k]["type"] == "marker" for k in by_rank])
+    rows_of, rows_against = np.array(rows_of), np.array(rows_against)
     others = vectors[rows_against].T
     pairs = set()
     for start in range(0, len(rows_of), 2000):
         chunk = rows_of[start:start + 2000]
-        for a, b in zip(*np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)):
-            x, y = keys[chunk[a]], keys[rows_against[b]]
-            if x != y and not same_video(items[x], items[y]):
-                pairs.add(tuple(sorted((x, y), key=lambda c: _order(*c.split(":")))))
-    return sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
+        a, b = np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)
+        ra, rb = rank[chunk[a]], rank[rows_against[b]]
+        lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
+        keep = lo != hi
+        lo, hi = lo[keep], hi[keep]
+        for x, y in zip(lo.tolist(), hi.tolist()):
+            if not ((marker[x] or marker[y]) and same_video(items[by_rank[x]], items[by_rank[y]])):
+                pairs.add((x, y))
+    return [(by_rank[x], by_rank[y]) for x, y in sorted(pairs)]
 
 
 def clip_cache_key(f):
