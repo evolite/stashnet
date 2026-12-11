@@ -18,8 +18,10 @@ The update downloads the databases of the sites Stash is connected to. If a site
 
 | Source | Size |
 |---|---|
-| StashDB | about 25 MB, growing to about 110 MB |
-| FansDB | about 11 MB |
+| StashDB (female) | about 25 MB, growing to about 110 MB |
+| FansDB (female) | about 11 MB |
+
+Databases for male and other performers are coming.
 
 ---
 
