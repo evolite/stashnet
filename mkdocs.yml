@@ -32,7 +32,8 @@ nav:
       - TL;DR: getting-started/tldr.md
       - System Requirements: getting-started/requirements.md
       - Your Stash Library: getting-started/stash-library.md
-      - Installation: getting-started/installation.md
+      - Installation (Linux): getting-started/installation-linux.md
+      - Installation (Windows): getting-started/installation-windows.md
       - Configuration: getting-started/configuration.md
   - Features:
       - Performer Identification: features/performer-identification.md

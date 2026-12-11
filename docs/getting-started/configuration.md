@@ -1,6 +1,6 @@
 # Configuration
 
-All settings are in **Stash → Settings → Plugins → StashNet**. The defaults work with the container from [Installation](installation.md). An empty setting uses the default.
+All settings are in **Stash → Settings → Plugins → StashNet**. The defaults work with the container from [Installation (Linux)](installation-linux.md) or [Installation (Windows)](installation-windows.md), once you set the address for Windows. An empty setting uses the default.
 
 ## Settings
 

@@ -6,7 +6,7 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 ## Prerequisites
 
-- Immich ML running and reachable. See [Installation](../getting-started/installation.md). The CLIP model (1.8 GB) is downloaded the first time it's needed.
+- Immich ML running and reachable. See [Installation (Linux)](../getting-started/installation-linux.md) or [Installation (Windows)](../getting-started/installation-windows.md). The CLIP model (1.8 GB) is downloaded the first time it's needed.
 - A search index: run **Tasks → StashNet: Update search index**.
 - Scrubber sprites, image thumbnails and markers generated in Stash. Without sprites, scenes are slow to read and only a few of their moments are found. See [Your Stash library](../getting-started/stash-library.md).
 - A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs) (turn on **Visual search** in its settings).

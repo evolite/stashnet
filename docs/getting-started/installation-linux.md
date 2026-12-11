@@ -1,4 +1,4 @@
-# Installation
+# Installation (Linux)
 
 StashNet has two parts: the Immich machine-learning container, which runs the models (finds faces, and turns faces, pictures and words into numbers), and the plugin in Stash, which does the rest: learns your performers, keeps the search index, matches, ranks, finds duplicates and answers other plugins. For the short version, see [TL;DR](tldr.md).
 

@@ -32,6 +32,6 @@
 
 Used by [StashGifs](https://github.com/evolite/stashgifs).
 
-**Get started:** [TL;DR](https://evolite.github.io/stashnet/getting-started/tldr/) · [Requirements](https://evolite.github.io/stashnet/getting-started/requirements/) · [Installation](https://evolite.github.io/stashnet/getting-started/installation/) · [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/)
+**Get started:** [TL;DR](https://evolite.github.io/stashnet/getting-started/tldr/) · [Requirements](https://evolite.github.io/stashnet/getting-started/requirements/) · [Installation (Linux)](https://evolite.github.io/stashnet/getting-started/installation-linux/) · [Installation (Windows)](https://evolite.github.io/stashnet/getting-started/installation-windows/) · [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/)
 
 StashNet is [MIT licensed](LICENSE). The `buffalo_l` face model it uses through Immich is licensed separately, for non-commercial use only.

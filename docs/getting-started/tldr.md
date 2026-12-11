@@ -2,7 +2,7 @@
 
 ## 1. Run Immich ML next to Stash
 
-Copy the Docker Compose file or Podman Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation, step 1](installation.md#1-run-immich-ml).
+Copy the Docker Compose file or Podman Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation (Linux), step 1](installation-linux.md#1-run-immich-ml). On Windows, use the [Installation (Windows)](installation-windows.md) guide instead.
 
 - CPU only works; a GPU mostly speeds up the first update.
 - An existing Immich ML container works too.
