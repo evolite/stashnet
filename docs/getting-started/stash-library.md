@@ -20,7 +20,7 @@ Tick the same options under **Scan** so new files get them as they're added.
 | **Scrubber sprites** | Visual search: a scene is read from the 81 tiles of its sprite, one about every 22 seconds of a 30-minute scene. | The most important one. Frames are decoded from each scene's video instead: much slower, and only 3 to 12 per scene (one a minute), so "more like this" and searches find fewer moments. |
 | **Scene covers** | Face learning: the cover of a scene with performers is its first frame, read without decoding video. | One more frame is decoded from the video. Slower, same result. |
 | **Image thumbnails** | Visual search: a still image is read from its thumbnail. | Stash makes each thumbnail when StashNet first asks for it, so the first update is slower. |
-| **Markers** (the 20-second marker previews) | Visual search: a marker's first 20 seconds are read from its small preview video. | Those frames are decoded from the scene's video instead. Slower, same result. |
+| **Markers** (the 20-second marker previews) | Visual search: a marker's first 20 seconds are read from its small preview video. Duplicates: a marker's opening is read from it. | Those frames are decoded from the scene's video instead. Slower, same result. |
 | **Marker screenshots** | Visual search: the screenshot is a marker's first picture. Face learning also reads them as frames of scenes with performers. | The marker is read from its other frames. A marker whose scene has no video file can't be read at all. |
 | Previews, animated image previews, image clip previews | Not used. | No difference. |
 | Perceptual hashes (phash) | Not used. Duplicate clips makes its own fingerprints, because Stash's video phash doesn't tell short clips apart. | No difference. |

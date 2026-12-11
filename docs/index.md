@@ -26,7 +26,7 @@ Type "red dress" or "beach at sunset" and get markers, images and the exact mome
 
 ## Clean up duplicate clips
 
-Tells other plugins which short clips are in your library more than once, including shorter cuts, and which copy is best. It compares frames, so different clips from the same video aren't mistaken for copies. [Duplicate clips](features/duplicate-clips.md)
+Tells other plugins which short clips are in your library more than once, as images, scenes or markers, including shorter cuts, and which copy is best. It compares frames, so different clips from the same video aren't mistaken for copies. [Duplicates](features/duplicate-clips.md)
 
 ## What StashNet provides
 

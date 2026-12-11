@@ -29,6 +29,10 @@ Modes (args.mode):
             images, leaving those out; a random sample of them each call, so the order changes
   duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first; what to
                   do with the others is up to the caller
+            {of?, against?: [image|scene|marker]} -> {groups: [{keep, copies, cuts: [{type, id, at}], markers}]}:
+                  the same for items of `of` against items of `against` (each defaults to the other)
+            {item: {type, id} or a Stash link, against?} -> {copies, cut_of, cuts, markers}: how other items
+                  relate to that one
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
 "needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index
@@ -73,7 +77,7 @@ VERSION = "0.11.1"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
-                "for_you"]
+                "for_you", "duplicates.against", "duplicates.item"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -299,8 +303,7 @@ class Stash:
             f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
             start = float(m.get("seconds") or 0)
             if f.get("path") and f.get("duration") and start < f["duration"]:
-                end = min(float(m.get("end_seconds") or 0) or start + MARKER_LENGTH, f["duration"])
-                end = end if end > start else min(start + MARKER_LENGTH, f["duration"])
+                end = marker_end(m, start, f["duration"])
                 out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
                                             ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
             elif shot:
@@ -334,6 +337,13 @@ class Stash:
                 out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}",
                                            ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"]))
         return out
+
+
+def marker_end(m, start, duration):
+    """Where a marker ends: at its end_seconds, or MARKER_LENGTH seconds after its start without one, within its
+    scene's `duration`."""
+    end = min(float(m.get("end_seconds") or 0) or start + MARKER_LENGTH, duration)
+    return end if end > start else min(start + MARKER_LENGTH, duration)
 
 
 def spread(values, count):
@@ -1499,7 +1509,8 @@ def update_search(conn):
 
 def prepare_duplicates(conn):
     """Reads what the duplicates mode needs from new and changed clips (their openings, and the middles of pairs that
-    open alike), so the call itself only compares saved hashes and answers in seconds. Part of Update search index,
+    open alike), so the call itself only compares saved hashes and answers in seconds: for clips against clips, and
+    for each other combination a caller has asked for (duplicates.json). Part of Update search index,
     which reads every new clip anyway; a failure here doesn't fail the update, as the call then reads what's missing
     itself. Returns the number of groups, None after a failure."""
     started = time.time()
@@ -1508,7 +1519,12 @@ def prepare_duplicates(conn):
     except Exception as e:
         log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
         return None
-    log("i", f"duplicates: {len(groups)} groups, prepared in {time.time() - started:.0f} s")
+    for of, against in asked_duplicates(conn):
+        try:
+            typed_duplicates(conn, of, against)
+        except Exception as e:
+            log("w", f"duplicates {of} against {against}: not prepared ({e})")
+    log("i", f"duplicates: {len(groups)} groups of clips, prepared in {time.time() - started:.0f} s")
     return len(groups)
 
 
@@ -1585,7 +1601,11 @@ def hashes_at(path, at, seconds):
 
 def frame_hashes(path):
     """{"seq": hex hashes of the clip's first DUPLICATE_WINDOW seconds, 16 digits each}."""
-    return {"seq": "".join(f"{int(h):016x}" for h in hashes_at(path, 0, DUPLICATE_WINDOW))}
+    return {"seq": _seq_text(hashes_at(path, 0, DUPLICATE_WINDOW))}
+
+
+def _seq_text(hashes):
+    return "".join(f"{int(h):016x}" for h in hashes)
 
 
 @functools.lru_cache(maxsize=None)
@@ -1653,14 +1673,15 @@ def _close(a, b):
 
 
 def middle_matches(short, long, start):
-    """The shorter clip (a file) still matches the longer one, `start` seconds in, at DUPLICATE_MIDDLE of its
-    length: rules out clips that share only an opening, like a compilation or another cut from the same shoot. A
-    point that matches is checked again inside the black bars when either clip has them: different clips with the
-    same bars (and an ad spliced in) otherwise match. Clips without bars need no second read."""
+    """The shorter item still matches the longer one, `start` seconds into it, at DUPLICATE_MIDDLE of its length:
+    rules out clips that share only an opening, like a compilation or another cut from the same shoot. A point
+    that matches is checked again inside the black bars when either item has them: different clips with the same
+    bars (and an ad spliced in) otherwise match. Clips without bars need no second read. An item's `offset` is
+    where it starts in its file (a marker's start in its scene)."""
     for frac in DUPLICATE_MIDDLE:
         at = max(0.0, min(frac * short["duration"], short["duration"] - DUPLICATE_MIDDLE_SECONDS))
-        spans = ((short["path"], at, DUPLICATE_MIDDLE_SECONDS),
-                 (long["path"], start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2))
+        spans = ((short["path"], short.get("offset", 0) + at, DUPLICATE_MIDDLE_SECONDS),
+                 (long["path"], long.get("offset", 0) + start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2))
         if not _close(*(hashes_at(*span) for span in spans)):
             return False
         (a, bars_a), (b, bars_b) = (unboxed_hashes_at(*span) for span in spans)
@@ -1669,109 +1690,348 @@ def middle_matches(short, long, start):
     return True
 
 
+DUPLICATE_TYPES = ("image", "scene", "marker")
+DUPLICATE_RANK = {"image": 0, "scene": 1}  # which file is kept when two are otherwise equal
+VIDEO_FIELDS = "path duration width height bit_rate size mod_time"
+
+
 def find_duplicates(conn):
-    """Clips (videos Stash lists as images) that are in the library more than once: [{keep, others}]. Candidates
-    are clips that look alike in the search index. One counts as the other, or a cut of it, when its opening turns
-    up early in the other and the two still match further in (same-length copies are cuts that start at 0). keep
-    is the longest clip (within 10 %), then the best copy (resolution, bitrate, size, length, lowest id). Frame
-    hashes and pair verdicts are kept between runs."""
-    index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    clips = video_clips(Stash(conn))
-    pairs = lookalike_pairs(index, clips)
-    if pairs is None:
-        return []
-    out = []
-    for members in same_clip_groups(same_clip_pairs(index.dir, clips, pairs)):
-        longest = max(clips[c]["duration"] for c in members)
-        members.sort(key=lambda c, longest=longest: (clips[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest,
-                                                     clip_quality(c, clips[c])), reverse=True)
-        out.append({"keep": members[0], "others": members[1:]})
+    """Clips (videos Stash lists as images) that are in the library more than once: [{keep, others}], the answer
+    of a duplicates call without `of`, `against` or `item`. See duplicate_groups()."""
+    items, groups = duplicate_groups(conn, ("image",), ("image",))
+    out = [{"keep": items[files[0]]["id"], "others": [items[c]["id"] for c in files[1:]]} for files, _, _ in groups]
     return sorted(out, key=lambda g: int(g["keep"]))
+
+
+def typed_duplicates(conn, of, against):
+    """[{keep, copies, cuts: [{type, id, at}], markers}] of the items of the types `of` that are also in the library
+    as items of the types `against`. A copy is within DUPLICATE_LENGTH of the length of `keep`, a cut is shorter and
+    starts `at` seconds into it; markers are never kept, copies or cuts, and a group of only markers has no keep."""
+    items, groups = duplicate_groups(conn, of, against)
+    out = []
+    for files, markers, pos in groups:
+        keep = files[0] if files else None
+        long_enough = (1 - DUPLICATE_LENGTH) * items[keep]["duration"] if keep else 0
+        out.append({"keep": _ref(items, keep) if keep else None,
+                    "copies": [_ref(items, c) for c in files[1:] if items[c]["duration"] >= long_enough],
+                    "cuts": [{**_ref(items, c), "at": round(pos.get(c, 0.0), 1)} for c in files[1:]
+                             if items[c]["duration"] < long_enough],
+                    "markers": [_ref(items, c) for c in markers]})
+    return sorted(out, key=lambda g: _order(*(g["keep"] or g["markers"][0]).values()))
+
+
+def duplicate_groups(conn, of, against):
+    """(items, [(files best first, markers, {member: seconds into the first where it starts})]) of the items of the
+    types `of` that are in the library more than once, as items of the types `against`. Candidates are items that
+    look alike in the search index. One counts as the other, or a cut of it, when its opening turns up early in the
+    other and the two still match further in (same-length copies are cuts that start at 0). The first file is the
+    longest (within 10 %), then the best copy (resolution, bitrate, size, length, a scene before an image, lowest
+    id). Frame hashes and pair verdicts are kept between runs."""
+    stash = Stash(conn)
+    types = set(of) | set(against)
+    items = duplicate_items(stash, types)
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    found = same_items(stash, index, items, {k for k, v in items.items() if v["type"] in of},
+                       {k for k, v in items.items() if v["type"] in against}, types)
+    groups = []
+    for members in same_clip_groups([(s, l) for s, l, _ in found]):
+        files = keeper_order(items, members)
+        markers = sorted((c for c in members if items[c]["type"] == "marker"), key=lambda c: _order(*c.split(":")))
+        groups.append((files, markers, positions(found, files[0] if files else markers[0])))
+    return items, groups
+
+
+def duplicates_of(conn, item, against):
+    """How the items of the types `against` relate to one item: {copies, cut_of, cuts, markers}. cut_of lists what
+    it is a cut of, `at` seconds in; cuts what is a cut of it; markers the markers showing the same."""
+    item = parse_item(item)
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if kind not in DUPLICATE_TYPES or not item_id.isdigit():
+        raise ValueError("duplicates needs an item: {type: image|scene|marker, id}")
+    remember_duplicates(conn, [kind], against)
+    stash = Stash(conn)
+    types = {kind} | set(against)
+    items = duplicate_items(stash, types)
+    key = f"{kind}:{item_id}"
+    if key not in items:
+        return {"error": "not a video: a clip, a scene with a file or a marker"}
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not index.item_vectors(kind, [(kind, item_id)])[0]:
+        return {"error": "not in the search index"}
+    out = {"copies": [], "cut_of": [], "cuts": [], "markers": []}
+    for short, long, at in same_items(stash, index, items, {key},
+                                      {k for k, v in items.items() if v["type"] in against}, types):
+        other = long if short == key else short
+        if items[other]["type"] == "marker":
+            out["markers"].append(_ref(items, other))
+        elif items[short]["duration"] >= (1 - DUPLICATE_LENGTH) * items[long]["duration"]:
+            out["copies"].append(_ref(items, other))
+        else:
+            out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
+    for refs in out.values():
+        refs.sort(key=lambda r: _order(r["type"], r["id"]))
+    return out
+
+
+def _ref(items, c):
+    return {"type": items[c]["type"], "id": items[c]["id"]}
+
+
+def _order(kind, item_id):
+    return kind, int(item_id)
+
+
+def keeper_order(items, members):
+    """The members that are files (not markers), the one to keep first."""
+    files = [c for c in members if items[c]["type"] != "marker"]
+    if not files:
+        return []
+    longest = max(items[c]["duration"] for c in files)
+
+    def rank(c):
+        quality = clip_quality(items[c]["id"], items[c])
+        return (items[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest, quality[:-1],
+                DUPLICATE_RANK[items[c]["type"]], quality[-1])
+    return sorted(files, key=rank, reverse=True)
+
+
+def positions(found, root):
+    """{item: seconds into `root` where it starts}, following the pairs (shorter, longer, at) found to be the
+    same."""
+    steps = {}
+    for short, long, at in found:
+        steps.setdefault(short, []).append((long, -at))
+        steps.setdefault(long, []).append((short, at))
+    pos, todo = {root: 0.0}, [root]
+    while todo:
+        c = todo.pop()
+        for other, step in steps.get(c, []):
+            if other not in pos:
+                pos[other] = pos[c] + step
+                todo.append(other)
+    return pos
+
+
+def same_items(stash, index, items, of, against, types):
+    """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs between the keys `of`
+    and `against` that are the same clip."""
+    pairs = lookalike_pairs(index, items, of, against)
+    return same_clip_pairs(stash, index.dir, items, pairs, types) if pairs else []
+
+
+def duplicates(conn, args):
+    """The duplicates mode: {item, against?}, {of?, against?} or neither (clips against clips, the old answer)."""
+    of, against = _duplicate_types(args.get("of"), "of"), _duplicate_types(args.get("against"), "against")
+    if args.get("item") is not None:
+        item = parse_item(args["item"])
+        return duplicates_of(conn, item, against or [item.get("type")])
+    if of is None and against is None:
+        return {"groups": find_duplicates(conn)}
+    of, against = of or against, against or of
+    remember_duplicates(conn, of, against)
+    return {"groups": typed_duplicates(conn, of, against)}
+
+
+def _duplicate_types(value, name):
+    if value is None:
+        return None
+    types = [t for t in DUPLICATE_TYPES if t in (value if isinstance(value, list) else [value])]
+    if not types:
+        raise ValueError(f"duplicates: {name} takes image, scene and marker")
+    return types
+
+
+def remember_duplicates(conn, of, against):
+    """Keeps the types a caller asked to compare in duplicates.json, so Update search index prepares them too."""
+    path = os.path.join(data_dir(conn), "search", "duplicates.json")
+    asked = asked_duplicates(conn)
+    pair = [sorted(of), sorted(against)]
+    if pair in asked or pair == [["image"], ["image"]]:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump({"asked": asked + [pair]}, f)
+    os.replace(path + ".tmp", path)
+
+
+def asked_duplicates(conn):
+    """[[of, against]] that callers asked to compare, besides clips against clips."""
+    asked = people.read_json(os.path.join(data_dir(conn), "search", "duplicates.json"), {}).get("asked")
+    return [p for p in asked or [] if isinstance(p, list) and len(p) == 2]
 
 
 def video_clips(stash):
     """{image id: video file} of every image that is a video clip."""
     clips = {}
     for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
-                         "path duration width height bit_rate size mod_time } } } } }")["findImages"]["images"]:
+                         f"{VIDEO_FIELDS} }} }} }} }}")["findImages"]["images"]:
         f = (i.get("visual_files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             clips[i["id"]] = f
     return clips
 
 
-def lookalike_pairs(index, clips):
-    """Pairs of clips whose search-index pictures (averaged over each clip's frames) look alike (DUPLICATE_LOOK),
-    each pair once; None when no clip is in the index."""
-    found, vectors = index.item_vectors("image")
-    keep = [n for n, (_, item_id) in enumerate(found) if item_id in clips]
-    if not keep:
-        return None
-    ids, vectors = [found[n][1] for n in keep], vectors[keep]
-    pairs = []
-    for start in range(0, len(ids), 2000):
-        look = vectors[start:start + 2000] @ vectors.T
-        for a, b in zip(*np.nonzero(look > DUPLICATE_LOOK)):
-            if start + a < b:
-                pairs.append((ids[start + a], ids[b]))
-    return pairs
+def duplicate_items(stash, types):
+    """{"image:12" / "scene:5" / "marker:7": item} of the videos of `types`: clips, scenes with a file and markers
+    in one. An item is its file's fields plus type, id and offset (where it starts in the file); a marker also has
+    its scene's id and preview (the url of the mp4 Stash makes of it), its length running to its end or for
+    MARKER_LENGTH seconds."""
+    items = {}
+    if "image" in types:
+        for i, f in video_clips(stash).items():
+            items[f"image:{i}"] = {**f, "type": "image", "id": str(i), "offset": 0}
+    if "scene" in types:
+        for s in stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { "
+                             f"{VIDEO_FIELDS} }} }} }} }}")["findScenes"]["scenes"]:
+            f = (s.get("files") or [None])[0] or {}
+            if f.get("duration") and f.get("path"):
+                items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
+    if "marker" in types:
+        for m in stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds end_seconds "
+                             f"stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"
+                             )["findSceneMarkers"]["scene_markers"]:
+            scene = m.get("scene") or {}
+            f = (scene.get("files") or [None])[0] or {}
+            start = float(m.get("seconds") or 0)
+            if f.get("path") and f.get("duration") and start < f["duration"]:
+                items[f"marker:{m['id']}"] = {**f, "type": "marker", "id": str(m["id"]), "offset": start,
+                                              "duration": marker_end(m, start, f["duration"]) - start,
+                                              "scene": str(scene.get("id")), "preview": m.get("stream")}
+    return items
+
+
+def same_video(a, b):
+    """A marker and its own scene, or two markers of one scene: they look alike but aren't copies."""
+    if "marker" not in (a["type"], b["type"]):
+        return False
+    scene_a, scene_b = (x["id"] if x["type"] == "scene" else x.get("scene") for x in (a, b))
+    return scene_a is not None and scene_a == scene_b
+
+
+def lookalike_pairs(index, items, of, against):
+    """Pairs of items (keys of `items`), one in `of` and the other in `against`, whose search-index pictures
+    (averaged over each item's frames) look alike (DUPLICATE_LOOK), each pair once, shorter first by key; [] when
+    none of them is in the index."""
+    keys, vectors = [], []
+    for kind in sorted({k.split(":")[0] for k in of | against}):
+        found, vecs = index.item_vectors(kind)
+        rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
+        keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
+        vectors.append(vecs[rows])
+    rows_of = [n for n, k in enumerate(keys) if k in of]
+    rows_against = [n for n, k in enumerate(keys) if k in against]
+    if not rows_of or not rows_against:
+        return []
+    vectors = np.concatenate(vectors)
+    others = vectors[rows_against].T
+    pairs = set()
+    for start in range(0, len(rows_of), 2000):
+        chunk = rows_of[start:start + 2000]
+        for a, b in zip(*np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)):
+            x, y = keys[chunk[a]], keys[rows_against[b]]
+            if x != y and not same_video(items[x], items[y]):
+                pairs.add(tuple(sorted((x, y), key=lambda c: _order(*c.split(":")))))
+    return sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
 
 
 def clip_cache_key(f):
-    return f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
+    """The key of an item's hashes in frames.json: its file, for a scene and a marker with its type, for a marker
+    with its span too, so a moved marker is read again (a clip's key is the one it always had)."""
+    key = f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
+    kind = f.get("type", "image")
+    if kind == "marker":
+        return f"marker:{key}#{f['offset']:g}-{f['offset'] + f['duration']:g}"
+    return key if kind == "image" else f"{kind}:{key}"
 
 
-def same_clip_pairs(folder, clips, pairs):
-    """The look-alike pairs that are the same clip. Each clip's opening is read once (cut_start()); only pairs
-    whose openings match have their middles read (middle_matches()). Both are kept in frames.json between runs,
-    for files that still exist; a clip that can't be read is tried again next run."""
+def _cache_key_type(part):
+    head = part.split(":", 1)[0]
+    return head if head in ("scene", "marker") else "image"
+
+
+def same_clip_pairs(stash, folder, items, pairs, types):
+    """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs that are the same clip.
+    Each item's opening is read once (cut_start()); only pairs whose openings match have their middles read
+    (middle_matches()). Both are kept in frames.json between runs, for items that still exist (of `types`; those of
+    other types are kept as they are); an item that can't be read is tried again next run."""
     cache_path = os.path.join(folder, "frames.json")
     try:
         with open(cache_path) as f:
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    key = {c: clip_cache_key(clips[c]) for pair in pairs for c in pair}
-    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])})  # older caches lack "seq"
-    log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
+    key = {c: clip_cache_key(items[c]) for pair in pairs for c in pair}
+    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=lambda c: _order(*c.split(":")))
+    log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
-        read_openings(pool, clips, todo, key, cache)
-        verdicts, pending = [], {}
+        read_openings(pool, stash, items, todo, key, cache)
+        found, pending = [], {}
         for a, b in pairs:
-            short, long = sorted((a, b), key=lambda c: (clips[c]["duration"], int(c)))
+            short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
             pair_key = key[short] + "\n" + key[long]
             saved = cache.get(pair_key)
             if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
-                verdicts.append(pair_key)
+                found.append((short, long, pair_key))
                 continue
             start = cut_start(cache.get(key[short], {"seq": ""}), cache.get(key[long], {"seq": ""}))
             if start is not None:
-                pending[pool.submit(middle_matches, clips[short], clips[long], start)] = pair_key
+                pending[pool.submit(middle_matches, items[short], items[long], start)] = (short, long, pair_key, start)
         log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
-        for future, pair_key in pending.items():
+        for future, (short, long, pair_key, start) in pending.items():
             try:
-                cache[pair_key] = {"same": future.result(), "check": DUPLICATE_CHECK}
-                verdicts.append(pair_key)
+                cache[pair_key] = {"same": future.result(), "check": DUPLICATE_CHECK, "at": start}
+                found.append((short, long, pair_key))
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
-    live = {clip_cache_key(f) for f in clips.values()}
+    live = {clip_cache_key(f) for f in items.values()}
+
+    def alive(part):
+        return part in live or _cache_key_type(part) not in types
     with open(cache_path + ".tmp", "w") as f:
-        json.dump({k: v for k, v in cache.items() if all(part in live for part in k.split("\n"))}, f)
+        json.dump({k: v for k, v in cache.items() if all(alive(part) for part in k.split("\n"))}, f)
     os.replace(cache_path + ".tmp", cache_path)
-    ids = {k: c for c, k in key.items()}
-    return [tuple(ids[part] for part in k.split("\n")) for k in verdicts if cache[k]["same"]]
+    out = []
+    for short, long, pair_key in found:
+        verdict = cache[pair_key]
+        if verdict["same"]:
+            at = verdict.get("at")  # verdicts saved before `at` was
+            if at is None:
+                at = cut_start(cache[key[short]], cache[key[long]])
+            out.append((short, long, at or 0.0))
+    return out
 
 
-def read_openings(pool, clips, todo, key, cache):
-    """Reads the opening hashes of the clips in `todo` into cache[key[clip]]; a clip that can't be read is left out."""
-    futures = {pool.submit(frame_hashes, clips[c]["path"]): c for c in todo}
+def opening_hashes(stash, item):
+    """{"seq": ...} of the item's opening, as frame_hashes(). A marker's is read from its start for DUPLICATE_WINDOW
+    seconds (at most its length): from its preview when Stash made one (small, so cheap to decode), else from the
+    scene's file."""
+    if item["type"] != "marker":
+        return frame_hashes(item["path"])
+    seconds = min(DUPLICATE_WINDOW, item["duration"])
+    hashes = []
+    if item.get("preview"):
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+                f.write(stash.get(item["preview"]))
+                f.flush()
+                hashes = hashes_at(f.name, 0, seconds)
+        except Exception as e:
+            log("d", f"duplicates: marker {item['id']}: no usable preview ({e}), reading the scene instead")
+    if len(hashes) < DUPLICATE_RATE:
+        hashes = hashes_at(item["path"], item["offset"], seconds)
+    return {"seq": _seq_text(hashes)}
+
+
+def read_openings(pool, stash, items, todo, key, cache):
+    """Reads the opening hashes of the items in `todo` into cache[key[item]]; one that can't be read is left out."""
+    futures = {pool.submit(opening_hashes, stash, items[c]): c for c in todo}
     for n, future in enumerate(futures):
         if n % 100 == 0:
             log("p", n / max(len(todo), 1))
         try:
             cache[key[futures[future]]] = future.result()
         except Exception as e:
-            log("w", f"duplicates: image {futures[future]}: {e}")
+            log("w", f"duplicates: {futures[future]}: {e}")
 
 
 def same_clip_groups(pairs):
@@ -2013,7 +2273,7 @@ def main():
                     "health": lambda: health(conn), "index": lambda: build_search(conn),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
-                    "duplicates": lambda: {"groups": find_duplicates(conn)}}
+                    "duplicates": lambda: duplicates(conn, args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
         print(json.dumps({"output": handlers[mode]()}))

@@ -110,14 +110,45 @@ Returns `{items, new, failed, unreadable, marker, image, scene, duplicate_groups
 
 ## duplicates
 
-Clips (videos Stash lists as images) that are in the library more than once. What to do with the `others` (tag, hide, delete) is up to your plugin.
+Videos that are in the library more than once: clips (videos Stash lists as images), scenes and markers. What to do with the copies (tag, hide, delete) is up to your plugin.
+
+Without arguments it compares clips with clips:
 
 ```js
 await ask({ mode: 'duplicates' });
 // { groups: [{ keep: '12', others: ['34', '56'] }] }
 ```
 
-A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index: *Update search index* reads what this mode needs, so the call only compares what's saved and answers in about 10 seconds. Clips added since the last index update aren't in the result yet. How it decides: [Duplicate clips](../features/duplicate-clips.md).
+A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length.
+
+**Other types.** `of` and `against` say what to compare: `image` (clips), `scene` and `marker`. Only pairs with one side in `of` and the other in `against` are compared, so nothing else is read. Give one and the other is the same list.
+
+```js
+await ask({ mode: 'duplicates', of: ['image'], against: ['image', 'scene', 'marker'] });
+// { groups: [{ keep: { type: 'scene', id: '5' },
+//              copies: [{ type: 'image', id: '34' }],
+//              cuts: [{ type: 'image', id: '56', at: 12.5 }],
+//              markers: [{ type: 'marker', id: '7' }] }] }
+```
+
+- `keep` is chosen as above; between a scene and a clip that are otherwise equal, the scene.
+- `copies` are within 10 % of the length of `keep`. `cuts` are shorter and start `at` seconds into `keep`.
+- `markers` show the same moment. A marker is never kept, a copy or a cut: it's part of its scene. A group of only markers has `keep: null`.
+- A marker is never compared with its own scene or with other markers of that scene.
+
+**One item.** `item` (`{type, id}` or a Stash link) answers how other items relate to that one. `against` defaults to the item's own type.
+
+```js
+await ask({ mode: 'duplicates', item: { type: 'image', id: '12' }, against: ['scene', 'marker'] });
+// { copies: [{ type: 'scene', id: '5' }],
+//   cut_of: [{ type: 'scene', id: '9', at: 23.5 }],   // this item starts 23.5 s into scene 9
+//   cuts: [],                                          // items that are cuts of this one, with `at`
+//   markers: [{ type: 'marker', id: '7' }] }
+```
+
+It answers `{error: 'not in the search index'}` for an item added since the last index update, and `{error: 'not a video: ...'}` for a still image or a scene without a file.
+
+Needs the search index. *Update search index* reads what this mode needs, for clips against clips and for each `of`/`against` a caller has asked for before, so a call only compares what's saved and answers in seconds. The first call for new types reads what it needs itself, and takes longer. Items added since the last index update aren't in the result yet. A cut is found only when it starts within the first 10 seconds of the longer item, so a short scene cut from the middle of a long one isn't found yet. How it decides: [Duplicates](../features/duplicate-clips.md).
 
 ## for_you
 
@@ -162,6 +193,8 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 | `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. |
 | `similar.image` | `similar` takes `image`, the frame on screen. |
 | `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
+| `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
+| `duplicates.item` | `duplicates` takes `item`. |
 
 A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 

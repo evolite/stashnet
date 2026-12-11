@@ -47,7 +47,7 @@ sn.frame_hashes = lambda path: reads.append(path) or {"seq": "".join(f"{x:016x}"
 def fake_at(path, at, seconds):
     middles.append(path)
     first = int(max(at, 0) * sn.DUPLICATE_RATE)
-    return np.array(TIMELINE[path][first:first + seconds * sn.DUPLICATE_RATE], np.uint64)
+    return np.array(TIMELINE[path][first:first + int(seconds * sn.DUPLICATE_RATE)], np.uint64)
 sn.hashes_at = fake_at
 BARS = set()  # paths of fake clips with black bars, whose picture inside them is another clip's
 real_unboxed = sn.unboxed_hashes_at
@@ -55,9 +55,17 @@ sn.unboxed_hashes_at = lambda path, at, seconds: (fake_at(path if path not in BA
                                                   path in BARS)
 h = lambda path: sn.frame_hashes(path)
 
+SCENES, MARKERS, QUERIES = {}, {}, []
 class FakeStash:
     def __init__(self, conn): pass
+    def get(self, url): raise OSError("no preview")
     def query(self, q, variables=None):
+        QUERIES.append(q)
+        if "findScenes" in q:
+            return {"findScenes": {"scenes": [{"id": i, "files": [f]} for i, f in SCENES.items()]}}
+        if "findSceneMarkers" in q:
+            return {"findSceneMarkers": {"scene_markers": [
+                {**m, "scene": {"id": m["scene"], "files": [SCENES[m["scene"]]]}} for m in MARKERS.values()]}}
         if "findImages" in q:
             return {"findImages": {"images": [{"id": i, "visual_files": [f]} for i, f in CLIPS.items()]
                                    + [{"id": "9", "visual_files": [{"path": "/c/still.jpg"}]}]}}
@@ -130,6 +138,96 @@ try:
 finally:
     shutil.rmtree(tmp)
 
+# scenes and markers: scene 20 is clip 1 again (as sharp as clip 2, so it's kept over it); scene 21 is a long scene
+# with clip 7 at 30 s, marked twice (markers 30 and 31); scene 22 shows something else
+SCENES.update({
+    "20": dict(path="/c/s20.mp4", duration=10, width=1920, height=1080, bit_rate=3000, size=800, mod_time="t"),
+    "21": dict(path="/c/s21.mp4", duration=60, width=1920, height=1080, bit_rate=3000, size=9000, mod_time="t"),
+    "22": dict(path="/c/s22.mp4", duration=10, width=1920, height=1080, bit_rate=3000, size=800, mod_time="t")})
+MARKERS.update({"30": {"id": "30", "seconds": 30, "end_seconds": 47, "stream": "http://x/30.mp4", "scene": "21"},
+                "31": {"id": "31", "seconds": 30, "end_seconds": None, "stream": None, "scene": "21"}})
+def fresh(n): return [int(x) for x in rng.integers(0, 2**63, n)]
+TIMELINE.update({"/c/s20.mp4": R, "/c/s21.mp4": fresh(120) + T + fresh(52), "/c/s22.mp4": fresh(40)})
+for c in CLIPS.values():
+    c["mod_time"] = "t"
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
+try:
+    index = search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL)
+    index.save([(f"image:{i}", f"src{i}", v.astype(np.float32)) for i, v in VEC.items()]
+               + [(f"{k}", k, near(look, 0.05).astype(np.float32))
+                  for k in ("scene:20", "scene:21", "scene:22", "marker:30", "marker:31")])
+    QUERIES.clear()
+    legacy = sn.duplicates(conn, {})
+    check(legacy == {"groups": [{"keep": "2", "others": ["1", "4"]}, {"keep": "7", "others": ["8"]}]}
+          and not any("findScenes" in q or "findSceneMarkers" in q for q in QUERIES),
+          "without of/against/item: the same answer as before, and scenes and markers aren't even asked for")
+    items = sn.duplicate_items(FakeStash(None), {"image", "scene", "marker"})
+    check(items["marker:30"]["offset"] == 30 and items["marker:30"]["duration"] == 17
+          and items["marker:31"]["duration"] == sn.MARKER_LENGTH and "image:9" not in items,
+          "a marker is its span of the scene's file (20 s without an end); still images aren't items")
+    pairs = sn.lookalike_pairs(index, items, set(items), set(items))
+    check(("marker:30", "marker:31") not in pairs and ("marker:30", "scene:21") not in pairs
+          and ("marker:31", "scene:21") not in pairs and ("image:7", "marker:30") in pairs,
+          "two markers of one scene, and a marker and its own scene, are never compared")
+    check(sn.lookalike_pairs(index, items, {"image:1"}, {k for k in items if k.startswith("scene:")})
+          == [("image:1", "scene:20"), ("image:1", "scene:21"), ("image:1", "scene:22")],
+          "only pairs between `of` and `against` are compared")
+    reads.clear(); middles.clear()
+    groups = sn.duplicates(conn, {"of": ["image"], "against": ["image", "scene", "marker"]})["groups"]
+    check(groups == [
+        {"keep": {"type": "image", "id": "7"}, "copies": [], "cuts": [{"type": "image", "id": "8", "at": 1.0}],
+         "markers": [{"type": "marker", "id": "30"}, {"type": "marker", "id": "31"}]},
+        {"keep": {"type": "scene", "id": "20"},
+         "copies": [{"type": "image", "id": "2"}, {"type": "image", "id": "1"}, {"type": "image", "id": "4"}],
+         "cuts": [], "markers": []}],
+        f"clips against everything: scene 20 kept over the equally sharp clip 2, 8 a cut of 7 at 1 s, and both "
+        f"markers of 7's moment listed, never kept ({groups})")
+    check("/c/s21.mp4" in reads or "/c/s21.mp4" in middles, "a marker is read from its scene's file at its start")
+    reads.clear(); middles.clear()
+    check(sn.duplicates(conn, {"of": ["scene"]}) == {"groups": []} and not middles,
+          "scenes against scenes: scene 20 and 22 aren't the same, and nothing else is compared")
+    with open(os.path.join(sn.data_dir(conn), "search", "frames.json")) as f:
+        before = json.load(f)
+    sn.duplicates(conn, {})
+    with open(os.path.join(sn.data_dir(conn), "search", "frames.json")) as f:
+        after = json.load(f)
+    check(any(k.startswith("marker:") for k in after) and before.keys() == after.keys(),
+          "a call for clips only keeps what's saved for scenes and markers")
+    check(sn.asked_duplicates(conn) == [[["image"], ["image", "marker", "scene"]], [["scene"], ["scene"]]],
+          "the combinations callers asked for are remembered")
+    reads.clear(); middles.clear()
+    check(sn.prepare_duplicates(conn) == 2 and not reads and not middles,
+          "Update search index prepares them too, reading only what changed")
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "7"}, "against": ["image", "marker"]})
+          == {"copies": [], "cut_of": [], "cuts": [{"type": "image", "id": "8", "at": 1.0}],
+              "markers": [{"type": "marker", "id": "30"}, {"type": "marker", "id": "31"}]},
+          "one item: what's a cut of it, and the markers showing it")
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "8"}})
+          == {"copies": [], "cut_of": [{"type": "image", "id": "7", "at": 1.0}], "cuts": [], "markers": []},
+          "one item, against its own type by default: what it's a cut of, and where")
+    check(sn.duplicates(conn, {"item": {"type": "marker", "id": "30"}, "against": ["image", "scene"]})
+          == {"copies": [{"type": "image", "id": "7"}], "cut_of": [],
+              "cuts": [{"type": "image", "id": "8", "at": 1.0}], "markers": []},
+          "a marker as the item: clip 7 is a copy of it, 8 a cut, its own scene isn't listed")
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "9"}})["error"].startswith("not a video")
+          and sn.duplicates(conn, {"item": "http://stash/images/1", "against": "scene"})["copies"]
+          == [{"type": "scene", "id": "20"}], "a still image is no item; a Stash link is")
+    CLIPS["13"] = dict(CLIPS["1"])
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "13"}}) == {"error": "not in the search index"},
+          "a clip added since the last index update says so")
+    del CLIPS["13"]
+    moved = dict(items["marker:30"], offset=31)
+    check(sn.clip_cache_key(moved) != sn.clip_cache_key(items["marker:30"])
+          and sn.clip_cache_key(items["scene:20"]) != sn.clip_cache_key(dict(items["scene:20"], type="image")),
+          "a moved marker is read again; a scene's hashes are kept apart from a clip's")
+    try:
+        sn.duplicates(conn, {"of": ["gallery"]})
+        check(False, "an unknown type is refused")
+    except ValueError:
+        check(True, "an unknown type is refused")
+finally:
+    shutil.rmtree(tmp)
+
 # the real hashing (needs ffmpeg): one test clip at two sizes and bitrates matches, a cut of it later in a longer
 # clip matches, a different clip and one that only shares the opening don't
 if shutil.which("ffmpeg"):
@@ -171,5 +269,17 @@ if shutil.which("ffmpeg"):
         start = sn.cut_start(real_hashes(mixed["path"]), real_hashes(longer["path"]))
         check(start == 0 and not sn.middle_matches(mixed, longer, start),
               "a real clip that only shares the opening isn't the same clip")
+        preview = os.path.join(tmp, "p.mp4")  # Stash's marker preview: a small copy of the marker's span
+        subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", longer["path"], "-t", "5", "-vf", "scale=320:180",
+                        "-pix_fmt", "yuv420p", preview], check=True)
+        class PreviewStash:
+            def get(self, url):
+                with open(preview, "rb") as f:
+                    return f.read()
+        marker = dict(longer, type="marker", id="1", offset=3.0, duration=5.0, preview="p")
+        from_preview = sn.opening_hashes(PreviewStash(), marker)
+        from_scene = sn.opening_hashes(PreviewStash(), dict(marker, preview=None))
+        check(sn.cut_start(from_preview, from_scene) == 0 and sn.cut_start(from_scene, real_hashes(later["path"]))
+              is not None, "a marker read from its preview matches the same span read from the scene")
     finally:
         shutil.rmtree(tmp)

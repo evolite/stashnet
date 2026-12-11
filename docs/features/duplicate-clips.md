@@ -1,6 +1,6 @@
-# Duplicate Clips
+# Duplicates
 
-Short clips (videos Stash lists as images) often end up in a library more than once, sometimes at another resolution or bitrate, or as a shorter cut of a longer clip. StashNet finds them for other plugins: the [`duplicates` mode](../developers/plugin-api.md#duplicates) returns each group of copies with the best one first. StashNet has no task or button for this, and doesn't tag or delete anything; what to do with the copies is up to the plugin that asks.
+Short clips often end up in a library more than once, sometimes at another resolution or bitrate, or as a shorter cut of a longer clip. Some libraries keep clips as images (videos Stash lists as images), others as short scenes, and a marker can show the same moment as a clip. StashNet finds them for other plugins: the [`duplicates` mode](../developers/plugin-api.md#duplicates) returns each group of copies with the best one first, or how other items relate to one item. The plugin chooses what to compare: clips, scenes, markers, or any of them against each other. StashNet has no task or button for this, and doesn't tag or delete anything; what to do with the copies is up to the plugin that asks.
 
 ## Prerequisites
 
@@ -16,6 +16,13 @@ Short clips (videos Stash lists as images) often end up in a library more than o
 3. **Pairs that open alike are checked further in.** Many clips share only an opening: a compilation that starts with another clip, or another cut from the same shoot. So for these pairs only, StashNet reads 2 seconds at 35 % and at 75 % of the shorter clip, and the same moments of the longer clip (with a second of slack either way). Both must match, on average within 9 bits. When either clip has black bars (a portrait clip in a wide frame, say), a point that matches is checked again on the picture inside the bars: in a clip that's mostly bars, the fingerprint of the whole frame is mostly the bars, so different clips with the same bars and the same ad spliced in would otherwise match. Clips without bars aren't read again.
 4. **Copies are grouped and the best one comes first.** Copies of copies form one group. `keep` is the longest clip; among clips within 10 % of the longest, it's the one with the highest resolution, then bitrate, then file size, then length. The rest are `others`.
 
+## Scenes and markers
+
+- **A scene** is compared like a clip, from its video file. Between a scene and a clip that are otherwise equal, the scene is kept.
+- **A marker** is the stretch of its scene from its start to its end (20 seconds without an end). Its opening is read from the marker preview Stash makes (small, so cheap to decode), or from the scene's file without one; the checks further in read the scene's file. A marker is never kept or counted as a copy: it's part of its scene, so it's listed as showing the same moment. It's never compared with its own scene, or with other markers of that scene, which look alike anyway.
+- **Copies and cuts are told apart.** A copy is within 10 % of the length of the one kept, a cut is shorter and comes with where it starts. A plugin can then hide copies and keep cuts, for libraries that keep short scenes cut from long ones on purpose.
+- A cut must start within the first 10 seconds of the longer item, as for clips. A short scene cut from the middle of a long scene isn't found yet.
+
 Fingerprints and the result of each further-in check are kept in `<stash config>/stashnet/search/frames.json`, so only new or changed clips are ever read.
 
 ## Why not just "looks alike"?
@@ -24,4 +31,4 @@ Look-alike isn't the same as duplicate. On a test library of 13,000 clips, 7,684
 
 ## Speed
 
-The reading happens at the end of **Update search index**, which reads every new clip anyway: about a quarter of an hour the first time for 4,000 look-alike clips, more from a slow drive, then only new or changed ones. The `duplicates` call itself only compares saved fingerprints and answers in about 10 seconds. If the update couldn't read them, the call reads what's missing itself, and takes that much longer. See [Performance](../reference/performance.md#duplicate-clips).
+The reading happens at the end of **Update search index**, which reads every new clip anyway: about a quarter of an hour the first time for 4,000 look-alike clips, more from a slow drive, then only new or changed ones. Scenes and markers are only read once a plugin has asked to compare them; from then on the update prepares them too. The `duplicates` call itself only compares saved fingerprints and answers in about 10 seconds. If the update couldn't read them, the call reads what's missing itself, and takes that much longer. See [Performance](../reference/performance.md#duplicate-clips).
