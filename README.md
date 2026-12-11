@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.svg" alt="StashNet" width="420"></p>
 
-<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br>Runs on your own machine, on a GPU or the CPU. Your library is never uploaded.</p>
+<p align="center">Machine-learning features for <a href="https://stashapp.cc">Stash</a>.<br>Powered by <a href="https://immich.app">Immich</a> machine learning, on your own GPU or CPU.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 

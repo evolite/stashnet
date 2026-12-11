@@ -1,6 +1,6 @@
 # StashNet
 
-StashNet brings machine-learning features to your [Stash](https://stashapp.cc). It runs on your own machine, on a GPU or the CPU, and your library is never uploaded.
+StashNet brings machine-learning features to your [Stash](https://stashapp.cc), powered by [Immich](https://immich.app) machine learning on your own GPU or CPU.
 
 For an example of a plugin using it, see [StashGifs](https://github.com/evolite/stashgifs): its ML performer suggestions and visual search both run on StashNet.
 
