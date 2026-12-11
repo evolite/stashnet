@@ -1537,6 +1537,8 @@ DUPLICATE_SHARE = 0.8  # share of those opening frames that must match
 DUPLICATE_MIDDLE = (0.35, 0.75)  # where in the shorter clip a cut is checked again against the longer one
 DUPLICATE_MIDDLE_SECONDS = 2  # read at each of those points, with 1 s of slack either side in the longer clip
 DUPLICATE_MIDDLE_BITS = 9  # most differing bits there, on average, for the cut to hold
+DUPLICATE_BARS = 0.8  # a clip whose picture fills less of its width or height than this has black bars
+DUPLICATE_CHECK = 2  # version of middle_matches(): saved verdicts of another version are checked again
 
 
 def _dhash_rows(raw):
@@ -1588,14 +1590,48 @@ def cut_start(short, long):
     return float(np.where(ok, d.mean(1), np.inf).argmin()) / DUPLICATE_RATE if ok.any() else None
 
 
+def unboxed_hashes_at(path, at, seconds):
+    """(hashes, has bars) like hashes_at(), but of the picture inside the black bars around it, if any: in a clip
+    that's mostly bars, the 9x8 hash of the whole frame is mostly the bars, so different clips hash alike."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame", "noref",
+                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
+                        "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=120)
+    px = np.frombuffer(r.stdout, np.uint8)
+    px = px[:px.size // 3072 * 3072].reshape(-1, 48, 64).astype(float)
+    if not len(px):
+        return np.zeros(0, np.uint64), False
+    lit = px.max(0) > 24
+    rows, cols = np.flatnonzero(lit.any(1)), np.flatnonzero(lit.any(0))
+    bars = len(rows) >= 8 and len(cols) >= 9 and (rows[-1] - rows[0] + 1 < DUPLICATE_BARS * 48
+                                                  or cols[-1] - cols[0] + 1 < DUPLICATE_BARS * 64)
+    if bars:
+        px = px[:, rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    grid = np.stack([np.stack([c.mean((1, 2)) for c in np.array_split(band, 9, axis=2)], -1)
+                     for band in np.array_split(px, 8, axis=1)], 1)  # each frame shrunk to 9x8
+    bits = (grid[:, :, 1:] > grid[:, :, :-1]).reshape(len(px), 64)
+    return np.packbits(bits, axis=1).view(">u8").ravel().astype(np.uint64), bars
+
+
+def _close(a, b):
+    """Two seconds `a` turn up in `b`, allowing the slack `b` has: DUPLICATE_MIDDLE_BITS on average at the best
+    offset."""
+    return len(a) >= DUPLICATE_RATE and len(b) >= len(a) and _distances(a, b).mean(1).min() <= DUPLICATE_MIDDLE_BITS
+
+
 def middle_matches(short, long, start):
     """The shorter clip (a file) still matches the longer one, `start` seconds in, at DUPLICATE_MIDDLE of its
-    length: rules out clips that share only an opening, like a compilation or another cut from the same shoot."""
+    length: rules out clips that share only an opening, like a compilation or another cut from the same shoot. A
+    point that matches is checked again inside the black bars when either clip has them: different clips with the
+    same bars (and an ad spliced in) otherwise match. Clips without bars need no second read."""
     for frac in DUPLICATE_MIDDLE:
         at = max(0.0, min(frac * short["duration"], short["duration"] - DUPLICATE_MIDDLE_SECONDS))
-        a = hashes_at(short["path"], at, DUPLICATE_MIDDLE_SECONDS)
-        b = hashes_at(long["path"], start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2)
-        if len(a) < DUPLICATE_RATE or len(b) < len(a) or _distances(a, b).mean(1).min() > DUPLICATE_MIDDLE_BITS:
+        spans = ((short["path"], at, DUPLICATE_MIDDLE_SECONDS),
+                 (long["path"], start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2))
+        if not _close(*(hashes_at(*span) for span in spans)):
+            return False
+        (a, bars_a), (b, bars_b) = (unboxed_hashes_at(*span) for span in spans)
+        if (bars_a or bars_b) and not _close(a, b):
             return False
     return True
 
@@ -1682,7 +1718,8 @@ def same_clip_pairs(folder, clips, pairs):
         for a, b in pairs:
             short, long = sorted((a, b), key=lambda c: (clips[c]["duration"], int(c)))
             pair_key = key[short] + "\n" + key[long]
-            if pair_key in cache:
+            saved = cache.get(pair_key)
+            if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
                 verdicts.append(pair_key)
                 continue
             start = cut_start(cache.get(key[short], {"seq": ""}), cache.get(key[long], {"seq": ""}))
@@ -1691,7 +1728,7 @@ def same_clip_pairs(folder, clips, pairs):
         log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
         for future, pair_key in pending.items():
             try:
-                cache[pair_key] = future.result()
+                cache[pair_key] = {"same": future.result(), "check": DUPLICATE_CHECK}
                 verdicts.append(pair_key)
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
@@ -1700,7 +1737,7 @@ def same_clip_pairs(folder, clips, pairs):
         json.dump({k: v for k, v in cache.items() if all(part in live for part in k.split("\n"))}, f)
     os.replace(cache_path + ".tmp", cache_path)
     ids = {k: c for c, k in key.items()}
-    return [tuple(ids[part] for part in k.split("\n")) for k in verdicts if cache[k]]
+    return [tuple(ids[part] for part in k.split("\n")) for k in verdicts if cache[k]["same"]]
 
 
 def same_clip_groups(pairs):

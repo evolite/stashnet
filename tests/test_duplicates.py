@@ -49,6 +49,10 @@ def fake_at(path, at, seconds):
     first = int(max(at, 0) * sn.DUPLICATE_RATE)
     return np.array(TIMELINE[path][first:first + seconds * sn.DUPLICATE_RATE], np.uint64)
 sn.hashes_at = fake_at
+BARS = set()  # paths of fake clips with black bars, whose picture inside them is another clip's
+real_unboxed = sn.unboxed_hashes_at
+sn.unboxed_hashes_at = lambda path, at, seconds: (fake_at(path if path not in BARS else "/c/3.mp4", at, seconds),
+                                                  path in BARS)
 h = lambda path: sn.frame_hashes(path)
 
 class FakeStash:
@@ -72,6 +76,10 @@ try:
           "an opening: the shorter clip's first 3 s turn up in the longer clip's first seconds")
     check(sn.middle_matches(CLIPS["8"], CLIPS["7"], 1.0) and not sn.middle_matches(CLIPS["12"], CLIPS["7"], 0),
           "further in, a cut still matches; a clip that only shares the opening doesn't")
+    BARS.add("/c/8.mp4")
+    check(not sn.middle_matches(CLIPS["8"], CLIPS["7"], 1.0),
+          "inside black bars, a clip with another picture doesn't match, though the whole frames do")
+    BARS.clear()
     reads.clear(); middles.clear()
     groups = sn.find_duplicates(conn)
     check(groups == [{"keep": "2", "others": ["1", "4"]}, {"keep": "7", "others": ["8"]}],
@@ -98,6 +106,15 @@ try:
         json.dump(cache, f)
     sn.find_duplicates(conn)
     check(reads == ["/c/1.mp4"], "a hash cached in the old format is read again")
+    with open(frames) as f:
+        cache = json.load(f)
+    for k in cache:
+        if "\n" in k:
+            cache[k] = True  # a verdict from before the check inside black bars
+    with open(frames, "w") as f:
+        json.dump(cache, f)
+    middles.clear()
+    check(sn.find_duplicates(conn) == groups and middles, "verdicts of an older check are checked again")
     check("tag_duplicates" not in sn.CAPABILITIES and not hasattr(sn, "tag_duplicates"),
           "there's no tagging mode: what to do with the copies is up to the caller")
 finally:
@@ -107,7 +124,7 @@ finally:
 # clip matches, a different clip and one that only shares the opening don't
 if shutil.which("ffmpeg"):
     import subprocess
-    sn.hashes_at = real_at
+    sn.hashes_at, sn.unboxed_hashes_at = real_at, real_unboxed
     tmp = tempfile.mkdtemp()
     try:
         def clip(name, size, src="testsrc2", extra=(), length=6):
@@ -128,6 +145,15 @@ if shutil.which("ffmpeg"):
         start = sn.cut_start(real_hashes(later["path"]), real_hashes(longer["path"]))
         check(start is not None and sn.middle_matches(later, longer, start),
               f"a real cut starting 1.5 s into a longer clip, at another size, is found ({start})")
+        def boxed(name, src):  # a 160x360 portrait picture in the middle of a black 640x360 frame
+            path = os.path.join(tmp, name)
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"{src}=size=160x360:rate=10", "-t", "6",
+                            "-vf", "pad=640:360:240:0", "-pix_fmt", "yuv420p", path], check=True)
+            return real_unboxed(path, 1, 2)
+        (inside, bars), (narrow, _) = boxed("g.mp4", "testsrc2"), boxed("h.mp4", "mandelbrot")
+        (whole, no_bars) = real_unboxed(big["path"], 1, 2)
+        check(bars and not no_bars, "black bars are found, and a full picture has none")
+        check(not sn._close(inside, narrow), "inside the bars, two different pictures don't match")
         mixed = dict(path=os.path.join(tmp, "f.mp4"), duration=10)  # 4 s of the same video, then another
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=10:duration=4",
                         "-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=10:end_pts=60", "-filter_complex",
