@@ -17,7 +17,7 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 Visual search uses a CLIP model: one that has learned from pictures and their captions to describe both as the same kind of numbers, so a picture and the words for what it shows come out close together. That's why it can search by words without any tags, and compare pictures with each other for "more like this".
 
-StashNet uses `ViT-B-16-SigLIP-384__webli` (SigLIP, a CLIP variant, reading pictures at 384 pixels), which Immich ML runs. It's always this model, so the index stays comparable: it can't be changed in the settings. Bigger models such as SigLIP2 and SO400M have text parts of 1.1 GB and more, which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
+StashNet uses `ViT-B-16-SigLIP-384__webli`, a SigLIP model (a CLIP variant) that reads pictures at 384 pixels and runs in Immich ML. It's a base-size model: 1.8 GB on disk, 1–2 GB of RAM and about 1 GB of GPU memory. That's small enough to run on a CPU as well as on an NVIDIA, AMD or Intel GPU. A GPU mostly makes the first update faster. Every index is built with this one model, so search results can always be compared, and it isn't a setting. Sizes per part: [System requirements](../getting-started/requirements.md).
 
 ---
 
