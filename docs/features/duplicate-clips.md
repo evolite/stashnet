@@ -1,8 +1,6 @@
 # Duplicate Clips
 
-Short clips (videos Stash lists as images) often end up in a library more than once, sometimes at another resolution or bitrate, or as a shorter cut of a longer clip. **Tasks → StashNet: Tag duplicate clips** finds them, keeps the best copy and tags every other copy **low quality duplicate**. Nothing is deleted: filter on the tag in Stash, check, and delete from there if you want.
-
-This is the only thing StashNet ever changes in your library, and it only runs when you start the task. It only adds a tag; it never removes tags or deletes files.
+Short clips (videos Stash lists as images) often end up in a library more than once, sometimes at another resolution or bitrate, or as a shorter cut of a longer clip. StashNet finds them for other plugins: the [`duplicates` mode](../developers/plugin-api.md#duplicates) returns each group of copies with the best one first. StashNet has no task or button for this, and doesn't tag or delete anything; what to do with the copies is up to the plugin that asks.
 
 ## Prerequisites
 
@@ -15,27 +13,16 @@ This is the only thing StashNet ever changes in your library, and it only runs w
 ## How it works
 
 1. **Look-alike clips are paired.** From the search index, every two clips whose thumbnails look alike (CLIP likeness above 0.92) become a candidate pair.
-2. **Their frames are compared.** For each candidate clip, StashNet reads 4 frames at 20, 40, 60 and 80 % of its length, and the clip's first 10 seconds at 4 frames a second. It shrinks each frame to 9×8 grey pixels and keeps a 64-bit fingerprint of it. Two frames match when at most 10 of 64 bits differ, which holds across resolutions and bitrates. Two clips count as one clip when either:
-    - they're about as long (within 10 %) and all 4 frames at 20–80 % match: a **copy**, or
-    - the shorter clip's opening 3 seconds turn up in the longer clip's first 10 seconds (8 in 10 frames matching): a **cut**. It may start a few seconds into the longer clip. A loop and a single play of it count too. Clips shorter than 3 seconds are never matched as cuts.
+2. **Their openings are compared.** StashNet reads the first 10 seconds of each candidate clip at 4 frames a second, shrinks each frame to 9×8 grey pixels and keeps a 64-bit fingerprint of it. Two frames match when at most 10 of 64 bits differ, which holds across resolutions and bitrates. A pair goes on when the shorter clip's opening 3 seconds turn up in the longer clip's first 10 seconds (8 in 10 frames matching). The shorter clip may start a few seconds into the longer one; clips of the same length start at 0. Clips shorter than 3 seconds are never matched.
+3. **Pairs that open alike are checked further in.** Many clips share only an opening: a compilation that starts with another clip, or another cut from the same shoot. So for these pairs only, StashNet reads 2 seconds at 35 % and at 75 % of the shorter clip, and the same moments of the longer clip (with a second of slack either way). Both must match, on average within 9 bits.
+4. **Copies are grouped and the best one comes first.** Copies of copies form one group. `keep` is the longest clip; among clips within 10 % of the longest, it's the one with the highest resolution, then bitrate, then file size, then length. The rest are `others`.
 
-    A longer clip whose frames at 20–80 % happen to match but which opens differently isn't a copy.
-
-3. **Copies are grouped and the best one is kept.** Copies of copies form one group. The keeper is the longest clip, so a shorter cut is always tagged; among clips within 10 % of the longest, it has the highest resolution, then bitrate, then file size, then length.
-4. **The others are tagged** with one bulk update.
-
-Fingerprints are kept in `stashnet/search/frames.json`, so later runs only read new or changed clips.
+Fingerprints and the result of each further-in check are kept in `stashnet/search/frames.json`, so later calls only read new or changed clips.
 
 ## Why not just "looks alike"?
 
-Look-alike isn't the same as duplicate. On a test library of 12,800 clips, 1,912 pairs looked very alike (above 0.95), but almost all were *different* clips cut from the same video: same folder and look, different moments. The frame check found 51 pairs with matching frames; 32 of them differ in length by more than 10 % (extended cuts or loops), which leaves **17 real copies to tag**. Cuts are now found by their opening seconds instead. Stash's own video fingerprint (phash) doesn't help on clips this short: most pairs it calls close look unrelated.
-
-## Settings
-
-| Setting | Default | |
-|---|---|---|
-| Duplicate tag | `low quality duplicate` | The tag added to the lesser copies and shorter cuts. Created if it doesn't exist. |
+Look-alike isn't the same as duplicate. On a test library of 13,000 clips, 7,684 pairs looked very alike, but most were *different* clips cut from the same video: same folder and look, different moments. 369 pairs opened alike; checked by eye, about a third of those were only sharing an opening. The check further in keeps 245 of them, which form 200 groups with 228 copies. Stash's own video fingerprint (phash) doesn't help on clips this short: most pairs it calls close look unrelated.
 
 ## Speed
 
-The first run reads 4 frames and the first 10 seconds of every candidate clip: about 5 seconds of work per clip, so roughly half an hour for 3,900 candidates. Later runs only read what changed.
+The first call reads the first 10 seconds of every candidate clip, about 1.75 seconds of work per clip: roughly a quarter of an hour for 3,900 candidates, more from a slow drive. The further-in check adds about 3 minutes for 370 pairs. Later calls only read new or changed clips and take a second or two, so a plugin should expect the first call to be slow.

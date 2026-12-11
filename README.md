@@ -14,8 +14,8 @@
 - **Finds new people too.** Turn on [external sources](https://evolite.github.io/stashnet/features/external-sources/) (StashDB and FansDB female performers) to get suggestions for people not in your Stash yet.
 - **No ML setup.** Works on any GPU or CPU through [Immich ML](https://github.com/immich-app/immich/pkgs/container/immich-machine-learning).
 - **Visual search.** Find markers, images and scene moments by describing them ("red dress", "beach at sunset"), or ask for more that look like one you're watching.
-- **Duplicate clips.** Tags lesser copies and shorter cuts of clips that are in your library more than once (*Tag duplicate clips*), keeping the longest, best copy.
-- **Read-only.** It never changes the library, except that one task, which only adds a tag.
+- **Duplicate clips.** Tells other plugins which clips are in your library more than once, including shorter cuts, and which copy is best.
+- **Read-only.** It never changes the library.
 
 <img src="docs/learning.svg" alt="How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits the tag when it looks like a tagged performer, clearly more than the others tagged, with no untagged look-alike; then it is learned, up to 16 per performer without near-copies. A new performer starts from faces that agree across 3 or more solo frames" width="100%">
 
@@ -80,10 +80,10 @@ It works best on things you can see: colours, clothing, setting, lighting, pose 
 
 ## Duplicate clips
 
-*Tasks → StashNet: Tag duplicate clips* finds clips (videos Stash lists as images) that are in the library more than once, or that are a shorter cut of another clip (its opening turns up early in the longer one). It keeps the longest clip, then the copy with the highest resolution, then bitrate, and tags the others `low quality duplicate`. Nothing is deleted. Look-alike clips from the search index are checked frame by frame, so different clips cut from the same video aren't mistaken for copies. Details: [Duplicate clips](https://evolite.github.io/stashnet/features/duplicate-clips/).
+The `duplicates` mode tells other plugins which clips (videos Stash lists as images) are in the library more than once, or are a shorter cut of another clip. Each group puts the longest clip first, then the copy with the highest resolution, then bitrate. StashNet has no task for this and changes nothing; what to do with the copies is up to the plugin that asks. Look-alike clips from the search index are checked frame by frame, at the start and further in, so different clips cut from the same video aren't mistaken for copies. Details: [Duplicate clips](https://evolite.github.io/stashnet/features/duplicate-clips/).
 
 ```js
-await ask({ mode: 'duplicates' });  // read-only: { groups: [{ keep, others: [ids] }] }
+await ask({ mode: 'duplicates' });  // { groups: [{ keep, others: [ids] }] }
 ```
 
 ## Benchmarking Stats

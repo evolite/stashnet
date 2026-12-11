@@ -26,9 +26,8 @@ Modes (args.mode):
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
   for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
             images, leaving those out; a random sample of them each call, so the order changes
-  duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first
-  tag_duplicates  (task) adds the "low quality duplicate" tag to every copy in `duplicates` but the best one;
-                  the only mode that changes the library, and it only adds a tag
+  duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first; what to
+                  do with the others is up to the caller
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
 "needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index
@@ -69,8 +68,8 @@ np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.9.1"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
-# or drop one (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh",
+# one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
+CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
                 "for_you"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
@@ -160,7 +159,7 @@ DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS"
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED, \
-        AUTO_UPDATE_HOURS, DUPLICATE_TAG
+        AUTO_UPDATE_HOURS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -173,8 +172,6 @@ def configure(stash):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
     if settings.get("workers"):
         WORKERS = max(1, int(settings["workers"]))
-    if str(settings.get("duplicateTag") or "").strip():
-        DUPLICATE_TAG = str(settings["duplicateTag"]).strip()
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
@@ -1361,15 +1358,16 @@ def read_into_index(stash, index, rows, todo):
     return added, failed
 
 
-DUPLICATE_TAG = "low quality duplicate"
 DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
-DUPLICATE_FRAMES = (0.2, 0.4, 0.6, 0.8)  # where in each clip the frames are compared
 DUPLICATE_BITS = 10  # most differing bits (of 64) for two frames to count as the same
-DUPLICATE_LENGTH = 0.1  # clips within this much of each other's length count as equally long
-DUPLICATE_RATE = 4  # frames per second read from the start of each clip to find cuts
+DUPLICATE_LENGTH = 0.1  # clips within this much of each other's length count as equally long when picking the keeper
+DUPLICATE_RATE = 4  # frames per second read from a clip
 DUPLICATE_WINDOW = 10  # seconds read from the start of each clip: a cut must start within this much of the longer
 DUPLICATE_CUT_SECONDS = 3  # the opening a shorter clip must share with the longer one; shorter clips never count
 DUPLICATE_SHARE = 0.8  # share of those opening frames that must match
+DUPLICATE_MIDDLE = (0.35, 0.75)  # where in the shorter clip a cut is checked again against the longer one
+DUPLICATE_MIDDLE_SECONDS = 2  # read at each of those points, with 1 s of slack either side in the longer clip
+DUPLICATE_MIDDLE_BITS = 9  # most differing bits there, on average, for the cut to hold
 
 
 def _dhash_rows(raw):
@@ -1380,61 +1378,70 @@ def _dhash_rows(raw):
     return [int("".join("1" if d else "0" for d in (f[:, 1:] > f[:, :-1]).ravel()), 2) for f in px]
 
 
-def _dhash(path, at):
-    """Hash of the frame at `at` seconds, None if it couldn't be read."""
-    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-ss", f"{at:.2f}", "-i", path,
-                        *ONE_FRAME, "-vf", "scale=9:8,format=gray", "-f", "rawvideo", "-"],
-                       capture_output=True, timeout=60)
-    return (_dhash_rows(r.stdout) or [None])[0] if len(r.stdout) == 72 else None
+def hashes_at(path, at, seconds):
+    """Hashes of `seconds` of the clip from `at` seconds in, DUPLICATE_RATE a second."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all",
+                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
+                        "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=120)
+    return np.array(_dhash_rows(r.stdout), np.uint64)
 
 
-def frame_hashes(path, duration):
-    """{"pct": hashes at DUPLICATE_FRAMES of the clip's length (None for a frame that couldn't be read),
-    "seq": hex hashes of its first DUPLICATE_WINDOW seconds at DUPLICATE_RATE, 16 digits each}."""
-    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-i", path,
-                        "-t", str(DUPLICATE_WINDOW), "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray",
-                        "-f", "rawvideo", "-"], capture_output=True, timeout=120)
-    return {"pct": [_dhash(path, duration * frac) for frac in DUPLICATE_FRAMES],
-            "seq": "".join(f"{h:016x}" for h in _dhash_rows(r.stdout))}
-
-
-def same_clip(a, b):
-    """Frames at the same fractions of two clips' lengths all match."""
-    return None not in a + b and all(bin(x ^ y).count("1") <= DUPLICATE_BITS for x, y in zip(a, b))
+def frame_hashes(path):
+    """{"seq": hex hashes of the clip's first DUPLICATE_WINDOW seconds, 16 digits each}."""
+    return {"seq": "".join(f"{int(h):016x}" for h in hashes_at(path, 0, DUPLICATE_WINDOW))}
 
 
 def _seq(h):
     return np.array([int(h["seq"][i:i + 16], 16) for i in range(0, len(h["seq"]), 16)], np.uint64)
 
 
-def is_cut(a, b, duration_a, duration_b):
-    """The shorter of two clips is a cut of the longer one: its opening DUPLICATE_CUT_SECONDS turn up somewhere in
-    the longer clip's first DUPLICATE_WINDOW seconds (DUPLICATE_SHARE of the frames matching). Catches a cut that
-    starts a little later in the longer clip, not only one that opens the same way."""
-    (_, short), (_, long) = sorted(((duration_a, _seq(a)), (duration_b, _seq(b))), key=lambda x: x[0])
+def _distances(short, long):
+    """Differing bits of each of `short`'s frames against `long` shifted by each possible offset:
+    [offset, frame]."""
+    n = len(short)
+    bits = np.unpackbits((short[:, None] ^ long[None, :]).view(np.uint8), axis=-1).reshape(n, len(long), 64).sum(-1)
+    return np.array([bits[np.arange(n), np.arange(n) + k] for k in range(len(long) - n + 1)]).reshape(-1, n)
+
+
+def cut_start(short, long):
+    """Seconds into the longer clip where the shorter one's opening DUPLICATE_CUT_SECONDS turn up (within its first
+    DUPLICATE_WINDOW seconds, DUPLICATE_SHARE of the frames matching), None if they don't. Cheap, from cached
+    hashes, but clips that only share an opening pass too: middle_matches() tells them apart."""
+    short, long = _seq(short), _seq(long)
     n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
     if len(short) < n or len(long) < n:
-        return False
-    dist = np.unpackbits((short[:n, None] ^ long[None, :]).view(np.uint8), axis=-1).reshape(n, len(long), 64).sum(-1)
-    rows = np.arange(n)
-    return any((dist[rows, rows + k] <= DUPLICATE_BITS).mean() >= DUPLICATE_SHARE for k in range(len(long) - n + 1))
+        return None
+    d = _distances(short[:n], long)
+    ok = (d <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE
+    return float(np.where(ok, d.mean(1), np.inf).argmin()) / DUPLICATE_RATE if ok.any() else None
+
+
+def middle_matches(short, long, start):
+    """The shorter clip (a file) still matches the longer one, `start` seconds in, at DUPLICATE_MIDDLE of its
+    length: rules out clips that share only an opening, like a compilation or another cut from the same shoot."""
+    for frac in DUPLICATE_MIDDLE:
+        at = max(0.0, min(frac * short["duration"], short["duration"] - DUPLICATE_MIDDLE_SECONDS))
+        a = hashes_at(short["path"], at, DUPLICATE_MIDDLE_SECONDS)
+        b = hashes_at(long["path"], start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2)
+        if len(a) < DUPLICATE_RATE or len(b) < len(a) or _distances(a, b).mean(1).min() > DUPLICATE_MIDDLE_BITS:
+            return False
+    return True
 
 
 def find_duplicates(conn):
     """Clips (videos Stash lists as images) that are in the library more than once: [{keep, others}]. Candidates
-    are clips that look alike in the search index. They count as the same when they're about as long (within 10 %)
-    and their frames at 20/40/60/80 % match, or when one is a cut of the other (its opening turns up early in the longer one).
-    Frame checks tell copies from other clips cut from the same video. keep is the longest clip (within 10 %), then
-    the best copy (resolution, bitrate, size, length, lowest id). Frame hashes are kept between runs."""
+    are clips that look alike in the search index. One counts as the other, or a cut of it, when its opening turns
+    up early in the other and the two still match further in (same-length copies are cuts that start at 0). keep
+    is the longest clip (within 10 %), then the best copy (resolution, bitrate, size, length, lowest id). Frame
+    hashes and pair verdicts are kept between runs."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     clips = video_clips(Stash(conn))
     pairs = lookalike_pairs(index, clips)
     if pairs is None:
         return []
-    hashes = clip_hashes(index.dir, clips, pairs)
-    groups = same_clip_groups(pairs, clips, hashes)
     out = []
-    for members in groups:
+    for members in same_clip_groups(same_clip_pairs(index.dir, clips, pairs)):
         longest = max(clips[c]["duration"] for c in members)
         members.sort(key=lambda c: (clips[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest,
                                     clip_quality(c, clips[c])), reverse=True)
@@ -1475,37 +1482,55 @@ def clip_cache_key(f):
     return f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
 
 
-def clip_hashes(folder, clips, pairs):
-    """{clip id: its frame hashes} for the clips in `pairs`. Hashes are kept in frames.json between runs (only
-    for clips that still exist); a clip that can't be read gets [None]."""
+def same_clip_pairs(folder, clips, pairs):
+    """The look-alike pairs that are the same clip. Each clip's opening is read once (cut_start()); only pairs
+    whose openings match have their middles read (middle_matches()). Both are kept in frames.json between runs,
+    for files that still exist; a clip that can't be read is tried again next run."""
     cache_path = os.path.join(folder, "frames.json")
     try:
         with open(cache_path) as f:
             cache = json.load(f)
     except (OSError, ValueError):
         cache = {}
-    todo = sorted({c for pair in pairs for c in pair
-                   if "seq" not in (cache.get(clip_cache_key(clips[c])) or [])})  # older caches lack "seq"
+    key = {c: clip_cache_key(clips[c]) for pair in pairs for c in pair}
+    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])})  # older caches lack "seq"
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} clips to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
-        futures = {pool.submit(frame_hashes, clips[c]["path"], clips[c]["duration"]): c for c in todo}
+        futures = {pool.submit(frame_hashes, clips[c]["path"]): c for c in todo}
         for n, future in enumerate(futures):
             if n % 100 == 0:
                 log("p", n / max(len(todo), 1))
             try:
-                cache[clip_cache_key(clips[futures[future]])] = future.result()
+                cache[key[futures[future]]] = future.result()
             except Exception as e:
                 log("w", f"duplicates: image {futures[future]}: {e}")
+        verdicts, pending = [], {}
+        for a, b in pairs:
+            short, long = sorted((a, b), key=lambda c: (clips[c]["duration"], int(c)))
+            pair_key = key[short] + "\n" + key[long]
+            if pair_key in cache:
+                verdicts.append(pair_key)
+                continue
+            start = cut_start(cache.get(key[short], {"seq": ""}), cache.get(key[long], {"seq": ""}))
+            if start is not None:
+                pending[pool.submit(middle_matches, clips[short], clips[long], start)] = pair_key
+        log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
+        for future, pair_key in pending.items():
+            try:
+                cache[pair_key] = future.result()
+                verdicts.append(pair_key)
+            except Exception as e:
+                log("w", f"duplicates: {pair_key!r}: {e}")
     live = {clip_cache_key(f) for f in clips.values()}
     with open(cache_path + ".tmp", "w") as f:
-        json.dump({k: v for k, v in cache.items() if k in live}, f)
+        json.dump({k: v for k, v in cache.items() if all(part in live for part in k.split("\n"))}, f)
     os.replace(cache_path + ".tmp", cache_path)
-    return {c: cache.get(clip_cache_key(clips[c])) for pair in pairs for c in pair}
+    ids = {k: c for c, k in key.items()}
+    return [tuple(ids[part] for part in k.split("\n")) for k in verdicts if cache[k]]
 
 
-def same_clip_groups(pairs, clips, hashes):
-    """Groups of clips that are the same clip, joined transitively: look-alike pairs about as long
-    (DUPLICATE_LENGTH) whose frames match, or where the shorter is a cut of the longer."""
+def same_clip_groups(pairs):
+    """Groups of clips joined by `pairs`, transitively."""
     parent = {}
 
     def root(x):
@@ -1513,13 +1538,7 @@ def same_clip_groups(pairs, clips, hashes):
             x = parent[x]
         return x
     for a, b in pairs:
-        ha, hb = hashes[a], hashes[b]
-        if not ha or not hb:
-            continue
-        long, short = sorted((clips[a]["duration"], clips[b]["duration"]), reverse=True)
-        if (long - short <= DUPLICATE_LENGTH * long and same_clip(ha["pct"], hb["pct"])) \
-                or is_cut(ha, hb, clips[a]["duration"], clips[b]["duration"]):
-            parent[root(a)] = root(b)
+        parent[root(a)] = root(b)
     groups = {}
     for c in parent:
         groups.setdefault(root(c), []).append(c)
@@ -1530,25 +1549,6 @@ def clip_quality(clip_id, f):
     """Which copy to keep: resolution, then bitrate, size, length, lowest id."""
     return ((f.get("width") or 0) * (f.get("height") or 0), f.get("bit_rate") or 0, f.get("size") or 0,
             f.get("duration") or 0, -int(clip_id))
-
-
-def tag_duplicates(conn):
-    """Task "Tag duplicate clips": adds DUPLICATE_TAG to every copy that isn't the best one. Only adds a tag;
-    nothing is deleted and no tag is removed."""
-    groups = find_duplicates(conn)
-    others = sorted({c for g in groups for c in g["others"]}, key=int)
-    if not others:
-        log("i", "duplicates: none found")
-        return {"groups": 0, "tagged": 0}
-    stash = Stash(conn)
-    name = json.dumps(DUPLICATE_TAG)
-    found = stash.query(f"{{ findTags(tag_filter: {{name: {{value: {name}, modifier: EQUALS}}}}) {{ tags {{ id }} }} }}")
-    tags = found["findTags"]["tags"]
-    tag = tags[0]["id"] if tags else stash.query(f"mutation {{ tagCreate(input: {{name: {name}}}) {{ id }} }}")["tagCreate"]["id"]
-    stash.query("mutation($ids: [ID!], $tag: ID!) { bulkImageUpdate(input: {ids: $ids, tag_ids: {ids: [$tag], "
-                "mode: ADD}}) { id } }", {"ids": others, "tag": tag})
-    log("i", f"duplicates: tagged {len(others)} clips \"{DUPLICATE_TAG}\" in {len(groups)} groups")
-    return {"groups": len(groups), "tagged": len(others), "duplicates": groups}
 
 
 def search_types(args):
@@ -1764,8 +1764,7 @@ def main():
                     "health": lambda: health(conn), "index": lambda: build_search(conn),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
-                    "duplicates": lambda: {"groups": find_duplicates(conn)},
-                    "tag_duplicates": lambda: tag_duplicates(conn)}
+                    "duplicates": lambda: {"groups": find_duplicates(conn)}}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
         print(json.dumps({"output": handlers[mode]()}))

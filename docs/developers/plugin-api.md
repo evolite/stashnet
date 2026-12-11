@@ -109,14 +109,14 @@ await ask({ mode: 'index' });
 
 ## duplicates
 
-Clips (videos Stash lists as images) that are in the library more than once. Read-only; the *Tag duplicate clips* task (`mode: 'tag_duplicates'`) tags the `others`.
+Clips (videos Stash lists as images) that are in the library more than once. StashNet doesn't act on them; what to do with the `others` (tag, hide, delete) is up to your plugin.
 
 ```js
 await ask({ mode: 'duplicates' });
 // { groups: [{ keep: '12', others: ['34', '56'] }] }
 ```
 
-A group is copies of one clip, or a clip and shorter cuts of it (their opening turns up early in the longer clip). `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index; the first run reads 4 frames and the first 10 seconds of every look-alike clip, later runs only new or changed ones. How it decides: [Duplicate clips](../features/duplicate-clips.md).
+A group is copies of one clip, or a clip and shorter cuts of it (their opening turns up early in the longer clip). `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index. The first call is slow (about a quarter of an hour for 3,900 look-alike clips): it reads the first 10 seconds of every look-alike clip, and 2 seconds at two points further in for pairs that open alike. Later calls only read new or changed clips. How it decides: [Duplicate clips](../features/duplicate-clips.md).
 
 ## for_you
 
@@ -158,11 +158,12 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 
 | Name | Means | Since |
 |---|---|---|
-| `identify`, `search`, `similar`, `index`, `duplicates`, `tag_duplicates`, `refresh` | The mode of that name. | before 0.9.0 |
+| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. | before 0.9.0 |
+| `tag_duplicates` | The *Tag duplicate clips* task. Removed in 0.10.0: tag from your own plugin with `duplicates`. | before 0.9.0, until 0.10.0 |
 | `similar.image` | `similar` takes `image`, the frame on screen. | 0.9.0 |
 | `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. | 0.10.0 |
 
-Versions before 0.9.0 don't send `capabilities`: treat a missing list as none of the names above that are newer than the version you need anyway. A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed in a new major version.
+Versions before 0.9.0 don't send `capabilities`: treat a missing list as none of the names above that are newer than the version you need anyway. A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 
 ---
 

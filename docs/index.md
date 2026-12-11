@@ -26,12 +26,12 @@ Type "red dress" or "beach at sunset" and get markers, images and the exact mome
 
 ## Clean up duplicate clips
 
-Finds short clips that are in your library more than once, keeps the best copy and tags the rest for you to review. It compares frames, so different clips from the same video are never mistaken for copies. [Duplicate clips](features/duplicate-clips.md)
+Tells other plugins which short clips are in your library more than once, including shorter cuts, and which copy is best. It compares frames, so different clips from the same video aren't mistaken for copies. [Duplicate clips](features/duplicate-clips.md)
 
 ## Safe by design
 
 - **Private:** everything runs on your hardware, through an [Immich](https://immich.app) machine-learning container.
-- **Read-only:** it never changes your library. The one exception is the duplicate task you start yourself, which only adds a tag.
+- **Read-only:** it never changes your library.
 - **Easy for plugins:** one call in, names or results out. [Plugin API](developers/plugin-api.md)
 
 **Ready?** [TL;DR](getting-started/tldr.md) gets you running in six steps.
