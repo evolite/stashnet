@@ -116,7 +116,7 @@ await ask({ mode: 'duplicates' });
 // { groups: [{ keep: '12', others: ['34', '56'] }] }
 ```
 
-A group is copies of one clip, or a clip and shorter cuts of it (their opening turns up early in the longer clip). `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index. The first call is slow (about a quarter of an hour for 3,900 look-alike clips): it reads the first 10 seconds of every look-alike clip, and 2 seconds at two points further in for pairs that open alike. Later calls only read new or changed clips. How it decides: [Duplicate clips](../features/duplicate-clips.md).
+A group is copies of one clip, or a clip and shorter cuts of it (their opening turns up early in the longer clip). `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length. Needs the search index. *Update search index* also reads what this mode needs from new and changed clips (the first 10 seconds of every look-alike clip, and 2 seconds at two points further in for pairs that open alike), so the call itself only compares what's saved and answers in about 10 seconds. Clips added since the last index update aren't in the result yet. Only a call made before the first index update with StashNet 0.11.1 or later reads clips itself, which takes about a quarter of an hour for 4,000 look-alike clips. How it decides: [Duplicate clips](../features/duplicate-clips.md).
 
 ## for_you
 

@@ -25,4 +25,4 @@ Look-alike isn't the same as duplicate. On a test library of 13,000 clips, 7,684
 
 ## Speed
 
-The first call reads the first 10 seconds of every candidate clip, about 1.75 seconds of work per clip: roughly a quarter of an hour for 3,900 candidates, more from a slow drive. The further-in check adds about 3 minutes for 370 pairs. Later calls only read new or changed clips and take a second or two, so a plugin should expect the first call to be slow.
+The reading happens in **Update search index**, which reads every new clip anyway: at its end it reads the first 10 seconds of each new or changed look-alike clip (about 1.75 seconds of work per clip) and checks pairs that open alike further in. The first update after installing StashNet 0.11.1 reads every look-alike clip once, roughly a quarter of an hour for 4,000 of them, more from a slow drive; later updates only read what changed. The `duplicates` call then only compares saved fingerprints and answers in about 10 seconds.

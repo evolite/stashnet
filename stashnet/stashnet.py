@@ -39,6 +39,7 @@ disambiguation}; local is false for people not in this Stash yet (id is then "pe
 """
 
 import base64
+import functools
 import hashlib
 import io
 import json
@@ -1457,7 +1458,7 @@ def face_tracks(current, others):
 
 def build_search(conn):
     """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
-    what is gone. A failed item is left out and tried again next time, except one that can't be read as it is
+    what is gone, then prepares the duplicates mode (prepare_duplicates()). A failed item is left out and tried again next time, except one that can't be read as it is
     (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
     os.nice(10)
     if not ml_reachable():
@@ -1492,7 +1493,23 @@ def update_search(conn):
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
-    return {"items": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts()}
+    return {"items": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
+            "duplicate_groups": prepare_duplicates(conn)}
+
+
+def prepare_duplicates(conn):
+    """Reads what the duplicates mode needs from new and changed clips (their openings, and the middles of pairs that
+    open alike), so the call itself only compares saved hashes and answers in seconds. Part of Update search index,
+    which reads every new clip anyway; a failure here doesn't fail the update, as the call then reads what's missing
+    itself. Returns the number of groups, None after a failure."""
+    started = time.time()
+    try:
+        groups = find_duplicates(conn)
+    except Exception as e:
+        log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
+        return None
+    log("i", f"duplicates: {len(groups)} groups, prepared in {time.time() - started:.0f} s")
+    return len(groups)
 
 
 def read_into_index(stash, index, todo, reuse=None):
@@ -1571,16 +1588,26 @@ def frame_hashes(path):
     return {"seq": "".join(f"{int(h):016x}" for h in hashes_at(path, 0, DUPLICATE_WINDOW))}
 
 
+@functools.lru_cache(maxsize=None)
+def _parse_seq(text):
+    """The hashes in a saved "seq": parsed once per clip, as a duplicates call compares each clip in many pairs."""
+    return np.frombuffer(bytes.fromhex(text), ">u8").astype(np.uint64)
+
+
 def _seq(h):
-    return np.array([int(h["seq"][i:i + 16], 16) for i in range(0, len(h["seq"]), 16)], np.uint64)
+    return _parse_seq(h["seq"])
 
 
 def _distances(short, long):
     """Differing bits of each of `short`'s frames against `long` shifted by each possible offset:
     [offset, frame]."""
     n = len(short)
-    bits = np.unpackbits((short[:, None] ^ long[None, :]).view(np.uint8), axis=-1).reshape(n, len(long), 64).sum(-1)
-    return np.array([bits[np.arange(n), np.arange(n) + k] for k in range(len(long) - n + 1)]).reshape(-1, n)
+    if len(long) < n:
+        return np.zeros((0, n), np.int64)
+    diff = np.lib.stride_tricks.sliding_window_view(long, n) ^ short  # [offset, frame]
+    if hasattr(np, "bitwise_count"):  # numpy 2
+        return np.bitwise_count(diff).astype(np.int64)
+    return np.unpackbits(diff.view(np.uint8), axis=-1).reshape(diff.shape + (64,)).sum(-1)
 
 
 def cut_start(short, long):

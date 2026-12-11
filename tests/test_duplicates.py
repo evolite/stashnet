@@ -115,6 +115,16 @@ try:
         json.dump(cache, f)
     middles.clear()
     check(sn.find_duplicates(conn) == groups and middles, "verdicts of an older check are checked again")
+    CLIPS["2"]["mod_time"] = "t3"
+    reads.clear(); middles.clear()
+    check(sn.prepare_duplicates(conn) == 2 and reads == ["/c/2.mp4"] and middles,
+          "the search index update reads a changed clip and checks its pairs")
+    reads.clear(); middles.clear()
+    check(sn.find_duplicates(conn) == groups and not reads and not middles,
+          "after that, the duplicates call only compares what's saved")
+    real_find, sn.find_duplicates = sn.find_duplicates, lambda conn: 1 / 0
+    check(sn.prepare_duplicates(conn) is None, "a failure there doesn't fail the search index update")
+    sn.find_duplicates = real_find
     check("tag_duplicates" not in sn.CAPABILITIES and not hasattr(sn, "tag_duplicates"),
           "there's no tagging mode: what to do with the copies is up to the caller")
 finally:
