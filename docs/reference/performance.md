@@ -25,7 +25,7 @@ An interrupted update carries on where it stopped.
 
 The comparison runs on the CPU in Stash's plugin process, with about 200 MB of memory however big the index is. The GPU only turns the query text into a vector.
 
-With the index in the file cache, the comparison takes about 1 second per million pictures on 4 cores (2 on 1): 0.17 s on a 158,000-picture index, so 5 million pictures take about 5 seconds. The rest of the time in the table is starting the plugin and the Immich ML request. It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
+With the index in the file cache, the comparison takes about 1 second per million pictures on 4 cores (2 on 1): 0.17 s on a 158,000-picture index, so 5 million pictures take about 5 seconds. The rest of the time in the table is Stash starting the plugin for each search (about 0.2 s, of which about 0.06 s is loading numpy). It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
 
 ## Duplicate clips
 
