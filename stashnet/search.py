@@ -28,6 +28,8 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import filelock
+
 FORMAT = 2
 TYPES = ("marker", "image", "scene")
 KIND = {t: n for n, t in enumerate(TYPES)}
@@ -51,13 +53,7 @@ def update_lock(root):
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "update.lock"), "a+") as f:
         try:
-            if os.name == "nt":
-                import msvcrt
-                f.seek(0)
-                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            filelock.lock(f, blocking=False)
         except OSError:
             raise RuntimeError("the search index is already being updated") from None
         yield  # closing the file releases the lock

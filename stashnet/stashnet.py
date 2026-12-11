@@ -63,12 +63,8 @@ import uuid
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
-try:
-    import fcntl
-except ImportError:  # Windows: hooks of a bulk edit may then queue an update twice
-    fcntl = None
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import filelock  # noqa: E402  (sibling module: one lock on Linux, macOS and Windows)
 import people  # noqa: E402  (sibling module: the unified people index)
 import search  # noqa: E402  (sibling module: the visual search index)
 
@@ -1200,8 +1196,7 @@ class auto_state:
     def __enter__(self):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         self.file = open(self.path, "a+")
-        if fcntl:
-            fcntl.flock(self.file, fcntl.LOCK_EX)
+        filelock.lock(self.file)
         self.file.seek(0)
         try:
             self.state = json.loads(self.file.read() or "{}")

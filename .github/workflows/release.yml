@@ -28,6 +28,7 @@ jobs:
       - name: Test
         run: |
           pip install "numpy>=2,<3"
+          python tests/test_filelock.py
           python tests/test_plugin.py
           python tests/test_people.py
           python tests/test_search.py
