@@ -6,8 +6,8 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 
 | | Faces | Visual search | Both |
 |---|---|---|---|
-| **RAM** | about 1–2 GB | about 1–2 GB | about 2–4 GB |
-| **Disk** | about 1.5 GB | about 2.5 GB | about 3.5 GB |
+| **RAM** | 1–2 GB | 1–2 GB | 2–4 GB |
+| **Disk** | 1.5 GB | 2.5 GB | 3.5 GB |
 | **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB |
 
 Visual search grows with your library: about 1.7 KB of disk per picture, so 80,000 pictures take about 131 MB. The totals include Immich ML, its models and StashNet's data.
