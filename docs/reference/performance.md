@@ -8,12 +8,12 @@ Measured with Immich ML v3.4 on a Ryzen 7 3700X (`release` image limited to 4 or
 |---|---|---|---|
 | **Face gallery update** (frames per second) | 7.7 | 11.2 | 74 |
 | **Identify** (typical, slowest) | 1.6 s (2.1 s) | 1.0 s (1.4 s) | 0.3 s (0.5 s) |
-| **Search index update** (pictures per second) | 2.6 | not measured | about 90 |
-| **Search**, query text to vector | 0.05 s | not measured | not measured |
+| **Search index update** (pictures per second) | 2.6 | 3.9 | about 90 |
+| **Search**, query text to vector | 0.04 s | 0.04 s | 0.006 s |
 
 - **Updates:** a GPU is about 10× faster for faces and about 35× for visual search. That decides whether a first update takes minutes or hours, and later ones only read what's new.
 - **Identify** reads the picture on screen plus 7 keyframes, decoded by ffmpeg on the same cores as Immich ML.
-- **Workers:** the figures use the best count: 3 on 4 cores, 4 on 8 cores, 4 for the search index. More only makes each frame wait. The default, half your CPU cores, suits most machines.
+- **Workers:** the figures use the best count: 3 on 4 cores and 4 on 8 cores for faces, 4 and 8 for the search index. More only makes each frame wait. The default, half your CPU cores, suits most machines.
 - **Slower CPUs:** NAS processors (Ryzen V1500B, Intel Celeron) manage about half these numbers, and Stash decodes video on the same machine.
 
 ## First updates
@@ -27,7 +27,7 @@ An interrupted update carries on where it stopped.
 
 The comparison runs on the CPU in Stash's plugin process, with about 200 MB of memory however big the index is. The GPU only turns the query text into a vector.
 
-With the index in the file cache it takes about 0.8 seconds per million pictures on 4 cores (1.8 on 1), so 5 million pictures take about 4 seconds. It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
+With the index in the file cache, a search takes about 1 second per million pictures on 4 cores (2 on 1): 0.17 s on a 158,000-picture index (0.33 s on 1 core), including the query vector, so 5 million pictures take about 5 seconds. It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
 
 ## Duplicate clips
 
