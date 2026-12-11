@@ -24,12 +24,15 @@ Modes (args.mode):
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
+  for_you   {limit?} -> {problem, terms: [{term, score}]}: words to search for, best first, picked by what sets
+            the pictures of your rated and O-counted scenes and images apart from the library as a whole
   duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first
   tag_duplicates  (task) adds the "low quality duplicate" tag to every copy in `duplicates` but the best one;
                   the only mode that changes the library, and it only adds a tag
 
 problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
-"needs_numpy" (numpy couldn't be installed); search and similar say "index_empty" before the first index build.
+"needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index build; for_you says "nothing_liked"
+when no rated or O-counted scene or image is in the index yet.
 Matching runs against one database of people (see people.py): your performers plus everyone in the
 external databases (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
 disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
@@ -67,7 +70,8 @@ PLUGIN_ID = "stashnet"
 VERSION = "0.9.1"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # or drop one (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh"]
+CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "tag_duplicates", "refresh",
+                "for_you"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -1647,6 +1651,126 @@ def search_health(conn):
     return {"model": CLIP_MODEL, "items": len(index), "built_at": index.updated_at or None, **index.counts()}
 
 
+FOR_YOU_LIMIT = 20
+FOR_YOU_MAX_ENCODE = 400  # new words read from Immich ML per call; the rest follow on the next call
+FOR_YOU_TAG_MIN = 5  # a tag is a candidate word once this many scenes or markers use it
+FOR_YOU_LIKED = 200  # rated and O-counted items read per kind
+FOR_YOU_TERMS = (
+    "red dress", "black dress", "white dress", "summer dress", "short skirt", "school uniform", "nurse outfit",
+    "maid outfit", "cheerleader", "business suit", "yoga pants", "leggings", "jeans", "denim shorts", "crop top",
+    "tank top", "sweater", "hoodie", "bikini", "swimsuit", "lingerie", "red lingerie", "black lingerie",
+    "white lingerie", "lace", "fishnet stockings", "stockings", "garter belt", "pantyhose", "high heels", "boots",
+    "socks", "latex", "leather", "corset", "bodysuit", "robe", "towel", "glasses", "choker", "collar", "jewelry",
+    "tattoos", "piercings", "makeup", "red lipstick", "blonde hair", "brunette", "black hair", "red hair",
+    "pink hair", "short hair", "long hair", "ponytail", "pigtails", "braids", "curly hair", "pale skin", "tan skin",
+    "dark skin", "freckles", "petite", "curvy", "athletic", "muscular", "slim", "big breasts", "small breasts",
+    "big butt", "long legs", "close-up", "face close-up", "full body", "from behind", "from above", "from below",
+    "point of view", "selfie", "mirror", "bedroom", "bed", "white sheets", "couch", "kitchen", "bathroom",
+    "shower", "bathtub", "pool", "hot tub", "beach", "ocean", "forest", "outdoors", "garden", "balcony", "car",
+    "office", "desk", "classroom", "gym", "locker room", "hotel room", "living room", "staircase", "window",
+    "studio backdrop", "white background", "black background", "neon lights", "candlelight", "sunlight",
+    "golden hour", "night", "dim lighting", "bright lighting", "soft focus", "black and white", "vintage film",
+    "amateur video", "professional photo", "oil", "wet", "sweaty", "messy", "smiling", "eye contact", "kissing",
+    "cuddling", "massage", "dancing", "stretching", "lying down", "kneeling", "sitting", "standing", "on all fours",
+    "legs spread", "on top", "spooning", "two women", "two men", "group", "couple", "solo", "toys", "rope",
+    "blindfold", "handcuffs", "fishnets", "cosplay", "anime", "cartoon",
+)
+
+
+def tidy_term(name):
+    """A tag name as a plain search word: brackets dropped, the part before " - ", lower case; None when it ends up
+    shorter than 3 or longer than 24 characters."""
+    words = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", name or "")
+    words = re.split(r"\s[-–|:/]\s|\s*/\s*", words)[0]
+    words = " ".join(words.split()).lower()
+    return words if 3 <= len(words) <= 24 else None
+
+
+def liked_items(stash):
+    """[(kind, id, weight)] for scenes and images rated above 60 or with an O-count: rating/100 + 0.3 per O (up to
+    five), the weights StashGifs uses for "what you like"."""
+    rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
+    loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
+    top = f"per_page: {FOR_YOU_LIKED}, direction: DESC"
+    data = stash.query(
+        "{ ratedScenes: findScenes(filter: {" + top + ', sort: "rating"}, scene_filter: ' + rated + ") "
+        "{ scenes { id rating100 o_counter } } "
+        "lovedScenes: findScenes(filter: {" + top + ', sort: "o_counter"}, scene_filter: ' + loved + ") "
+        "{ scenes { id rating100 o_counter } } "
+        "ratedImages: findImages(filter: {" + top + ', sort: "rating"}, image_filter: ' + rated + ") "
+        "{ images { id rating100 o_counter } } "
+        "lovedImages: findImages(filter: {" + top + ', sort: "o_counter"}, image_filter: ' + loved + ") "
+        "{ images { id rating100 o_counter } } }")
+    out = {}
+    for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
+                              ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
+        for row in (data.get(field) or {}).get(rows) or []:
+            weight = (row.get("rating100") or 0) / 100 + 0.3 * min(row.get("o_counter") or 0, 5)
+            if weight > 0:
+                out[(kind, str(row["id"]))] = weight
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()]
+
+
+def for_you_vocabulary(stash):
+    """The built-in visual words, then your tags that are used often enough, as plain words, each once."""
+    tags = stash.query("{ findTags(filter: {per_page: -1}, tag_filter: {scene_count: {value: "
+                       f"{FOR_YOU_TAG_MIN - 1}, modifier: GREATER_THAN}}, OR: {{marker_count: {{value: "
+                       f"{FOR_YOU_TAG_MIN - 1}, modifier: GREATER_THAN}}}}}}) {{ tags {{ name }} }} }}")
+    words = list(FOR_YOU_TERMS) + [tidy_term(t.get("name")) for t in tags["findTags"]["tags"]]
+    return list(dict.fromkeys(w for w in words if w))
+
+
+def term_vectors(conn, terms):
+    """{term: unit vector} for the terms Immich ML has read, kept in <data>/search/terms.json so a word is read
+    once per CLIP model. Reads at most FOR_YOU_MAX_ENCODE new words a call; what was read is kept even when Immich
+    ML stops answering part way."""
+    path = os.path.join(data_dir(conn), "search", "terms.json")
+    try:
+        with open(path) as f:
+            stored = json.load(f)
+    except (OSError, ValueError):
+        stored = {}
+    cache = stored.get("vectors", {}) if stored.get("model") == CLIP_MODEL else {}
+    missing = [t for t in terms if t not in cache][:FOR_YOU_MAX_ENCODE]
+    try:
+        for term in missing:
+            cache[term] = base64.b64encode(np.asarray(ml_text_vector(term), "<f2").tobytes()).decode()
+    finally:
+        if missing:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".part", "w") as f:
+                json.dump({"model": CLIP_MODEL, "vectors": cache}, f)
+            os.replace(path + ".part", path)
+    return {t: np.frombuffer(base64.b64decode(cache[t]), "<f2").astype(np.float32) for t in terms if t in cache}
+
+
+def for_you(conn, args):
+    """{limit?} -> {problem, terms: [{term, score}]}: words whose CLIP meaning is closest to the pictures you like
+    and furthest from your library as a whole (score = word·liked − word·library), best first."""
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "terms": []}
+    stash = Stash(conn)
+    liked = [(index.vector_of(kind, item_id), weight) for kind, item_id, weight in liked_items(stash)]
+    liked = [(vector, weight) for vector, weight in liked if vector is not None]
+    if not liked:
+        return {"problem": "nothing_liked", "terms": []}
+    taste = unit(sum(vector * weight for vector, weight in liked))
+    library = unit(index.vectors.mean(axis=0))
+    try:
+        vectors = term_vectors(conn, for_you_vocabulary(stash))
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return {"problem": "ml_unreachable", "terms": []}
+    if not vectors:
+        return {"problem": "ml_unreachable", "terms": []}
+    names = list(vectors)
+    matrix = np.stack([vectors[name] for name in names])
+    scores = matrix @ taste - matrix @ library
+    limit = int(args.get("limit") or FOR_YOU_LIMIT)
+    return {"problem": None,
+            "terms": [{"term": names[i], "score": round(float(scores[i]), 4)} for i in np.argsort(-scores)[:limit]]}
+
+
 def ml_reachable():
     try:
         with urllib.request.urlopen(f"{ML_URL}/ping", timeout=5) as resp:
@@ -1700,6 +1824,7 @@ def main():
         handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn),
                     "health": lambda: health(conn), "index": lambda: build_search(conn),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
+                    "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: {"groups": find_duplicates(conn)},
                     "tag_duplicates": lambda: tag_duplicates(conn)}
         if mode not in handlers:
