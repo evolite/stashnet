@@ -12,6 +12,8 @@
 
   <!-- Immich ML boundary -->
   <rect x="300" y="50" width="290" height="388" rx="14" fill="#1E83F7" fill-opacity=".06" stroke="#1E83F7" stroke-width="2" stroke-dasharray="8 6"/>
+  <rect class="card" x="320" y="62" width="250" height="360" rx="10"/>
+  <text x="445" y="111" class="n" text-anchor="middle">Embed</text>
   <svg x="365" y="208" width="160" height="54" viewBox="0 0 792 266.25">
 <style type="text/css">
 	.im0{fill:#ACCBFA;}
@@ -84,7 +86,7 @@
 
   <rect class="card" x="30" y="62" width="230" height="86" rx="10"/>
 
-  <rect class="card" x="320" y="62" width="250" height="86" rx="10"/>
+  
 
   <rect x="630" y="62" width="200" height="202" rx="12" fill="#30404d" stroke="#A18169" stroke-width="3"/>
 
@@ -95,7 +97,7 @@
 
   <rect class="card" x="30" y="336" width="230" height="86" rx="10"/>
 
-  <rect class="card" x="320" y="336" width="250" height="86" rx="10"/>
+  
 
   <rect class="card" x="630" y="336" width="200" height="86" rx="10"/>
 
@@ -107,12 +109,10 @@
   <path d="M790 266 V328" stroke="#A18169" stroke-width="6" marker-end="url(#tan)"/>
 
   <text x="50" y="111" class="n">Your library</text>
-  <text x="340" y="111" class="n">Describe</text>
-  <text x="730" y="169" class="n" text-anchor="middle">Search index</text>
+  <text x="730" y="169" class="n" text-anchor="middle">Vector index</text>
   <text x="980" y="169" class="n" text-anchor="middle">No tags needed</text>
   <text x="50" y="385" class="n">Ask</text>
-  <text x="340" y="385" class="n">Describe</text>
-  <text x="650" y="385" class="n">Rank</text>
+  <text x="650" y="385" class="n">Similarity rank</text>
   <text x="980" y="385" class="n" text-anchor="middle">Results</text>
 
 </svg>
