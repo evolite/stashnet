@@ -92,7 +92,7 @@ Docker Desktop on Windows runs containers inside WSL 2 (Windows Subsystem for Li
 
 === "NVIDIA"
 
-    For NVIDIA graphics cards. Install the latest NVIDIA driver for Windows first. You don't need the NVIDIA Container Toolkit on Windows; Docker Desktop uses the driver directly.
+    For NVIDIA graphics cards. Install the latest NVIDIA driver for Windows first. Docker Desktop uses that driver directly.
 
     ```yaml
     services:
