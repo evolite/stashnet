@@ -93,7 +93,10 @@ class Index:
         (type, id) pairs in `exclude`. A scene counts once, with its best frame (`at` says where it is)."""
         if not len(self.keys):
             return []
-        scores = self.vectors @ query
+        return self.rank_scores(self.vectors @ query, types, limit, exclude)
+
+    def rank_scores(self, scores, types=TYPES, limit=500, exclude=()):
+        """Like rank, with a score per stored vector given instead of a query."""
         best = {}
         for i in self.np.argsort(-scores):
             kind, item_id, at = parse_key(self.keys[i])

@@ -25,13 +25,13 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 ## For you
 
-A plugin can also ask for words to search for, picked from what you like. StashGifs shows them as **✨ For you**.
+A plugin can also ask for what looks like the things you like. StashGifs shows this as **✨ For you**.
 
-1. **A pick of your favourites is averaged.** Each time, up to 100 scenes and images you rated above 60 or gave an O-count are picked at random, a higher rating and more O's making a pick likelier and counting for more. So the words change a little every time, but always come from what you like.
-2. **Words are compared with them.** About 160 built-in visual words ("red lingerie", "pool", "golden hour", ...) and your own tags used by 5 or more scenes or markers, as plain words: "Cowgirl - POV" becomes "cowgirl".
-3. **What sets your favourites apart wins.** Each word scores how close it is to the pick, minus how close it is to your library as a whole. So a word that fits everything you have doesn't win just for being common.
+1. **A sample of your favourites is taken.** Each time, up to 100 scenes and images you rated above 60 or gave an O-count are picked at random, a higher rating and more O's making a pick likelier.
+2. **Every picture is compared with them.** It scores its similarity to the closest favourite in the sample, so the results mix look-alikes of different favourites instead of averaging them into something that looks like none.
+3. **What you already know is left out:** the liked items themselves and the markers of liked scenes.
 
-Each word is read by Immich ML once and kept in `search/terms.json`, so later calls are quick. With no rated or O-counted item in the index yet, StashNet says `nothing_liked`.
+A new sample is taken every time, so the results change. No words and no Immich ML are involved. With no rated or O-counted item in the index yet, StashNet says `nothing_liked`.
 
 ---
 

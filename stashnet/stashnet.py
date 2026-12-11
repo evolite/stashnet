@@ -24,8 +24,8 @@ Modes (args.mode):
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the scene's best-matching frame
   similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
-  for_you   {limit?, seed?} -> {problem, terms: [{term, score}]}: words to search for, best first, picked by what
-            sets a random pick of your rated and O-counted scenes and images apart from the library as a whole
+  for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
+            images, leaving those out; a random sample of them each call, so the order changes
   duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first
   tag_duplicates  (task) adds the "low quality duplicate" tag to every copy in `duplicates` but the best one;
                   the only mode that changes the library, and it only adds a tag
@@ -1651,98 +1651,36 @@ def search_health(conn):
     return {"model": CLIP_MODEL, "items": len(index), "built_at": index.updated_at or None, **index.counts()}
 
 
-FOR_YOU_LIMIT = 20
-FOR_YOU_MAX_ENCODE = 400  # new words read from Immich ML per call; the rest follow on the next call
-FOR_YOU_TAG_MIN = 5  # a tag is a candidate word once this many scenes or markers use it
-FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the words change from call to call
-FOR_YOU_TERMS = (
-    "red dress", "black dress", "white dress", "summer dress", "short skirt", "school uniform", "nurse outfit",
-    "maid outfit", "cheerleader", "business suit", "yoga pants", "leggings", "jeans", "denim shorts", "crop top",
-    "tank top", "sweater", "hoodie", "bikini", "swimsuit", "lingerie", "red lingerie", "black lingerie",
-    "white lingerie", "lace", "fishnet stockings", "stockings", "garter belt", "pantyhose", "high heels", "boots",
-    "socks", "latex", "leather", "corset", "bodysuit", "robe", "towel", "glasses", "choker", "collar", "jewelry",
-    "tattoos", "piercings", "makeup", "red lipstick", "blonde hair", "brunette", "black hair", "red hair",
-    "pink hair", "short hair", "long hair", "ponytail", "pigtails", "braids", "curly hair", "pale skin", "tan skin",
-    "dark skin", "freckles", "petite", "curvy", "athletic", "muscular", "slim", "big breasts", "small breasts",
-    "big butt", "long legs", "close-up", "face close-up", "full body", "from behind", "from above", "from below",
-    "point of view", "selfie", "mirror", "bedroom", "bed", "white sheets", "couch", "kitchen", "bathroom",
-    "shower", "bathtub", "pool", "hot tub", "beach", "ocean", "forest", "outdoors", "garden", "balcony", "car",
-    "office", "desk", "classroom", "gym", "locker room", "hotel room", "living room", "staircase", "window",
-    "studio backdrop", "white background", "black background", "neon lights", "candlelight", "sunlight",
-    "golden hour", "night", "dim lighting", "bright lighting", "soft focus", "black and white", "vintage film",
-    "amateur video", "professional photo", "oil", "wet", "sweaty", "messy", "smiling", "eye contact", "kissing",
-    "cuddling", "massage", "dancing", "stretching", "lying down", "kneeling", "sitting", "standing", "on all fours",
-    "legs spread", "on top", "spooning", "two women", "two men", "group", "couple", "solo", "toys", "rope",
-    "blindfold", "handcuffs", "fishnets", "cosplay", "anime", "cartoon",
-)
-
-
-def tidy_term(name):
-    """A tag name as a plain search word: brackets dropped, the part before " - ", lower case; None when it ends up
-    shorter than 3 or longer than 24 characters."""
-    words = re.sub(r"\([^)]*\)|\[[^\]]*\]", " ", name or "")
-    words = re.split(r"\s[-–|:/]\s|\s*/\s*", words)[0]
-    words = " ".join(words.split()).lower()
-    return words if 3 <= len(words) <= 24 else None
+FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
 
 
 def liked_items(stash):
-    """[(kind, id, weight)] for every scene and image rated above 60 or with an O-count: rating/100 + 0.3 per O
-    (up to five), the weights StashGifs uses for "what you like"."""
+    """([(kind, id, weight)], {marker ids}) for every scene and image rated above 60 or with an O-count, weighted
+    rating/100 + 0.3 per O (up to five) like StashGifs does, and the markers of those scenes."""
     rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
     every = "filter: {per_page: -1}"
+    scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
+    image = "{ images { id rating100 o_counter } }"
     data = stash.query(
-        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") { scenes { id rating100 o_counter } } "
-        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") { scenes { id rating100 o_counter } } "
-        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") { images { id rating100 o_counter } } "
-        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") { images { id rating100 o_counter } } }")
-    out = {}
+        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") " + scene + " "
+        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") " + scene + " "
+        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") " + image + " "
+        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") " + image + " }")
+    out, markers = {}, set()
     for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
                               ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
         for row in (data.get(field) or {}).get(rows) or []:
             weight = (row.get("rating100") or 0) / 100 + 0.3 * min(row.get("o_counter") or 0, 5)
             if weight > 0:
                 out[(kind, str(row["id"]))] = weight
-    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()]
-
-
-def for_you_vocabulary(stash):
-    """The built-in visual words, then your tags that are used often enough, as plain words, each once."""
-    tags = stash.query("{ findTags(filter: {per_page: -1}, tag_filter: {scene_count: {value: "
-                       f"{FOR_YOU_TAG_MIN - 1}, modifier: GREATER_THAN}}, OR: {{marker_count: {{value: "
-                       f"{FOR_YOU_TAG_MIN - 1}, modifier: GREATER_THAN}}}}}}) {{ tags {{ name }} }} }}")
-    words = list(FOR_YOU_TERMS) + [tidy_term(t.get("name")) for t in tags["findTags"]["tags"]]
-    return list(dict.fromkeys(w for w in words if w))
-
-
-def term_vectors(conn, terms):
-    """{term: unit vector} for the terms Immich ML has read, kept in <data>/search/terms.json so a word is read
-    once per CLIP model. Reads at most FOR_YOU_MAX_ENCODE new words a call; what was read is kept even when Immich
-    ML stops answering part way."""
-    path = os.path.join(data_dir(conn), "search", "terms.json")
-    try:
-        with open(path) as f:
-            stored = json.load(f)
-    except (OSError, ValueError):
-        stored = {}
-    cache = stored.get("vectors", {}) if stored.get("model") == CLIP_MODEL else {}
-    missing = [t for t in terms if t not in cache][:FOR_YOU_MAX_ENCODE]
-    try:
-        for term in missing:
-            cache[term] = base64.b64encode(np.asarray(ml_text_vector(term), "<f2").tobytes()).decode()
-    finally:
-        if missing:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".part", "w") as f:
-                json.dump({"model": CLIP_MODEL, "vectors": cache}, f)
-            os.replace(path + ".part", path)
-    return {t: np.frombuffer(base64.b64decode(cache[t]), "<f2").astype(np.float32) for t in terms if t in cache}
+                markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
 
 
 def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
-    """[(unit vector, weight)] of up to `size` liked items that are in the index, picked at random, a better liked
-    item more often. A scene's vector is the average of its frames."""
+    """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
+    often. A scene's vector is the average of its frames."""
     rows = {}
     for n, key in enumerate(index.keys):
         kind, item_id, _ = search.parse_key(key)
@@ -1751,35 +1689,25 @@ def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
     if len(found) > size:
         weights = np.array([weight for _, weight in found])
         found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
-    return [(unit(index.vectors[r].mean(axis=0)), weight) for r, weight in found]
+    return [unit(index.vectors[r].mean(axis=0)) for r, _ in found]
 
 
 def for_you(conn, args):
-    """{limit?, seed?} -> {problem, terms: [{term, score}]}: words whose CLIP meaning is closest to the pictures you
-    like and furthest from your library as a whole (score = word·liked − word·library), best first. The liked
-    pictures are a random pick each call (FOR_YOU_SAMPLE, a better liked one more often), so the words vary; the same
-    `seed` gives the same pick."""
+    """{types?, limit?, seed?} -> like search: what looks most like something you like. Each picture scores its
+    similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
+    often), so the order changes from call to call; the same `seed` gives the same order. Liked items and the
+    markers of liked scenes are left out: you know those already."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
-        return {"problem": "index_empty", "terms": []}
-    stash = Stash(conn)
-    liked = liked_sample(index, liked_items(stash), np.random.default_rng(args.get("seed")))
-    if not liked:
-        return {"problem": "nothing_liked", "terms": []}
-    taste = unit(sum(vector * weight for vector, weight in liked))
-    library = unit(index.vectors.mean(axis=0))
-    try:
-        vectors = term_vectors(conn, for_you_vocabulary(stash))
-    except (urllib.error.URLError, TimeoutError, ConnectionError):
-        return {"problem": "ml_unreachable", "terms": []}
-    if not vectors:
-        return {"problem": "ml_unreachable", "terms": []}
-    names = list(vectors)
-    matrix = np.stack([vectors[name] for name in names])
-    scores = matrix @ taste - matrix @ library
-    limit = int(args.get("limit") or FOR_YOU_LIMIT)
+        return {"problem": "index_empty", "results": []}
+    liked, liked_markers = liked_items(Stash(conn))
+    sample = liked_sample(index, liked, np.random.default_rng(args.get("seed")))
+    if not sample:
+        return {"problem": "nothing_liked", "results": []}
+    scores = (index.vectors @ np.stack(sample).T).max(axis=1)
+    exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
     return {"problem": None,
-            "terms": [{"term": names[i], "score": round(float(scores[i]), 4)} for i in np.argsort(-scores)[:limit]]}
+            "results": index.rank_scores(scores, search_types(args), int(args.get("limit") or 500), exclude)}
 
 
 def ml_reachable():

@@ -120,15 +120,15 @@ A group is copies of one clip, or a clip and shorter cuts of it (their opening t
 
 ## for_you
 
-Words to search for, picked from what the user likes. Read-only.
+Markers, images and scene moments that look like what the user likes. Read-only.
 
 ```js
-await ask({ mode: 'for_you' });                 // limit defaults to 20
-await ask({ mode: 'for_you', limit: 8, seed: 42 });
-// { problem: null | "index_empty" | "ml_unreachable" | "nothing_liked", terms: [{ term, score }] }, best first
+await ask({ mode: 'for_you' });
+await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 });
+// { problem: null | "index_empty" | "nothing_liked", results: [{ type, id, score, at? }] }, best first, like search
 ```
 
-Each call takes a random pick of up to 100 of the scenes and images rated above 60 or with an O-count, a better liked one more often. So the words differ a little from call to call, while staying close to what the user likes. Pass the same `seed` (an integer) to get the same pick again. A word scores how close it is to that pick minus how close it is to the whole library. The words are about 160 built-in visual words plus the user's tags used by 5 or more scenes or markers, as plain words. `nothing_liked` means no rated or O-counted scene or image is in the search index yet. The first call reads each word through Immich ML (at most 400 per call), so it can take a while; later calls use the saved words. How it picks: [Visual search](../features/visual-search.md#for-you).
+Each call takes a random sample of up to 100 of the scenes and images rated above 60 or with an O-count, a better liked one more often. Every picture in the index scores its similarity to the closest one in that sample, so the order changes from call to call; pass the same `seed` (an integer) to get the same order again. The liked items themselves, and the markers of liked scenes, are left out. `nothing_liked` means no rated or O-counted scene or image is in the search index yet. Immich ML isn't needed. How it picks: [Visual search](../features/visual-search.md#for-you).
 
 ---
 
@@ -160,7 +160,7 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 |---|---|---|
 | `identify`, `search`, `similar`, `index`, `duplicates`, `tag_duplicates`, `refresh` | The mode of that name. | before 0.9.0 |
 | `similar.image` | `similar` takes `image`, the frame on screen. | 0.9.0 |
-| `for_you` | The `for_you` mode, with `limit` and `seed`. | 0.10.0 |
+| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. | 0.10.0 |
 
 Versions before 0.9.0 don't send `capabilities`: treat a missing list as none of the names above that are newer than the version you need anyway. A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed in a new major version.
 
