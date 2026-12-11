@@ -43,6 +43,7 @@ disambiguation}; local is false for people not in this Stash yet (id is then "pe
 """
 
 import base64
+import collections
 import functools
 import hashlib
 import io
@@ -1578,6 +1579,9 @@ DUPLICATE_MIDDLE_SECONDS = 2  # read at each of those points, with 1 s of slack 
 DUPLICATE_MIDDLE_BITS = 9  # most differing bits there, on average, for the cut to hold
 DUPLICATE_BARS = 0.8  # a clip whose picture fills less of its width or height than this has black bars
 DUPLICATE_CHECK = 2  # version of middle_matches(): saved verdicts of another version are checked again
+DUPLICATE_FLAT = 8  # a frame hash with fewer bits set (or more than 64 minus this) is a flat picture: black, a fade
+DUPLICATE_COMMON = 10  # an item that opens like more items than this has an intro (a studio's), so look past it
+DUPLICATE_SAVE = 500  # checks further in between saves of frames.json, so a stopped run keeps most of its work
 
 
 def _dhash_rows(raw):
@@ -1630,17 +1634,52 @@ def _distances(short, long):
     return np.unpackbits(diff.view(np.uint8), axis=-1).reshape(diff.shape + (64,)).sum(-1)
 
 
-def cut_start(short, long):
+def cut_start(short, long, after=0):
     """Seconds into the longer clip where the shorter one's opening DUPLICATE_CUT_SECONDS turn up (within its first
     DUPLICATE_WINDOW seconds, DUPLICATE_SHARE of the frames matching), None if they don't. Cheap, from cached
-    hashes, but clips that only share an opening pass too: middle_matches() tells them apart."""
-    short, long = _seq(short), _seq(long)
+    hashes, but clips that only share an opening pass too: middle_matches() tells them apart. The shorter clip's
+    opening is looked for from `after` frames in (see _opening()); None when it has no picture there."""
+    opening, skipped = _opening(short["seq"], after)
+    long = _seq(long)
     n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
-    if len(short) < n or len(long) < n:
+    if len(opening) < n or len(long) < n:
         return None
-    d = _distances(short[:n], long)
+    d = _distances(opening, long)
     ok = (d <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE
-    return float(np.where(ok, d.mean(1), np.inf).argmin()) / DUPLICATE_RATE if ok.any() else None
+    if not ok.any():
+        return None
+    start = int(np.where(ok, d.mean(1), np.inf).argmin()) - skipped
+    return max(start, 0) / DUPLICATE_RATE if start > -DUPLICATE_RATE else None
+
+
+@functools.lru_cache(maxsize=None)
+def _opening(text, after=0):
+    """(hashes, frames skipped) of the shorter item's opening that cut_start() looks for: the first
+    DUPLICATE_CUT_SECONDS of its saved seconds, from `after` frames in, where the picture isn't flat and changes.
+    Many scenes open with their studio's logo or a fade from black, the same in every scene of that studio; looking
+    past it, scenes that only share the intro don't open alike. Without such a stretch, the first one that isn't
+    flat; none (no hashes) when it's all flat, as a black opening is no clue."""
+    seq = _parse_seq(text)
+    n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
+    if len(seq) < n:
+        return seq, 0
+    bits = _bit_counts(seq)
+    flat = (bits < DUPLICATE_FLAT) | (bits > 64 - DUPLICATE_FLAT)
+    windows = range(after, len(seq) - n + 1)
+    lively = [s for s in windows if flat[s:s + n].sum() * 4 <= n
+              and (_bit_counts(seq[s:s + n] ^ seq[s]) > DUPLICATE_BITS).sum() * 4 >= n]
+    plain = [s for s in windows if flat[s:s + n].sum() * 4 <= n]
+    if not plain:
+        return seq[:0], 0
+    s = (lively or plain)[0]
+    return seq[s:s + n], s
+
+
+def _bit_counts(x):
+    """Bits set in each of the uint64 hashes `x`."""
+    if hasattr(np, "bitwise_count"):  # numpy 2
+        return np.bitwise_count(x).astype(np.int64)
+    return np.unpackbits(x.view(np.uint8)).reshape(len(x), 64).sum(-1)
 
 
 def unboxed_hashes_at(path, at, seconds):
@@ -1864,7 +1903,7 @@ def video_clips(stash):
     """{image id: video file} of every image that is a video clip."""
     clips = {}
     for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
-                         f"{VIDEO_FIELDS} }} }} }} }}")["findImages"]["images"]:
+                         f"{VIDEO_FIELDS} }} }} }} }} }}")["findImages"]["images"]:
         f = (i.get("visual_files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             clips[i["id"]] = f
@@ -1962,34 +2001,44 @@ def same_clip_pairs(stash, folder, items, pairs, types):
         cache = {}
     key = {c: clip_cache_key(items[c]) for pair in pairs for c in pair}
     todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=lambda c: _order(*c.split(":")))
+    live = {clip_cache_key(f) for f in items.values()}
+
+    def save():
+        alive = {k: v for k, v in cache.items()
+                 if all(part in live or _cache_key_type(part) not in types for part in k.split("\n"))}
+        with open(cache_path + ".tmp", "w") as f:
+            json.dump(alive, f)
+        os.replace(cache_path + ".tmp", cache_path)
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
         read_openings(pool, stash, items, todo, key, cache)
-        found, pending = [], {}
+        if todo:
+            save()
+        found, starts = [], {}
         for a, b in pairs:
             short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
             pair_key = key[short] + "\n" + key[long]
             saved = cache.get(pair_key)
             if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
                 found.append((short, long, pair_key))
-                continue
-            start = cut_start(cache.get(key[short], {"seq": ""}), cache.get(key[long], {"seq": ""}))
-            if start is not None:
-                pending[pool.submit(middle_matches, items[short], items[long], start)] = (short, long, pair_key, start)
+            else:
+                starts[short, long] = None
+        openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
+        starts = opening_starts(starts, openings)
+        pending = {pool.submit(middle_matches, items[short], items[long], start):
+                   (short, long, key[short] + "\n" + key[long], start)
+                   for (short, long), start in starts.items() if start is not None}
         log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
-        for future, (short, long, pair_key, start) in pending.items():
+        for n, (future, (short, long, pair_key, start)) in enumerate(pending.items()):
+            if n % DUPLICATE_SAVE == DUPLICATE_SAVE - 1:
+                log("p", n / len(pending))
+                save()
             try:
                 cache[pair_key] = {"same": future.result(), "check": DUPLICATE_CHECK, "at": start}
                 found.append((short, long, pair_key))
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
-    live = {clip_cache_key(f) for f in items.values()}
-
-    def alive(part):
-        return part in live or _cache_key_type(part) not in types
-    with open(cache_path + ".tmp", "w") as f:
-        json.dump({k: v for k, v in cache.items() if all(alive(part) for part in k.split("\n"))}, f)
-    os.replace(cache_path + ".tmp", cache_path)
+    save()
     out = []
     for short, long, pair_key in found:
         verdict = cache[pair_key]
@@ -1999,6 +2048,26 @@ def same_clip_pairs(stash, folder, items, pairs, types):
                 at = cut_start(cache[key[short]], cache[key[long]])
             out.append((short, long, at or 0.0))
     return out
+
+
+def opening_starts(pairs, openings):
+    """{(shorter, longer): seconds into the longer where the shorter starts, or None} of `pairs`, from the saved
+    `openings`. An item that opens like more than DUPLICATE_COMMON others opens with an intro (a studio's animated
+    logo): where it's the shorter one, it's looked for again further in, until its saved seconds run out."""
+    after = {}
+    starts = {pair: cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
+    for _ in range(DUPLICATE_WINDOW // DUPLICATE_CUT_SECONDS):
+        common = collections.Counter(c for pair, start in starts.items() if start is not None for c in pair)
+        again = {c for c, n in common.items() if n > DUPLICATE_COMMON}
+        if not again:
+            break
+        for c in again:
+            opening, skipped = _opening(openings[c]["seq"], after.get(c, 0))
+            after[c] = skipped + len(opening)
+        for (short, long) in starts:
+            if short in again:
+                starts[short, long] = cut_start(openings[short], openings[long], after[short])
+    return starts
 
 
 def opening_hashes(stash, item):

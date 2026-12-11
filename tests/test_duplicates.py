@@ -61,6 +61,7 @@ class FakeStash:
     def get(self, url): raise OSError("no preview")
     def query(self, q, variables=None):
         QUERIES.append(q)
+        assert q.count("{") == q.count("}"), f"unbalanced query: {q}"
         if "findScenes" in q:
             return {"findScenes": {"scenes": [{"id": i, "files": [f]} for i, f in SCENES.items()]}}
         if "findSceneMarkers" in q:
@@ -82,6 +83,26 @@ try:
           and sn.cut_start(h("/c/10.mp4"), h("/c/7.mp4")) is None and sn.cut_start(h("/c/11.mp4"), h("/c/7.mp4")) is None
           and sn.cut_start(h("/c/5.mp4"), h("/c/7.mp4")) is None and sn.cut_start(h("/c/12.mp4"), h("/c/7.mp4")) == 0,
           "an opening: the shorter clip's first 3 s turn up in the longer clip's first seconds")
+    seq = lambda hashes: {"seq": "".join(f"{x:016x}" for x in hashes)}
+    logo, black = [0b11111] * 8, [0] * 4  # a studio's logo (5 bits set: flat) and a fade from black
+    detailed = [int(x) for x in rng.integers(0, 2**63, 1)] * 10  # a still, detailed logo: not flat, doesn't change
+    a, b = frames(32), frames(32)
+    check(sn.cut_start(seq(black + logo + a[:28]), seq(black + logo + b[:28])) is None
+          and sn.cut_start(seq(detailed + a[:30]), seq(detailed + b[:30])) is None,
+          "two scenes that only share their studio's intro (a fade, a flat or a still logo) don't open alike")
+    check(sn.cut_start(seq(black + logo + a[:28]), seq(black + logo + [x ^ 1 for x in a[:28]])) == 0
+          and sn.cut_start(seq(a[8:]), seq(black + logo + a)) == 5.0,
+          "a copy with the same intro still opens alike, and a cut without the intro is found after it")
+    check(sn.cut_start(seq([0] * 8 + [0b1111] * 32), seq([0] * 8 + [0b1111] * 32)) is None,
+          "an opening that's flat all the way (black, then a dim plain picture) is no clue")
+    intro = frames(12)  # a studio's animated intro, 3 s, in 14 scenes; scene 0 and 1 are the same scene
+    scenes = [intro + frames(28) for _ in range(14)]
+    scenes[1] = intro + [x ^ 1 for x in scenes[0][12:]]
+    openings = {f"scene:{n}": seq(h) for n, h in enumerate(scenes)}
+    pairs = {(f"scene:{a}", f"scene:{b}"): None for a in range(14) for b in range(14) if a != b}
+    starts = sn.opening_starts(pairs, openings)
+    check({p for p, start in starts.items() if start is not None} == {("scene:0", "scene:1"), ("scene:1", "scene:0")},
+          "an intro many scenes share is looked past: only the scene that's the same after it still opens alike")
     check(sn.middle_matches(CLIPS["8"], CLIPS["7"], 1.0) and not sn.middle_matches(CLIPS["12"], CLIPS["7"], 0),
           "further in, a cut still matches; a clip that only shares the opening doesn't")
     BARS.add("/c/8.mp4")
@@ -267,8 +288,8 @@ if shutil.which("ffmpeg"):
                         "-f", "lavfi", "-i", "mandelbrot=size=640x360:rate=10:end_pts=60", "-filter_complex",
                         "[0:v][1:v]concat=n=2", "-t", "10", "-pix_fmt", "yuv420p", mixed["path"]], check=True)
         start = sn.cut_start(real_hashes(mixed["path"]), real_hashes(longer["path"]))
-        check(start == 0 and not sn.middle_matches(mixed, longer, start),
-              "a real clip that only shares the opening isn't the same clip")
+        check(start in (None, 0) and not sn.middle_matches(mixed, longer, 0),
+              f"a real clip that only shares the opening isn't the same clip ({start})")
         preview = os.path.join(tmp, "p.mp4")  # Stash's marker preview: a small copy of the marker's span
         subprocess.run(["ffmpeg", "-v", "error", "-ss", "3", "-i", longer["path"], "-t", "5", "-vf", "scale=320:180",
                         "-pix_fmt", "yuv420p", preview], check=True)
