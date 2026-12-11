@@ -13,43 +13,13 @@ See [System requirements](requirements.md) for CPU, GPU, memory and disk.
 
 ## 1. Run Immich ML
 
-Pick your hardware:
+Pick how you run containers, then your hardware:
 
-=== "CPU"
+=== "Docker Compose"
 
-    ```sh
-    docker run -d --name immich-ml --network <stash network> \
-      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
-    ```
+    Save as `compose.yml` and run `docker compose up -d`.
 
-=== "NVIDIA"
-
-    ```sh
-    docker run -d --name immich-ml --network <stash network> --gpus all \
-      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release-cuda
-    ```
-
-    Needs the NVIDIA Container Toolkit.
-
-=== "AMD"
-
-    ```sh
-    docker run -d --name immich-ml --network <stash network> --device /dev/kfd --device /dev/dri \
-      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release-rocm
-    ```
-
-=== "Intel"
-
-    ```sh
-    docker run -d --name immich-ml --network <stash network> --device /dev/dri \
-      -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release-openvino
-    ```
-
-CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
-
-??? note "Docker Compose or Podman Quadlet instead"
-
-    === "Docker Compose"
+    === "CPU"
 
         ```yaml
         services:
@@ -77,11 +47,111 @@ CPU only works fine; a GPU mostly speeds up the first update. See [Performance](
             name: <stash network>
         ```
 
-        If Stash doesn't run in Docker, drop `networks` and publish the port instead (`ports: ["3003:3003"]`), then set **Immich ML address** to that machine. Immich ML has no login, so keep it off the open internet.
+    === "NVIDIA"
 
-    === "Podman Quadlet"
+        ```yaml
+        services:
+          immich-ml:
+            image: ghcr.io/immich-app/immich-machine-learning:release-cuda
+            container_name: immich-ml
+            restart: unless-stopped
+            volumes:
+              - immich-ml-cache:/cache
+            networks:
+              - stash
+            deploy:
+              resources:
+                reservations:
+                  devices:
+                    - driver: nvidia
+                      count: all
+                      capabilities: [gpu]
+            healthcheck:
+              test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+              interval: 10s
+              timeout: 5s
+              retries: 3
+              start_period: 60s
 
-        In `~/.config/containers/systemd/immich-ml.container`:
+        volumes:
+          immich-ml-cache:
+
+        networks:
+          stash:
+            external: true
+            name: <stash network>
+        ```
+
+        Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host.
+
+    === "AMD"
+
+        ```yaml
+        services:
+          immich-ml:
+            image: ghcr.io/immich-app/immich-machine-learning:release-rocm
+            container_name: immich-ml
+            restart: unless-stopped
+            volumes:
+              - immich-ml-cache:/cache
+            networks:
+              - stash
+            devices:
+              - /dev/kfd:/dev/kfd
+              - /dev/dri:/dev/dri
+            healthcheck:
+              test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+              interval: 10s
+              timeout: 5s
+              retries: 3
+              start_period: 60s
+
+        volumes:
+          immich-ml-cache:
+
+        networks:
+          stash:
+            external: true
+            name: <stash network>
+        ```
+
+    === "Intel"
+
+        ```yaml
+        services:
+          immich-ml:
+            image: ghcr.io/immich-app/immich-machine-learning:release-openvino
+            container_name: immich-ml
+            restart: unless-stopped
+            volumes:
+              - immich-ml-cache:/cache
+            networks:
+              - stash
+            devices:
+              - /dev/dri:/dev/dri
+            healthcheck:
+              test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+              interval: 10s
+              timeout: 5s
+              retries: 3
+              start_period: 60s
+
+        volumes:
+          immich-ml-cache:
+
+        networks:
+          stash:
+            external: true
+            name: <stash network>
+        ```
+
+    If Stash doesn't run in Docker, drop `networks` and publish the port instead (`ports: ["3003:3003"]`), then set **Immich ML address** to that machine. Immich ML has no login, so keep it off the open internet.
+
+=== "Podman Quadlet"
+
+    Save as `~/.config/containers/systemd/immich-ml.container`, then run `systemctl --user daemon-reload && systemctl --user start immich-ml`.
+
+    === "CPU"
 
         ```ini
         [Unit]
@@ -103,9 +173,81 @@ CPU only works fine; a GPU mostly speeds up the first update. See [Performance](
         WantedBy=default.target
         ```
 
-        Then run `systemctl --user daemon-reload && systemctl --user start immich-ml`.
+    === "NVIDIA"
 
-    Both use the CPU image. For a GPU, change the tag (`release-cuda`, `release-rocm` or `release-openvino`) and pass the device in: `gpus: all` or `devices:` in Compose, `AddDevice=` lines in a Quadlet.
+        ```ini
+        [Unit]
+        Description=Immich machine learning for StashNet
+
+        [Container]
+        Image=ghcr.io/immich-app/immich-machine-learning:release-cuda
+        ContainerName=immich-ml
+        Network=<stash network>
+        Volume=immich-ml-cache:/cache
+        AddDevice=nvidia.com/gpu=all
+        HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+        HealthInterval=10s
+        HealthStartPeriod=60s
+
+        [Service]
+        Restart=on-failure
+
+        [Install]
+        WantedBy=default.target
+        ```
+
+        Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host, then once: `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
+
+    === "AMD"
+
+        ```ini
+        [Unit]
+        Description=Immich machine learning for StashNet
+
+        [Container]
+        Image=ghcr.io/immich-app/immich-machine-learning:release-rocm
+        ContainerName=immich-ml
+        Network=<stash network>
+        Volume=immich-ml-cache:/cache
+        AddDevice=/dev/kfd
+        AddDevice=/dev/dri
+        GroupAdd=keep-groups
+        HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+        HealthInterval=10s
+        HealthStartPeriod=60s
+
+        [Service]
+        Restart=on-failure
+
+        [Install]
+        WantedBy=default.target
+        ```
+
+    === "Intel"
+
+        ```ini
+        [Unit]
+        Description=Immich machine learning for StashNet
+
+        [Container]
+        Image=ghcr.io/immich-app/immich-machine-learning:release-openvino
+        ContainerName=immich-ml
+        Network=<stash network>
+        Volume=immich-ml-cache:/cache
+        AddDevice=/dev/dri
+        GroupAdd=keep-groups
+        HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
+        HealthInterval=10s
+        HealthStartPeriod=60s
+
+        [Service]
+        Restart=on-failure
+
+        [Install]
+        WantedBy=default.target
+        ```
+
+CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
 !!! tip
     The first request for each model downloads it into the cache volume (`buffalo_l` 0.6 GB for faces, `ViT-B-16-SigLIP-384__webli` 1.8 GB for visual search), so it takes a little longer.

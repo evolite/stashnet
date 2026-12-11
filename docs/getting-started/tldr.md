@@ -2,12 +2,9 @@
 
 ## 1. Run Immich ML next to Stash
 
-```sh
-docker run -d --name immich-ml --network <stash network> \
-  -v immich-ml-cache:/cache ghcr.io/immich-app/immich-machine-learning:release
-```
+Copy the Docker Compose file or Podman Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation, step 1](installation.md#1-run-immich-ml).
 
-- Tag `release` is CPU. GPU: `release-cuda`, `release-rocm` or `release-openvino`, with the device passed in ([Immich's guide](https://docs.immich.app/features/ml-hardware-acceleration/)).
+- CPU only works; a GPU mostly speeds up the first update.
 - An existing Immich ML container works too.
 - Sizes and memory: [System requirements](requirements.md).
 
