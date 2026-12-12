@@ -288,8 +288,7 @@
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"] },
-    // the API searches by words only: by a picked image or scene it's `similar`
-    Search: { mode: "search", types: ["image", "scene"] },
+    Search: { mode: "search" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"] },
     Duplicates: { mode: "duplicates", types: ["scene", "image"] },
     "For you": { mode: "for_you" },
@@ -356,12 +355,14 @@
     return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
   }
 
+  const SEARCHED = [["scene", "Scenes"], ["image", "Images"], ["marker", "Markers"]];
+
   // the call a button makes with what was picked; `input` is what it runs on
-  async function prepare(mode, picked, text) {
+  async function prepare(mode, picked, text, types) {
     if (mode === "search") {
-      if (!picked) return { call: { mode, text: text.trim() || "outdoors", limit: 12 } };
-      const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-      return { input: picked, call: { mode: "similar", item, limit: 12 } };
+      return { call: {
+        mode, text: text.trim() || "outdoors", ...(types.length < SEARCHED.length && { types }), limit: 12,
+      } };
     }
     if (mode === "for_you") return { call: { mode, limit: 12 } };
     if (mode === "duplicates") {
@@ -552,7 +553,7 @@
     const [name, setName] = React.useState("Search");
     const [picked, setPicked] = React.useState({}); // per test
     const [text, setText] = React.useState("outdoors");
-    const [by, setBy] = React.useState("words"); // what Search searches by
+    const [within, setWithin] = React.useState(SEARCHED.map(([type]) => type)); // what Search looks in
     const [run, setRun] = React.useState(null);
     const [tab, setTab] = React.useState("Preview");
     const latest = React.useRef(0);
@@ -565,8 +566,7 @@
       const show = (result) => { if (latest.current === id) setRun(result); };
       show({ busy: true });
       try {
-        const item = name === "Search" && by === "words" ? undefined : picked[name];
-        const { call, input } = await prepare(TESTS[name].mode, item, text);
+        const { call, input } = await prepare(TESTS[name].mode, picked[name], text, within);
         const started = performance.now();
         const result = await ask(call);
         const seconds = (performance.now() - started) / 1000;
@@ -607,28 +607,32 @@
     }
 
     const { mode, types } = TESTS[name];
-    const words = mode === "search" && by === "words";
-    const item = !words && (picked[name] || (run && run.input));
-    const missing = mode === "search" && !words && !picked[name];
+    const item = types && (picked[name] || (run && run.input));
+    const missing = mode === "search" && !within.length;
     const blocked = unusable || missing || Boolean(run && run.busy);
 
     let input = h("div", { className: "stashnet-query" }, "Your ratings");
-    if (types) {
+    if (mode === "search") {
       input = h(React.Fragment, null,
-        mode === "search" && h("select", {
-          className: "form-control form-control-sm mb-2", value: by, "aria-label": "Search by",
-          onChange: (event) => { reset(); setBy(event.target.value); setPicked((all) => ({ ...all, Search: undefined })); },
-        }, ["words", ...types].map((each) => h("option", { key: each, value: each }, each))),
-        words
-          ? h("form", { onSubmit: (event) => { event.preventDefault(); if (!blocked) test(); } },
-            h("input", {
-              className: "form-control form-control-sm", value: text, "aria-label": "Search words",
-              onChange: (event) => { reset(); setText(event.target.value); },
-            }))
-          : !unusable && h(Picker, {
-            key: `${name}${by}`, types: mode === "search" ? [by] : types, picked: picked[name], onPick: pick,
-            placeholder: PLACEHOLDER[mode],
-          }),
+        h("form", { onSubmit: (event) => { event.preventDefault(); if (!blocked) test(); } },
+          h("input", {
+            className: "form-control form-control-sm", value: text, "aria-label": "Search words",
+            onChange: (event) => { reset(); setText(event.target.value); },
+          })),
+        h("div", { className: "stashnet-within" }, SEARCHED.map(([type, label]) => h("label", { key: type },
+          h("input", {
+            type: "checkbox", checked: within.includes(type),
+            onChange: () => {
+              reset();
+              setWithin((all) => SEARCHED.map(([each]) => each)
+                .filter((each) => (each === type) !== all.includes(each)));
+            },
+          }), ` ${label}`))));
+    } else if (types) {
+      input = h(React.Fragment, null,
+        !unusable && h(Picker, {
+          key: name, types, picked: picked[name], onPick: pick, placeholder: PLACEHOLDER[mode],
+        }),
         item && h("div", { className: "stashnet-picked" },
           h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
           PATHS[item.type]
