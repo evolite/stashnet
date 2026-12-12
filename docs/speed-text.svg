@@ -1,16 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 164" width="760" height="164" role="img" aria-label="Text reading, how many times faster, before divided by after: Average the 5 frames: 3.9 times, ~190 → 49 ms per video; Get the frames once: 2.1 times, 1.5 → 0.7 s per video; Read 30 items, end to end: 2.1 times, 90 → 43 s.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 198" width="760" height="198" role="img" aria-label="Text reading, how many times faster, before divided by after: Find names in 13,000 texts: 37 times, 10.4 → 0.28 s; Average the 5 frames: 3.9 times, ~190 → 49 ms per video; Get the frames once: 2.1 times, 1.5 → 0.7 s per video; Read 30 items, end to end: 2.1 times, 90 → 43 s.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
-<rect y="30" width="760" height="164" rx="10" fill="#110F1A"/>
+<rect y="30" width="760" height="198" rx="10" fill="#110F1A"/>
 <text x="20" y="48" class="m s">times faster: before ÷ after, log scale from 1× (no change)</text>
-<line x1="236.0" y1="60" x2="236.0" y2="154" stroke="#322C4A"/><text x="236.0" y="172" class="m s" text-anchor="middle">1×</text>
-<line x1="380.6829499057186" y1="60" x2="380.6829499057186" y2="154" stroke="#322C4A"/><text x="380.6829499057186" y="172" class="m s" text-anchor="middle">2×</text>
-<text x="222" y="78" text-anchor="end" class="s">Average the 5 frames</text>
-<path d="M236 64 H514.8762566624036 a4 4 0 0 1 4 4 V78 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
-<text x="526.8762566624036" y="78" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">3.9×</tspan><tspan class="m" dx="8">~190 → 49 ms per video</tspan></text>
-<text x="222" y="112" text-anchor="end" class="s">Get the frames once</text>
-<path d="M236 98 H391.08406477591745 a4 4 0 0 1 4 4 V112 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
-<text x="403.08406477591745" y="112" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">2.1×</tspan><tspan class="m" dx="8">1.5 → 0.7 s per video</tspan></text>
-<text x="222" y="146" text-anchor="end" class="s">Read 30 items, end to end</text>
-<path d="M236 132 H386.1724646518204 a4 4 0 0 1 4 4 V146 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
-<text x="398.1724646518204" y="146" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">2.1×</tspan><tspan class="m" dx="8">90 → 43 s</tspan></text>
+<line x1="236.0" y1="60" x2="236.0" y2="188" stroke="#322C4A"/><text x="236.0" y="206" class="m s" text-anchor="middle">1×</text>
+<line x1="423.0" y1="60" x2="423.0" y2="188" stroke="#322C4A"/><text x="423.0" y="206" class="m s" text-anchor="middle">10×</text>
+<text x="222" y="78" text-anchor="end" class="s">Find names in 13,000 texts</text>
+<path d="M236 64 H525.5666825878769 a4 4 0 0 1 4 4 V78 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="537.5666825878769" y="78" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">37×</tspan><tspan class="m" dx="8">10.4 → 0.28 s</tspan></text>
+<text x="222" y="112" text-anchor="end" class="s">Average the 5 frames</text>
+<path d="M236 98 H342.06025641284697 a4 4 0 0 1 4 4 V112 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="354.06025641284697" y="112" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">3.9×</tspan><tspan class="m" dx="8">~190 → 49 ms per video</tspan></text>
+<text x="222" y="146" text-anchor="end" class="s">Get the frames once</text>
+<path d="M236 132 H293.8957319607464 a4 4 0 0 1 4 4 V146 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="305.8957319607464" y="146" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">2.1×</tspan><tspan class="m" dx="8">1.5 → 0.7 s per video</tspan></text>
+<text x="222" y="180" text-anchor="end" class="s">Read 30 items, end to end</text>
+<path d="M236 166 H291.9847480717711 a4 4 0 0 1 4 4 V180 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="303.9847480717711" y="180" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">2.1×</tspan><tspan class="m" dx="8">90 → 43 s</tspan></text>
 </svg>

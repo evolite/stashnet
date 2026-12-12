@@ -14,7 +14,7 @@ A [Stash](https://stashapp.cc) plugin that looks at your scenes, clips and image
 
 ## 1. Faces: who is that?
 
-Pause on a face and StashNet names the performer: right **[83% of the time](reference/accuracy.md#thresholds)**. It knows each performer from how they look in your scenes, not just their profile picture, and can learn from other sources for people you don't have yet. [Learn more](features/performer-identification.md)
+Pause on a face and StashNet names the performer: right **[83% of the time](reference/accuracy.md#thresholds)**. It knows each performer from how they look in your scenes, not just their profile picture, and can learn from other sources. [Learn more](features/performer-identification.md)
 
 ![How a face is learned and matched: StashNet learns each performer's face from your library, then compares the faces in a frame and the frames around it with them, and suggests the closest](identify.svg)
 

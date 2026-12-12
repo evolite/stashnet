@@ -25,10 +25,11 @@ def times(f):
 
 # Text reading: how many times faster, dots on a log scale from 1x, same layout as speed()
 def text_reading():
-    items = [("Average the 5 frames", 190 / 49, "~190 → 49 ms per video"),
+    items = [("Find names in 13,000 texts", 10.4 / 0.28, "10.4 → 0.28 s"),
+             ("Average the 5 frames", 190 / 49, "~190 → 49 ms per video"),
              ("Get the frames once", 1.5 / 0.7, "1.5 → 0.7 s per video"),
              ("Read 30 items, end to end", 90 / 43, "90 → 43 s")]
-    top, ticks = 6, (1, 2)
+    top, ticks = 100, (1, 10)
     W, L, R, T, rh, bh = 760, 236, 150, 64, 34, 18
     pw = W - L - R
     X = lambda f: L + pw * math.log10(f) / math.log10(top)

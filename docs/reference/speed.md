@@ -34,9 +34,10 @@ We keep looking for ways to make every step of StashNet faster, and write down w
 
 ## Text reading
 
-![Text reading, how many times faster, before divided by after: Average the 5 frames: 3.9 times, ~190 → 49 ms per video; Get the frames once: 2.1 times, 1.5 → 0.7 s per video; Read 30 items, end to end: 2.1 times, 90 → 43 s.](../speed-text.svg)
+![Text reading, how many times faster, before divided by after: Find names in 13,000 texts: 37 times, 10.4 → 0.28 s; Average the 5 frames: 3.9 times, ~190 → 49 ms per video; Get the frames once: 2.1 times, 1.5 → 0.7 s per video; Read 30 items, end to end: 2.1 times, 90 → 43 s.](../speed-text.svg)
 
-- **Averaging frames in numpy.** The five keyframes are averaged into one picture in numpy instead of ffmpeg's mix filter: 90 s → 43 s for 30 items, about 2 times faster.
+- **Averaging frames in numpy.** The five keyframes are averaged into one picture in numpy instead of ffmpeg's mix filter, and the same frames are reused when they're read one by one: 90 s → 43 s for 30 items, about 2 times faster.
+- **Finding names in one pass over the text.** Names are indexed by their first 5 letters, so each text is read once instead of checking every name against it. On this library's 11,310 studio and performer names against 13,000 texts: 10.4 s → 0.28 s, 37 times faster, with the same answers.
 
 ## Tried and rejected
 
