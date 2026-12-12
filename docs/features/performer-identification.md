@@ -34,10 +34,10 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 
 To remove one, press **Remove** next to it under **Face databases** in [Tools → StashNet](../tools/stashnet.md). That deletes its faces and turns its setting off.
 
-| Source | Size |
-|---|---|
-| StashDB (female) | about 25 MB, growing to about 110 MB |
-| FansDB (female) | about 11 MB |
+| Source | Performers | Download |
+|---|---|---|
+| StashDB (female) | about 55,000 | about 82 MB |
+| FansDB (female) | about 9,400 | about 11 MB |
 
 Each update downloads a database only when it has changed; **Auto-update every N hours** keeps them current.
 

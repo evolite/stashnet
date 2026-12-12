@@ -11,8 +11,8 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
 | Workers | `0` (half the CPU cores) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Auto-update every N hours | off | Runs Update face gallery (with new external sources) and, once you've built it, Update search index every N hours. See [Face Learning](../features/face-learning.md#auto-update). |
-| Fetch external sources: StashDB (female) | off | Adds the StashDB performer database. About 25 MB, growing to about 110 MB. Needs StashDB under Metadata Providers. |
-| Fetch external sources: FansDB (female) | off | Adds the FansDB performer database. About 11 MB. Needs FansDB under Metadata Providers. |
+| Fetch external sources: StashDB (female) | off | Adds the StashDB female performer database: about 55,000 performers, an 82 MB download. Needs StashDB under Metadata Providers. |
+| Fetch external sources: FansDB (female) | off | Adds the FansDB female performer database: about 9,400 performers, an 11 MB download. Needs FansDB under Metadata Providers. |
 | Profile pictures only | off | Learn only from profile pictures, not from the scenes and images they're added to. |
 
 The models are fixed. Faces always use `buffalo_l`: every face database, yours and the external sources, is built with it. Visual search always uses the CLIP model `ViT-B-16-SigLIP-384__webli`. See [Visual search](../features/content-indexing.md#the-model).

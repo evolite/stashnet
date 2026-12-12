@@ -55,11 +55,11 @@ settings:
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
-    description: StashDB female performer database, updated weekly. About 25 MB, growing to about 110 MB. Needs StashDB set up under Metadata Providers.
+    description: StashDB female performer database, updated weekly. About 55,000 performers, an 82 MB download. Needs StashDB set up under Metadata Providers.
     type: BOOLEAN
   getFansdb:
     displayName: "Fetch external sources: FansDB (female)"
-    description: FansDB female performer database, updated weekly. About 11 MB. Needs FansDB set up under Metadata Providers.
+    description: FansDB female performer database, updated weekly. About 9,400 performers, an 11 MB download. Needs FansDB set up under Metadata Providers.
     type: BOOLEAN
   skipSceneLearning:
     displayName: Profile pictures only
