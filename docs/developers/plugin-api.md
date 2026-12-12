@@ -53,6 +53,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
       image: jpegBase64,                           // plain base64, no "data:" prefix
       item: { type: 'scene', id: '123', at: 312 }, // also read frames around `at`
       exclude_ids: ['45'],                         // performers already on the item
+      genders: ['FEMALE', 'TRANSGENDER_FEMALE'],   // only suggest these
     });
     ```
 
@@ -69,7 +70,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
 | `image` | optional | The frame on screen, base64 JPEG. Counts double. |
 | `item` | optional | <code>{type: scene&#124;image, id, start?, end?, at?}</code> or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
 | `exclude_ids` | optional | Your performer IDs to leave out. |
-| `genders` | optional | Only suggest these Stash genders, e.g. `['FEMALE']`. People whose gender isn't known are always suggested. Default: the **Suggest genders** setting. |
+| `genders` | optional | Only suggest these genders: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY` (the same names as Stash and StashDB). People whose gender isn't known are always suggested. Default: the **Suggest genders** setting. StashNet 0.16.0 and later; older versions suggest everyone. |
 | `limit` | optional | Most suggestions per face, default 3. |
 
 **Response**
@@ -94,6 +95,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
 
 - One entry per face on screen, biggest first. Without one, the whole clip is one entry with `box: []`.
 - `local: false`: not in Stash yet; `stash_ids`, `name` and `image_url` let you create them.
+- An unknown gender in `genders` is a GraphQL error.
 
 ---
 
