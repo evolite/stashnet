@@ -1,18 +1,18 @@
 # Accuracy
 
-Measurements on a real library, used to choose StashNet's model and defaults. Each chart has its numbers in the text or table under it.
+Measurements on a real library, used to choose StashNet's model and defaults.
 
 ## Face model
 
 ![Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%](../accuracy-model.svg)
 
-`buffalo_l` put the right performer on top 92.6% of the time, against 77–81% for FaceNet512 and ArcFace. Combining it with them made it worse (90.2%). Immich ML and stashnet-ml run it out of the box.
+`buffalo_l` was clearly ahead of FaceNet512 and ArcFace, and combining it with them made it worse. Immich ML and stashnet-ml run it out of the box.
 
 ## Faces per performer
 
 ![Right performer on top, by faces learned per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, 89% with 12, 89.3% with 16](../accuracy-faces.svg)
 
-With faces from your scenes, accuracy rises from 81% with 1 face to 89% with 8, then barely moves. StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover angles and looks this test doesn't measure.
+With faces from your scenes, accuracy rises as faces are added, then barely moves after about 8. StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover angles and looks this test doesn't measure.
 
 **Why faces from scenes.** A profile picture is one posed, well-lit, front-on shot. The frames you ask about are not: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames:
 
@@ -35,12 +35,7 @@ Every extra person in the database is another possible look-alike. Going from 1,
 
 Measured on 395 held-out scenes and images with their performers added. Up and to the left is better.
 
-| Threshold | Right performer found | Wrong performer on top | Suggestion for someone not in Stash |
-|---|---|---|---|
-| `0.25`, 8 frames (default) | 83% | 8% | 34% |
-| `0.25`, 1 frame | 79% | 14% | 71% |
-| `0.35`, 8 frames | 73% | 3.5% | 5% |
-| `0.40`, 1 frame | 67% | 5% | |
+A performer who isn't in Stash still gets a suggestion 34% of the time at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
 
 Reading several frames of a clip beats one frame at every threshold. The default favours finding the performer, since you pick from the list; raise **Match threshold** for fewer, surer suggestions. Different people score 0.25 or more against each other in under 0.1% of pairs.
 
@@ -50,15 +45,7 @@ Reading several frames of a clip beats one frame at every threshold. The default
 
 What searching for a tag finds when StashNet has learned it ([Your tags](../features/visual-search.md#your-tags)), against searching its name as words. 16,272 tagged items, a quarter held out by scene and gallery, held-out near-copies of training items left out; 135 tags with 5+ held-out items. Average precision: 1.0 is every tagged item first.
 
-| Tagged items in training | Tags | Tag's name | Learned | Learned worse |
-|---|---|---|---|---|
-| 30–59 | 26 | 0.07 | 0.21 | 3 |
-| 60–119 | 34 | 0.06 | 0.16 | 4 |
-| 120–249 | 23 | 0.07 | 0.20 | 1 |
-| 250–499 | 31 | 0.09 | 0.31 | 0 |
-| 500–999 | 8 | 0.14 | 0.38 | 0 |
-| 1,000+ | 13 | 0.31 | 0.57 | 0 |
-| **All** | **135** | **0.10** | **0.26** | **8** |
+The learned search did worse than the tag's name for 8 of the 135 tags, all with under 250 tagged items.
 
 On the 20 most used tags, a classifier per tag scored 0.43 against 0.26 for the tag's name, and whitening the CLIP vectors first (so every direction counts the same) took it to 0.50. That's what search uses. The scores are low partly because many items show a tag without carrying it, and those count as wrong. Measure your own library with `tests/tag_eval.py`.
 
