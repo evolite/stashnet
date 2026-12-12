@@ -2,7 +2,7 @@
 
 StashNet reads every marker, clip, image and scene once and saves what each looks like in a search index. Visual Search, Similar, For You and Duplicates all work from it.
 
-![How the search index is built and used: stills from every scene, marker, clip and image are turned into numbers by the ML server's SigLIP model and saved; words or a frame are compared with every still, closest first](../search-flow.svg)
+[![How the search index is built and used: stills from every scene, marker, clip and image are turned into numbers by the ML server's SigLIP model and saved; words or a frame are compared with every still, closest first](../search-flow.svg)](../search-flow.svg){ target="_blank" title="Open full size" }
 
 **Needs:** the ML server, and scrubber sprites, image thumbnails and markers generated in Stash ([Your Stash library](../getting-started/stash-library.md)).
 

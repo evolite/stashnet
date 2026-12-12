@@ -21,4 +21,4 @@ Finds markers, images and scene moments that look like the one you're watching: 
 2. **Every picture in the index is compared** with it.
 3. **The closest come first,** leaving out the item and the rest of its scene.
 
-![Every still in the library is a dot, and alike pictures land close together, such as beach, pool or kitchen shots. The words "red dress on a beach" land as a dot among the beach stills, and the 5 nearest stills are the answer](../search-map.svg)
+[![Every still in the library is a dot, and alike pictures land close together, such as beach, pool or kitchen shots. The words "red dress on a beach" land as a dot among the beach stills, and the 5 nearest stills are the answer](../search-map.svg)](../search-map.svg){ target="_blank" title="Open full size" }

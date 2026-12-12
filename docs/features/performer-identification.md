@@ -6,7 +6,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
-![How a face is learned and matched. Build: profile pictures and scenes they're in; 4 stills per scene; buffalo_l finds faces and turns each into a 512-d vector; only a face of a performer on it is kept; up to 16 faces each; one average face per person in the people list, with StashDB and FansDB. Match: a frame; 7 more from 12 seconds around it; the same face followed through every frame; 8 frames averaged with the one on screen counting double; the top 3 at cosine 0.25 or more](../identify.svg)
+[![How a face is learned and matched. Build: profile pictures and scenes they're in; 4 stills per scene; buffalo_l finds faces and turns each into a 512-d vector; only a face of a performer on it is kept; up to 16 faces each; one average face per person in the people list, with StashDB and FansDB. Match: a frame; 7 more from 12 seconds around it; the same face followed through every frame; 8 frames averaged with the one on screen counting double; the top 3 at cosine 0.25 or more](../identify.svg)](../identify.svg){ target="_blank" title="Open full size" }
 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
@@ -25,7 +25,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 3. **Each face on screen is followed** through the frames and scored against everyone. The frame on screen counts double.
 4. **Up to 3 people per face** come back, best first.
 
-![Every face is a dot, and the same person's faces land close together around their average face. The 8 frames of a face land near each other; their weighted mean, with the frame on screen counting double, is compared with every average face, and the 3 most alike are the answer](../face-map.svg)
+[![Every face is a dot, and the same person's faces land close together around their average face. The 8 frames of a face land near each other; their weighted mean, with the frame on screen counting double, is compared with every average face, and the 3 most alike are the answer](../face-map.svg)](../face-map.svg){ target="_blank" title="Open full size" }
 
 Send the frame on screen with its scene for the best results.
 

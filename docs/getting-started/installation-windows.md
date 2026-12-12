@@ -2,7 +2,7 @@
 
 StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the face and picture recognition, and on Windows it runs in a **container**: a self-contained package that Docker starts for you.
 
-![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)
+[![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)](parts.svg){ target="_blank" title="Open full size" }
 
 !!! success "A GPU isn't required"
     Immich ML runs fine on the CPU. A graphics card only speeds up the first update. Stash doesn't need a GPU either. See [Performance](../reference/performance.md).

@@ -60,3 +60,6 @@ code, kbd, pre, samp { font-family: var(--sd-font-mono); }
 .md-typeset .admonition.note, .md-typeset .admonition.info, .md-typeset .admonition.tip { border-color: var(--sd-line); }
 
 :focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+
+/* Diagrams link to themselves full size */
+.md-content a[title="Open full size"] img { cursor: zoom-in; }
