@@ -11,7 +11,6 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
 | Workers | `0` (half the CPU cores) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Auto-update every N hours | off | Runs Update face gallery (with new external sources) and, once you've built it, Update search index every N hours. See [Face Learning](../features/face-learning.md#auto-update). |
-| Profile pictures only | off | Learn only from profile pictures, not from the scenes and images they're added to. |
 
 Face databases, including the [external sources](../features/performer-identification.md#external-sources), are added and removed under **Face databases** in [Tools → StashNet](../tools/stashnet.md).
 

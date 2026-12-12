@@ -95,7 +95,7 @@ def env(name, default, kind=float):
 
 
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
-LEARN_FROM_SCENES = True
+LEARN_FROM_SCENES = True  # off only in tests
 MODEL = "buffalo_l"  # every database (yours and the external sources) is built with it; not a setting
 # Visual search. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
 # which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
@@ -215,7 +215,7 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
         AUTO_UPDATE_HOURS, SUGGEST_GENDERS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
@@ -232,8 +232,6 @@ def configure(stash):
         search.THREADS = WORKERS
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
-    if settings.get("skipSceneLearning") is True:
-        LEARN_FROM_SCENES = False
     if str(settings.get("databaseUrls") or "").strip():
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if str(settings.get("suggestGenders") or "").strip():

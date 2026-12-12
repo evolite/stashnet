@@ -12,7 +12,7 @@ StashNet learns each performer's face from their profile picture and the scenes 
 2. **Scenes and images** they're in add more: a face is learned when it's large and clear and looks clearly more like this performer than anyone else. Up to 16 faces each.
 3. **No profile picture:** the same face in 3 frames where they're the only performer becomes their first.
 
-Add every performer in a scene to it, so each face can be placed. **Profile pictures only** (settings) skips step 2.
+Add every performer in a scene to it, so each face can be placed.
 
 ## Add faces yourself
 

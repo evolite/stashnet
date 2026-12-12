@@ -53,7 +53,3 @@ settings:
     displayName: Auto-update every N hours
     description: Update the face gallery (and download new versions of the external sources) and, once you've built it, the search index, by itself every N hours. Empty or 0 is off.
     type: NUMBER
-  skipSceneLearning:
-    displayName: Profile pictures only
-    description: Learn faces from profile pictures only, not from frames of the scenes and images they're added to.
-    type: BOOLEAN

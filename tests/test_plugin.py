@@ -28,7 +28,7 @@ class FakeStash:
     def performers(self):
         return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a", "gender": "FEMALE"},
                 {"id": "2", "name": "Bea", "image_path": "http://s/performer/2/image?t=b"}]
-    def tagged_items(self): raise AssertionError("scene learning must be skipped when skipSceneLearning is set")
+    def tagged_items(self): raise AssertionError("scene learning must be skipped when LEARN_FROM_SCENES is off")
 
 WHO = {b"1": "ann", b"2": "bea"}
 def fake_ml(image, min_score=0.7):
@@ -47,7 +47,7 @@ SETTINGS.update(mlUrl=" http://gpu-box:3003/ ", matchThreshold=0.4, workers=5, s
 sn.configure(FakeStash({}))
 check(sn.ML_URL == "http://gpu-box:3003" and sn.MATCH_THRESHOLD == sn.MATCH_THRESHOLD_CLIP == 0.4 and sn.WORKERS == 5,
       "plugin settings override env (address trimmed, threshold for single and clip)")
-check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is False, "the face model is fixed (a faceModel setting is ignored); skipSceneLearning applies")
+check(sn.MODEL == DEFAULTS[1] and sn.LEARN_FROM_SCENES is True, "the face model is fixed and faces are always learned from scenes (old faceModel and skipSceneLearning settings are ignored)")
 half = max(1, (os.cpu_count() or 2) // 2)
 check(DEFAULTS[3] == half or "FACE_WORKERS" in os.environ, f"workers default to half the CPU cores ({DEFAULTS[3]})")
 SETTINGS.update(workers=0); sn.configure(FakeStash({}))
@@ -59,7 +59,7 @@ reset(); sn.configure(Broken({})); check(sn.ML_URL == DEFAULTS[0], "unreadable s
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 
 # rebuild (profile pictures only), health, identify
-SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
+SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 check(sn.health(conn)["faces"]["problem"] == "gallery_empty", "health: empty gallery reported")
 only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one external database
 source = os.path.join(sn.data_dir(only), "external", "my-db"); os.makedirs(source)
@@ -147,7 +147,7 @@ rows = [json.loads(l) for l in open(os.path.join(d, "gallery", "entries.jsonl"))
 mined = [x for x in rows if x["source"] == "mined"]
 check(r["new"] == 1 and len(mined) == 1 and mined[0]["id"] == "1", f"a tagged scene teaches Ann's face, not the stranger's ({r})")
 check(sn.refresh(conn)["new"] == 0, "an examined scene isn't read again")
-sn.Stash = FakeStash; SETTINGS.update(skipSceneLearning=True); sn.configure(FakeStash({}))
+sn.Stash = FakeStash; sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 
 # the gallery is a source folder like any external database
 _g = json.load(open(os.path.join(d, "gallery", "manifest.json")))
@@ -194,7 +194,7 @@ class CheckStash(FakeStash):
 
 _real_vector, _real_faces = sn.ml_image_vector, sn.ml_faces
 sn.ml_image_vector, sn.ml_faces = (lambda b: None), (lambda b, min_score=0.7: [])
-sn.Stash, sn.LEARN_FROM_SCENES = CheckStash, True  # an earlier test left "Profile pictures only" on
+sn.Stash, sn.LEARN_FROM_SCENES = CheckStash, True  # an earlier test turned scene learning off
 check("checks" not in sn.health(conn), "health: no checks unless asked, as StashGifs calls it")
 got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
 check(got["scrubber_sprites"]["status"] == "unknown", "no vtt folder: sprites can't be checked, not missing")
@@ -423,7 +423,7 @@ reads = []
 def _extract(path, seconds):
     reads.append((path, seconds)); return b"1"  # every frame shows Ann
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
-SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
+SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 sn.refresh(conn)
 sn.Stash, sn.extract_frame = ItemStash, _extract
 r = sn.identify(conn, {"item": "http://stash:9999/scenes/9?t=300"})
