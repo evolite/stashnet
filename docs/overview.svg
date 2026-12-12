@@ -15,8 +15,20 @@
   <rect x="300" y="50" width="290" height="388" rx="14" fill="#1E83F7" fill-opacity=".06" stroke="#1E83F7" stroke-width="2" stroke-dasharray="8 6"/>
   <rect class="card" x="320" y="62" width="250" height="360" rx="10"/>
   <text x="445" y="111" class="n" text-anchor="middle">Detect + embed</text>
-  <text x="445" y="226" class="n" text-anchor="middle">ML server</text>
-  <text x="445" y="246" class="s" text-anchor="middle">Immich ML or stashnet-ml</text>
+  <!-- ML server chip -->
+  <defs><linearGradient id="mlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#48aff0"/><stop offset="1" stop-color="#1E83F7"/></linearGradient>
+    <radialGradient id="mlglow"><stop offset="0" stop-color="#1E83F7" stop-opacity=".35"/><stop offset="1" stop-color="#1E83F7" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="445" cy="170" r="62" fill="url(#mlglow)"/>
+  <path d="M429 130 V140 M429 200 V210 M405 154 H415 M475 154 H485 M445 130 V140 M445 200 V210 M405 170 H415 M475 170 H485 M461 130 V140 M461 200 V210 M405 186 H415 M475 186 H485" stroke="url(#mlg)" stroke-width="3" stroke-linecap="round"/>
+  <rect x="415" y="140" width="60" height="60" rx="10" fill="#202b33" stroke="url(#mlg)" stroke-width="3"/>
+  <path d="M431 160 L447 168 M431 182 L447 168 M447 168 L460 157 M447 168 L460 181 M431 160 L460 157 M431 182 L460 181" stroke="#48aff0" stroke-opacity=".6" stroke-width="1.6"/>
+  <circle cx="431" cy="160" r="3.5" fill="#48aff0"/>
+  <circle cx="431" cy="182" r="3.5" fill="#48aff0"/>
+  <circle cx="447" cy="168" r="4.5" fill="#f5f8fa"/>
+  <circle cx="460" cy="157" r="3.5" fill="#48aff0"/>
+  <circle cx="460" cy="181" r="3.5" fill="#48aff0"/>
+  <text x="445" y="230" class="n" text-anchor="middle">ML server</text>
+  <text x="445" y="249" class="s" text-anchor="middle">Immich ML or stashnet-ml</text>
   <text x="445" y="280" class="s" text-anchor="middle" style="fill:#f5f8fa">buffalo_l face model</text>
   <text x="445" y="298" class="s" text-anchor="middle">on your GPU or CPU</text>
 
