@@ -9,7 +9,7 @@ These are measurements on a real library, used to choose StashNet's model and de
 ## Findings
 
 - **Model:** `buffalo_l` was right 92.6% of the time, against 77–81% for FaceNet512 and ArcFace. Immich runs it out of the box.
-- **Faces per performer:** accuracy rises from 81% with 1 face to 89% with 8, then stays flat. StashNet learns from the scenes your performers are in, up to 16 faces each.
+- **Faces per performer:** with faces from your scenes, accuracy rises from 81% with 1 face to 89% with 8, then barely moves (89.3% with 16). StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover more angles and looks than this test measures.
 - **No gain:** mirrored faces, matching against a performer's best single face instead of their average face, extra posed photos, and using a performer's StashDB faces as a guide when picking their faces from your scenes. (StashDB faces still name performers who aren't in your Stash: [external sources](../features/performer-identification.md#external-sources).)
 - **More people:** every extra person is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library, not everyone there is:
     - Add only the [external sources](../features/performer-identification.md#external-sources) and [databases](../developers/database-format.md) that fit what you collect.
@@ -21,7 +21,7 @@ These are measurements on a real library, used to choose StashNet's model and de
 
 A profile picture is one posed, well-lit, front-on shot. The frames you ask about are not: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames, so matching gets easier:
 
-- **More faces help, posed ones don't.** Accuracy rises from 81% with 1 face per performer to 89% with 8, but ~16 extra posed profile shots each gave no gain (89.4% → 89.1%), see the charts above. What counts is faces as they look in your videos.
+- **Faces from scenes help, posed ones don't.** Going from 1 to 8 faces from your scenes raised accuracy from 81% to 89%. Adding ~16 posed profile shots per performer on top gave nothing (89.4% → 89.1%), see the charts above. What counts is faces as they look in your videos.
 - **Scenes with several performers count too.** Most scenes have more than one person, so StashNet learns from those as well: each face goes to the performer on the scene it clearly looks most like.
 - **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
 - **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces cover different scenes, angles and looks.
