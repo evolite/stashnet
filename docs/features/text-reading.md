@@ -48,11 +48,7 @@ Matching happens when you ask, so a new studio or alias needs no new read.
 
 Measured on a real library (60 scenes with a known studio, at most 2 per studio; [issue #29](https://github.com/evolite/stashnet/issues/29)):
 
-| From | Right | Wrong | Nothing |
-|---|---|---|---|
-| The middle frame | 32 | 0 | 28 |
-| **Five frames averaged** | **39** | **0** | **21** |
-| Five frames, one by one | 41 | 0 | 19 |
+![Studio named in the text, 60 scenes with a known studio, scenes out of 60: the middle frame 32 right, 0 wrong, 28 nothing; five frames averaged 39 right, 0 wrong, 21 nothing; five frames one by one 41 right, 0 wrong, 19 nothing; averaged plus the look where no watermark was read 50 right, 10 wrong or nothing.](../text-studio-accuracy.svg)
 
 Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without text, trust only the sure guesses. Most misses are watermarks that don't match a studio's name: words split in two, short names, a network's logo, or only a fan-site handle.
 

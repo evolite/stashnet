@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 240" width="760" height="240" role="img" aria-label="Text in frames, share of items where the text named it: a studio named, right (five frames averaged) 39 of 60 scenes (65%); a performer named (mostly fan-site handles) 7 of 60 scenes (12%); a tag named 2 of 60 scenes (3%); a clip site stored as studio, but a real studio's watermark on screen 42 of 300 clips (14%).">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="240" rx="10" fill="#110F1A"/>
+<line x1="270.0" y1="38" x2="270.0" y2="216" stroke="#322C4A"/>
+<text x="270.0" y="234" class="m s" text-anchor="middle">0%</text>
+<line x1="382.5" y1="38" x2="382.5" y2="216" stroke="#322C4A"/>
+<text x="382.5" y="234" class="m s" text-anchor="middle">25%</text>
+<line x1="495.0" y1="38" x2="495.0" y2="216" stroke="#322C4A"/>
+<text x="495.0" y="234" class="m s" text-anchor="middle">50%</text>
+<line x1="607.5" y1="38" x2="607.5" y2="216" stroke="#322C4A"/>
+<text x="607.5" y="234" class="m s" text-anchor="middle">75%</text>
+<line x1="720.0" y1="38" x2="720.0" y2="216" stroke="#322C4A"/>
+<text x="720.0" y="234" class="m s" text-anchor="middle">100%</text>
+<text x="256" y="54" text-anchor="end" class="b">A studio named, right</text>
+<text x="256" y="70" text-anchor="end" class="m s">five frames averaged</text>
+<path d="M270 44 H558.5 a4 4 0 0 1 4 4 V62 a4 4 0 0 1 -4 4 H270 Z" fill="#9887ef"/>
+<text x="570.5" y="60" class="b">39 of 60 scenes (65%)</text>
+<text x="256" y="102" text-anchor="end" class="">A performer named</text>
+<text x="256" y="118" text-anchor="end" class="m s">mostly fan-site handles</text>
+<path d="M270 92 H318.5 a4 4 0 0 1 4 4 V110 a4 4 0 0 1 -4 4 H270 Z" fill="#A39CBD"/>
+<text x="330.5" y="108" class="m">7 of 60 scenes (12%)</text>
+<text x="256" y="156" text-anchor="end" class="">A tag named</text>
+<path d="M270 140 H281.0 a4 4 0 0 1 4 4 V158 a4 4 0 0 1 -4 4 H270 Z" fill="#A39CBD"/>
+<text x="293.0" y="156" class="m">2 of 60 scenes (3%)</text>
+<text x="256" y="198" text-anchor="end" class="">A clip site stored as studio</text>
+<text x="256" y="214" text-anchor="end" class="m s">but a real studio's watermark on screen</text>
+<path d="M270 188 H329.0 a4 4 0 0 1 4 4 V206 a4 4 0 0 1 -4 4 H270 Z" fill="#A39CBD"/>
+<text x="341.0" y="204" class="m">42 of 300 clips (14%)</text>
+<text x="720" y="256" class="m s" text-anchor="end">share of items tested</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 324" width="760" height="324" role="img" aria-label="Duplicate clips, time on 13,000 clips, 795 scenes, 2,768 markers, log scale. Clips against clips: first time ~15 minutes, during Update search index; after that ~7 s. Clips against clips, scenes and markers: first time 78 s; after that ~9 s. Scenes against scenes: first time ~2 minutes; after that ~16 s.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="324" rx="10" fill="#110F1A"/>
+<rect x="20" y="40" width="14" height="14" rx="3" fill="#e76624"/><text x="42" y="52" class="s">First time</text>
+<rect x="130" y="40" width="14" height="14" rx="3" fill="#9887ef"/><text x="152" y="52" class="s">After that</text>
+<line x1="230.0" y1="74" x2="230.0" y2="292" stroke="#322C4A"/><text x="230.0" y="312" class="m s" text-anchor="middle">1 s</text>
+<line x1="383.33333333333337" y1="74" x2="383.33333333333337" y2="292" stroke="#322C4A"/><text x="383.33333333333337" y="312" class="m s" text-anchor="middle">10 s</text>
+<line x1="502.6498583921587" y1="74" x2="502.6498583921587" y2="292" stroke="#322C4A"/><text x="502.6498583921587" y="312" class="m s" text-anchor="middle">1 min</text>
+<line x1="655.9831917254919" y1="74" x2="655.9831917254919" y2="292" stroke="#322C4A"/><text x="655.9831917254919" y="312" class="m s" text-anchor="middle">10 min</text>
+<text x="216" y="119.0" text-anchor="end">Clips against clips</text>
+<path d="M230 80 H678.9838514473631 a4 4 0 0 1 4 4 V96 a4 4 0 0 1 -4 4 H230 Z" fill="#e76624"/>
+<text x="240" y="94" class="s" style="fill:#110F1A">during Update search index</text>
+<text x="690.9838514473631" y="94" class="b s">~15 min</text>
+<path d="M230 108 H355.5816994688527 a4 4 0 0 1 4 4 V124 a4 4 0 0 1 -4 4 H230 Z" fill="#9887ef"/>
+<text x="367.5816994688527" y="122" class="b s">~7 s</text>
+<text x="216" y="175" text-anchor="end">Clips against clips,</text><text x="216" y="191" text-anchor="end">scenes and markers</text>
+<path d="M230 160 H516.1211724125403 a4 4 0 0 1 4 4 V176 a4 4 0 0 1 -4 4 H230 Z" fill="#e76624"/>
+<text x="528.1211724125403" y="174" class="b s">78 s</text>
+<path d="M230 188 H372.3171847806965 a4 4 0 0 1 4 4 V204 a4 4 0 0 1 -4 4 H230 Z" fill="#9887ef"/>
+<text x="384.3171847806965" y="202" class="b s">~9 s</text>
+<text x="216" y="279.0" text-anchor="end">Scenes against scenes</text>
+<path d="M230 240 H544.8077910606357 a4 4 0 0 1 4 4 V256 a4 4 0 0 1 -4 4 H230 Z" fill="#e76624"/>
+<text x="556.8077910606357" y="254" class="b s">~2 min</text>
+<path d="M230 268 H410.63173067390846 a4 4 0 0 1 4 4 V284 a4 4 0 0 1 -4 4 H230 Z" fill="#9887ef"/>
+<text x="422.63173067390846" y="282" class="b s">~16 s</text>
+<text x="740" y="338" class="m s" text-anchor="end">on 13,000 clips, 795 scenes, 2,768 markers; log scale</text>
+</svg>

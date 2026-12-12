@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 396" width="760" height="396" role="img" aria-label="Faces tried and left out, right performer on top, tried against what StashNet does: mirrored faces averaged with the flipped face 91.1% against 91.1%; each performer's best single face 90.1–91.1% against 91.1%; ~16 posed profile shots per performer 89.1% against 89.4%; combining buffalo_l with FaceNet512 and ArcFace 90.2% against 92.6%.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="396" rx="10" fill="#110F1A"/>
+<circle cx="26" cy="48" r="6" fill="#e76624"/><text x="38" y="52" class="s">What StashNet does</text>
+<circle cx="200" cy="48" r="6" fill="#9887ef"/><text x="212" y="52" class="s">Tried</text>
+<line x1="60.0" y1="108" x2="60.0" y2="374" stroke="#322C4A"/>
+<text x="60.0" y="394" class="m s" text-anchor="middle">85%</text>
+<line x1="190.0" y1="108" x2="190.0" y2="374" stroke="#322C4A"/>
+<text x="190.0" y="394" class="m s" text-anchor="middle">87%</text>
+<line x1="320.0" y1="108" x2="320.0" y2="374" stroke="#322C4A"/>
+<text x="320.0" y="394" class="m s" text-anchor="middle">89%</text>
+<line x1="450.0" y1="108" x2="450.0" y2="374" stroke="#322C4A"/>
+<text x="450.0" y="394" class="m s" text-anchor="middle">91%</text>
+<line x1="580.0" y1="108" x2="580.0" y2="374" stroke="#322C4A"/>
+<text x="580.0" y="394" class="m s" text-anchor="middle">93%</text>
+<line x1="710.0" y1="108" x2="710.0" y2="374" stroke="#322C4A"/>
+<text x="710.0" y="394" class="m s" text-anchor="middle">95%</text>
+<text x="710" y="418" class="m s" text-anchor="end">right performer on top, %</text>
+<text x="20" y="86" class="b">Mirrored faces, averaged with the flipped face</text>
+<text x="20" y="104" class="m s">instead of the face as it is</text>
+<circle cx="456.49999999999966" cy="126" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="456.49999999999966" cy="126" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="444.49999999999966" y="130" class="b s" text-anchor="end">91.1%</text>
+<text x="20" y="160" class="b">Each performer's best single face</text>
+<text x="20" y="178" class="m s">instead of their average face</text>
+<line x1="456.49999999999966" y1="200" x2="391.49999999999966" y2="200" stroke="#4A4363" stroke-width="3"/>
+<rect x="391.49999999999966" y="196" width="65.0" height="8" rx="4" fill="#9887ef"/>
+<circle cx="456.49999999999966" cy="200" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<text x="379.49999999999966" y="204" class="b s" text-anchor="end">90.1–91.1%</text>
+<text x="20" y="234" class="b">~16 posed profile shots per performer</text>
+<text x="20" y="252" class="m s">instead of faces from scenes only</text>
+<line x1="346.00000000000034" y1="274" x2="326.49999999999966" y2="274" stroke="#4A4363" stroke-width="3"/>
+<circle cx="346.00000000000034" cy="274" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="326.49999999999966" cy="274" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="314.49999999999966" y="278" class="b s" text-anchor="end">89.1%</text>
+<text x="20" y="308" class="b">Combining buffalo_l with FaceNet512 and ArcFace</text>
+<text x="20" y="326" class="m s">instead of buffalo_l alone</text>
+<line x1="553.9999999999997" y1="348" x2="398.00000000000017" y2="348" stroke="#4A4363" stroke-width="3"/>
+<circle cx="553.9999999999997" cy="348" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="398.00000000000017" cy="348" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="386.00000000000017" y="352" class="b s" text-anchor="end">90.2%</text>
+</svg>

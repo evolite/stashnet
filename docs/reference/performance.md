@@ -45,15 +45,13 @@ The comparison runs on up to 4 CPU cores with ~200 MB of memory: ~1 second per m
 
 ## Duplicate clips
 
-| On 13,000 clips, 795 scenes, 2,768 markers | First time | After that |
-|---|---|---|
-| Clips against clips | ~15 minutes, during *Update search index* | ~7 s |
-| Clips against clips, scenes and markers | 78 s | ~9 s |
-| Scenes against scenes | ~2 minutes | ~16 s |
+![Duplicate clips, time on 13,000 clips, 795 scenes, 2,768 markers, log scale. Clips against clips: first time ~15 minutes, during Update search index; after that ~7 s. Clips against clips, scenes and markers: first time 78 s; after that ~9 s. Scenes against scenes: first time ~2 minutes; after that ~16 s.](../performance-duplicates.svg)
 
 ## Text reading
 
 Measured on 30 items of a real library, Immich ML on an AMD Radeon RX 9070 XT:
+
+![Text reading, one video, about 1 second: ffmpeg gets 5 keyframes, about 0.7 s; averaging them into one picture (numpy), about 0.05 s; OCR on the averaged picture, about 0.07 s; the rest, up to about 1 s, is other steps and one-by-one reading when the average names no studio. OCR call spread: median 0.05 to 0.07 s, slowest 10% 0.27 to 0.45 s.](../performance-text.svg)
 
 - **Reading** takes about 1 s per video, mostly ffmpeg getting the five frames. Each OCR call takes about 0.07 s (median 0.05–0.07 s, p90 0.27–0.45 s).
 - **Text search** answers in about a second for a whole library; **studio** suggestions in a few seconds.

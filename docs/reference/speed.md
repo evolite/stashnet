@@ -1,6 +1,6 @@
 # Speed Improvements
 
-How StashNet got faster, measured before and after on a real library: ~13,000 clips, 795 scenes, 2,768 markers and ~158,000 indexed pictures. For how fast it is today, see [Performance](performance.md).
+We keep looking for ways to make every step of StashNet faster, and write down what we find here, including what didn't work. Each change is measured before and after on a real library: ~13,000 clips, 795 scenes, 2,768 markers and ~158,000 indexed pictures. For how fast it is today, see [Performance](performance.md).
 
 
 ## Faces
@@ -33,6 +33,8 @@ How StashNet got faster, measured before and after on a real library: ~13,000 cl
 - **Only the frames that are compared are decoded.** Hashes come out within 7 bits (0.4 bits on average) of decoding every frame, well under the 10 that count as the same.
 
 ## Text reading
+
+![Text reading, how many times faster, before divided by after: Average the 5 frames: 3.9 times, ~190 → 49 ms per video; Get the frames once: 2.1 times, 1.5 → 0.7 s per video; Read 30 items, end to end: 2.1 times, 90 → 43 s.](../speed-text.svg)
 
 - **Averaging frames in numpy.** The five keyframes are averaged into one picture in numpy instead of ffmpeg's mix filter: 90 s → 43 s for 30 items, about 2 times faster.
 

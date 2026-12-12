@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 222" width="760" height="222" role="img" aria-label="Model download size by feature, GB from 0 to 2: faces, buffalo_l, 0.6 GB; visual search, ViT-B-16-SigLIP-384__webli, 1.8 GB; text reading, PP-OCRv5_mobile, 21 MB.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="222" rx="10" fill="#110F1A"/>
+<line x1="230.0" y1="32" x2="230.0" y2="200" stroke="#322C4A"/><text x="230.0" y="218" class="m s" text-anchor="middle">0 GB</text>
+<line x1="335.0" y1="32" x2="335.0" y2="200" stroke="#322C4A"/><text x="335.0" y="218" class="m s" text-anchor="middle">0.5 GB</text>
+<line x1="440.0" y1="32" x2="440.0" y2="200" stroke="#322C4A"/><text x="440.0" y="218" class="m s" text-anchor="middle">1 GB</text>
+<line x1="545.0" y1="32" x2="545.0" y2="200" stroke="#322C4A"/><text x="545.0" y="218" class="m s" text-anchor="middle">1.5 GB</text>
+<line x1="650.0" y1="32" x2="650.0" y2="200" stroke="#322C4A"/><text x="650.0" y="218" class="m s" text-anchor="middle">2 GB</text>
+<text x="216" y="50" text-anchor="end" class="b">Faces</text>
+<text x="216" y="67" text-anchor="end" class="m s">buffalo_l</text>
+<path d="M230 40 H352.0 a4 4 0 0 1 4 4 V60 a4 4 0 0 1 -4 4 H230 Z" fill="#9887ef"/>
+<text x="364.0" y="57" class="s">0.6 GB</text>
+<text x="216" y="114" text-anchor="end" class="b">Visual search</text>
+<text x="216" y="131" text-anchor="end" class="m s">ViT-B-16-SigLIP-384__webli</text>
+<path d="M230 104 H604.0 a4 4 0 0 1 4 4 V124 a4 4 0 0 1 -4 4 H230 Z" fill="#00a888"/>
+<text x="616.0" y="121" class="s">1.8 GB</text>
+<text x="216" y="178" text-anchor="end" class="b">Text reading</text>
+<text x="216" y="195" text-anchor="end" class="m s">PP-OCRv5_mobile</text>
+<path d="M230 168 H230.2 a4 4 0 0 1 4 4 V188 a4 4 0 0 1 -4 4 H230 Z" fill="#e76624"/>
+<text x="242.2" y="185" class="s">21 MB</text>
+<text x="740" y="244" class="m s" text-anchor="end">downloaded by the ML server on first use</text>
+</svg>

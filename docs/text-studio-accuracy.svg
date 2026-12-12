@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 358" width="760" height="358" role="img" aria-label="Studio named in the text, 60 scenes with a known studio, scenes out of 60: the middle frame 32 right, 0 wrong, 28 nothing; five frames averaged 39 right, 0 wrong, 21 nothing; five frames one by one 41 right, 0 wrong, 19 nothing; averaged plus the look where no watermark was read 50 right, 10 wrong or nothing.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="358" rx="10" fill="#110F1A"/>
+<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#4A4363"/><line x1="0" y1="0" x2="0" y2="8" stroke="#A39CBD" stroke-width="3"/></pattern></defs>
+<rect x="250" y="47" width="14" height="14" rx="3" fill="#9887ef"/><text x="270" y="59" class="s">Right</text>
+<rect x="350" y="47" width="14" height="14" rx="3" fill="#e76624"/><text x="370" y="59" class="s">Wrong</text>
+<rect x="450" y="47" width="14" height="14" rx="3" fill="#4A4363"/><text x="470" y="59" class="s">Nothing</text>
+<line x1="250.0" y1="84" x2="250.0" y2="326" stroke="#322C4A"/><text x="250.0" y="342" class="m s" text-anchor="middle">0</text>
+<line x1="410.0" y1="84" x2="410.0" y2="326" stroke="#322C4A"/><text x="410.0" y="342" class="m s" text-anchor="middle">20</text>
+<line x1="570.0" y1="84" x2="570.0" y2="326" stroke="#322C4A"/><text x="570.0" y="342" class="m s" text-anchor="middle">40</text>
+<line x1="730.0" y1="84" x2="730.0" y2="326" stroke="#322C4A"/><text x="730.0" y="342" class="m s" text-anchor="middle">60</text>
+<text x="730" y="370" class="m s" text-anchor="end">scenes out of 60, studio named from the text</text>
+<text x="236" y="109" text-anchor="end" class="">The middle frame</text>
+<rect x="250.0" y="92" width="256.0" height="26" fill="#9887ef"/>
+<text x="378.0" y="110" text-anchor="middle" class="b" style="fill:#110F1A">32</text>
+<rect x="506.0" y="92" width="224.0" height="26" fill="#4A4363"/>
+<text x="618.0" y="110" text-anchor="middle" class="b" style="fill:#ECE8F7">28</text>
+<text x="506.0" y="85" text-anchor="middle" class="s" style="fill:#e76624;font-weight:700">0 wrong</text>
+<text x="236" y="163" text-anchor="end" class="b">Five frames averaged</text>
+<text x="236" y="179" text-anchor="end" class="m s">what StashNet does</text>
+<rect x="250.0" y="152" width="312.0" height="26" fill="#9887ef"/>
+<text x="406.0" y="170" text-anchor="middle" class="b" style="fill:#110F1A">39</text>
+<rect x="562.0" y="152" width="168.0" height="26" fill="#4A4363"/>
+<text x="646.0" y="170" text-anchor="middle" class="b" style="fill:#ECE8F7">21</text>
+<text x="562.0" y="145" text-anchor="middle" class="s" style="fill:#e76624;font-weight:700">0 wrong</text>
+<text x="236" y="229" text-anchor="end" class="">Five frames, one by one</text>
+<rect x="250.0" y="212" width="328.0" height="26" fill="#9887ef"/>
+<text x="414.0" y="230" text-anchor="middle" class="b" style="fill:#110F1A">41</text>
+<rect x="578.0" y="212" width="152.0" height="26" fill="#4A4363"/>
+<text x="654.0" y="230" text-anchor="middle" class="b" style="fill:#ECE8F7">19</text>
+<text x="578.0" y="205" text-anchor="middle" class="s" style="fill:#e76624;font-weight:700">0 wrong</text>
+<text x="236" y="283" text-anchor="end" class="">Averaged + the look</text>
+<text x="236" y="299" text-anchor="end" class="m s">where no watermark was read</text>
+<rect x="250.0" y="272" width="400.0" height="26" fill="#9887ef"/>
+<text x="450.0" y="290" text-anchor="middle" class="b" style="fill:#110F1A">50</text>
+<rect x="650.0" y="272" width="80.0" height="26" fill="url(#hatch)"/>
+<text x="730.0" y="314" text-anchor="end" class="m s">10 wrong or nothing</text>
+</svg>

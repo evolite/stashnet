@@ -10,6 +10,8 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 | **Disk** | 1.5 GB | 2.5 GB | 3.5 GB |
 | **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB |
 
+![Model download size by feature, GB from 0 to 2: faces, buffalo_l, 0.6 GB; visual search, ViT-B-16-SigLIP-384__webli, 1.8 GB; text reading, PP-OCRv5_mobile, 21 MB.](../requirements-models.svg)
+
 Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
 
 Text reading (OCR) is optional and adds a third model of about 21 MB of files. On an AMD GPU (ROCm) its model takes about 5.6 GB of GPU memory while loaded, and unloads with the idle timeout. See [Text reading](../features/text-reading.md).

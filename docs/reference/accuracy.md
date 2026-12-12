@@ -61,6 +61,8 @@ StashDB's tree puts several kinds of an act next to it under Acts, not under it;
 
 Reading the text in frames, on 60 scenes with a known studio (at most 2 per studio). The studio results are in [Text reading](../features/text-reading.md#studios).
 
+![Text in frames, share of items where the text named it: a studio named, right (five frames averaged) 39 of 60 scenes (65%); a performer named (mostly fan-site handles) 7 of 60 scenes (12%); a tag named 2 of 60 scenes (3%); a clip site stored as studio, but a real studio's watermark on screen 42 of 300 clips (14%).](../text-names-found.svg)
+
 - **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
 - **Performer names** are read in 7 of 60 scenes, mostly fan-site handles. **Tag names** in 2 of 60.
 - **A clip site as studio:** of 300 clips stored with a clip-hosting site as studio, 42 (14%) showed a real studio's watermark.
@@ -71,22 +73,18 @@ The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
 
 Tried, measured and left out.
 
+![Faces tried and left out, right performer on top, tried against what StashNet does: mirrored faces averaged with the flipped face 91.1% against 91.1%; each performer's best single face 90.1–91.1% against 91.1%; ~16 posed profile shots per performer 89.1% against 89.4%; combining buffalo_l with FaceNet512 and ArcFace 90.2% against 92.6%.](../accuracy-tried-faces.svg)
+
+![Search for a tag, average precision on the 20 most used tags, what StashNet does against what was tried: the tag's average picture, instead of its name as words: 0.256 against 0.244; text mixed into the classifier, instead of the classifier alone: 0.425 against 0.413; nearest neighbours, on markers, instead of the classifier: 0.392 against 0.263; rejected suggestions as extra negatives, simulated, up to 17,300: 0.288 against 0.286.](../accuracy-tried-tags.svg)
+
 | Tried | Instead of | Result |
 |---|---|---|
 | **Faces** · right performer on top | | |
-| Mirrored faces, averaged with the flipped face | the face as it is | 91.1% → 91.1% |
-| Each performer's best single face | their average face | 91.1% → 90.1–91.1% |
-| ~16 posed profile shots per performer | faces from scenes only | 89.4% → 89.1% |
 | StashDB faces as a guide when picking faces from your scenes | your scenes alone | no measurable gain |
-| Combining buffalo_l with FaceNet512 and ArcFace | buffalo_l alone | 92.6% → 90.2% |
 | **Search for a tag** · average precision, 20 most used tags | | |
-| The tag's average picture | its name as words | 0.256 → 0.244 |
-| Text mixed into the tag's classifier | the classifier alone | 0.425 → 0.413 |
 | A small neural net | the classifier | +0.01–0.02, but runs on every frame of every search |
-| Nearest neighbours, on markers | the classifier | 0.392 → 0.263 |
 | Guiding a tag with a part it needs (an act with the body part it involves, as words or a tag) | the classifier alone | that tag 0.756 → 0.59–0.65; same for 4 other act and position tags |
 | Each tag learned only on the kinds it's used on (one tag on images and markers, another on scenes) | learned on every item | its own kinds 0.261–0.283 → 0.258–0.281; all items 0.25–0.28 → 0.17–0.22 |
-| Rejected suggestions as extra negatives (simulated, up to 17,300) | no feedback | 0.288 → 0.286, 0.262 weighted 10× |
 | **Suggest tags for the frame on screen** · average precision of the tags offered, held-out items | | |
 | Learned tags (corrected for how common each tag is) | the tags of the 25 most alike items, as [StashGifs](https://github.com/evolite/stashgifs) does | 0.54–0.57 → 0.52–0.54 |
 | Those 25 items' tags mixed with learned tags, 0.3 learned | their tags alone | 0.54–0.57 → 0.57–0.59; top tag right 61–66% → 64–69%; not worth a new mode |
