@@ -6,7 +6,7 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 
 | Setting | Default | What it does |
 |---|---|---|
-| Immich ML address | `http://immich-ml:3003` | Address of the Immich machine-learning container. |
+| ML server address | `http://immich-ml:3003` | Address of the ML server: Immich ML or stashnet-ml. |
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
 | Workers | `0` (half the CPU cores Stash can use; in Docker, within its CPU limit) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
@@ -30,10 +30,10 @@ Set in Stash's environment; a setting in Stash wins.
 
 | Variable | Setting |
 |---|---|
-| `FACE_ML_URL` | Immich ML address |
+| `FACE_ML_URL` | ML server address |
 | `FACE_MATCH_THRESHOLD` | Match threshold |
 | `FACE_SUGGEST_GENDERS` | Suggest genders |
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE_HOURS` | Auto-update every N hours |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |
-| `SEARCH_ML_REQUESTS` | Pictures sent to Immich ML at once during *Update search index* (default `4`) |
+| `SEARCH_ML_REQUESTS` | Pictures sent to the ML server at once during *Update search index* (default `4`) |

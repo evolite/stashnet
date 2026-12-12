@@ -13,11 +13,11 @@ ui:
     - stashnet.css
 tasks:
   - name: Update face gallery
-    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions. Only new items are read again. Needs Immich machine learning.
+    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions. Only new items are read again. Needs an ML server (Immich ML or stashnet-ml).
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs Immich machine learning.
+    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs an ML server (Immich ML or stashnet-ml).
     defaultArgs:
       mode: update_search
 hooks:
@@ -34,8 +34,8 @@ hooks:
       - SceneMarker.Update.Post
 settings:
   mlUrl:
-    displayName: Immich ML address
-    description: Address of the Immich machine-learning container, e.g. http://immich-ml:3003. Empty uses FACE_ML_URL or http://immich-ml:3003.
+    displayName: ML server address
+    description: Address of the ML server, Immich ML or stashnet-ml, e.g. http://immich-ml:3003. Empty uses FACE_ML_URL or http://immich-ml:3003.
     type: STRING
   matchThreshold:
     displayName: Match threshold

@@ -335,16 +335,16 @@
     }
 
     const models = checks.ml_models;
-    let immich = h(Row, { state: "ok", name: "Immich ML", value: models ? "Both models load" : "Reachable" });
+    let immich = h(Row, { state: "ok", name: "ML server", value: models ? "Both models load" : "Reachable" });
     if (data.faces.problem === "ml_unreachable") {
       immich = h(Row, {
-        state: "warn", name: "Immich ML", value: "Not reachable", docs: "reference/troubleshooting/#immich-ml-isnt-reachable",
-        sub: h(React.Fragment, null, `${data.ml_url} · the container that runs the models · `,
+        state: "warn", name: "ML server", value: "Not reachable", docs: "reference/troubleshooting/#immich-ml-isnt-reachable",
+        sub: h(React.Fragment, null, `${data.ml_url} · Immich ML or stashnet-ml · `,
           h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide")),
       });
     } else if (models && missing(models)) {
       immich = h(Row, {
-        state: "warn", name: "Immich ML", value: "A model doesn't load", docs: "reference/troubleshooting/#a-model-doesnt-load",
+        state: "warn", name: "ML server", value: "A model doesn't load", docs: "reference/troubleshooting/#a-model-doesnt-load",
         sub: models.items.map((item) => `${item.id}: ${item.error}`).join(" · "),
       });
     }
@@ -422,9 +422,9 @@
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
-    ml_unreachable: "Immich ML isn't reachable",
-    faces_model: "Immich ML can't run the face model",
-    search_model: "Immich ML can't run the search model",
+    ml_unreachable: "The ML server isn't reachable",
+    faces_model: "The ML server can't run the face model",
+    search_model: "The ML server can't run the search model",
     gallery_empty: "No faces learned yet: run Update face gallery",
     index_empty: "Nothing is indexed yet: run Update search index",
     unreadable: "No picture can be read from this item",

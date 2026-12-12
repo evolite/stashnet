@@ -4,7 +4,7 @@ StashNet's health check: what works, what's missing, and a button for each step 
 
 ![Tools → StashNet on a new Stash: requirements at the top, then a Faces column and a Visual search column](stashnet.png)
 
-The first check downloads Immich ML's models (2.4 GB), so it can take a few minutes.
+The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
 
 | Badge | Meaning |
 |---|---|
@@ -15,7 +15,7 @@ The first check downloads Immich ML's models (2.4 GB), so it can take a few minu
 
 ## Requirements
 
-- **Immich ML:** reachable, and both models load. Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#immich-ml-isnt-reachable).
+- **ML server** (Immich ML or stashnet-ml): reachable, and both models load. Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#immich-ml-isnt-reachable).
 - **numpy:** installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed).
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.

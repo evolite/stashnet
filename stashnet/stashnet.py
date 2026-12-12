@@ -1715,7 +1715,7 @@ def lower_priority():
 def update_gallery(conn):
     lower_priority()
     if not ml_reachable():
-        raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
     download_databases(gallery.root, [e["url"] for e in linked_databases(gallery.root)])
@@ -1952,7 +1952,7 @@ def build_search(conn):
     (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
     lower_priority()
     if not ml_reachable():
-        raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     with search.update_lock(data_dir(conn)):
         return update_search(conn)
 
