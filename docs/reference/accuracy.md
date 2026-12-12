@@ -2,9 +2,9 @@
 
 These are measurements on a real library, used to choose StashNet's model and defaults.
 
-[![What was measured: buffalo_l puts the right performer on top 92.6% of the time against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat](../experiments.svg)](../experiments.svg){ target="_blank" title="Open full size" }
+![What was measured: buffalo_l puts the right performer on top 92.6% of the time against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat](../experiments.svg)
 
-[![What didn't help: mirrored faces, the best single face, posed photos and StashDB faces as a guide gave no gain, and more people raised wrong guesses from 4.8 to 8.1%; for search, a tag's average picture, text mixed into a tag classifier, a neural net and nearest neighbours gave no gain over a classifier per tag](../no-gain.svg)](../no-gain.svg){ target="_blank" title="Open full size" }
+![What didn't help: mirrored faces, the best single face, posed photos and StashDB faces as a guide gave no gain, and more people raised wrong guesses from 4.8 to 8.1%; for search, a tag's average picture, text mixed into a tag classifier, a neural net and nearest neighbours gave no gain over a classifier per tag](../no-gain.svg)
 
 ## Findings
 

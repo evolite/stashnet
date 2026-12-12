@@ -4,7 +4,7 @@ StashNet learns each performer's face from their profile picture and the scenes 
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**: pick a performer to see whether their learned faces find them.
 
-[![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits when it looks like one of the item's performers, clearly more than its other performers, with no look-alike who isn't on the item; then it is learned, up to 16 per performer without near-copies](../learning.svg)](../learning.svg){ target="_blank" title="Open full size" }
+![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits when it looks like one of the item's performers, clearly more than its other performers, with no look-alike who isn't on the item; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:

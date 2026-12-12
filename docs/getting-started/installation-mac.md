@@ -2,7 +2,7 @@
 
 StashNet has two parts. The plugin runs inside Stash. An **ML server** does the face and picture recognition. On a Mac that's either **Immich ML** in Docker or **stashnet-ml** running natively. Both run the same models and give the same results, so you can switch later without rebuilding anything.
 
-[![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)](parts.svg){ target="_blank" title="Open full size" }
+![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)
 
 This guide is for Stash installed as a normal Mac app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
 

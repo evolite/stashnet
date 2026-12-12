@@ -2,7 +2,7 @@
 
 StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**. The **?** next to a heading or row opens its page in these docs, and **Playground** at the top opens the [Playground](playground.md).
 
-[![Tools → StashNet: requirements at the top, then a Faces column and a Visual search column, each row with a badge and a button for the step left](stashnet.svg)](stashnet.svg){ target="_blank" title="Open full size" }
+![Tools → StashNet: requirements at the top, then a Faces column and a Visual search column, each row with a badge and a button for the step left](stashnet.svg)
 
 The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
 

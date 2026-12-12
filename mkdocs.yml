@@ -63,6 +63,9 @@ extra_css:
   - assets/slashdir/slashdir.css
   - stylesheets/slashdir-docs.css
 
+plugins:
+  - glightbox  # click a diagram to see it full size, built into Zensical
+
 markdown_extensions:
   - admonition
   - attr_list
