@@ -42,7 +42,7 @@ Its vectors match Immich ML's (face vectors to a cosine of 0.99999, picture and 
 
     3. Open <http://localhost:3003/ping>. It should show `pong`.
 
-    To start it with the computer, see [stashnet-ml's README](https://github.com/evolite/stashnet-ml#start-with-the-computer) (launchd or a systemd user unit).
+    To start it with the computer, see [stashnet-ml's install guide](https://github.com/evolite/stashnet-ml/blob/master/docs/install.md#start-with-the-computer) (launchd or a systemd user unit).
 
 stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address in step 2. Like Immich ML, it has no login, so don't expose it to the internet.
 
