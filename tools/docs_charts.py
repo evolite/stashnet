@@ -1,4 +1,6 @@
-"""Small single-purpose charts for docs/reference/accuracy.md, on the docs' own dark surface. Run: python3 tools/accuracy_charts.py docs"""
+"""The charts on the Accuracy, Performance and Speed Improvements pages, on the docs' own dark surface.
+Run: python3 tools/docs_charts.py docs"""
+import math
 import os, sys
 OUT = sys.argv[1]
 BG, INK, MUTED, GRID, DIM = "#110F1A", "#ECE8F7", "#A39CBD", "#322C4A", "#4A4363"
@@ -93,4 +95,75 @@ def thresholds():
         b.append(f'<text x="{X(x)+dx}" y="{Y(y)+dy}" class="{"b " if d else ""}s" text-anchor="{"end" if dx < 0 else "start"}">{name}: {y}% · {x:g}%</text>')
     svg("accuracy-thresholds.svg", W, H, "Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.", b)
 
-model(); faces(); tags(); thresholds()
+
+# 5. Performance: four small panels, each with its own axis from zero, the GPU in colour
+def performance():
+    hw = ["Ryzen 7 3700X, 4 cores", "Ryzen 7 3700X, 8 cores", "Radeon RX 9070 XT"]
+    panels = [("Face gallery update", "frames per second, higher is better", [7.1, 11.2, 74], None, "{:g}"),
+              ("Search index update", "pictures per second, higher is better", [1.9, 3.0, 90], None, "{:g}"),
+              ("Identify, from Stash", "seconds, typical (tick: slowest), lower is better", [1.8, 1.5, 0.6], [2.3, 1.8, 0.8], "{:g} s"),
+              ("Search, 158,000 pictures", "seconds, lower is better", [0.69, 0.38, 0.35], None, "{:g} s")]
+    W, PW, PH, L, gx, top = 1000, 470, 150, 170, 20, 40
+    b = [f'<text x="20" y="26" class="t">Speed on CPU only and on a GPU (Immich ML)</text>']
+    for k, (title, unit, vals, slow, fmt) in enumerate(panels):
+        ox, oy = 20 + (k % 2) * (PW + gx), top + (k // 2) * (PH + 24)
+        b.append(f'<text x="{ox}" y="{oy+16}" class="b">{title}</text><text x="{ox}" y="{oy+32}" class="m s">{unit}</text>')
+        hi = max(slow or vals) * 1.12
+        bw = PW - L - 50
+        for i, v in enumerate(vals):
+            y = oy + 46 + i * 32
+            gpu = i == 2
+            b.append(f'<text x="{ox+L-10}" y="{y+14}" text-anchor="end" class="s{" b" if gpu else " m"}">{hw[i]}</text>')
+            w = max(bw * v / hi, 4)
+            b.append(f'<path d="M{ox+L} {y} H{ox+L+w-4} a4 4 0 0 1 4 4 V{y+16} a4 4 0 0 1 -4 4 H{ox+L} Z" fill="{S1 if gpu else DIM}"/>')
+            end = w
+            if slow:
+                sx = ox + L + bw * slow[i] / hi
+                b.append(f'<line x1="{sx}" y1="{y-2}" x2="{sx}" y2="{y+22}" stroke="{MUTED}" stroke-width="2"/>')
+                end = max(end, bw * slow[i] / hi)
+            b.append(f'<text x="{ox+L+end+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{fmt.format(v)}</text>')
+    H = top + 2 * (PH + 24)
+    svg("performance.svg", W, H, "Speed on CPU only and on a GPU with Immich ML. Face gallery update, frames per second: Ryzen 7 3700X with 4 cores 7.1, with 8 cores 11.2, Radeon RX 9070 XT 74. Search index update, pictures per second: 1.9, 3.0, about 90. Identify from Stash, typical and slowest: 1.8 s and 2.3 s, 1.5 s and 1.8 s, 0.6 s and 0.8 s. Search on 158,000 pictures: 0.69 s, 0.38 s, 0.35 s.", b)
+
+def times(f):
+    """1.5x, 21x, ~150x: two significant figures, and ~ where the before or after was itself approximate."""
+    return f"{f:.1f}×" if f < 10 else (f"{round(f):d}×" if f < 100 else f"~{round(f, -1):.0f}×")
+
+# 6. Speed improvements: how many times faster, dots on a log scale from 1x, grouped by feature
+def speed():
+    groups = [("Faces", [("Match every face in one multiply", 315 / 95, "315 → 95 ms"),
+                         ("Identify a 4K clip", 1.6 / 1.1, "1.6 → 1.1 s"),
+                         ("Identify a 1080p clip", 0.65 / 0.55, "0.65 → 0.55 s")]),
+              ("Search", [("Index markers and clips", 951 / 344, "951 → 344 s"),
+                          ("Search for a learned tag", 2.3 / 0.11, "2.3 → 0.11 s"),
+                          ("Less memory per search", 4, "800 → 200 MB")]),
+              ("Duplicates", [("First call, 13,000 clips", 18 * 60 / 7, "18 min → ~7 s"),
+                              ("Compare 58,773 openings", 10.9 / 2.1, "10.9 → 2.1 s"),
+                              ("Scenes against scenes", 42 / 16, "42 → 16 s"),
+                              ("Decode only the frames compared", 1.46, "every frame → the ones compared"),
+                              ("Clips against clips", 8.6 / 7.2, "8.6 → 7.2 s")])]
+    W, L, R, T, rh, gh = 1000, 300, 170, 56, 28, 26
+    pw = W - L - R
+    X = lambda f: L + pw * math.log10(f) / math.log10(200)
+    rows = sum(len(g) for _, g in groups)
+    H = T + rows * rh + len(groups) * gh + 34
+    b = [f'<text x="20" y="26" class="t">How many times faster</text>']
+    bottom = H - 40
+    for f in (1, 2, 5, 10, 20, 50, 100, 200):
+        b.append(f'<line x1="{X(f)}" y1="{T-8}" x2="{X(f)}" y2="{bottom}" stroke="{GRID}"/><text x="{X(f)}" y="{bottom+16}" class="m s" text-anchor="middle">{f}×</text>')
+    b.append(f'<text x="{L+pw}" y="{H-6}" class="m s" text-anchor="end">before ÷ after, log scale</text>')
+    y = T
+    for g, items in groups:
+        b.append(f'<text x="20" y="{y+4}" class="b">{g}</text>')
+        y += gh - 8
+        for name, f, note in items:
+            b.append(f'<text x="{L-14}" y="{y+4}" text-anchor="end" class="s">{name}</text>')
+            b.append(f'<line x1="{X(1)}" y1="{y}" x2="{X(f)}" y2="{y}" stroke="{DIM}" stroke-width="3"/>')
+            b.append(f'<circle cx="{X(f)}" cy="{y}" r="6" fill="{S1}" stroke="{BG}" stroke-width="2"/>')
+            b.append(f'<text x="{X(f)+12}" y="{y+4}" class="s"><tspan class="b">{times(f)}</tspan><tspan class="m" dx="8">{note}</tspan></text>')
+            y += rh
+        y += 8
+    label = "How many times faster, before divided by after. " + "; ".join(f"{n}: {times(f).replace('×', ' times')}, {note}" for _, it in groups for n, f, note in it) + "."
+    svg("speed.svg", W, H, label, b)
+
+model(); faces(); tags(); thresholds(); performance(); speed()

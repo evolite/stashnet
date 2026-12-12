@@ -1,69 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 440" width="1160" height="440" role="img" aria-label="Made faster, before and after, measured on a real library. Faces: matching every face in one multiply 315 to 95 ms at 100,000 people; identify reads its frames at once, a 4K clip 1.6 to 1.1 s and a 1080p clip 0.65 to 0.55 s; Workers stay within Stash's CPU limit. Search: indexing markers and clips 951 to 344 s; scenes read from the sprite's 81 tiles instead of 3 to 12 decoded frames; your tags as a query 2.3 to 0.11 s; ranking memory 800 to 200 MB. Duplicates: the first call on 13,000 clips 18 minutes to about 7 seconds; comparing 58,773 openings 10.9 to 2.1 s; scenes against scenes 42 to 16 s; decoding only the frames compared 1.46 times faster.">
-  <style>
-    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
-    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
-    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
-    .n{font-size:13px;font-weight:800;fill:#202b33}
-    .m{font-size:12px;fill:#a7b6c2}
-    .v{font-size:13px;font-weight:700;fill:#f5f8fa}
-    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
-    .x{font-size:15px;font-weight:800}
-  </style>
-  <rect x="1" y="1" width="1158" height="438" rx="14" fill="#202b33" stroke="#394b59"/>
-  <text class="h" x="24" y="44">Made faster</text>
-  <text x="24" y="80" class="k" fill="#a7b6c2">BEFORE → AFTER · measured on a real library</text>
-  <rect x="24" y="100" width="354" height="316" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
-  <circle cx="49" cy="121" r="11" fill="#48aff0"/><text x="49" y="126" text-anchor="middle" class="n">1</text>
-  <text x="68" y="126" class="t">Faces</text>
-  <text x="42" y="166" class="v">Match every face in one multiply</text>
-  <text x="42" y="186" class="m">315 ms → 95 ms, 100k people</text>
-  <text x="360" y="177" class="x" text-anchor="end" fill="#48aff0">3.3×</text>
-  <line x1="42" y1="206" x2="360" y2="206" stroke="#394b59"/>
-  <text x="42" y="230" class="v">Identify reads its frames at once</text>
-  <text x="42" y="250" class="m">4K clip 1.6 s → 1.1 s</text>
-  <text x="360" y="241" class="x" text-anchor="end" fill="#48aff0">1.5×</text>
-  <line x1="42" y1="270" x2="360" y2="270" stroke="#394b59"/>
-  <text x="42" y="294" class="v">Identify, 1080p clip</text>
-  <text x="42" y="314" class="m">0.65 s → 0.55 s</text>
-  <text x="360" y="305" class="x" text-anchor="end" fill="#48aff0">1.2×</text>
-  <line x1="42" y1="334" x2="360" y2="334" stroke="#394b59"/>
-  <text x="42" y="358" class="v">Workers within Stash's CPU limit</text>
-  <text x="42" y="378" class="m">every host core → half of Stash's</text>
-  <text x="360" y="369" class="x" text-anchor="end" fill="#48aff0">no overload</text>
-  <rect x="403" y="100" width="354" height="316" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
-  <circle cx="428" cy="121" r="11" fill="#3dcc91"/><text x="428" y="126" text-anchor="middle" class="n">2</text>
-  <text x="447" y="126" class="t">Search</text>
-  <text x="421" y="166" class="v">Index markers and clips</text>
-  <text x="421" y="186" class="m">951 s → 344 s</text>
-  <text x="739" y="177" class="x" text-anchor="end" fill="#3dcc91">2.8×</text>
-  <line x1="421" y1="206" x2="739" y2="206" stroke="#394b59"/>
-  <text x="421" y="230" class="v">Scenes from the sprite, no decoding</text>
-  <text x="421" y="250" class="m">3–12 frames → 81 tiles</text>
-  <text x="739" y="241" class="x" text-anchor="end" fill="#3dcc91">7× more</text>
-  <line x1="421" y1="270" x2="739" y2="270" stroke="#394b59"/>
-  <text x="421" y="294" class="v">Your tags as a query</text>
-  <text x="421" y="314" class="m">2.3 s → 0.11 s, 157k pictures</text>
-  <text x="739" y="305" class="x" text-anchor="end" fill="#3dcc91">20×</text>
-  <line x1="421" y1="334" x2="739" y2="334" stroke="#394b59"/>
-  <text x="421" y="358" class="v">Ranking memory per search</text>
-  <text x="421" y="378" class="m">800 MB → 200 MB</text>
-  <text x="739" y="369" class="x" text-anchor="end" fill="#3dcc91">4× less</text>
-  <rect x="782" y="100" width="354" height="316" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
-  <circle cx="807" cy="121" r="11" fill="#ffb366"/><text x="807" y="126" text-anchor="middle" class="n">3</text>
-  <text x="826" y="126" class="t">Duplicates</text>
-  <text x="800" y="166" class="v">First call, 13,000 clips</text>
-  <text x="800" y="186" class="m">18 min → ~7 s</text>
-  <text x="1118" y="177" class="x" text-anchor="end" fill="#ffb366">~150×</text>
-  <line x1="800" y1="206" x2="1118" y2="206" stroke="#394b59"/>
-  <text x="800" y="230" class="v">Compare openings, 58,773 pairs</text>
-  <text x="800" y="250" class="m">10.9 s → 2.1 s</text>
-  <text x="1118" y="241" class="x" text-anchor="end" fill="#ffb366">5.2×</text>
-  <line x1="800" y1="270" x2="1118" y2="270" stroke="#394b59"/>
-  <text x="800" y="294" class="v">Scenes against scenes</text>
-  <text x="800" y="314" class="m">42 s → 16 s</text>
-  <text x="1118" y="305" class="x" text-anchor="end" fill="#ffb366">2.6×</text>
-  <line x1="800" y1="334" x2="1118" y2="334" stroke="#394b59"/>
-  <text x="800" y="358" class="v">Decode only frames that count</text>
-  <text x="800" y="378" class="m">every frame → the ones compared</text>
-  <text x="1118" y="369" class="x" text-anchor="end" fill="#ffb366">1.46×</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 476" width="1000" height="476" role="img" aria-label="How many times faster, before divided by after. Match every face in one multiply: 3.3 times, 315 → 95 ms; Identify a 4K clip: 1.5 times, 1.6 → 1.1 s; Identify a 1080p clip: 1.2 times, 0.65 → 0.55 s; Index markers and clips: 2.8 times, 951 → 344 s; Search for a learned tag: 21 times, 2.3 → 0.11 s; Less memory per search: 4.0 times, 800 → 200 MB; First call, 13,000 clips: ~150 times, 18 min → ~7 s; Compare 58,773 openings: 5.2 times, 10.9 → 2.1 s; Scenes against scenes: 2.6 times, 42 → 16 s; Decode only the frames compared: 1.5 times, every frame → the ones compared; Clips against clips: 1.2 times, 8.6 → 7.2 s.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect width="1000" height="476" rx="10" fill="#110F1A"/>
+<text x="20" y="26" class="t">How many times faster</text>
+<line x1="300.0" y1="48" x2="300.0" y2="436" stroke="#322C4A"/><text x="300.0" y="452" class="m s" text-anchor="middle">1×</text>
+<line x1="369.33673094334074" y1="48" x2="369.33673094334074" y2="436" stroke="#322C4A"/><text x="369.33673094334074" y="452" class="m s" text-anchor="middle">2×</text>
+<line x1="460.99490358498883" y1="48" x2="460.99490358498883" y2="436" stroke="#322C4A"/><text x="460.99490358498883" y="452" class="m s" text-anchor="middle">5×</text>
+<line x1="530.3316345283296" y1="48" x2="530.3316345283296" y2="436" stroke="#322C4A"/><text x="530.3316345283296" y="452" class="m s" text-anchor="middle">10×</text>
+<line x1="599.6683654716703" y1="48" x2="599.6683654716703" y2="436" stroke="#322C4A"/><text x="599.6683654716703" y="452" class="m s" text-anchor="middle">20×</text>
+<line x1="691.3265381133185" y1="48" x2="691.3265381133185" y2="436" stroke="#322C4A"/><text x="691.3265381133185" y="452" class="m s" text-anchor="middle">50×</text>
+<line x1="760.6632690566591" y1="48" x2="760.6632690566591" y2="436" stroke="#322C4A"/><text x="760.6632690566591" y="452" class="m s" text-anchor="middle">100×</text>
+<line x1="830.0" y1="48" x2="830.0" y2="436" stroke="#322C4A"/><text x="830.0" y="452" class="m s" text-anchor="middle">200×</text>
+<text x="830" y="470" class="m s" text-anchor="end">before ÷ after, log scale</text>
+<text x="20" y="60" class="b">Faces</text>
+<text x="286" y="78" text-anchor="end" class="s">Match every face in one multiply</text>
+<line x1="300.0" y1="74" x2="419.90764276229373" y2="74" stroke="#4A4363" stroke-width="3"/>
+<circle cx="419.90764276229373" cy="74" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="431.90764276229373" y="78" class="s"><tspan class="b">3.3×</tspan><tspan class="m" dx="8">315 → 95 ms</tspan></text>
+<text x="286" y="106" text-anchor="end" class="s">Identify a 4K clip</text>
+<line x1="300.0" y1="102" x2="337.48124441502296" y2="102" stroke="#4A4363" stroke-width="3"/>
+<circle cx="337.48124441502296" cy="102" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="349.48124441502296" y="106" class="s"><tspan class="b">1.5×</tspan><tspan class="m" dx="8">1.6 → 1.1 s</tspan></text>
+<text x="286" y="134" text-anchor="end" class="s">Identify a 1080p clip</text>
+<line x1="300.0" y1="130" x2="316.7107137504605" y2="130" stroke="#4A4363" stroke-width="3"/>
+<circle cx="316.7107137504605" cy="130" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="328.7107137504605" y="134" class="s"><tspan class="b">1.2×</tspan><tspan class="m" dx="8">0.65 → 0.55 s</tspan></text>
+<text x="20" y="170" class="b">Search</text>
+<text x="286" y="188" text-anchor="end" class="s">Index markers and clips</text>
+<line x1="300.0" y1="184" x2="401.71953423248556" y2="184" stroke="#4A4363" stroke-width="3"/>
+<circle cx="401.71953423248556" cy="184" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="413.71953423248556" y="188" class="s"><tspan class="b">2.8×</tspan><tspan class="m" dx="8">951 → 344 s</tspan></text>
+<text x="286" y="216" text-anchor="end" class="s">Search for a learned tag</text>
+<line x1="300.0" y1="212" x2="604.1149534226469" y2="212" stroke="#4A4363" stroke-width="3"/>
+<circle cx="604.1149534226469" cy="212" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="616.1149534226469" y="216" class="s"><tspan class="b">21×</tspan><tspan class="m" dx="8">2.3 → 0.11 s</tspan></text>
+<text x="286" y="244" text-anchor="end" class="s">Less memory per search</text>
+<line x1="300.0" y1="240" x2="438.67346188668154" y2="240" stroke="#4A4363" stroke-width="3"/>
+<circle cx="438.67346188668154" cy="240" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="450.67346188668154" y="244" class="s"><tspan class="b">4.0×</tspan><tspan class="m" dx="8">800 → 200 MB</tspan></text>
+<text x="20" y="280" class="b">Duplicates</text>
+<text x="286" y="298" text-anchor="end" class="s">First call, 13,000 clips</text>
+<line x1="300.0" y1="294" x2="804.0406389252017" y2="294" stroke="#4A4363" stroke-width="3"/>
+<circle cx="804.0406389252017" cy="294" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="816.0406389252017" y="298" class="s"><tspan class="b">~150×</tspan><tspan class="m" dx="8">18 min → ~7 s</tspan></text>
+<text x="286" y="326" text-anchor="end" class="s">Compare 58,773 openings</text>
+<line x1="300.0" y1="322" x2="464.7348441410354" y2="322" stroke="#4A4363" stroke-width="3"/>
+<circle cx="464.7348441410354" cy="322" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="476.7348441410354" y="326" class="s"><tspan class="b">5.2×</tspan><tspan class="m" dx="8">10.9 → 2.1 s</tspan></text>
+<text x="286" y="354" text-anchor="end" class="s">Scenes against scenes</text>
+<line x1="300.0" y1="350" x2="396.53873853093654" y2="350" stroke="#4A4363" stroke-width="3"/>
+<circle cx="396.53873853093654" cy="350" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="408.53873853093654" y="354" class="s"><tspan class="b">2.6×</tspan><tspan class="m" dx="8">42 → 16 s</tspan></text>
+<text x="286" y="382" text-anchor="end" class="s">Decode only the frames compared</text>
+<line x1="300.0" y1="378" x2="337.85566191222824" y2="378" stroke="#4A4363" stroke-width="3"/>
+<circle cx="337.85566191222824" cy="378" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="349.85566191222824" y="382" class="s"><tspan class="b">1.5×</tspan><tspan class="m" dx="8">every frame → the ones compared</tspan></text>
+<text x="286" y="410" text-anchor="end" class="s">Clips against clips</text>
+<line x1="300.0" y1="406" x2="317.7737605018561" y2="406" stroke="#4A4363" stroke-width="3"/>
+<circle cx="317.7737605018561" cy="406" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="329.7737605018561" y="410" class="s"><tspan class="b">1.2×</tspan><tspan class="m" dx="8">8.6 → 7.2 s</tspan></text>
 </svg>

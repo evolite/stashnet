@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 388" width="1000" height="388" role="img" aria-label="Speed on CPU only and on a GPU with Immich ML. Face gallery update, frames per second: Ryzen 7 3700X with 4 cores 7.1, with 8 cores 11.2, Radeon RX 9070 XT 74. Search index update, pictures per second: 1.9, 3.0, about 90. Identify from Stash, typical and slowest: 1.8 s and 2.3 s, 1.5 s and 1.8 s, 0.6 s and 0.8 s. Search on 158,000 pictures: 0.69 s, 0.38 s, 0.35 s.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect width="1000" height="388" rx="10" fill="#110F1A"/>
+<text x="20" y="26" class="t">Speed on CPU only and on a GPU (Immich ML)</text>
+<text x="20" y="56" class="b">Face gallery update</text><text x="20" y="72" class="m s">frames per second, higher is better</text>
+<text x="180" y="100" text-anchor="end" class="s m">Ryzen 7 3700X, 4 cores</text>
+<path d="M190 86 H207.41650579150578 a4 4 0 0 1 4 4 V102 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<text x="219.41650579150578" y="100" class="s m">7.1</text>
+<text x="180" y="132" text-anchor="end" class="s m">Ryzen 7 3700X, 8 cores</text>
+<path d="M190 118 H219.78378378378378 a4 4 0 0 1 4 4 V134 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<text x="231.78378378378378" y="132" class="s m">11.2</text>
+<text x="180" y="164" text-anchor="end" class="s b">Radeon RX 9070 XT</text>
+<path d="M190 150 H409.21428571428567 a4 4 0 0 1 4 4 V166 a4 4 0 0 1 -4 4 H190 Z" fill="#9887ef"/>
+<text x="421.21428571428567" y="164" class="s b">74</text>
+<text x="510" y="56" class="b">Search index update</text><text x="510" y="72" class="m s">pictures per second, higher is better</text>
+<text x="670" y="100" text-anchor="end" class="s m">Ryzen 7 3700X, 4 cores</text>
+<path d="M680 86 H680.7123015873016 a4 4 0 0 1 4 4 V102 a4 4 0 0 1 -4 4 H680 Z" fill="#4A4363"/>
+<text x="692.7123015873016" y="100" class="s m">1.9</text>
+<text x="670" y="132" text-anchor="end" class="s m">Ryzen 7 3700X, 8 cores</text>
+<path d="M680 118 H683.4404761904761 a4 4 0 0 1 4 4 V134 a4 4 0 0 1 -4 4 H680 Z" fill="#4A4363"/>
+<text x="695.4404761904761" y="132" class="s m">3</text>
+<text x="670" y="164" text-anchor="end" class="s b">Radeon RX 9070 XT</text>
+<path d="M680 150 H899.2142857142857 a4 4 0 0 1 4 4 V166 a4 4 0 0 1 -4 4 H680 Z" fill="#9887ef"/>
+<text x="911.2142857142857" y="164" class="s b">90</text>
+<text x="20" y="230" class="b">Identify, from Stash</text><text x="20" y="246" class="m s">seconds, typical (tick: slowest), lower is better</text>
+<text x="180" y="274" text-anchor="end" class="s m">Ryzen 7 3700X, 4 cores</text>
+<path d="M190 260 H360.6894409937888 a4 4 0 0 1 4 4 V276 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<line x1="413.2142857142857" y1="258" x2="413.2142857142857" y2="282" stroke="#A39CBD" stroke-width="2"/>
+<text x="421.2142857142857" y="274" class="s m">1.8 s</text>
+<text x="180" y="306" text-anchor="end" class="s m">Ryzen 7 3700X, 8 cores</text>
+<path d="M190 292 H331.57453416149065 a4 4 0 0 1 4 4 V308 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<line x1="364.6894409937888" y1="290" x2="364.6894409937888" y2="314" stroke="#A39CBD" stroke-width="2"/>
+<text x="372.6894409937888" y="306" class="s m">1.5 s</text>
+<text x="180" y="338" text-anchor="end" class="s b">Radeon RX 9070 XT</text>
+<path d="M190 324 H244.22981366459626 a4 4 0 0 1 4 4 V340 a4 4 0 0 1 -4 4 H190 Z" fill="#9887ef"/>
+<line x1="267.639751552795" y1="322" x2="267.639751552795" y2="346" stroke="#A39CBD" stroke-width="2"/>
+<text x="275.639751552795" y="338" class="s b">0.6 s</text>
+<text x="510" y="230" class="b">Search, 158,000 pictures</text><text x="510" y="246" class="m s">seconds, lower is better</text>
+<text x="670" y="274" text-anchor="end" class="s m">Ryzen 7 3700X, 4 cores</text>
+<path d="M680 260 H899.2142857142857 a4 4 0 0 1 4 4 V276 a4 4 0 0 1 -4 4 H680 Z" fill="#4A4363"/>
+<text x="911.2142857142857" y="274" class="s m">0.69 s</text>
+<text x="670" y="306" text-anchor="end" class="s m">Ryzen 7 3700X, 8 cores</text>
+<path d="M680 292 H798.9296066252588 a4 4 0 0 1 4 4 V308 a4 4 0 0 1 -4 4 H680 Z" fill="#4A4363"/>
+<text x="810.9296066252588" y="306" class="s m">0.38 s</text>
+<text x="670" y="338" text-anchor="end" class="s b">Radeon RX 9070 XT</text>
+<path d="M680 324 H789.2246376811594 a4 4 0 0 1 4 4 V340 a4 4 0 0 1 -4 4 H680 Z" fill="#9887ef"/>
+<text x="801.2246376811594" y="338" class="s b">0.35 s</text>
+</svg>

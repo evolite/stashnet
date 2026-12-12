@@ -2,7 +2,7 @@
 
 How StashNet got faster, measured before and after on a real library: ~13,000 clips, 795 scenes, 2,768 markers and ~158,000 indexed pictures. For how fast it is today, see [Performance](performance.md).
 
-![Made faster, before and after: matching every face in one multiply 3.3× faster, identify 1.2–1.5× faster, indexing markers and clips 2.8× faster, scenes read from their sprite with 7× more frames and no decoding, tag queries 20× faster, ranking with 4× less memory, the first duplicates call ~150× faster, comparing openings 5.2× faster, scenes against scenes 2.6× faster, and decoding only the frames compared 1.46× faster](../speed.svg)
+![How many times faster, before divided by after: matching every face in one multiply 3.3×, identifying a 4K clip 1.5× and a 1080p clip 1.2×; indexing markers and clips 2.8×, searching for a learned tag 21×, 4× less memory per search; the first duplicates call on 13,000 clips ~150×, comparing openings 5.2×, scenes against scenes 2.6×, decoding only the frames compared 1.5×, clips against clips 1.2×](../speed.svg)
 
 ## Faces
 
