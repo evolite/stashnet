@@ -1,25 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 150" width="760" height="150" role="img" aria-label="Search, how many times faster, before divided by after: Index markers and clips: 2.8 times, 951 → 344 s; Search for a learned tag: 21 times, 2.3 → 0.11 s; Less memory per search: 4.0 times, 800 → 200 MB.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 164" width="760" height="164" role="img" aria-label="Search, how many times faster, before divided by after: Index markers and clips: 2.8 times, 951 → 344 s; Search for a learned tag: 21 times, 2.3 → 0.11 s; Less memory per search: 4.0 times, 800 → 200 MB.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
-<rect y="30" width="760" height="150" rx="10" fill="#110F1A"/>
-<line x1="236.0" y1="38" x2="236.0" y2="140" stroke="#322C4A"/><text x="236.0" y="156" class="m s" text-anchor="middle">1×</text>
-<line x1="284.928183722282" y1="38" x2="284.928183722282" y2="140" stroke="#322C4A"/><text x="284.928183722282" y="156" class="m s" text-anchor="middle">2×</text>
-<line x1="349.60772441657707" y1="38" x2="349.60772441657707" y2="140" stroke="#322C4A"/><text x="349.60772441657707" y="156" class="m s" text-anchor="middle">5×</text>
-<line x1="398.535908138859" y1="38" x2="398.535908138859" y2="140" stroke="#322C4A"/><text x="398.535908138859" y="156" class="m s" text-anchor="middle">10×</text>
-<line x1="447.464091861141" y1="38" x2="447.464091861141" y2="140" stroke="#322C4A"/><text x="447.464091861141" y="156" class="m s" text-anchor="middle">20×</text>
-<line x1="512.1436325554359" y1="38" x2="512.1436325554359" y2="140" stroke="#322C4A"/><text x="512.1436325554359" y="156" class="m s" text-anchor="middle">50×</text>
-<line x1="561.071816277718" y1="38" x2="561.071816277718" y2="140" stroke="#322C4A"/><text x="561.071816277718" y="156" class="m s" text-anchor="middle">100×</text>
-<line x1="610.0" y1="38" x2="610.0" y2="140" stroke="#322C4A"/><text x="610.0" y="156" class="m s" text-anchor="middle">200×</text>
-<text x="610" y="174" class="m s" text-anchor="end">before ÷ after, log scale</text>
-<text x="222" y="54" text-anchor="end" class="s">Index markers and clips</text>
-<line x1="236.0" y1="50" x2="307.77944491122565" y2="50" stroke="#4A4363" stroke-width="3"/>
-<circle cx="307.77944491122565" cy="50" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="319.77944491122565" y="54" class="s"><tspan class="b">2.8×</tspan><tspan class="m" dx="8">951 → 344 s</tspan></text>
-<text x="222" y="84" text-anchor="end" class="s">Search for a learned tag</text>
-<line x1="236.0" y1="80" x2="450.60187279258474" y2="80" stroke="#4A4363" stroke-width="3"/>
-<circle cx="450.60187279258474" cy="80" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="462.60187279258474" y="84" class="s"><tspan class="b">21×</tspan><tspan class="m" dx="8">2.3 → 0.11 s</tspan></text>
-<text x="222" y="114" text-anchor="end" class="s">Less memory per search</text>
-<line x1="236.0" y1="110" x2="333.85636744456394" y2="110" stroke="#4A4363" stroke-width="3"/>
-<circle cx="333.85636744456394" cy="110" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="345.85636744456394" y="114" class="s"><tspan class="b">4.0×</tspan><tspan class="m" dx="8">800 → 200 MB</tspan></text>
+<rect y="30" width="760" height="164" rx="10" fill="#110F1A"/>
+<text x="20" y="48" class="m s">times faster: before ÷ after, log scale from 1× (no change)</text>
+<line x1="236.0" y1="60" x2="236.0" y2="154" stroke="#322C4A"/><text x="236.0" y="172" class="m s" text-anchor="middle">1×</text>
+<line x1="316.5365163597245" y1="60" x2="316.5365163597245" y2="154" stroke="#322C4A"/><text x="316.5365163597245" y="172" class="m s" text-anchor="middle">2×</text>
+<line x1="423.0" y1="60" x2="423.0" y2="154" stroke="#322C4A"/><text x="423.0" y="172" class="m s" text-anchor="middle">5×</text>
+<line x1="503.5365163597245" y1="60" x2="503.5365163597245" y2="154" stroke="#322C4A"/><text x="503.5365163597245" y="172" class="m s" text-anchor="middle">10×</text>
+<line x1="584.073032719449" y1="60" x2="584.073032719449" y2="154" stroke="#322C4A"/><text x="584.073032719449" y="172" class="m s" text-anchor="middle">20×</text>
+<text x="222" y="78" text-anchor="end" class="s">Index markers and clips</text>
+<path d="M236 64 H350.1500313234037 a4 4 0 0 1 4 4 V78 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="362.1500313234037" y="78" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">2.8×</tspan><tspan class="m" dx="8">951 → 344 s</tspan></text>
+<text x="222" y="112" text-anchor="end" class="s">Search for a learned tag</text>
+<path d="M236 98 H585.2378666882065 a4 4 0 0 1 4 4 V112 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="597.2378666882065" y="112" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">21×</tspan><tspan class="m" dx="8">2.3 → 0.11 s</tspan></text>
+<text x="222" y="146" text-anchor="end" class="s">Less memory per search</text>
+<path d="M236 132 H393.073032719449 a4 4 0 0 1 4 4 V146 a4 4 0 0 1 -4 4 H236 Z" fill="#9887ef"/>
+<text x="405.073032719449" y="146" class="s" style="paint-order:stroke;stroke:#110F1A;stroke-width:4px"><tspan class="b">4.0×</tspan><tspan class="m" dx="8">800 → 200 MB</tspan></text>
 </svg>

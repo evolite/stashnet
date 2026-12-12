@@ -146,22 +146,23 @@ def speed():
                               ("Scenes against scenes", 42 / 16, "42 → 16 s"),
                               ("Decode only the frames compared", 1.46, "every frame → the ones compared"),
                               ("Clips against clips", 8.6 / 7.2, "8.6 → 7.2 s")])]
-    W, L, R, T, rh = 760, 236, 150, 50, 30
+    ranges = {"Faces": (4, (1, 2, 3, 4)), "Search": (25, (1, 2, 5, 10, 20)), "Duplicates": (200, (1, 2, 5, 10, 20, 50, 100, 200))}
+    W, L, R, T, rh, bh = 760, 236, 150, 64, 34, 18
     pw = W - L - R
-    X = lambda f: L + pw * math.log10(f) / math.log10(200)
     for g, items in groups:
-        H = T + len(items) * rh + 40
-        bottom = H - 40
-        b = [f'<text x="20" y="26" class="t">{g}: how many times faster</text>']
-        for f in (1, 2, 5, 10, 20, 50, 100, 200):
-            b.append(f'<line x1="{X(f)}" y1="{T-12}" x2="{X(f)}" y2="{bottom}" stroke="{GRID}"/><text x="{X(f)}" y="{bottom+16}" class="m s" text-anchor="middle">{f}×</text>')
-        b.append(f'<text x="{L+pw}" y="{H-6}" class="m s" text-anchor="end">before ÷ after, log scale</text>')
+        top, ticks = ranges[g]
+        X = lambda f: L + pw * math.log10(f) / math.log10(top)
+        bottom = T + len(items) * rh - (rh - bh)
+        H = bottom + 44
+        b = [f'<text x="20" y="{T-16}" class="m s">times faster: before ÷ after, log scale from 1× (no change)</text>']
+        for f in ticks:
+            b.append(f'<line x1="{X(f)}" y1="{T-4}" x2="{X(f)}" y2="{bottom+4}" stroke="{GRID}"/><text x="{X(f)}" y="{bottom+22}" class="m s" text-anchor="middle">{f}×</text>')
         for i, (name, f, note) in enumerate(items):
             y = T + i * rh
-            b.append(f'<text x="{L-14}" y="{y+4}" text-anchor="end" class="s">{name}</text>')
-            b.append(f'<line x1="{X(1)}" y1="{y}" x2="{X(f)}" y2="{y}" stroke="{DIM}" stroke-width="3"/>')
-            b.append(f'<circle cx="{X(f)}" cy="{y}" r="6" fill="{S1}" stroke="{BG}" stroke-width="2"/>')
-            b.append(f'<text x="{X(f)+12}" y="{y+4}" class="s"><tspan class="b">{times(f)}</tspan><tspan class="m" dx="8">{note}</tspan></text>')
+            b.append(f'<text x="{L-14}" y="{y+14}" text-anchor="end" class="s">{name}</text>')
+            w = max(X(f) - X(1), 4)
+            b.append(f'<path d="M{L} {y} H{L+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{L} Z" fill="{S1}"/>')
+            b.append(f'<text x="{L+w+8}" y="{y+14}" class="s" style="paint-order:stroke;stroke:{BG};stroke-width:4px"><tspan class="b">{times(f)}</tspan><tspan class="m" dx="8">{note}</tspan></text>')
         label = f"{g}, how many times faster, before divided by after: " + "; ".join(f"{n}: {times(f).replace('×', ' times')}, {note}" for n, f, note in items) + "."
         svg(f"speed-{g.lower()}.svg", W, H, label, b)
 
