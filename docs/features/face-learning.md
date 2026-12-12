@@ -18,8 +18,11 @@ StashNet learns each performer's face from their profile picture and the scenes 
 ## How it works
 
 1. **Profile pictures** give each performer a first face.
-2. **Scenes and images** they're in add more: a face is learned when it's large and clear and looks clearly more like this performer than anyone else. Up to 16 faces each.
+2. **Scenes and images** they're in add more: up to 8 scenes (4 frames each) and 12 images per performer, those where they're alone first. A face is learned when it's large and clear and looks clearly more like this performer than anyone else. Up to 16 faces each; near-copies are skipped.
 3. **No profile picture:** the same face in 3 frames where they're the only performer becomes their first.
+4. **Matching** uses each performer's average face, one per performer, so the number of faces doesn't slow it down.
+
+Once a performer has reached those limits, later scenes aren't read for them, and their faces stay as they are.
 
 Add every performer in a scene to it, so each face can be placed. Why faces from scenes match better: [Accuracy](../reference/accuracy.md#why-faces-from-scenes).
 

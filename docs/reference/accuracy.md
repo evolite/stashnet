@@ -24,7 +24,7 @@ A profile picture is one posed, well-lit, front-on shot. The frames you ask abou
 - **Faces from scenes help, posed ones don't.** Going from 1 to 8 faces from your scenes raised accuracy from 81% to 89%. Adding ~16 posed profile shots per performer on top gave nothing (89.4% → 89.1%), see the charts above. What counts is faces as they look in your videos.
 - **Scenes with several performers count too.** Most scenes have more than one person, so StashNet learns from those as well: each face goes to the performer on the scene it clearly looks most like.
 - **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
-- **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces cover different scenes, angles and looks.
+- **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces come from different scenes and angles. Once a performer has their faces, they're kept: later scenes don't replace them.
 
 ---
 
