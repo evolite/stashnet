@@ -3040,7 +3040,7 @@ def search_index_checks(stash, conn):
         gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
         return f"File is missing: {gone}" if gone else error
 
-    return [check_result("search_pending", len(sources), [as_item(item) for item in waiting]),
+    return [check_result("search_pending", len(sources), [as_item(item) for item in waiting], "info"),
             check_result("search_failed", len(sources),
                          [{**as_item(item), "error": why(item, retry[item])} for item in waiting if item in retry]),
             check_result("search_unreadable", len(sources),
@@ -3070,7 +3070,7 @@ def face_update_checks(stash, gallery):
     pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
     retry = people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {})
     total = len(wanted) + len(tagged)
-    return [check_result("faces_pending", total, pending),
+    return [check_result("faces_pending", total, pending, "info"),
             check_result("faces_failed", total,
                          [{**as_item(key), "error": error} for key, error in retry.items() if key in picked])]
 

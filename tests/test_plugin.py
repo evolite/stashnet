@@ -225,6 +225,7 @@ check([got[c]["items"][0]["name"] for c in ("markers_past_end", "marker_screensh
       "a marker is listed with its title, else its tag")
 check(got["ml_models"]["status"] == "ok", "both models answer")
 check(ids("faces_pending") == ["9"], f"a scene the face gallery hasn't read is named ({ids('faces_pending')})")
+check(got["faces_pending"]["status"] == "info", "waiting for the next update is info, not a warning")
 json.dump({"scene:9": "no frame"}, open(os.path.join(d, "gallery", "retry.json"), "w"))
 json.dump({"scene:1": "ml timed out"}, open(os.path.join(d, "search", "retry.json"), "w"))
 def _broken(b): raise RuntimeError("model missing")
@@ -256,6 +257,7 @@ check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2
 check(ids("scan_options") == ["scanGenerateThumbnails"], "a Scan option that is off is named")
 check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone", "name": "Kiss", "scene": "1"}],
       "not yet indexed and unreadable items are told apart")
+check(got["search_pending"]["status"] == "info", "items the index will read next update are info, not a warning")
 check(ids("performer_faces") == ["3"] and ids("performer_pictures") == ["3"], "a placeholder is no picture")
 check((got["images_with_performers"]["ok"], got["images_with_performers"]["status"]) == (1, "info"),
       "images without performers are information, not a fault")

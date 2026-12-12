@@ -322,7 +322,7 @@ What updates and Stash's **Generate** still have to do, as in [Tools → StashNe
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` is `ok`, `warn`, `info` or `unknown`. `items` lists up to 50 that don't pass.
+Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` is `ok`, `warn`, `info` or `unknown`. `faces_pending` and `search_pending` are `info` at most: new items wait for the next update, which is normal between updates. `items` lists up to 50 that don't pass.
 
 | id | Passes (`ok` counts) |
 |---|---|
