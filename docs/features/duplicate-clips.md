@@ -17,6 +17,8 @@ Finds videos that are in your library more than once: the same clip at another r
 
 ## How it works
 
+![How duplicates are found. Look-alike videos are paired from the search index; the shorter one's first 3 seconds must appear in the longer one's first 10; pairs are checked again at 35% and 75% of the shorter one; then each group gets a keep, the longest and then the highest resolution, bitrate and file size. Copies are within 10% of its length, cuts are shorter and say where they start in keep, and markers show the same moment.](../duplicates-flow.svg)
+
 1. **Look-alikes are paired** from the search index.
 2. **Openings are compared** frame by frame: the shorter video's first 3 seconds must appear in the longer one's first 10. Black frames, fades and studio intros are skipped.
 3. **Pairs are checked further in,** at 35 % and 75 % of the shorter video, so videos that only share an opening are left out.
