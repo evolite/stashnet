@@ -7,9 +7,9 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 | | Faces | Visual search | Both | [Text reading](../features/text-reading.md) (optional) |
 |---|---|---|---|---|
 | **Model** | `buffalo_l`, 0.6 GB | `ViT-B-16-SigLIP-384__webli`, 1.8 GB | 2.4 GB | `PP-OCRv5_mobile`, 21 MB |
-| **RAM** | 1–2 GB | 1–2 GB | 2–4 GB | – |
+| **RAM** | 1–2 GB | 1–2 GB | 2–4 GB | +1 GB |
 | **Disk** | 1.5 GB | 2.5 GB | 3.5 GB | +21 MB |
-| **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB | +5.6 GB (AMD, ROCm) |
+| **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB | +3 GB (AMD, ROCm) |
 
 Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
 

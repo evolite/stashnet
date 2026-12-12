@@ -60,7 +60,7 @@ Where the time goes, per item on the GPU:
 - **Reading** takes about 1.5 s per item on a GPU and 2 s on a CPU, one at a time; *Update search index* reads several at once. Getting the frames with ffmpeg takes ~0.7 s either way, so a GPU helps less than for faces or search, and 8 CPU cores are no faster than 4.
 - **An OCR call** takes 0.06 s on the GPU and ~0.25 s on a CPU (medians). On ROCm the first pictures of a new size take longer while the model is prepared for them.
 - **Text search** answers in about a second for a whole library; **studio** suggestions in a few seconds.
-- **Memory:** on Immich ML with ROCm, the OCR model takes about 5.6 GB of GPU memory while loaded, and unloads after the idle timeout ([Memory when idle](#memory-when-idle)). The first use takes a few minutes to prepare on ROCm, again for each new picture size.
+- **Memory:** on Immich ML with ROCm, the OCR model takes about 3 GB of GPU memory while loaded, and unloads after the idle timeout ([Memory when idle](#memory-when-idle)). The first use takes a few minutes to prepare on ROCm, again for each new picture size.
 
 ## Memory when idle
 

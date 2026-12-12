@@ -54,7 +54,7 @@ Adding the look where no watermark was read: **50 of 60 right**. The look alone 
 
 ## The model
 
-PaddleOCR's `PP-OCRv5_mobile`, which Immich ML downloads by default and stashnet-ml serves too. Text is found with `maxResolution` 736 and kept with a recognition score of 0.8 or more. On Immich ML with ROCm it takes about 5.6 GB, and the first use takes a few minutes to prepare, again for each new picture size.
+PaddleOCR's `PP-OCRv5_mobile`, which Immich ML downloads by default and stashnet-ml serves too. Text is found with `maxResolution` 736 and kept with a recognition score of 0.8 or more. On Immich ML with ROCm it takes about 3 GB, and the first use takes a few minutes to prepare, again for each new picture size.
 
 ## Size and speed
 
