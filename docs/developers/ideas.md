@@ -15,7 +15,7 @@ StashNet answers questions: who is this, what looks like this, what's in the lib
 
 ## Search
 
-- **Tag new items as they arrive.** After each index update, [`search`](plugin-api.md#search) your tags' names over the new items only and offer the tags that match.
+- **Tag new items as they arrive.** After each index update, [`search`](plugin-api.md#search) your [learned tags](../features/visual-search.md#your-tags) over the new items only and offer the tags that match.
 - **Alerts for saved searches.** Tell the user when new content matches a phrase they saved, such as "red dress".
 - **Safe-for-work covers.** `search` each scene for a phrase such as "people talking, clothed" and offer the best frame as its cover.
 

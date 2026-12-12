@@ -1,6 +1,6 @@
 # Visual Search
 
-Finds markers, images and moments in scenes by describing them: "red dress", "beach at sunset". No tags needed.
+Finds markers, images and moments in scenes by describing them: "red dress", "beach at sunset". No tags needed. Search for one of your own tags, like "Amateur" or "doggy style", and it finds what your tagged items look like, untagged ones too.
 
 **Needs:** the ML server and the [content index](content-indexing.md).
 
@@ -12,18 +12,18 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
     StashNet doesn't do these by itself, but a plugin you write could:
 
     - **Markers from a phrase.** [`search`](../developers/plugin-api.md#search) scenes for "kissing" and offer a marker at each result's `at`, for you to accept or skip.
-    - **Bulk tagging.** `search` for a tag's name and offer to add the tag to the top results.
-    - **Tag audit.** `search` for a tag's name and list items that have the tag but score low: they're probably tagged wrong.
+    - **Tag what you missed.** `search` for a [learned tag](#your-tags): items without the tag that score high look like the ones you tagged. Offer to add it.
+    - **Tag audit.** `search` for a learned tag and list items that have the tag but score low: they're probably tagged wrong.
 
     More ideas: [Endless Possibilities](../developers/ideas.md).
 
 ## How it works
 
-1. **The words become numbers** through the CLIP model's text encoder.
-2. **Every picture in the index is compared** with them.
+1. **The words become a query.** When they name one of your [learned tags](#your-tags) (or its alias), the query is what that tag looks like in your library. Any other words go through the CLIP model's text encoder.
+2. **Every picture in the index is compared** with the query.
 3. **The closest come first,** each item once, at its best-matching moment.
 
-Short descriptive phrases work best. Choose which of markers, images and scenes to search.
+So "Amateur" and "doggy style" search by your tagged items, if you have those tags, and "beach" searches by its words. Short descriptive phrases work best. Choose which of markers, images and scenes to search.
 
 ## Your tags
 
