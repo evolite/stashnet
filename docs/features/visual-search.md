@@ -6,6 +6,12 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Search**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**. API: [`search`](../developers/plugin-api.md#search).
 
+!!! tip "Build on it"
+    StashNet doesn't do these by itself, but a plugin you write could:
+
+    - Saved searches as smart playlists: "beach", "red dress".
+    - Bulk tagging: search for a tag's name and offer to add the tag to the top results.
+
 ## How it works
 
 1. **The words become numbers** through the CLIP model's text encoder.
@@ -15,9 +21,3 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 Short descriptive phrases work best. Choose which of markers, images and scenes to search.
 
 A search uses ~200 MB of memory and up to 4 **Workers** cores: ~1 second per million pictures ([Performance](../reference/performance.md)).
-
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - Saved searches as smart playlists: "beach", "red dress".
-    - Bulk tagging: search for a tag's name and offer to add the tag to the top results.

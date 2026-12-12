@@ -6,6 +6,13 @@ Finds videos that are in your library more than once: the same clip at another r
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Duplicates**.
 
+!!! tip "Build on it"
+    StashNet doesn't do these by itself, but a plugin you write could:
+
+    - A clean-up page that lists each group with `keep` first, to delete or tag the rest.
+    - Hide copies in a feed, keeping only `keep`.
+    - Warn on a scene's page when it has a better copy.
+
 ## How it works
 
 1. **Look-alikes are paired** from the search index.
@@ -21,10 +28,3 @@ Finds videos that are in your library more than once: the same clip at another r
 **Update search index**, run by hand or by [auto-update](face-learning.md#auto-update), prepares new clips, ~15 minutes for 4,000 the first time. A `duplicates` call then answers in seconds. Scenes and markers are prepared the first time a plugin compares them. Figures: [Performance](../reference/performance.md#duplicate-clips).
 
 What it saves, in `<stash config>/stashnet/search/`: `frames.json` (fingerprints, safe to delete) and `duplicates.json` (the types plugins compare).
-
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - A clean-up page that lists each group with `keep` first, to delete or tag the rest.
-    - Hide copies in a feed, keeping only `keep`.
-    - Warn on a scene's page when it has a better copy.

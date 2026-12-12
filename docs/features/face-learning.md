@@ -6,6 +6,12 @@ StashNet learns each performer's face from their profile picture and the scenes 
 
 ![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits when it looks like one of the item's performers, clearly more than its other performers, with no look-alike who isn't on the item; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
+!!! tip "Build on it"
+    StashNet doesn't do these by itself, but a plugin you write could:
+
+    - List performers without a learned face (`health` checks `performer_faces`) and ask for a profile picture.
+    - Fill the drop folder from your own photo collection, to teach StashNet people it can't learn from scenes.
+
 ## How it works
 
 1. **Profile pictures** give each performer a first face.
@@ -23,9 +29,3 @@ Add every performer in a scene to it, so each face can be placed.
 ## Auto-update
 
 **Auto-update every N hours** runs **Update face gallery** when it's due, then **Update search index** once you've built the index. It's checked whenever a performer, scene, image or marker is added or edited, and whenever a plugin calls `health`. It also downloads new external sources.
-
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - List performers without a learned face (`health` checks `performer_faces`) and ask for a profile picture.
-    - Fill the drop folder from your own photo collection, to teach StashNet people it can't learn from scenes.

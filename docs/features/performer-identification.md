@@ -6,6 +6,13 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
+!!! tip "Build on it"
+    StashNet doesn't do these by itself, but a plugin you write could:
+
+    - Flag likely mistakes: performers on a scene whose face StashNet never matches there.
+    - Spot co-stars missing from a scene: identify it with `exclude_ids` set to the performers already on it.
+    - Offer to create a performer from a StashDB or FansDB match. StashGifs does this.
+
 ## How it works
 
 1. **8 frames are read,** around a moment (`at`, or `?t=` in a link) or across the scene.
@@ -42,10 +49,3 @@ Each update downloads a database only when it has changed; **Auto-update every N
 
 !!! info "Personal, non-commercial use"
     The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.
-
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - Flag likely mistakes: performers on a scene whose face StashNet never matches there.
-    - Spot co-stars missing from a scene: identify it with `exclude_ids` set to the performers already on it.
-    - Offer to create a performer from a StashDB or FansDB match. StashGifs does this.

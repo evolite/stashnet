@@ -6,6 +6,12 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
 
+!!! tip "Build on it"
+    StashNet doesn't do these by itself, but a plugin you write could:
+
+    - A "For you" row on Stash's home page.
+    - A daily mix: the same `seed` all day, a new one tomorrow.
+
 ## How it works
 
 1. **A sample of your favourites:** up to 100 rated or O-counted scenes and images, picked at random each call. Higher ratings and more O's are picked more often.
@@ -13,9 +19,3 @@ A feed of markers, images and scene moments that look like what you like. StashG
 3. **What you know is left out:** the favourites themselves and the markers of liked scenes.
 
 Each call gives a new mix; send a `seed` to repeat one.
-
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - A "For you" row on Stash's home page.
-    - A daily mix: the same `seed` all day, a new one tomorrow.
