@@ -551,7 +551,7 @@ check(sn.subscribe(root, [], set()) == 0 and not os.path.exists(os.path.join(roo
 sn.SOURCE_API = _api
 shutil.rmtree(root, ignore_errors=True)
 
-# auto-update: any hook or health call queues "Update face gallery" once the last update is N hours old
+# auto-update: on, any edit queues the updates that have been run before; edits meanwhile queue them once more
 class TaskStash:
     queued = []
     def __init__(self, conn): pass
@@ -559,34 +559,50 @@ class TaskStash:
         if "runPluginTask" in q:
             TaskStash.queued.append(variables["t"]); return {"runPluginTask": "1"}
         return {"configuration": {"plugins": {sn.PLUGIN_ID: SETTINGS}}}
-_stash, _hours = sn.Stash, sn.AUTO_UPDATE_HOURS; sn.Stash = TaskStash
-tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
-edit = {"type": "Scene.Update.Post", "id": 5, "inputFields": ["id", "tag_ids"]}
-sn.AUTO_UPDATE_HOURS = 0
+_stash, _auto = sn.Stash, sn.AUTO_UPDATE; sn.Stash = TaskStash
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; root = sn.data_dir(conn)
+def ran(sub, name):
+    os.makedirs(os.path.join(root, sub), exist_ok=True); open(os.path.join(root, sub, name), "w").write("{}")
+def state():
+    with sn.auto_state(conn) as st: return dict(st)
+sn.AUTO_UPDATE = False
 check(sn.hook(conn) == {"queued": False} and not TaskStash.queued, "off by default: a hook does nothing")
-sn.AUTO_UPDATE_HOURS = 6
-check(sn.hook(conn) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK], "never updated: any edit queues it")
-check(sn.hook(conn) == {"queued": False} and len(TaskStash.queued) == 1, "queued or running: not queued again")
-_upd = sn.update_gallery; sn.update_gallery = lambda c: {"ok": 1}
-sn.refresh(conn)
-check(not sn.start_update_if_due(conn) and len(TaskStash.queued) == 1, "just updated: waits")
-with sn.auto_state(conn) as st: st.update(started_at=st["started_at"] - 6 * 3600, finished_at=st["finished_at"] - 6 * 3600)
-SETTINGS.clear(); SETTINGS["autoUpdateHours"] = 6; sn.configure(TaskStash({}))
-check(sn.AUTO_UPDATE_HOURS == 6, "autoUpdateHours setting is read")
-check(sn.start_update_if_due(conn) and len(TaskStash.queued) == 2, "N hours later, without any edit, health starts it")
-def failing(c): raise RuntimeError("ml down")
-sn.update_gallery = failing
-try: sn.refresh(conn)
-except RuntimeError: pass
-with sn.auto_state(conn) as st:
-    check(st["finished_at"] >= st["started_at"], "a failed update ends too, and the next is due N hours later")
-with sn.auto_state(conn) as st: st.update(started_at=0, finished_at=0)
-TaskStash.queued.clear(); _built = sn.index_built; sn.index_built = lambda c: True
-check(sn.start_update_if_due(conn) and TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK],
-      "with a search index built, it's queued right after the face gallery")
-sn.index_built = _built
-check(not sn.index_built(conn), "no search index yet: the first build stays a manual step")
-sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
+sn.AUTO_UPDATE = True
+check(sn.hook(conn) == {"queued": False} and not TaskStash.queued, "never run by hand: nothing is queued")
+ran("gallery", sn.MANIFEST)
+check(sn.hook(conn) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK],
+      "the face gallery has been built: an edit queues it, the search index not yet")
+sn.update_ended(conn, sn.FACE_TASK)
+ran("search", "manifest.json")
+TaskStash.queued.clear()
+check(sn.hook(conn) == {"queued": True} and TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK],
+      "both built: an edit queues both right away")
+check(not sn.hook(conn)["queued"] and not sn.hook(conn)["queued"] and len(TaskStash.queued) == 2 and state()["again"],
+      "edits while they wait or run aren't queued again, but remembered")
+sn.run_task(conn, "update_faces", lambda c: {})
+check(len(TaskStash.queued) == 2 and state()["round"]["left"] == [sn.SEARCH_TASK], "one ended, the other still runs")
+sn.run_task(conn, "update_search", lambda c: {})
+check(TaskStash.queued[2:] == [sn.FACE_TASK, sn.SEARCH_TASK] and not state()["again"],
+      "when the last ends, the edits made meanwhile queue them once more")
+sn.update_ended(conn, sn.FACE_TASK); sn.update_ended(conn, sn.SEARCH_TASK)
+check(len(TaskStash.queued) == 4 and not state()["round"]["left"], "no edits meanwhile: nothing more")
+check(not sn.start_update_if_due(conn), "health: just updated, nothing is due")
+with sn.auto_state(conn) as st: st["round"]["at"] -= sn.AUTO_DAILY
+check(sn.start_update_if_due(conn) and len(TaskStash.queued) == 6, "with no edits, health runs them once a day")
+with sn.auto_state(conn) as st: st["round"]["at"] -= sn.AUTO_STALE
+check(sn.hook(conn)["queued"] and len(TaskStash.queued) == 8, "updates queued long ago that never ended are taken as dead")
+sn.run_task(conn, "update_faces", lambda c: {}); sn.run_task(conn, "update_search", lambda c: {})
+sn.AUTO_UPDATE = False
+with sn.auto_state(conn) as st: st["round"]["left"], st["again"] = [sn.FACE_TASK], True
+sn.update_ended(conn, sn.FACE_TASK)
+check(len(TaskStash.queued) == 8, "turned off meanwhile: nothing is queued again")
+SETTINGS.clear(); SETTINGS["autoUpdate"] = True; sn.configure(TaskStash({}))
+check(sn.AUTO_UPDATE is True, "the autoUpdate setting is read")
+SETTINGS.clear(); SETTINGS["autoUpdateHours"] = 6; sn.AUTO_UPDATE = False; sn.configure(TaskStash({}))
+check(sn.AUTO_UPDATE is True, "the old autoUpdateHours setting turns it on")
+SETTINGS.clear(); SETTINGS.update(autoUpdate=False, autoUpdateHours=6); sn.configure(TaskStash({}))
+check(sn.AUTO_UPDATE is False, "the new setting wins over the old one")
+sn.Stash, sn.AUTO_UPDATE = _stash, _auto
 SETTINGS.clear(); shutil.rmtree(tmp, ignore_errors=True)
 
 # a failed task is kept for health until one succeeds

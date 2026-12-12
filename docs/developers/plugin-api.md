@@ -295,7 +295,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
                   // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
-    auto_update,  // { hours, next_at }, see Auto-update
+    auto_update,  // { on, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
   },
   search: {
@@ -345,7 +345,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 
 **Auto-update**
 
-`health` starts the [auto-update](../features/face-learning.md#auto-update) when it's due, at `faces.auto_update.next_at`: **Update face gallery**, then **Update search index** once an index has been built (StashNet 0.15.1 and later). `faces.auto_update` covers both.
+With [auto-update](../features/face-learning.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update face gallery** and **Update search index**, each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. `faces.auto_update` covers both. Earlier versions ran it every N hours: `{hours, next_at}`.
 
 ---
 

@@ -10,7 +10,7 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
 | Workers | `0` (half the CPU cores Stash can use; in Docker, within its CPU limit) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
-| Auto-update every N hours | off | Runs Update face gallery (with new external sources) and, once you've built it, Update search index every N hours. See [Face Learning](../features/face-learning.md#auto-update). |
+| Auto-update | off | Runs Update face gallery and Update search index after you add or edit performers, scenes, images or markers, and once a day for new external sources; each only once you've run it yourself. See [Face Learning](../features/face-learning.md#auto-update). |
 
 Face databases, including the [external sources](../features/performer-identification.md#external-sources), are added and removed under **Face databases** in [Tools → StashNet](../tools/stashnet.md).
 
@@ -34,6 +34,6 @@ Set in Stash's environment; a setting in Stash wins.
 | `FACE_MATCH_THRESHOLD` | Match threshold |
 | `FACE_SUGGEST_GENDERS` | Suggest genders |
 | `FACE_WORKERS` | Workers |
-| `FACE_AUTO_UPDATE_HOURS` | Auto-update every N hours |
+| `FACE_AUTO_UPDATE` | Auto-update (`true`) |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |
 | `SEARCH_ML_REQUESTS` | Pictures sent to the ML server at once during *Update search index* (default `4`) |

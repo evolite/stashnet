@@ -52,7 +52,7 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 | StashDB (female) | ~55,000 | ~82 MB |
 | FansDB (female) | ~9,400 | ~11 MB |
 
-Each update downloads a database only when it has changed; **Auto-update every N hours** keeps them current.
+Each update downloads a database only when it has changed; **Auto-update** keeps them current.
 
 !!! info "Personal, non-commercial use"
     The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.

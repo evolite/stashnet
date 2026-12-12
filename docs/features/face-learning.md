@@ -34,4 +34,8 @@ Add every performer in a scene to it, so each face can be placed. Why faces from
 
 ## Auto-update
 
-**Auto-update every N hours** runs **Update face gallery** when it's due, then **Update search index** once you've built the index. It's checked whenever a performer, scene, image or marker is added or edited, and whenever a plugin calls `health`. It also downloads new external sources.
+**Auto-update** runs **Update face gallery** and **Update search index** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. Each runs only once you've run it yourself the first time, as a first run can take hours.
+
+- **Bulk edits run it twice at most:** edits made while it runs queue one more round when it ends.
+- **Only what changed is read.** With nothing new, an update takes seconds.
+- **Once a day without edits,** a plugin opening StashNet (`health`) runs it too, which downloads new external sources.

@@ -7,9 +7,11 @@ twice as well as the tag's name as text (tests/tag_eval.py). What it learns fold
 a bias per tag, so a search for the tag ranks the index like any query, by its items' average vectors.
 
 Saved in <data>/search/ by Update search index: learned.npy (a row per tag: the query vector, then the bias,
-float32) and learned.json ({model, trained_at, tags: [{name, aliases, items}]} in row order), written last.
+float32) and learned.json ({model, trained_at, stamp, tags: [{name, aliases, items}]} in row order), written last;
+stamp says what they were learned from, so an update with nothing changed learns nothing again.
 Numpy only.
 """
+import hashlib
 import json
 import os
 import time
@@ -105,14 +107,22 @@ def fit(np, X, labels, seed=0):
     return names, Q, bias, counts
 
 
-def save(np, search_dir, model, names, Q, bias, counts, aliases=None):
+def stamp(tags, aliases, sources):
+    """A digest of what the queries are learned from: the items' tags, the tags' aliases, and what the index read
+    of each item (its src), so an update that changed none of them learns nothing again."""
+    data = json.dumps([sorted((k, sorted(v)) for k, v in tags.items()), sorted((k, sorted(v)) for k, v in aliases.items()),
+                       sorted(sources.items())], separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def save(np, search_dir, model, names, Q, bias, counts, aliases=None, stamp=None):
     aliases = aliases or {}
     os.makedirs(search_dir, exist_ok=True)
     rows = np.concatenate([np.asarray(Q, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
     with open(os.path.join(search_dir, VECTORS + ".part"), "wb") as f:
         np.save(f, rows)
     os.replace(os.path.join(search_dir, VECTORS + ".part"), os.path.join(search_dir, VECTORS))
-    meta = {"model": model, "trained_at": int(time.time()),
+    meta = {"model": model, "trained_at": int(time.time()), "stamp": stamp,
             "tags": [{"name": n, "aliases": list(aliases.get(n, [])), "items": c} for n, c in zip(names, counts)]}
     with open(os.path.join(search_dir, META + ".part"), "w") as f:
         json.dump(meta, f)
@@ -128,7 +138,7 @@ class Learned:
     name or an alias, any case), else None."""
 
     def __init__(self, np, search_dir, model):
-        self.by_text, self.tags = {}, []
+        self.by_text, self.tags, self.stamp = {}, [], None
         try:
             with open(os.path.join(search_dir, META)) as f:
                 meta = json.load(f)
@@ -137,7 +147,7 @@ class Learned:
             return
         if meta.get("model") != model or len(rows) != len(meta.get("tags") or []):
             return
-        self.tags = meta["tags"]
+        self.tags, self.stamp = meta["tags"], meta.get("stamp")
         found = [(tag["name"], row[:-1], float(row[-1])) for row, tag in zip(rows, self.tags)]
         for entry, tag in zip(found, self.tags):
             self.by_text.update({key(a): entry for a in tag.get("aliases", [])})

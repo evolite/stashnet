@@ -81,9 +81,12 @@ try:
     check(sorted(k for k in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).keys() if k.startswith("scene:8@"))
           == ["scene:8@15.0", "scene:8@25.0", "scene:8@35.0", "scene:8@5.0"], "sprite tiles keyed at their cue's middle")
     reads.clear()
+    _prep = sn.prepare_duplicates; sn.prepare_duplicates = lambda c: (_ for _ in ()).throw(AssertionError("prepared"))
     r = sn.build_search(conn)
+    sn.prepare_duplicates = _prep
     check(r["new"] == 0 and all(url.endswith("/vtt/thumbs") for url in reads),
           "a second build reads nothing unchanged, only asks whether a sprite has more")
+    check("duplicate_groups" in r, "nothing new or gone: duplicates aren't prepared again, the last count is kept")
 
     found = sn.search_text(conn, {"text": "beach"})["results"]
     top = [(x["type"], x["id"]) for x in found[:3]]

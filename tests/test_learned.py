@@ -96,6 +96,7 @@ class FakeStash:
 
 class FakeIndex:
     def __init__(self, directory): self.dir = directory
+    def sources(self): return {f"image:{n}": f"s{n}" for n in range(len(X))}
     def item_vectors(self): return [("image", str(n)) for n in range(len(X))] + [("scene", "1")], np.vstack([X, X[:1]])
 
 tmp = tempfile.mkdtemp()
@@ -103,6 +104,9 @@ try:
     conn = {"Dir": tmp}
     index_dir = os.path.join(sn.data_dir(conn), "search")
     check(sn.learn_tags(FakeStash(conn), FakeIndex(index_dir)) == len(names), "the update learns every learnable tag")
+    _fit = learned.fit; learned.fit = lambda *a, **k: (_ for _ in ()).throw(AssertionError("learned again"))
+    check(sn.learn_tags(FakeStash(conn), FakeIndex(index_dir)) == len(names), "nothing changed: nothing is learned again")
+    learned.fit = _fit
     index = search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL)
     index.update([(f"image:{n}", f"s{n}", [(f"image:{n}", X[n], None)]) for n in range(200)])
     asked = []

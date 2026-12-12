@@ -28,7 +28,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
-            built_at, auto_update: {hours, next_at}, task_error}, search: {problem, model, pictures, marker, image,
+            built_at, auto_update: {on, next_at}, task_error}, search: {problem, model, pictures, marker, image,
             scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
@@ -44,8 +44,9 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
   remove_database  {site} or {index} -> {problem}: removes a database added by link or from an index, or an external
             source, with its files; or an index with its databases. faces.external says which can be removed (source
             "link", "index" or "stashnet")
-  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
-            (and "Update search index" once built) when the last update is that old (health does too)
+  (hook)    args.hookContext from Stash: with the autoUpdate setting, any edit queues "Update face gallery" and
+            "Update search index", each once it has been run by hand; edits while they run queue them once more after.
+            health queues them when they haven't run for a day
 
 Problems: needs_numpy (numpy couldn't be installed), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
@@ -194,7 +195,9 @@ def worker_count(value):
 
 WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
-AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
+AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
+    env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
+AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
 AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
@@ -259,7 +262,7 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE_HOURS, SUGGEST_GENDERS
+        AUTO_UPDATE, SUGGEST_GENDERS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -273,8 +276,10 @@ def configure(stash):
     if setting_text(settings, "workers"):
         WORKERS = worker_count(settings["workers"])
         search.THREADS = WORKERS
-    if settings.get("autoUpdateHours"):
-        AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
+    if settings.get("autoUpdate") is not None:
+        AUTO_UPDATE = settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
+    elif settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
+        AUTO_UPDATE = float(settings["autoUpdateHours"]) > 0
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if setting_text(settings, "suggestGenders"):
@@ -1659,7 +1664,8 @@ def refresh(conn):
 
 class auto_state:
     """<data>/auto_update.json, read and written under a lock: hooks of a bulk edit run at the same time.
-    started_at: last update queued or started; finished_at: last update ended."""
+    started_at, finished_at: the last face gallery update; round: {at, left: [tasks]} the updates auto-update queued
+    and that haven't ended; again: edits came in while they ran."""
     def __init__(self, conn):
         self.path = os.path.join(data_dir(conn), "auto_update.json")
 
@@ -1672,7 +1678,7 @@ class auto_state:
             self.state = json.loads(self.file.read() or "{}")
         except ValueError:
             self.state = {}
-        self.before = dict(self.state)
+        self.before = json.loads(json.dumps(self.state))  # deep: round is changed in place
         return self.state
 
     def __exit__(self, *exc):
@@ -1684,54 +1690,86 @@ class auto_state:
         self.file.close()
 
 
+def in_flight(state, now):
+    """Whether updates auto-update queued are waiting or running (taken as dead after AUTO_STALE)."""
+    round_ = state.get("round") or {}
+    return bool(round_.get("left")) and now - (round_.get("at") or 0) < AUTO_STALE
+
+
 def update_due(state, now):
-    if AUTO_UPDATE_HOURS <= 0:
+    """Auto-update is on, nothing it queued is running, and the last update is a day old."""
+    if not AUTO_UPDATE or in_flight(state, now):
         return False
-    started, finished = state.get("started_at") or 0, state.get("finished_at") or 0
-    if started > finished and now - started < AUTO_STALE:
-        return False  # queued or running
-    return now - max(started, finished) >= AUTO_UPDATE_HOURS * 3600
+    last = max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
+    return now - last >= AUTO_DAILY
 
 
-def index_built(conn):
-    try:
-        return np is not None and len(search.Index(np, data_dir(conn), CLIP_MODEL)) > 0
-    except Exception:
+def ever_run(conn):
+    """The updates that have been run before (each has to be run by hand once): what an auto-update may queue.
+    Read from the files they leave, without numpy, as a bulk edit runs one hook per item."""
+    root = data_dir(conn)
+    return [task for task, path in ((FACE_TASK, os.path.join(root, "gallery", MANIFEST)),
+                                    (SEARCH_TASK, os.path.join(root, "search", "manifest.json")))
+            if os.path.exists(path)]
+
+
+def queue_updates(conn, state, now):
+    """Queues the updates that have been run before; under auto_state. Returns whether any was queued."""
+    tasks = ever_run(conn)
+    if not tasks:
         return False
+    queued = []
+    for task in tasks:
+        try:
+            Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
+                              {"p": PLUGIN_ID, "t": task})
+            queued.append(task)
+            log("i", f"auto-update: queued {task}")
+        except Exception as e:
+            log("w", f"auto-update couldn't start {task}: {e}")
+    state["round"], state["again"] = ({"at": now, "left": queued} if queued else None), False
+    return bool(queued)
+
+
+def start_update(conn, edited):
+    """An edit (edited) or a health call: queues the updates when auto-update is on. An edit while they wait or run
+    queues them once more when they end, so a bulk edit runs them twice at most; with no edit, they run once a day.
+    Returns whether it queued them."""
+    if not AUTO_UPDATE:
+        return False
+    now = time.time()
+    with auto_state(conn) as state:
+        if in_flight(state, now):
+            if edited:
+                state["again"] = True
+            return False
+        if not edited and not update_due(state, now):
+            return False
+        return queue_updates(conn, state, now)
 
 
 def start_update_if_due(conn):
-    """Queues the face gallery task when auto-update is on and the last update is at least AUTO_UPDATE_HOURS old,
-    then the search index task once an index has been built. Returns whether it did."""
+    """health: queues the updates when auto-update is on and they haven't run for a day."""
+    return start_update(conn, edited=False)
+
+
+def update_ended(conn, task):
+    """A task ended: when it was the last of the updates auto-update queued and edits came in meanwhile, queues
+    them again."""
     now = time.time()
     with auto_state(conn) as state:
-        if not update_due(state, now):
-            return False
-        state["started_at"] = now
-    try:
-        Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
-                          {"p": PLUGIN_ID, "t": FACE_TASK})
-    except Exception as e:
-        with auto_state(conn) as state:
-            state["started_at"] = state.get("finished_at") or 0
-        log("w", f"auto-update couldn't start: {e}")
-        return False
-    log("i", f"auto-update: queued {FACE_TASK}")
-    if index_built(conn):
-        try:
-            Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
-                              {"p": PLUGIN_ID, "t": SEARCH_TASK})
-            log("i", f"auto-update: queued {SEARCH_TASK}")
-        except Exception as e:
-            log("w", f"auto-update couldn't start {SEARCH_TASK}: {e}")
-    return True
+        round_ = state.get("round") or {}
+        if task not in (round_.get("left") or []):
+            return
+        round_["left"] = [t for t in round_["left"] if t != task]
+        state["round"] = round_
+        if not round_["left"] and state.get("again") and AUTO_UPDATE:
+            queue_updates(conn, state, now)
 
 
 def hook(conn):
-    """A Stash hook: any edit starts the auto-update when one is due."""
-    if AUTO_UPDATE_HOURS <= 0:
-        return {"queued": False}
-    return {"queued": start_update_if_due(conn)}
+    """A Stash hook: any add or edit starts the auto-update."""
+    return {"queued": start_update(conn, edited=True)}
 
 
 def lower_priority():
@@ -2030,8 +2068,15 @@ def update_search(conn):
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
+    changed = bool(todo or stale)
+    with auto_state(conn) as state:
+        groups = state.get("duplicate_groups")
+    if changed or groups is None:  # with nothing new or gone, the groups are as last time (65 s saved here)
+        groups = prepare_duplicates(conn)
+        with auto_state(conn) as state:
+            state["duplicate_groups"] = groups
     return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
-            "duplicate_groups": prepare_duplicates(conn), "learned_tags": learn_tags(stash, index)}
+            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index)}
 
 
 def learn_tags(stash, index):
@@ -2041,10 +2086,14 @@ def learn_tags(stash, index):
     started = time.time()
     try:
         tags, aliases = stash.item_tags()
+        stamp = learned.stamp(tags, aliases, index.sources())
+        before = learned.Learned(np, index.dir, CLIP_MODEL)
+        if before.stamp == stamp:  # neither the tags nor the indexed items changed
+            return len(before)
         found, X = index.item_vectors()
         keep = [n for n, (kind, item_id) in enumerate(found) if f"{kind}:{item_id}" in tags]
         names, Q, bias, counts = learned.fit(np, X[keep], [tags["%s:%s" % found[n]] for n in keep])
-        learned.save(np, index.dir, CLIP_MODEL, names, Q, bias, counts, aliases)
+        learned.save(np, index.dir, CLIP_MODEL, names, Q, bias, counts, aliases, stamp)
     except Exception as e:
         log("w", f"learned tags: not updated ({e}); search uses the ones learned before")
         return None
@@ -3179,7 +3228,7 @@ def health_checks(conn, gallery):
 
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
-             "auto_update": {"hours": AUTO_UPDATE_HOURS, "next_at": None}, "task_error": None}
+             "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
                  **dict.fromkeys(search.TYPES, 0), "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
@@ -3194,15 +3243,15 @@ def health(conn, args=None):
     if not problem:
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
-        last = max(state.get("started_at") or 0, state.get("finished_at") or 0)
+        last = max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
         errors = state.get("errors") or {}
     faces.update(problem=problem, performers=performers, learned=len(with_face),
                  people=index.manifest["people"] if index else performers,
                  external=[external_entry(gallery.root, db) for db in people.summary(gallery.root, MODEL)],
                  built_at=gallery.updated_at or None,
                  task_error=errors.get("update_faces"))
-    if AUTO_UPDATE_HOURS > 0:
-        faces["auto_update"]["next_at"] = last + AUTO_UPDATE_HOURS * 3600
+    if AUTO_UPDATE:  # at the latest: any edit runs it sooner
+        faces["auto_update"]["next_at"] = last + AUTO_DAILY
     searching.update(search_health(conn), task_error=errors.get("update_search"))
     unsearchable = None if searching["pictures"] else "index_empty"
     searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
@@ -3260,6 +3309,9 @@ def run_task(conn, mode, run):
         with auto_state(conn) as state:
             errors = {key: value for key, value in (state.get("errors") or {}).items() if key != mode}
             state["errors"] = {**errors, mode: error} if error else errors
+        task = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK}.get(mode)
+        if task:
+            update_ended(conn, task)
 
 
 def main():

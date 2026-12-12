@@ -349,7 +349,7 @@
       });
     }
     const noNumpy = data.faces.problem === "needs_numpy";
-    const hours = data.faces.auto_update.hours;
+    const autoUpdate = data.faces.auto_update.on;
     const search = data.search;
 
     return h(React.Fragment, null,
@@ -372,7 +372,7 @@
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
               count("images_with_performers", "Images with performers"),
-            h(Row, { state: "info", name: "Auto-update", value: hours > 0 ? `Every ${hours} h` : "Off",
+            h(Row, { state: "info", name: "Auto-update", value: autoUpdate ? "After every change" : "Off",
               docs: "features/face-learning/#auto-update" })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),
         h("section", null,
