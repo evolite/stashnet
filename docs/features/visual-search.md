@@ -6,7 +6,7 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Search**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**. API: [`search`](../developers/plugin-api.md#search).
 
-![How the search index is built and used. Build: every scene, marker, clip and image; about one still every 4 seconds; SigLIP turns each into a 768-d vector, saved as float16 in the search index; how new clips start is noted for duplicates. Search: words or a frame become the same kind of vector, are compared with every still, and each item is ranked by its best still, closest first](../search-flow.svg)
+![How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture.](../search-flow.svg)
 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:

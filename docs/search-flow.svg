@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 480" width="1160" height="480" role="img" aria-label="How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates. When you search with words, a frame, an item or your favourites, it turns that into the same kind of fingerprint, compares it with every picture in the index, and ranks each item by its best matching picture.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 480" width="1160" height="480" role="img" aria-label="How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .h{font-size:22px;font-weight:800;fill:#f5f8fa}
@@ -41,6 +41,13 @@
 <text x="854" y="122" class="m">compares how</text>
 <text x="854" y="141" class="m">clips start</text>
 <text x="854" y="160" class="c">3 s in first 10 s</text>
+<rect x="1020" y="70" width="120" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="1045" cy="91" r="11" fill="#3dcc91"/>
+<text x="1045" y="96" text-anchor="middle" class="n">6</text>
+<text x="1064" y="96" class="t">Learn</text>
+<text x="1034" y="122" class="m">your tags from</text>
+<text x="1034" y="141" class="m">tagged items</text>
+<text x="1034" y="160" class="c">30+ items</text>
 <rect x="20" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
 <circle cx="45" cy="336" r="11" fill="#3dcc91"/>
 <text x="45" y="341" text-anchor="middle" class="n">1</text>
@@ -50,10 +57,10 @@
 <rect x="220" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
 <circle cx="245" cy="336" r="11" fill="#3dcc91"/>
 <text x="245" y="341" text-anchor="middle" class="n">2</text>
-<text x="264" y="341" class="t">Fingerprint it</text>
-<text x="234" y="367" class="m">same kind as</text>
-<text x="234" y="386" class="m">the stills</text>
-<text x="234" y="405" class="c">text/image encoder</text>
+<text x="264" y="341" class="t">Make a query</text>
+<text x="234" y="367" class="m">a learned tag, or</text>
+<text x="234" y="386" class="m">the same kind as stills</text>
+<text x="234" y="405" class="c">tag query / encoder</text>
 <rect x="640" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
 <circle cx="665" cy="336" r="11" fill="#3dcc91"/>
 <text x="665" y="341" text-anchor="middle" class="n">4</text>
@@ -89,7 +96,7 @@
 <text x="434" y="293" class="m">find pictures</text>
 <rect x="640" y="200" width="360" height="90" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="2"/>
 <text x="654" y="226" class="t">Search index</text>
-<text x="654" y="252" class="v">every still in your library</text>
+<text x="654" y="252" class="v">every still in your library, and your tags' queries</text>
 <text x="654" y="271" class="c">segments of unit vectors, ~1.7 KB each</text>
 <path d="M190 122H218" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
 <path d="M390 122H418" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
@@ -101,6 +108,8 @@
 <path d="M725 175V198" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
 <path d="M725 290V313" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
 <path d="M810 367H838" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M1000 122H1018" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M1080 175V275H1002" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
 <path d="M1000 367H1018" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
 
   </g>

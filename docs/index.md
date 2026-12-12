@@ -18,11 +18,11 @@ It also learns your own tags. Search "Amateur" or any tag you use, and it finds 
 
 Or find [similar](features/similar.md) markers, images and moments, and get a feed [for you](features/for-you.md) from what you rate.
 
-![How the search index is built and used: StashNet reads stills from your library once and turns each into numbers; words or a frame are turned into the same kind of numbers and compared with every still, closest first](search-flow.svg)
+![How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture.](search-flow.svg)
 
 ## Clear out duplicates
 
-Finds videos you have twice, at any quality or length, and picks the best copy. [Learn more](features/duplicate-clips.md)
+Finds videos you have twice, at any resolution, file size, quality or length, and picks the best copy. [Learn more](features/duplicate-clips.md)
 
 ## Set up in minutes
 
