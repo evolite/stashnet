@@ -240,8 +240,7 @@
         h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },
           busy === "link" ? "Adding…" : "Add database")),
       h("div", { className: "small text-muted pb-2" },
-        "A database .zip on this computer: unzip it into <Stash config folder>/stashnet/external/<name>/ ",
-        "(manifest.json directly in that folder), then reload this page. Delete the folder to remove it."),
+        "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
       note && h("div", { className: "small text-muted pb-2" }, note),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
