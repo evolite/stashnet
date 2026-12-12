@@ -430,7 +430,7 @@
         ? h(Link, { to: found.to }, picture, h("div", { className: "stashnet-name" }, name))
         : h(React.Fragment, null, picture, h("div", { className: "stashnet-name" }, name)),
       score !== undefined && h("div", { className: "stashnet-score" },
-        h("i", { style: { width: `${Math.max(0, score / of) * 100}%` } })),
+        h("i", { style: { width: `${Math.min(1, Math.max(0, score / of)) * 100}%` } })),
       h("div", { className: "small text-muted" }, score !== undefined ? score.toFixed(2) : note));
   }
 
@@ -447,7 +447,7 @@
     }
     if (result.results) {
       if (!result.results.length) return nothing("No results");
-      const best = Math.max(...result.results.map((r) => r.score)) || 1;
+      const best = Math.max(0, ...result.results.map((r) => r.score)) || 1; // a poor match scores below 0
       return h("div", { className: "stashnet-grid" }, result.results.map((r) =>
         h(Tile, { key: `${r.type}${r.id}`, ...r, found: found[`${r.type}:${r.id}`], of: best })));
     }
