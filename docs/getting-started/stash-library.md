@@ -13,6 +13,8 @@ Before the first **StashNet: Update search index** or **Update face gallery**, r
 
 Tick the same options under **Scan** so new files get them as they're added.
 
+The [StashNet page](setup-check.md) shows how many of these your library still lacks, and can generate them.
+
 ## What each one is used for
 
 | Stash option | Used by | Without it |

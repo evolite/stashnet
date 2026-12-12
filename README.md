@@ -32,6 +32,8 @@
 
 Used by [StashGifs](https://github.com/evolite/stashgifs).
 
+**Set up:** install, then open **Settings → Tools → StashNet** in Stash. It checks your setup and has buttons for what's left: [Set up and check](https://evolite.github.io/stashnet/getting-started/setup-check/).
+
 **Get started:** [TL;DR](https://evolite.github.io/stashnet/getting-started/tldr/) · [Requirements](https://evolite.github.io/stashnet/getting-started/requirements/) · [Installation (Linux)](https://evolite.github.io/stashnet/getting-started/installation-linux/) · [Installation (Windows)](https://evolite.github.io/stashnet/getting-started/installation-windows/) · [Installation (Mac)](https://evolite.github.io/stashnet/getting-started/installation-mac/) · [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/)
 
 StashNet is [MIT licensed](LICENSE). The `buffalo_l` face model it uses through Immich is licensed separately, for non-commercial use only.

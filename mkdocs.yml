@@ -30,6 +30,7 @@ nav:
   - Home: index.md
   - Getting Started:
       - TL;DR: getting-started/tldr.md
+      - Set Up and Check: getting-started/setup-check.md
       - System Requirements: getting-started/requirements.md
       - Your Stash Library: getting-started/stash-library.md
       - Installation (Linux): getting-started/installation-linux.md

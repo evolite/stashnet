@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Open **Settings → Tools → StashNet** first: it shows what is missing or still to run, and has the buttons to fix it.
+Open **Settings → Tools → StashNet** first: it shows what is missing or still to run, and has the buttons to fix it. [Set up and check](../getting-started/setup-check.md) explains every row.
 
 Then check the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin can also call [`health`](../developers/plugin-api.md#health), which names the first problem.
 

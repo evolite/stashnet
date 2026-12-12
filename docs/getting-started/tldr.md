@@ -23,30 +23,16 @@ Copy the Docker Compose file or Podman Quadlet for your hardware (CPU, NVIDIA, A
 
 Everything else: leave the defaults. See [Configuration](configuration.md).
 
-## 4. Generate Stash's pictures (Stash → Settings → Tasks → Generate)
+## 4. Open the StashNet page (Stash → Settings → Tools → StashNet)
 
-StashNet reads the pictures Stash already makes instead of decoding video. Run **Generate** with:
+Work down it until no row you care about says **Fix** or **Run**. It checks Immich ML, has buttons to generate the pictures Stash needs to make, and starts both StashNet tasks. [Set up and check](setup-check.md) explains every row.
 
-- **Scrubber sprites** (the important one: visual search reads each scene from its sprite)
-- **Scene covers**
-- **Image thumbnails**
-- **Markers** with **Marker screenshots**, if you use markers
+The first **Update faces** takes minutes on a GPU and hours on a CPU. The first **Update index** can take hours on a large library. Later runs only read what's new or changed.
 
-Tick the same options under **Scan** so new files get them too. Why each one matters: [Your Stash library](stash-library.md).
-
-## 5. Run the StashNet tasks (Stash → Settings → Tasks)
-
-| Task | What for | First run |
-|---|---|---|
-| **StashNet: Update face gallery** | Performer suggestions. Run it now, then let auto-update keep it current. | Minutes on a GPU, hours on a CPU. |
-| **StashNet: Update search index** | Visual search and duplicate clips. Run it again after adding content. | Can be hours on a large library: ffmpeg reads frames from every marker and clip. |
-
-Later runs only read what's new or changed.
-
-## 6. Use it from StashGifs
+## 5. Use it from StashGifs
 
 In [StashGifs](https://github.com/evolite/stashgifs) settings, under **ML**, turn on **Suggest performers** and **Visual search**. The status line under each toggle says what's still missing.
 
 ## If something's wrong
 
-Any plugin calling `health` gets `problem: null` when everything is ready. Otherwise see [Troubleshooting](../reference/troubleshooting.md).
+Open the [StashNet page](setup-check.md) first. Then see [Troubleshooting](../reference/troubleshooting.md).

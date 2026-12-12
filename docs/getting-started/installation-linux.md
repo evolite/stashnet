@@ -495,4 +495,4 @@ The first run takes a while on a large library. Later runs only read what's new,
 For [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. Run it again after adding content.
 
 !!! success "Check it works"
-    Other plugins call `health`, which returns `problem: null` when everything is ready. See [Troubleshooting](../reference/troubleshooting.md) if it reports a problem.
+    Open **Settings → Tools → StashNet**. It shows what's done and what's left, with buttons for the rest: see [Set up and check](setup-check.md).
