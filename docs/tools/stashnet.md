@@ -38,7 +38,7 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Image thumbnails** | **Generate**, and **Turn on**. |
 | **Marker screenshots** | **Generate**, if you use markers. |
 | **Search index** | **Update index** once the rows above are **OK**. |
-| **Text read** | With **Read text in frames** on: the scenes and images whose text is read for [Text on Screen](../features/text-on-screen.md), and how many the next update reads. |
+| **Text read** | With **Read text in frames** on: the scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads. |
 
 A button says **Queued** until the job is done; progress is under **Settings → Tasks**.
 

@@ -40,12 +40,12 @@ nav:
   - Features:
       - Face Learning: features/face-learning.md
       - Content Indexing: features/content-indexing.md
+      - Text Reading (OCR): features/text-reading.md
       - Performer Identification: features/performer-identification.md
       - Visual Search: features/visual-search.md
       - Similar: features/similar.md
       - For You: features/for-you.md
       - Duplicates: features/duplicate-clips.md
-      - Text on Screen: features/text-on-screen.md
       - Studios: features/studios.md
   - Tools:
       - StashNet: tools/stashnet.md

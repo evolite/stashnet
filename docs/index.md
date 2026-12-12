@@ -26,7 +26,7 @@ Finds videos you have twice, at any resolution, file size, quality or length, an
 
 ## Read what's on screen
 
-Reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, and see which studios and performers they name. [Learn more](features/text-on-screen.md)
+Reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, and see which studios and performers they name. [Learn more](features/text-reading.md)
 
 It also suggests a [studio](features/studios.md) for scenes without one: the studio the watermark names, else the one the scenes that look like it share.
 

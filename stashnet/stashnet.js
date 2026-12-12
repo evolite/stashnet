@@ -386,7 +386,7 @@
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
             h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
-            search.ocr?.on && h(Row, { state: "info", name: "Text read", docs: "features/text-on-screen/",
+            search.ocr?.on && h(Row, { state: "info", name: "Text read", docs: "features/text-reading/",
               value: number(search.ocr.read),
               sub: checks.text_pending && missing(checks.text_pending) > 0 &&
                 `${number(missing(checks.text_pending))} to read at the next update` })),
@@ -425,7 +425,7 @@
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/for-you/" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/studios/" },
-    Text: { mode: "text", types: ["scene", "image"], docs: "features/text-on-screen/" },
+    Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",

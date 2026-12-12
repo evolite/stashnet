@@ -13,6 +13,7 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 1. **Pictures are collected:** a scene's 81 sprite tiles, a marker's screenshot plus a frame every 4 seconds, frames across a clip, an image's thumbnail ([details](../getting-started/stash-library.md#how-each-item-is-read)).
 2. **Each picture becomes 768 numbers** through the CLIP model, and is saved. Items that are gone are dropped.
 3. **Duplicates are prepared:** new look-alike clips are fingerprinted for [Duplicates](duplicate-clips.md).
+4. **Text is read:** with **Read text in frames** on, the text in new and changed scenes, clips and images ([Text Reading](text-reading.md)).
 
 ## The model
 

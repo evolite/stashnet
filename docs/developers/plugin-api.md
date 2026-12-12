@@ -309,7 +309,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ## text
 
-The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text on Screen](../features/text-on-screen.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
+The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text Reading](../features/text-reading.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item

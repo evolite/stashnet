@@ -2,7 +2,7 @@
 
 Which studio made a scene or clip: the studio its watermark names, else the studio most of the scenes that look like it share. StashNet suggests; it changes nothing in Stash.
 
-**Needs:** the [content index](content-indexing.md). With [Text on Screen](text-on-screen.md) on, watermarks too; without it, the look alone guesses.
+**Needs:** the [content index](content-indexing.md). With [Text Reading](text-reading.md) on, watermarks too; without it, the look alone guesses.
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Studio**. API: [`studio`](../developers/plugin-api.md#studio).
 
@@ -15,7 +15,7 @@ Which studio made a scene or clip: the studio its watermark names, else the stud
 
 ## How it works
 
-1. **The watermark:** with [Text on Screen](text-on-screen.md), the text read in the item is matched to every studio's name, aliases and website. A host such as OnlyFans or RedGifs never counts as a studio, and a studio named after one counts as no studio.
+1. **The watermark:** with [Text Reading](text-reading.md), the text read in the item is matched to every studio's name, aliases and website. A host such as OnlyFans or RedGifs never counts as a studio, and a studio named after one counts as no studio.
 2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the search index. Hosts don't count, and the share is of the neighbours that have a studio.
 3. **The guess:** a watermark wins and is sure. Without one, the look's studio is sure when more than half the neighbours share it; below that, its share says how much to trust it.
 
@@ -31,7 +31,7 @@ Measured on a real library (60 scenes with a known studio, at most 2 per studio;
 | **Five frames averaged** | **39** | **0** | **21** |
 | Five frames, one by one | 41 | 0 | 19 |
 
-Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without Text on Screen, trust only the sure guesses.
+Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without Text Reading, trust only the sure guesses.
 
 Most misses are watermarks that don't match a studio's name: words split in two, short names, a network's logo, or only an OnlyFans handle.
 
