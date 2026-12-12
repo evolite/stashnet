@@ -6,10 +6,14 @@ OUT = sys.argv[1]
 BG, INK, MUTED, GRID, DIM = "#110F1A", "#ECE8F7", "#A39CBD", "#322C4A", "#4A4363"
 S1, S2, S3 = "#9887ef", "#e76624", "#00a888"   # validated together (dark, on BG, all pairs): StashNet's choice / comparisons
 FONT = "font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif"
+CROP = 30  # the section heading names each chart, so the title row inside it is dropped
+
 def svg(name, w, h, label, body):
-    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{label}">',
-         f'<style>text{{{FONT};fill:{INK};font-size:13px}} .m{{fill:{MUTED}}} .s{{font-size:12px}} .b{{font-weight:700}} .t{{font-size:15px;font-weight:700}}</style>',
-         f'<rect width="{w}" height="{h}" rx="10" fill="{BG}"/>'] + body + ['</svg>']
+    body = [x for x in body if 'class="t"' not in x]
+    h -= CROP
+    s = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {CROP} {w} {h}" width="{w}" height="{h}" role="img" aria-label="{label}">',
+         f'<style>text{{{FONT};fill:{INK};font-size:14px}} .m{{fill:{MUTED}}} .s{{font-size:13px}} .b{{font-weight:700}} .t{{font-size:15px;font-weight:700}}</style>',
+         f'<rect y="{CROP}" width="{w}" height="{h}" rx="10" fill="{BG}"/>'] + body + ['</svg>']
     open(os.path.join(OUT, name), "w").write("\n".join(s) + "\n")
 
 # 1. Face model: horizontal bars from zero, the chosen one in colour
@@ -96,25 +100,23 @@ def thresholds():
     svg("accuracy-thresholds.svg", W, H, "Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.", b)
 
 
-# 5. Performance: the two updates, where a GPU matters; identify and search times stay in the table
+# 5. Performance: one chart per update, where a GPU matters; identify and search times stay in the table
 def performance():
     hw = ["4 CPU cores", "8 CPU cores", "GPU"]
-    panels = [("Face gallery update", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU"),
-              ("Search index update", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU")]
-    W, PW, gx, top, L = 1000, 470, 20, 44, 110
-    b = [f'<text x="20" y="26" class="t">Updates on CPU only and on a GPU (Ryzen 7 3700X, Radeon RX 9070 XT)</text>']
-    for k, (title, unit, vals, note) in enumerate(panels):
-        ox = 20 + k * (PW + gx)
-        b.append(f'<text x="{ox}" y="{top+16}" class="b">{title}</text><text x="{ox}" y="{top+32}" class="m s">{unit} · {note}</text>')
-        bw = PW - L - 50
+    for key, unit, vals, note in [("faces", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU"),
+                                  ("search", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU")]:
+        W, L, top = 760, 110, 30
+        b = [f'<text x="20" y="{top+20}" class="m s">{unit} · {note}</text>']
+        bw = W - L - 70
         for i, v in enumerate(vals):
-            y = top + 48 + i * 30
+            y = top + 36 + i * 30
             gpu = i == 2
-            b.append(f'<text x="{ox+L-10}" y="{y+14}" text-anchor="end" class="s{" b" if gpu else " m"}">{hw[i]}</text>')
+            b.append(f'<text x="{L-10}" y="{y+14}" text-anchor="end" class="s{" b" if gpu else " m"}">{hw[i]}</text>')
             w = max(bw * v / max(vals), 4)
-            b.append(f'<path d="M{ox+L} {y} H{ox+L+w-4} a4 4 0 0 1 4 4 V{y+16} a4 4 0 0 1 -4 4 H{ox+L} Z" fill="{S1 if gpu else DIM}"/>')
-            b.append(f'<text x="{ox+L+w+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{v:g}</text>')
-    svg("performance.svg", W, top + 48 + 3 * 30 + 10, "Updates on CPU only and on a GPU. Face gallery update, frames per second: 4 CPU cores 7.1, 8 CPU cores 11.2, GPU 74, about 10 times faster. Search index update, pictures per second: 1.9, 3.0 and about 90, about 45 times faster.", b)
+            b.append(f'<path d="M{L} {y} H{L+w-4} a4 4 0 0 1 4 4 V{y+16} a4 4 0 0 1 -4 4 H{L} Z" fill="{S1 if gpu else DIM}"/>')
+            b.append(f'<text x="{L+w+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{v:g}</text>')
+        what = "Face gallery update" if key == "faces" else "Search index update"
+        svg(f"performance-{key}.svg", W, top + 36 + 3 * 30 + 14, f"{what}, {unit}: 4 CPU cores {vals[0]:g}, 8 CPU cores {vals[1]:g}, GPU {vals[2]:g}, {note.replace('×', ' times')}.", b)
 
 def times(f):
     """1.5x, 21x, ~150x: two significant figures, and ~ where the before or after was itself approximate."""
@@ -133,7 +135,7 @@ def speed():
                               ("Scenes against scenes", 42 / 16, "42 → 16 s"),
                               ("Decode only the frames compared", 1.46, "every frame → the ones compared"),
                               ("Clips against clips", 8.6 / 7.2, "8.6 → 7.2 s")])]
-    W, L, R, T, rh = 1000, 300, 170, 50, 30
+    W, L, R, T, rh = 760, 236, 150, 50, 30
     pw = W - L - R
     X = lambda f: L + pw * math.log10(f) / math.log10(200)
     for g, items in groups:
@@ -154,41 +156,39 @@ def speed():
 
 # 7. First update time by library size: log-log, so each setup is a straight line; worked out from measured rates
 def first_update():
-    setups = [("4 CPU cores", S3, 7.1, 1.9), ("8 CPU cores", S2, 11.2, 3.0), ("GPU (RX 9070 XT)", S1, 74, 90)]
-    W, PW, gap, T, L, PH = 1000, 465, 30, 64, 56, 250
+    setups = [("4 CPU cores", S3, 7.1, 1.9), ("8 CPU cores", S2, 11.2, 3.0), ("GPU", S1, 74, 90)]
+    W, T, L, PH = 760, 30, 64, 220
     ticks_y = [(1 / 60, "1 min"), (10 / 60, "10 min"), (1, "1 h"), (10, "10 h"), (100, "100 h")]
     lo, hi = math.log10(1 / 60), math.log10(200)
-    b = [f'<text x="20" y="26" class="t">How long the first update takes</text>',
-         f'<text x="{W-20}" y="26" class="m s" text-anchor="end">worked out from the measured rates; sprites and your files change it</text>']
-    for i, (name, col, _, _) in enumerate(setups):
-        b.append(f'<line x1="{20+i*170}" y1="46" x2="{40+i*170}" y2="46" stroke="{col}" stroke-width="3"/><text x="{46+i*170}" y="50" class="s">{name}</text>')
-    panels = [("Face gallery", "performers", [100, 1000, 10000], lambda n, r: n * 45 / r / 3600, 2),
-              ("Search index", "pictures", [10_000, 100_000, 1_000_000], lambda n, r: n / r / 3600, 3)]
-    for k, (title, unit, xt, hours, ri) in enumerate(panels):
-        ox = 20 + k * (PW + gap)
+    for key, unit, xt, hours, ri in [("faces", "performers", [100, 1000, 10000], lambda n, r: n * 45 / r / 3600, 2),
+                                     ("search", "pictures", [10_000, 100_000, 1_000_000], lambda n, r: n / r / 3600, 3)]:
+        b = []
+        for i, (name, col, _, _) in enumerate(setups):
+            b.append(f'<line x1="{20+i*150}" y1="{T+16}" x2="{40+i*150}" y2="{T+16}" stroke="{col}" stroke-width="3"/><text x="{46+i*150}" y="{T+20}" class="s">{name}</text>')
         x0, x1 = math.log10(xt[0]), math.log10(xt[-1])
-        X = lambda n: ox + L + (PW - L - 10) * (math.log10(n) - x0) / (x1 - x0)
-        Y = lambda h: T + 20 + PH * (hi - math.log10(h)) / (hi - lo)
-        b.append(f'<text x="{ox}" y="{T+8}" class="b">{title}</text>')
+        X = lambda n: L + (W - L - 30) * (math.log10(n) - x0) / (x1 - x0)
+        Y = lambda h: T + 44 + PH * (hi - math.log10(h)) / (hi - lo)
         for h, lab in ticks_y:
-            b.append(f'<line x1="{ox+L}" y1="{Y(h)}" x2="{ox+PW-10}" y2="{Y(h)}" stroke="{GRID}"/><text x="{ox+L-8}" y="{Y(h)+4}" class="m s" text-anchor="end">{lab}</text>')
+            b.append(f'<line x1="{L}" y1="{Y(h)}" x2="{W-30}" y2="{Y(h)}" stroke="{GRID}"/><text x="{L-8}" y="{Y(h)+4}" class="m s" text-anchor="end">{lab}</text>')
         for n in xt:
-            b.append(f'<text x="{X(n)}" y="{T+20+PH+18}" class="m s" text-anchor="middle">{n:,}</text>')
-        b.append(f'<text x="{ox+PW-10}" y="{T+20+PH+36}" class="m s" text-anchor="end">{unit}, log scale</text>')
+            b.append(f'<text x="{X(n)}" y="{T+44+PH+18}" class="m s" text-anchor="middle">{n:,}</text>')
+        b.append(f'<text x="{W-30}" y="{T+44+PH+36}" class="m s" text-anchor="end">{unit}, log scale · worked out from the measured rates</text>')
+        said = []
         for name, col, fps, pps in setups:
             r = fps if ri == 2 else pps
-            mid = xt[1]
             b.append(f'<line x1="{X(xt[0])}" y1="{Y(hours(xt[0], r))}" x2="{X(xt[-1])}" y2="{Y(hours(xt[-1], r))}" stroke="{col}" stroke-width="2"/>')
-            h = hours(mid, r)
+            h = hours(xt[1], r)
             lab = f"{h*60:.0f} min" if h < 1 else f"{h:.1f} h"
+            said.append(f"{lab} on {name}")
             four = name.startswith("4")
-            b.append(f'<circle cx="{X(mid)}" cy="{Y(h)}" r="5" fill="{col}" stroke="{BG}" stroke-width="2"/><text x="{X(mid)+(-10 if four else 10)}" y="{Y(h)+(-8 if four else 18)}" class="s" text-anchor="{"end" if four else "start"}">{lab}</text>')
-    svg("first-update.svg", W, T + 20 + PH + 46, "How long the first update takes, worked out from the measured rates. Face gallery, at about 45 frames per performer: 1,000 performers take about 1.8 hours on 4 CPU cores, 1.1 hours on 8 and 10 minutes on a GPU. Search index: 100,000 pictures take about 15 hours on 4 CPU cores, 9 hours on 8 and 19 minutes on a GPU.", b)
+            b.append(f'<circle cx="{X(xt[1])}" cy="{Y(h)}" r="5" fill="{col}" stroke="{BG}" stroke-width="2"/><text x="{X(xt[1])+(-10 if four else 10)}" y="{Y(h)+(-8 if four else 18)}" class="s" text-anchor="{"end" if four else "start"}">{lab}</text>')
+        what = "Face gallery" if key == "faces" else "Search index"
+        svg(f"first-update-{key}.svg", W, T + 44 + PH + 46, f"{what}, how long the first update takes, worked out from the measured rates: {xt[1]:,} {unit} take {', '.join(said)}.", b)
 
 # 8. The ML server's memory over time with the default 5-minute timeout (Immich ML on an AMD GPU, measured)
 def idle_memory():
     steps = [(0, 2.4), (3, 6.2), (8, 0.7), (14, 2.4), (19, 0.7), (22, 0.7)]   # minutes, GB
-    W, H, L, R, T, B = 1000, 300, 60, 30, 50, 46
+    W, H, L, R, T, B = 760, 320, 60, 30, 70, 46
     pw, ph = W - L - R, H - T - B
     X = lambda m: L + pw * m / 22
     Y = lambda g: T + ph * (7 - g) / 7
@@ -201,10 +201,12 @@ def idle_memory():
     b.append(f'<path d="{path}" fill="none" stroke="{S1}" stroke-width="2"/>')
     b.append(f'<path d="{path} V{Y(0)} H{X(0)} Z" fill="{S1}" fill-opacity=".10"/>')
     for m, g, text in [(0, 2.4, "start: face models loaded, 2.4 GB"),
-                       (3, 6.2, "a search loads the search model (first search waits ~5–8 s): ~6 GB"),
+                       (3, 6.2, "a search loads the search model: ~6 GB, first search waits ~5–8 s"),
                        (8, 0.7, "5 idle minutes: both unloaded, 0.7 GB"),
-                       (14, 2.4, "a face suggestion loads the face models (~1–2 s)")]:
-        b.append(f'<circle cx="{X(m)}" cy="{Y(g)}" r="5" fill="{S1}" stroke="{BG}" stroke-width="2"/><text x="{X(m)+8}" y="{Y(g)-10}" class="s">{text}</text>')
+                       (14, 2.4, "a face suggestion loads them again (~1–2 s)")]:
+        right = X(m) > W / 2
+        below = m == 0
+        b.append(f'<circle cx="{X(m)}" cy="{Y(g)}" r="5" fill="{S1}" stroke="{BG}" stroke-width="2"/><text x="{X(m)+(-8 if right else 8)}" y="{Y(g)+(22 if below else -10)}" class="s" text-anchor="{"end" if right else "start"}">{text}</text>')
     b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>')
     svg("idle-memory.svg", W, H, "The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.", b)
 

@@ -2,7 +2,13 @@
 
 Speed on a GPU and on CPU only. How it got this fast: [Speed Improvements](speed.md).
 
-![Updates on CPU only and on a GPU. Face gallery update, frames per second: 4 CPU cores 7.1, 8 CPU cores 11.2, GPU 74, about 10 times faster. Search index update, pictures per second: 1.9, 3.0 and about 90, about 45 times faster](../performance.svg)
+**Face gallery update**
+
+![Face gallery update, frames per second: 4 CPU cores 7.1, 8 CPU cores 11.2, GPU 74, ~10 times faster on a GPU.](../performance-faces.svg)
+
+**Search index update**
+
+![Search index update, pictures per second: 4 CPU cores 1.9, 8 CPU cores 3, GPU 90, ~45 times faster on a GPU.](../performance-search.svg)
 
 | Immich ML v3.4 | Ryzen 7 3700X, 4 cores | Ryzen 7 3700X, 8 cores | Radeon RX 9070 XT |
 |---|---|---|---|
@@ -15,7 +21,13 @@ Speed on a GPU and on CPU only. How it got this fast: [Speed Improvements](speed
 
 ## First updates
 
-![How long the first update takes, worked out from the measured rates. Face gallery: 1,000 performers take about 1.8 hours on 4 CPU cores, 1.1 hours on 8 and 10 minutes on a GPU. Search index: 100,000 pictures take about 15 hours on 4 CPU cores, 9 hours on 8 and 19 minutes on a GPU](../first-update.svg)
+**Face gallery**
+
+![Face gallery, how long the first update takes, worked out from the measured rates: 1,000 performers take 1.8 h on 4 CPU cores, 1.1 h on 8 CPU cores, 10 min on GPU.](../first-update-faces.svg)
+
+**Search index**
+
+![Search index, how long the first update takes, worked out from the measured rates: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
 
 - **Face gallery:** ~45 frames per performer (their picture, up to 8 scenes at 4 frames, up to 12 images).

@@ -1,7 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240" width="760" height="240" role="img" aria-label="Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.">
-<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
-<rect width="760" height="240" rx="10" fill="#110F1A"/>
-<text x="20" y="26" class="t">Right performer on top, by face model</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 210" width="760" height="210" role="img" aria-label="Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="210" rx="10" fill="#110F1A"/>
 <line x1="250.0" y1="38" x2="250.0" y2="204" stroke="#322C4A"/>
 <text x="250.0" y="228" class="m s" text-anchor="middle">0%</text>
 <line x1="360.0" y1="38" x2="360.0" y2="204" stroke="#322C4A"/>

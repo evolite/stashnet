@@ -1,26 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 180" width="1000" height="180" role="img" aria-label="Faces, how many times faster, before divided by after: Match every face in one multiply: 3.3 times, 315 → 95 ms; Identify a 4K clip: 1.5 times, 1.6 → 1.1 s; Identify a 1080p clip: 1.2 times, 0.65 → 0.55 s.">
-<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
-<rect width="1000" height="180" rx="10" fill="#110F1A"/>
-<text x="20" y="26" class="t">Faces: how many times faster</text>
-<line x1="300.0" y1="38" x2="300.0" y2="140" stroke="#322C4A"/><text x="300.0" y="156" class="m s" text-anchor="middle">1×</text>
-<line x1="369.33673094334074" y1="38" x2="369.33673094334074" y2="140" stroke="#322C4A"/><text x="369.33673094334074" y="156" class="m s" text-anchor="middle">2×</text>
-<line x1="460.99490358498883" y1="38" x2="460.99490358498883" y2="140" stroke="#322C4A"/><text x="460.99490358498883" y="156" class="m s" text-anchor="middle">5×</text>
-<line x1="530.3316345283296" y1="38" x2="530.3316345283296" y2="140" stroke="#322C4A"/><text x="530.3316345283296" y="156" class="m s" text-anchor="middle">10×</text>
-<line x1="599.6683654716703" y1="38" x2="599.6683654716703" y2="140" stroke="#322C4A"/><text x="599.6683654716703" y="156" class="m s" text-anchor="middle">20×</text>
-<line x1="691.3265381133185" y1="38" x2="691.3265381133185" y2="140" stroke="#322C4A"/><text x="691.3265381133185" y="156" class="m s" text-anchor="middle">50×</text>
-<line x1="760.6632690566591" y1="38" x2="760.6632690566591" y2="140" stroke="#322C4A"/><text x="760.6632690566591" y="156" class="m s" text-anchor="middle">100×</text>
-<line x1="830.0" y1="38" x2="830.0" y2="140" stroke="#322C4A"/><text x="830.0" y="156" class="m s" text-anchor="middle">200×</text>
-<text x="830" y="174" class="m s" text-anchor="end">before ÷ after, log scale</text>
-<text x="286" y="54" text-anchor="end" class="s">Match every face in one multiply</text>
-<line x1="300.0" y1="50" x2="419.90764276229373" y2="50" stroke="#4A4363" stroke-width="3"/>
-<circle cx="419.90764276229373" cy="50" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="431.90764276229373" y="54" class="s"><tspan class="b">3.3×</tspan><tspan class="m" dx="8">315 → 95 ms</tspan></text>
-<text x="286" y="84" text-anchor="end" class="s">Identify a 4K clip</text>
-<line x1="300.0" y1="80" x2="337.48124441502296" y2="80" stroke="#4A4363" stroke-width="3"/>
-<circle cx="337.48124441502296" cy="80" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="349.48124441502296" y="84" class="s"><tspan class="b">1.5×</tspan><tspan class="m" dx="8">1.6 → 1.1 s</tspan></text>
-<text x="286" y="114" text-anchor="end" class="s">Identify a 1080p clip</text>
-<line x1="300.0" y1="110" x2="316.7107137504605" y2="110" stroke="#4A4363" stroke-width="3"/>
-<circle cx="316.7107137504605" cy="110" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="328.7107137504605" y="114" class="s"><tspan class="b">1.2×</tspan><tspan class="m" dx="8">0.65 → 0.55 s</tspan></text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 150" width="760" height="150" role="img" aria-label="Faces, how many times faster, before divided by after: Match every face in one multiply: 3.3 times, 315 → 95 ms; Identify a 4K clip: 1.5 times, 1.6 → 1.1 s; Identify a 1080p clip: 1.2 times, 0.65 → 0.55 s.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="150" rx="10" fill="#110F1A"/>
+<line x1="236.0" y1="38" x2="236.0" y2="140" stroke="#322C4A"/><text x="236.0" y="156" class="m s" text-anchor="middle">1×</text>
+<line x1="284.928183722282" y1="38" x2="284.928183722282" y2="140" stroke="#322C4A"/><text x="284.928183722282" y="156" class="m s" text-anchor="middle">2×</text>
+<line x1="349.60772441657707" y1="38" x2="349.60772441657707" y2="140" stroke="#322C4A"/><text x="349.60772441657707" y="156" class="m s" text-anchor="middle">5×</text>
+<line x1="398.535908138859" y1="38" x2="398.535908138859" y2="140" stroke="#322C4A"/><text x="398.535908138859" y="156" class="m s" text-anchor="middle">10×</text>
+<line x1="447.464091861141" y1="38" x2="447.464091861141" y2="140" stroke="#322C4A"/><text x="447.464091861141" y="156" class="m s" text-anchor="middle">20×</text>
+<line x1="512.1436325554359" y1="38" x2="512.1436325554359" y2="140" stroke="#322C4A"/><text x="512.1436325554359" y="156" class="m s" text-anchor="middle">50×</text>
+<line x1="561.071816277718" y1="38" x2="561.071816277718" y2="140" stroke="#322C4A"/><text x="561.071816277718" y="156" class="m s" text-anchor="middle">100×</text>
+<line x1="610.0" y1="38" x2="610.0" y2="140" stroke="#322C4A"/><text x="610.0" y="156" class="m s" text-anchor="middle">200×</text>
+<text x="610" y="174" class="m s" text-anchor="end">before ÷ after, log scale</text>
+<text x="222" y="54" text-anchor="end" class="s">Match every face in one multiply</text>
+<line x1="236.0" y1="50" x2="320.6140724398073" y2="50" stroke="#4A4363" stroke-width="3"/>
+<circle cx="320.6140724398073" cy="50" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="332.6140724398073" y="54" class="s"><tspan class="b">3.3×</tspan><tspan class="m" dx="8">315 → 95 ms</tspan></text>
+<text x="222" y="84" text-anchor="end" class="s">Identify a 4K clip</text>
+<line x1="236.0" y1="80" x2="262.4490290777709" y2="80" stroke="#4A4363" stroke-width="3"/>
+<circle cx="262.4490290777709" cy="80" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="274.4490290777709" y="84" class="s"><tspan class="b">1.5×</tspan><tspan class="m" dx="8">1.6 → 1.1 s</tspan></text>
+<text x="222" y="114" text-anchor="end" class="s">Identify a 1080p clip</text>
+<line x1="236.0" y1="110" x2="247.7920885710797" y2="110" stroke="#4A4363" stroke-width="3"/>
+<circle cx="247.7920885710797" cy="110" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="259.7920885710797" y="114" class="s"><tspan class="b">1.2×</tspan><tspan class="m" dx="8">0.65 → 0.55 s</tspan></text>
 </svg>

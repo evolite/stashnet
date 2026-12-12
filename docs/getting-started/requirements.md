@@ -30,7 +30,13 @@ RAM is for the ML server running on the CPU, with its models loaded. With an AMD
 
 A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU a large library can take a day or more. Visual search benefits most.
 
-![How long the first update takes, worked out from the measured rates. Face gallery: 1,000 performers take about 1.8 hours on 4 CPU cores, 1.1 hours on 8 and 10 minutes on a GPU. Search index: 100,000 pictures take about 15 hours on 4 CPU cores, 9 hours on 8 and 19 minutes on a GPU](../first-update.svg)
+**First update, face gallery**
+
+![Face gallery, how long the first update takes, worked out from the measured rates: 1,000 performers take 1.8 h on 4 CPU cores, 1.1 h on 8 CPU cores, 10 min on GPU.](../first-update-faces.svg)
+
+**First update, search index**
+
+![Search index, how long the first update takes, worked out from the measured rates: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
