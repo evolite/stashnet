@@ -335,7 +335,7 @@
     }
 
     const models = checks.ml_models;
-    let immich = h(Row, { state: "ok", name: "ML server", value: models ? "Both models load" : "Reachable" });
+    let immich = h(Row, { state: "ok", name: "ML server", value: models ? "All models load" : "Reachable" });
     if (data.faces.problem === "ml_unreachable") {
       immich = h(Row, {
         state: "warn", name: "ML server", value: "Not reachable", docs: "reference/troubleshooting/#the-ml-server-isnt-reachable",
@@ -385,11 +385,16 @@
           h(Card, { title: "Info" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
-            h(Row, { state: "info", name: "Indexed images", value: number(search.image) })),
+            h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
+            search.ocr?.on && h(Row, { state: "info", name: "Text read", docs: "features/studios/",
+              value: number(search.ocr.read),
+              sub: checks.text_pending && missing(checks.text_pending) > 0 &&
+                `${number(missing(checks.text_pending))} to read at the next update` })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
-            problems("search_failed", "Items that failed to index")))));
+            problems("search_failed", "Items that failed to index"),
+            problems("text_failed", "Items whose text couldn't be read")))));
   }
 
   function StashNetPage() {
@@ -419,6 +424,7 @@
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/for-you/" },
+    Studio: { mode: "studio", types: ["scene", "image"], docs: "features/studios/" },
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
@@ -431,6 +437,10 @@
     not_indexed: "Added since the last index update: run Update search index",
     not_video: "Not a video: a still image, or a scene without a file",
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
+    ocr_off: "Read text in frames is off (Settings → Plugins → StashNet)",
+    nothing_read: "No text read yet: run Update search index",
+    not_read: "Added or changed since the last index update: run Update search index",
+    ocr_model: "The ML server can't run the OCR model",
   };
   const explain = (problem) => PROBLEMS[problem] || problem;
 
@@ -579,6 +589,21 @@
   function Preview({ result, found }) {
     const nothing = (text) => h("p", { className: "text-muted" }, text);
     if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
+    if (result.items) {
+      const entry = result.items[0];
+      if (!entry) return nothing("Nothing read from this item");
+      const guess = entry.guess;
+      const how = guess && (guess.how === "watermark" ? "its watermark"
+        : `the look: ${Math.round(guess.share * 100)} % of similar items`);
+      return h("div", null,
+        h("p", null, guess ? h("strong", null, guess.name) : "No guess",
+          guess && ` · from ${how}${guess.sure ? " · sure" : ""}`),
+        entry.studio && h("p", { className: "small text-muted" },
+          `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
+        entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles
+          .map((found) => `${found.handle}${found.performer ? ` (${found.performer.name})` : ""}`).join(", ")),
+        h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
+    }
     if (result.copies) {
       const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
         .flatMap(([key, note]) => result[key].map((ref) => ({ ...ref, note })));

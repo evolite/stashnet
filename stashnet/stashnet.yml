@@ -1,7 +1,7 @@
 name: StashNet
 description: Enables machine learning features for Stash. Set it up, add face databases and try it out in Settings → Tools → StashNet.
 url: https://github.com/evolite/stashnet
-version: 0.16.0
+version: 0.17.0
 exec:
   - python3
   - "{pluginDir}/stashnet.py"
@@ -17,7 +17,7 @@ tasks:
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs an ML server (Immich ML or stashnet-ml).
+    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips, and with "Read text in frames" on, the text in new scenes and images. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs an ML server (Immich ML or stashnet-ml).
     defaultArgs:
       mode: update_search
 hooks:
@@ -49,6 +49,10 @@ settings:
     displayName: Workers
     description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores Stash can use (in Docker, within its CPU limit).
     type: NUMBER
+  readText:
+    displayName: Read text in frames (OCR)
+    description: While updating the search index, also read the text in scenes and images (watermarks, website addresses, account handles), so StashNet can suggest studios. Needs an ML server that has the OCR model (Immich ML, or stashnet-ml 0.3 or later); on Immich ML with ROCm it takes about 5.6 GB, and the first use takes a few minutes to prepare.
+    type: BOOLEAN
   autoUpdate:
     displayName: Auto-update
     description: Update faces and the search index right after you add or edit performers, scenes, images or markers (and once a day for new face databases). Each update runs only once you've run it yourself.

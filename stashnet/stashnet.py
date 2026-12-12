@@ -84,15 +84,16 @@ import filelock  # noqa: E402
 import learned  # noqa: E402
 import people  # noqa: E402
 import search  # noqa: E402
+import text  # noqa: E402
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
-VERSION = "0.16.0"
+VERSION = "0.17.0"
 API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "sources", "add_database", "remove_database"]
+                "sources", "add_database", "remove_database", "studio"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -142,6 +143,13 @@ ONE_RUN_UPTO = {"clip": 120, "scene": 30}
 # throughput, so more are held back (leaving room for identify and search calls during a build).
 ML_SEARCH_SLOTS = threading.Semaphore(env("SEARCH_ML_REQUESTS", "4", int))
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
+# Text in frames (the studio mode, text.py): PaddleOCR's PP-OCRv5 mobile, which Immich ML downloads by default and
+# stashnet-ml serves too, with the options measured in #29
+OCR_MODEL = "PP-OCRv5_mobile"
+OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxResolution": 736, "minScore": 0.5}},
+                       "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
+TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
+TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
 # at 0.35 gets 73% (wrong one 3.5%), and suggests someone for 5% of faces of performers who aren't in Stash.
@@ -197,6 +205,7 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
     env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
+READ_TEXT = os.environ.get("FACE_READ_TEXT", "").lower() in ("1", "true", "yes", "on")
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
@@ -262,7 +271,7 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE, SUGGEST_GENDERS
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -280,6 +289,8 @@ def configure(stash):
         AUTO_UPDATE = settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
     elif settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
         AUTO_UPDATE = float(settings["autoUpdateHours"]) > 0
+    if settings.get("readText") is not None:
+        READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if setting_text(settings, "suggestGenders"):
@@ -385,6 +396,38 @@ class Stash:
         tags = data["findTags"]["tags"]
         parents = {t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags}
         return learned.with_parents(items, parents), {t["name"]: t.get("aliases") or [] for t in tags}
+
+    def text_sources(self):
+        """What text is read from, per scene and image with a file: {"scene:3" / "image:2": (src, path, duration
+        or None for a still)}; src changes when the file does."""
+        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { path duration size } } } "
+                          "findImages(filter: {per_page: -1}) { images { id visual_files { "
+                          "... on ImageFile { path size } ... on VideoFile { path duration size } } } } }")
+        out = {}
+        for kind, rows, field in (("scene", data["findScenes"]["scenes"], "files"),
+                                  ("image", data["findImages"]["images"], "visual_files")):
+            for row in rows:
+                f = (row.get(field) or [None])[0] or {}
+                if f.get("path") and (kind == "image" or f.get("duration")):
+                    out[f"{kind}:{row['id']}"] = (f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"],
+                                                  f.get("duration") or None)
+        return out
+
+    def studios(self):
+        return self.query("{ findStudios(filter: {per_page: -1}) { studios { id name aliases urls "
+                          "parent_studio { id } scene_count image_count } } }")["findStudios"]["studios"]
+
+    def item_studios(self):
+        """{"scene:3" / "image:2": studio id or None} of every scene and image."""
+        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id studio { id } } } "
+                          "findImages(filter: {per_page: -1}) { images { id studio { id } } } }")
+        return {f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None
+                for kind, rows in (("scene", data["findScenes"]["scenes"]), ("image", data["findImages"]["images"]))
+                for row in rows}
+
+    def performer_urls(self):
+        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[
+            "findPerformers"]["performers"]
 
     def search_sources(self):
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
@@ -685,6 +728,12 @@ def ml_text_vector(text):
     return as_vector(ml_predict({"clip": {"textual": {"modelName": CLIP_MODEL}}}, text=text)["clip"])
 
 
+def ml_text(image_bytes):
+    """The text OCR reads in a picture, in reading order: [str]."""
+    found = ml_predict(OCR_ENTRIES, image_bytes=image_bytes).get("ocr") or {}
+    return [t for t in found.get("text") or [] if str(t).strip()]
+
+
 def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
     """Returns [(box, unit embedding)] from Immich ML, highest-confidence face first."""
     entries = {
@@ -720,6 +769,26 @@ def extract_frame(path, seconds, scale=FACE_SCALE):
             # no keyframe after `seconds` (short clips often have one, at 0): ffmpeg gets no frame and the JPEG
             # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
             out = grab(["-ss", str(seconds)])
+    if out.returncode != 0 or not out.stdout:
+        raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
+    return out.stdout
+
+
+def mean_frame(path, duration, times=TEXT_FRAMES):
+    """JPEG of the average of the keyframes at `times` (shares of `duration`), each scaled as extract_frame does. A
+    watermark stays sharp while the picture blurs, so one OCR call reads it (#29: right in 39 of 60 scenes, vs 32
+    from the middle frame alone)."""
+    def grab(skip):
+        cmd = ["ffmpeg", "-v", "error", "-threads", "1"]
+        for share in times:
+            cmd += [*skip, "-ss", f"{duration * share:.2f}", "-i", path]
+        scaled = ";".join(f"[{n}:v:0]{FACE_SCALE},format=rgb24,setsar=1[f{n}]" for n in range(len(times)))
+        mix = "".join(f"[f{n}]" for n in range(len(times))) + f"mix=inputs={len(times)}"
+        cmd += ["-filter_complex", f"{scaled};{mix}", *ONE_FRAME, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
+        return subprocess.run(cmd, capture_output=True, timeout=120)
+    out = grab(["-skip_frame", "nokey"])
+    if out.returncode != 0 or not out.stdout:  # as in extract_frame: no keyframe after a time; decode exactly
+        out = grab([])
     if out.returncode != 0 or not out.stdout:
         raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
     return out.stdout
@@ -2076,7 +2145,7 @@ def update_search(conn):
         with auto_state(conn) as state:
             state["duplicate_groups"] = groups
     return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
-            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index)}
+            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index), "text_read": read_text(stash, index.dir)}
 
 
 def learn_tags(stash, index):
@@ -2100,6 +2169,78 @@ def learn_tags(stash, index):
     log("i", f"learned tags: {len(names)} tags on {learned.MIN_ITEMS}+ of {len(keep)} tagged items, "
              f"in {time.time() - started:.0f} s")
     return len(names)
+
+
+def read_text(stash, folder):
+    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json, with "Read text in
+    frames" on: a video from one picture averaged over TEXT_FRAMES, and only if that names no studio from each of
+    those frames; a still as it is. Only the text is kept; the studio mode matches it (text.py). Part of Update
+    search index; a failure doesn't fail the update. Returns the items read, None when off or after a failure."""
+    if not READ_TEXT:
+        return None
+    started = time.time()
+    try:
+        ml_text(blank_picture())  # the model runs at all, before reading the whole library
+        sources = stash.text_sources()
+        stored = read_text_file(folder)
+        items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
+        lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+        waiting = {code: entry for code, entry in lasting.items()
+                   if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
+        todo = [(code, source) for code, source in sources.items() if code not in items and code not in waiting]
+        keys, _ = text.studio_keys(stash.studios(), text.host_set())
+        log("i", f"text: {len(items)} items up to date, {len(todo)} to read")
+        failed, done = {}, 0
+        with ThreadPoolExecutor(WORKERS) as pool:
+            futures = [pool.submit(read_item_text, source, keys) for _, source in todo]
+            for n, future in enumerate(futures):
+                code, (src, _, _) = todo[n]
+                try:
+                    items[code] = {"src": src, **future.result()}
+                    done += 1
+                except Exception as e:
+                    failed[code] = {"src": src, "version": VERSION, "error": str(e)[:200],
+                                    "lasting": isinstance(e, Unreadable)}
+                    log("w", f"text: {code}: {e}")
+                if n % 200 == 199:  # a long first read keeps what it has if it is stopped
+                    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+        write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+        write_json_file(os.path.join(folder, TEXT_FAILED_FILE),
+                        {**waiting, **{code: {k: v for k, v in entry.items() if k != "lasting"}
+                                       for code, entry in failed.items() if entry["lasting"]}})
+        write_errors(os.path.join(folder, TEXT_RETRY_FILE),
+                     {code: entry["error"] for code, entry in failed.items() if not entry["lasting"]})
+    except Exception as e:
+        log("w", f"text: not read ({e}); the studio mode uses the text read before")
+        return None
+    log("i", f"text: read {done} items in {time.time() - started:.0f} s, {len(failed)} failed")
+    return done
+
+
+def read_item_text(source, keys):
+    """{text, frames} of one scene or image: frames is "mean", "single" (the mean named no studio, so each frame
+    was read too) or "image"."""
+    _, path, duration = source
+    if not duration:
+        picture = extract_frame(path, None)
+        with ML_SEARCH_SLOTS:
+            return {"text": ml_text(picture), "frames": "image"}
+    picture = mean_frame(path, duration)
+    with ML_SEARCH_SLOTS:
+        texts = ml_text(picture)
+    if text.watermarks(texts, keys):
+        return {"text": texts, "frames": "mean"}
+    for share in TEXT_FRAMES:
+        picture = extract_frame(path, round(duration * share, 1))
+        with ML_SEARCH_SLOTS:
+            texts += ml_text(picture)
+    return {"text": list(dict.fromkeys(texts)), "frames": "single"}
+
+
+def read_text_file(folder):
+    """{item code: {src, text, frames}} read so far; nothing when the reading rules changed since."""
+    stored = people.read_json(os.path.join(folder, TEXT_FILE), {})
+    return stored.get("items") or {} if stored.get("rules") == text.RULES else {}
 
 
 def prepare_duplicates(conn):
@@ -2827,6 +2968,122 @@ def same_scene(stash, kind, item_id):
     return items
 
 
+STUDIO_TYPES = ("scene", "image")
+STUDIO_WHICH = ("missing", "differs", "all")
+
+
+def studio(conn, args):
+    """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
+    handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
+    of the items that look most alike (the look). See text.py; changes nothing in Stash."""
+    item = parse_item(args.get("item")) if args.get("item") is not None else None
+    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
+        raise ValueError("studio's item is a scene or an image: {type: scene|image, id} or its Stash link")
+    which = args.get("which") or "missing"
+    if which not in STUDIO_WHICH:
+        raise ValueError(f"which takes missing, differs or all, not {which!r}")
+    types = args.get("types") or STUDIO_TYPES
+    types = types if isinstance(types, (list, tuple)) else [types]
+    if any(t not in STUDIO_TYPES for t in types):
+        raise ValueError(f"studio's types are scene and image, not {[t for t in types if t not in STUDIO_TYPES][0]!r}")
+    limit = int(args["limit"]) if args.get("limit") else None
+    if not READ_TEXT:
+        return {"problem": "ocr_off", "read": 0, "items": []}
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "read": 0, "items": []}
+    read = read_text_file(index.dir)
+    if not read:
+        return {"problem": "nothing_read", "read": 0, "items": []}
+    code = f"{item['type']}:{item['id']}" if item else None
+    if code and code not in read:
+        return {"problem": "not_read", "read": len(read), "items": []}
+    stash = Stash(conn)
+    studios = {str(s["id"]): s for s in stash.studios()}
+    hosts = text.host_set(args.get("hosts"))
+    keys, host_ids = text.studio_keys(studios.values(), hosts)
+    sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
+    stored = stash.item_studios()
+    found = {c: text.watermarks(entry.get("text"), keys, sizes)
+             for c, entry in read.items() if (c == code if code else c.split(":")[0] in types)}
+    if code:
+        chosen = [code]
+    elif which == "missing":
+        chosen = [c for c in found if stored.get(c) is None or stored[c] in host_ids]
+    elif which == "differs":
+        chosen = [c for c in found if found[c] and stored.get(c) is not None
+                  and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}]
+    else:
+        chosen = list(found)
+    seen = item_looks(index, chosen, stored, host_ids)
+    people_found = stash.performer_urls() if chosen else []
+    performers = text.performer_handles(people_found)
+    names = {str(p["id"]): p["name"] for p in people_found}
+    out = []
+    for c in chosen:
+        mark = found[c][0][0] if found[c] else None
+        guess = text.combine(mark, seen.get(c))
+        if which == "missing" and not code and guess is None:
+            continue
+        kind, item_id = c.split(":", 1)
+        out.append({"type": kind, "id": item_id,
+                    "studio": studio_entry(stored.get(c), studios, host_ids),
+                    "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
+                    "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found[c]],
+                    "look": seen.get(c) and {"id": seen[c][0], "name": studio_name(seen[c][0], studios),
+                                             "share": seen[c][1]},
+                    "handles": [{**h, "performer": performer_entry(performers.get(text.normalise(h["handle"])), names)}
+                                for h in text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()})],
+                    "text": read[c].get("text") or []})
+    out.sort(key=lambda e: (not (e["guess"] or {}).get("sure"), (e["guess"] or {}).get("how") != "watermark",
+                            e["guess"] is None, -((e["guess"] or {}).get("share") or 0)))
+    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
+    """{item code: (studio id, share)} of the look of each item in `codes`: the studios of the k items of its type
+    whose average picture is most like its own (the item itself left out)."""
+    looks = {}
+    for kind in STUDIO_TYPES:
+        wanted = [c for c in codes if c.startswith(f"{kind}:")]
+        if not wanted:
+            continue
+        found, vectors = index.item_vectors(kind)
+        position = {f"{t}:{i}": n for n, (t, i) in enumerate(found)}
+        rows = [position[c] for c in wanted if c in position]
+        labels = [stored.get(f"{t}:{i}") for t, i in found]
+        keep = min(k, len(found) - 1)
+        for start in range(0, len(rows) if keep > 0 else 0, chunk):
+            part = rows[start:start + chunk]
+            scores = vectors[part] @ vectors.T
+            scores[np.arange(len(part)), part] = -np.inf
+            top = np.argpartition(-scores, keep - 1, axis=1)[:, :keep]
+            for row, near in zip(part, top):
+                guess = text.look([labels[n] for n in near], host_ids)
+                if guess:
+                    looks[f"{found[row][0]}:{found[row][1]}"] = guess
+    return looks
+
+
+def studio_family(sid, studios):
+    """The studio, its parent and its children: a watermark of any of them doesn't differ from it."""
+    parent = str(((studios.get(sid) or {}).get("parent_studio") or {}).get("id") or "")
+    children = {i for i, s in studios.items() if str((s.get("parent_studio") or {}).get("id") or "") == sid}
+    return {sid, *children} | ({parent} if parent else set())
+
+
+def studio_name(sid, studios):
+    return (studios.get(sid) or {}).get("name") or ""
+
+
+def studio_entry(sid, studios, host_ids):
+    return None if sid is None else {"id": sid, "name": studio_name(sid, studios), "host": sid in host_ids}
+
+
+def performer_entry(pid, names):
+    return None if pid is None else {"id": pid, "name": names.get(pid, "")}
+
+
 def similar(conn, args):
     """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
     how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
@@ -3096,6 +3353,27 @@ def search_index_checks(stash, conn):
                          [{**as_item(item), "error": why(item, error)} for item, error in skipped.items()])]
 
 
+def text_checks(stash, conn):
+    """With "Read text in frames" on: the scenes and images the next update reads text from, and those it couldn't."""
+    folder = os.path.join(data_dir(conn), "search")
+    sources, read = stash.text_sources(), read_text_file(folder)
+    failed = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+    failed = {code: entry.get("error") for code, entry in failed.items()
+              if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
+    retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
+    waiting = [code for code, (src, _, _) in sources.items()
+               if (read.get(code) or {}).get("src") != src and code not in failed]
+
+    def as_item(code, error=None):
+        kind, item_id = code.split(":", 1)
+        return {"type": kind, "id": item_id, **({"error": error} if error is not None else {})}
+
+    return [check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"),
+            check_result("text_failed", len(sources),
+                         [*(as_item(c, retry[c]) for c in waiting if c in retry),
+                          *(as_item(c, e) for c, e in failed.items())])]
+
+
 def face_update_checks(stash, gallery):
     """What the next "Update face gallery" would read (new profile pictures, scenes and images), picked the way the
     update picks it, and why the last one couldn't read some."""
@@ -3140,12 +3418,13 @@ def model_checks():
     if not ml_reachable():
         return [unknown_check("ml_models")]
     picture, failing = blank_picture(), []
-    for name, run in (("search", ml_image_vector), ("faces", ml_faces)):
+    models = (("search", ml_image_vector), ("faces", ml_faces), *((("ocr", ml_text),) if READ_TEXT else ()))
+    for name, run in models:
         try:
             run(picture)
         except Exception as e:
             failing.append({"type": "model", "id": name, "error": str(e)[:200]})
-    return [check_result("ml_models", 2, failing)]
+    return [check_result("ml_models", len(models), failing)]
 
 
 def performer_checks(stash, gallery):
@@ -3194,7 +3473,7 @@ CHECK_FEATURES = {
     **dict.fromkeys(("faces_pending", "faces_failed", "scene_covers", "performer_faces", "performer_pictures",
                      "scenes_with_performers", "images_with_performers"), "faces"),
     **dict.fromkeys(("scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
-                     "search_pending", "search_failed", "search_unreadable"), "search"),
+                     "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"), "search"),
 }
 
 
@@ -3211,7 +3490,8 @@ def health_checks(conn, gallery):
             (("scan_options",), lambda: scan_option_checks(stash)),
             (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)),
             (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
-             lambda: performer_checks(stash, gallery))):
+             lambda: performer_checks(stash, gallery)),
+            *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if READ_TEXT else ())):
         try:
             out += run()
         except Exception as e:
@@ -3230,7 +3510,8 @@ def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
-                 **dict.fromkeys(search.TYPES, 0), "task_error": None}
+                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": READ_TEXT, "read": 0, "problem": None},
+                 "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
               "search": searching}
     if np is None:
@@ -3253,6 +3534,7 @@ def health(conn, args=None):
     if AUTO_UPDATE:  # at the latest: any edit runs it sooner
         faces["auto_update"]["next_at"] = last + AUTO_DAILY
     searching.update(search_health(conn), task_error=errors.get("update_search"))
+    searching["ocr"]["read"] = len(read_text_file(os.path.join(data_dir(conn), "search")))
     unsearchable = None if searching["pictures"] else "index_empty"
     searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
@@ -3281,7 +3563,8 @@ def add_health_checks(result, conn, gallery):
     # only the checks try the models, so only they can say one doesn't run
     for check in result["checks"]:
         for model in check["items"] if check["id"] == "ml_models" else []:
-            result[model["id"]]["problem"] = f"{model['id']}_model"
+            feature = result["search"]["ocr"] if model["id"] == "ocr" else result[model["id"]]
+            feature["problem"] = f"{model['id']}_model"
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
@@ -3290,10 +3573,12 @@ BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 def without_numpy(mode, args):
     """What a mode answers when numpy couldn't be installed; a task fails, so that Stash says why."""
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
-             "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",)}
+             "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
+             "studio": ("items",)}
     if mode not in empty:
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-    frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else {}
+    frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else \
+        {"read": 0} if mode == "studio" else {}
     return {"problem": "needs_numpy", **{key: [] for key in empty[mode]}, **frames}
 
 
@@ -3333,6 +3618,7 @@ def main():
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),
+                    "studio": lambda: studio(conn, args),
                     "sources": lambda: list_sources(conn),
                     "add_database": lambda: add_database(conn, args),
                     "remove_database": lambda: remove_database(conn, args)}

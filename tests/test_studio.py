@@ -1,0 +1,158 @@
+"""Offline test of reading text during Update search index and of the studio mode, with Stash, ffmpeg and the ML
+server faked. Run: python3 tests/test_studio.py (needs numpy)."""
+import json, os, shutil, sys, tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "stashnet"))
+import numpy as np
+import search
+import stashnet as sn
+sn.np = np
+sn.log = lambda level, msg: None
+
+def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
+
+rng = np.random.default_rng(3)
+D = 32
+LOOKS = {w: sn.unit(rng.normal(size=D).astype(np.float32)) for w in ["studioA", "studioB", "redgifs"]}
+def look(word): return sn.unit(LOOKS[word] + 0.1 * rng.normal(size=D).astype(np.float32) / np.sqrt(D))
+
+STUDIOS = [{"id": "1", "name": "Brazzers", "aliases": [], "urls": ["https://brazzers.com"], "parent_studio": None,
+            "scene_count": 9, "image_count": 0},
+           {"id": "2", "name": "Vixen", "aliases": [], "urls": ["https://vixen.com"], "parent_studio": None,
+            "scene_count": 9, "image_count": 0},
+           {"id": "3", "name": "RedGifs", "aliases": [], "urls": [], "parent_studio": None,
+            "scene_count": 0, "image_count": 40},
+           {"id": "4", "name": "Brazzers Exxtra", "aliases": [], "urls": [], "parent_studio": {"id": "1"},
+            "scene_count": 1, "image_count": 0}]
+# what each file shows: its text in the averaged picture and in single frames
+FILES = {"/v/s1.mp4": ("", "BRAZZERS.COM"),       # a watermark only a single frame shows
+         "/v/s2.mp4": ("VIXEN", ""),              # read in the averaged picture
+         "/v/s3.mp4": ("", ""),                   # no text: the look decides
+         "/v/s4.mp4": ("BRAZZERS EXXTRA", ""),    # the child of its stored studio: doesn't differ
+         "/i/c20.mp4": ("VIXEN.COM", ""),         # RedGifs-hosted clip, watermark of a real studio
+         "/i/p21.jpg": ("OnlyFans.com/ann_rose", ""),
+         "/v/broken.mp4": None}
+SOURCES = {"scene:1": ("/v/s1.mp4#1#1", "/v/s1.mp4", 600.0), "scene:2": ("/v/s2.mp4#1#1", "/v/s2.mp4", 600.0),
+           "scene:3": ("/v/s3.mp4#1#1", "/v/s3.mp4", 600.0), "scene:4": ("/v/s4.mp4#1#1", "/v/s4.mp4", 600.0),
+           "scene:9": ("/v/broken.mp4#1#1", "/v/broken.mp4", 60.0),
+           "image:20": ("/i/c20.mp4#1#1", "/i/c20.mp4", 10.0), "image:21": ("/i/p21.jpg#1#1", "/i/p21.jpg", None)}
+STORED = {"scene:1": None, "scene:2": None, "scene:3": None, "scene:4": "1", "scene:9": None,
+          "image:20": "3", "image:21": None,
+          **{f"scene:{n}": "2" for n in range(30, 40)}, **{f"image:{n}": "3" for n in range(50, 60)}}
+reads = []
+
+class FakeStash:
+    def __init__(self, conn=None): pass
+    def text_sources(self): return dict(SOURCES)
+    def studios(self): return STUDIOS
+    def item_studios(self): return dict(STORED)
+    def performer_urls(self):
+        return [{"id": "7", "name": "Ann Rose", "alias_list": [], "urls": ["https://onlyfans.com/ann_rose"]}]
+
+def fake_mean(path, duration, times=sn.TEXT_FRAMES):
+    reads.append(("mean", path))
+    if FILES[path] is None:
+        raise sn.Unreadable("moov atom not found")
+    return f"mean|{path}".encode()
+
+def fake_extract(path, seconds, scale=None):
+    reads.append(("frame", path))
+    return f"{'still' if seconds is None else 'frame'}|{path}".encode()
+
+def fake_ocr(picture):
+    if b"|" not in picture:  # the blank picture that checks the model runs
+        return []
+    kind, path = picture.decode().split("|")
+    mean, single = FILES[path]
+    said = mean if kind in ("mean", "still") else single
+    return [said] if said else []
+
+sn.Stash = FakeStash
+sn.mean_frame, sn.extract_frame, sn.ml_text = fake_mean, fake_extract, fake_ocr
+
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
+folder = os.path.join(tmp, "stashnet", "search")
+try:
+    sn.READ_TEXT = False
+    check(sn.read_text(FakeStash(), folder) is None, "Read text off: nothing is read, text_read is null")
+    check(sn.studio(conn, {})["problem"] == "ocr_off", "Read text off: studio says ocr_off")
+    sn.READ_TEXT = True
+    check(sn.studio(conn, {})["problem"] == "index_empty", "no search index: index_empty")
+
+    index = search.Index(np, os.path.join(tmp, "stashnet"), sn.CLIP_MODEL)
+    rows = [("scene:3@5.0", "s3", look("studioB")), ("scene:1@5.0", "s1", look("studioA")),
+            ("scene:2@5.0", "s2", look("studioB")), ("scene:4@5.0", "s4", look("studioA")),
+            ("image:20", "i20", look("redgifs")), ("image:21", "i21", look("redgifs"))]
+    rows += [(f"scene:{n}@5.0", f"s{n}", look("studioB")) for n in range(30, 40)]
+    rows += [(f"image:{n}", f"i{n}", look("redgifs")) for n in range(50, 60)]
+    index.save(rows)
+    check(sn.studio(conn, {})["problem"] == "nothing_read", "indexed but no text read yet: nothing_read")
+
+    read = sn.read_text(FakeStash(), folder)
+    stored = sn.read_text_file(folder)
+    check(read == 6 and "scene:9" not in stored, f"text read from every readable item ({read})")
+    check(stored["scene:2"]["frames"] == "mean" and ("frame", "/v/s2.mp4") not in reads,
+          "a studio named in the averaged picture: single frames aren't read")
+    check(stored["scene:1"] == {"src": "/v/s1.mp4#1#1", "text": ["BRAZZERS.COM"], "frames": "single"},
+          "no studio in the averaged picture: each frame is read and kept")
+    check(stored["image:21"]["frames"] == "image", "a still is read as it is")
+    failed = json.load(open(os.path.join(folder, sn.TEXT_FAILED_FILE)))
+    check(failed["scene:9"]["src"] == "/v/broken.mp4#1#1", "an unreadable file waits in text-failed.json")
+
+    reads.clear()
+    check(sn.read_text(FakeStash(), folder) == 0 and reads == [], "a second update reads nothing again")
+    SOURCES["scene:2"] = ("/v/s2.mp4#2#1", "/v/s2.mp4", 600.0)
+    check(sn.read_text(FakeStash(), folder) == 1 and ("mean", "/v/s2.mp4") in reads, "a changed file is read again")
+    original = sn.ml_text
+    sn.ml_text = lambda picture: (_ for _ in ()).throw(OSError("ML down"))
+    check(sn.read_text(FakeStash(), folder) is None, "ML server down: the update goes on, text_read is null")
+    sn.ml_text = original
+
+    out = sn.studio(conn, {})
+    found = {f"{e['type']}:{e['id']}": e for e in out["items"]}
+    check(out["problem"] is None and out["read"] == 6, "studio answers")
+    check(found["scene:1"]["guess"] == {"id": "1", "name": "Brazzers", "how": "watermark", "sure": True,
+                                        "share": found["scene:1"]["guess"]["share"]},
+          "a watermark names the studio, sure")
+    check(found["scene:3"]["guess"]["how"] == "look" and found["scene:3"]["guess"]["id"] == "2"
+          and found["scene:3"]["guess"]["sure"], "no text: the look of its neighbours decides")
+    check("scene:4" not in found, "missing leaves out items with a studio")
+    check(found["image:20"]["studio"] == {"id": "3", "name": "RedGifs", "host": True}
+          and found["image:20"]["guess"]["id"] == "2", "a host as studio counts as missing")
+    check("image:21" not in found, "missing leaves out an item nothing guesses (only host neighbours, no watermark)")
+    ann = sn.studio(conn, {"item": {"type": "image", "id": "21"}})["items"][0]
+    check(ann["guess"] is None and ann["handles"] == [{"host": "onlyfans", "handle": "ann_rose",
+                                            "performer": {"id": "7", "name": "Ann Rose"}}],
+          "a handle after a host names its performer")
+    order = [e["guess"]["sure"] if e["guess"] else False for e in out["items"]]
+    check(order == sorted(order, reverse=True), "sure guesses first")
+
+    differs = sn.studio(conn, {"which": "differs"})["items"]
+    check([(e["type"], e["id"]) for e in differs] == [("image", "20")],
+          "differs: the watermark names another studio than the stored one; a parent's child doesn't count")
+    check(len(sn.studio(conn, {"which": "all", "types": ["scene"]})["items"]) == 4, "all, of one type")
+    check(len(sn.studio(conn, {"which": "all", "limit": 2})["items"]) == 2, "limit caps the items")
+    one = sn.studio(conn, {"item": "http://localhost:9999/scenes/4"})
+    check(one["items"][0]["guess"]["id"] == "4", "one item by its Stash link, whatever its stored studio")
+    check(sn.studio(conn, {"item": {"type": "scene", "id": "40"}})["problem"] == "not_read",
+          "an item not read yet: not_read")
+    check(sn.studio(conn, {"hosts": ["vixen"]})["items"] and
+          all((e["guess"] or {}).get("id") != "2" for e in sn.studio(conn, {"hosts": ["vixen"]})["items"]),
+          "hosts replaces the list: a host is never a guess")
+    for bad in ({"item": {"type": "marker", "id": "1"}}, {"which": "some"}, {"types": ["marker"]}):
+        try:
+            sn.studio(conn, bad)
+            check(False, f"{bad} is refused")
+        except ValueError:
+            check(True, f"{bad} is a GraphQL error")
+    check(sn.without_numpy("studio", {}) == {"problem": "needs_numpy", "items": [], "read": 0}, "without numpy")
+    check("studio" in sn.CAPABILITIES, "studio is a capability")
+
+    checks = sn.text_checks(FakeStash(), conn)
+    by_id = {c["id"]: c for c in checks}
+    check(by_id["text_pending"]["ok"] == 7 and by_id["text_failed"]["items"][0]["id"] == "9",
+          "checks: what's read, and what couldn't be")
+finally:
+    shutil.rmtree(tmp)
+print("all studio tests passed")

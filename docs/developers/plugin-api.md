@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
 
 ---
 
@@ -180,6 +180,7 @@ No arguments.
   scene,
   duplicate_groups,  // groups of duplicate clips, null if they couldn't be prepared
   learned_tags,      // tags learned for search, null if they couldn't be (search keeps the ones before)
+  text_read,         // items whose text was read (for studio), null with Read text in frames off or after a failure
 }
 ```
 
@@ -262,6 +263,50 @@ A new sample of liked items each call, so results change ([For You](../features/
 
 The same shape as [`search`](#search), best first.
 
+## studio
+
+Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/studios.md)). Needs **Read text in frames** on and *Update search index* run since. StashNet 0.17.0 and later.
+
+```js
+await ask({ mode: 'studio', item: 'http://localhost:9999/scenes/123' });   // one scene or image
+await ask({ mode: 'studio' });                                              // items without a studio that StashNet can guess
+await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a watermark names another studio than the stored one
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | optional | One scene or image, as `{type, id}` or a Stash link. `which` and `types` are ignored. |
+| `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a host as studio included. `all`: every item read. |
+| `types` | optional | Any of `scene` and `image`. Default both. |
+| `hosts` | optional | Names or studio IDs to treat as hosts instead of the default: OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter, TikTok. |
+| `limit` | optional | Most items to return. Default all. |
+
+**Response**
+
+```js
+{
+  problem,            // null, needs_numpy, ocr_off, index_empty, nothing_read; with item: not_read
+  read,               // items whose text is stored (all types)
+  items: [            // sure guesses first, then watermarks before looks, then by share
+    {
+      type, id,
+      studio,         // the stored one: { id, name, host } or null; host: true when it's a host, like RedGifs
+      guess,          // { id, name, how: 'watermark' | 'look', sure, share } or null
+      watermark,      // [{ id, name, key }]: every studio whose name, alias or website is in the text, likeliest first
+      look,           // { id, name, share } or null: the studio most common among the 25 most alike items
+      handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
+      text,           // what was read
+    },
+  ],
+}
+```
+
+- A watermark is sure. Without one, the look is sure when its `share` is over 0.5; below that, decide yourself how low a share you trust.
+- `share` is the look's even when the watermark is the guess, so you see when the two agree. Hosts never are the look but count in its share.
+- A marker as `item`, or an unknown value in `types` or `which`, is a GraphQL error.
+
 ---
 
 ## health
@@ -307,6 +352,11 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     scene,
     built_at,
     learned_tags, // tags learned for search
+    ocr: {        // reading text for studio (StashNet 0.17.0 and later)
+      on,         // the Read text in frames setting
+      read,       // items whose text is read
+      problem,    // null, or ocr_model (with checks: true)
+    },
     task_error,
   },
   checks,         // only with checks: true
@@ -322,7 +372,7 @@ What updates and Stash's **Generate** still have to do, as in [Tools → StashNe
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` is `ok`, `warn`, `info` or `unknown`. `faces_pending` and `search_pending` are `info` at most: new items wait for the next update, which is normal between updates. `items` lists up to 50 that don't pass.
+Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` is `ok`, `warn`, `info` or `unknown`. `faces_pending`, `search_pending` and `text_pending` are `info` at most: new items wait for the next update, which is normal between updates. `items` lists up to 50 that don't pass.
 
 | id | Passes (`ok` counts) |
 |---|---|
@@ -332,12 +382,14 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `scene_covers` | Scenes with a cover. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
-| `ml_models` | The two models the ML server can run. Items: `{type: "model", id, error}`, `id` being `search` or `faces`. `unknown` when the ML server isn't reachable. |
+| `ml_models` | The models the ML server can run. Items: `{type: "model", id, error}`, `id` being `search`, `faces` or, with **Read text in frames** on, `ocr`. `unknown` when the ML server isn't reachable. |
 | `faces_pending` | Pictures and items the face gallery has read. |
 | `faces_failed` | Those the last gallery update could read. Items have `error`. |
 | `search_pending` | Items the search index is up to date with. |
 | `search_failed` | Items the last index update could read. Items have `error`. |
 | `search_unreadable` | Items not set aside as unreadable. Items have `error`; a file gone from disk gives `File is missing: <path>`, also in `search_failed`. |
+| `text_pending` | Scenes and images whose text is read. `info` at most. Only with **Read text in frames** on. |
+| `text_failed` | Those whose text could be read. Items have `error`. Only with **Read text in frames** on. |
 | `performer_faces` | Performers with a learned face. Items have `name`. |
 | `performer_pictures` | Performers with a profile picture. Items have `name`. |
 | `scenes_with_performers` | Scenes with a performer. Counts only. |

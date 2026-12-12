@@ -15,7 +15,7 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 
 ## Requirements
 
-- **ML server** (Immich ML or stashnet-ml): reachable, and both models load. Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable).
+- **ML server** (Immich ML or stashnet-ml): reachable, and its models load (with **Read text in frames** on, the OCR model too). Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable).
 - **numpy:** installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed).
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.
@@ -38,11 +38,12 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Image thumbnails** | **Generate**, and **Turn on**. |
 | **Marker screenshots** | **Generate**, if you use markers. |
 | **Search index** | **Update index** once the rows above are **OK**. |
+| **Text read** | With **Read text in frames** on: the scenes and images whose text is read for [Studios](../features/studios.md), and how many the next update reads. |
 
 A button says **Queued** until the job is done; progress is under **Settings → Tasks**.
 
 ## Items to fix
 
-Listed at the bottom of each column, with a **List** button and the reason under each item. **File is missing:** restore the file, or remove it with **Settings → Tasks → Clean**. **Failed to index:** press **Update index** again.
+Listed at the bottom of each column, with a **List** button and the reason under each item. **File is missing:** restore the file, or remove it with **Settings → Tasks → Clean**. **Failed to index** or **text couldn't be read:** press **Update index** again.
 
 Then try each feature in the [Playground](playground.md).

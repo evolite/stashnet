@@ -1,0 +1,141 @@
+"""Text burned into frames, matched to studios and performers (the `studio` mode, issue #29).
+
+Update search index reads the text of each scene and clip once (OCR, from one picture averaged over five
+frames) and of each still image, and stores it raw in <data>/search/text.json. Matching happens when `studio` is
+called, so a renamed studio or a new alias needs no new read.
+
+A watermark is a studio's name, alias or website (its domain's first label) found in the text, lowercased with
+everything but a-z0-9 removed; keys under MIN_KEY characters count for nothing. Hosts (OnlyFans, RedGifs...) put
+other people's work online: their name is never a watermark, a studio that is one is marked as a host, and the word
+after one is read as an account handle. "The look" is the studio most common among an item's nearest neighbours in
+the search index. Measured on a real library (#29): a watermark was right 39 times in 60 scenes and never wrong;
+the look alone 30/60, but 9/9 when over half the neighbours agree.
+Pure functions, no numpy.
+"""
+import collections
+import re
+
+RULES = 1  # raised when what's read changes (frames, model, options): everything is read again
+MIN_KEY = 5
+SURE_SHARE = 0.5  # the look is sure when more than this share of the neighbours share a studio
+NEIGHBOURS = 25
+DEFAULT_HOSTS = ("onlyfans", "fansly", "redgifs", "pornhub", "manyvids", "reddit", "xvideos", "instagram",
+                 "twitter", "tiktok")
+
+_NOT_KEY = re.compile(r"[^a-z0-9]")
+_DOMAIN = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:www\.)?([^/.:?#]+)\.", re.I)
+_HANDLE = r"([A-Za-z0-9_][A-Za-z0-9_.-]{1,40}[A-Za-z0-9_])"
+
+
+def normalise(text):
+    return _NOT_KEY.sub("", str(text or "").lower())
+
+
+def domain_label(url):
+    """'brazzers' from 'https://www.brazzers.com/...'; '' when the URL has no domain with a dot."""
+    m = _DOMAIN.match(str(url or "").strip())
+    return m.group(1).lower() if m else ""
+
+
+def host_set(hosts=None):
+    return {normalise(h) for h in (DEFAULT_HOSTS if hosts is None else hosts) if normalise(h)}
+
+
+def studio_names(studio):
+    """Every name a studio goes by in text: its name, aliases and website labels, normalised."""
+    names = [studio.get("name"), *(studio.get("aliases") or [])]
+    names += [domain_label(u) for u in [studio.get("url"), *(studio.get("urls") or [])] if u]
+    return [n for n in (normalise(n) for n in names) if n]
+
+
+def studio_keys(studios, hosts):
+    """({key: [studio ids]}, {ids of studios that are hosts}) for `studios` [{id, name, aliases, url?, urls}].
+    `hosts` is a set of normalised host names, or of studio ids to treat as hosts."""
+    keys, host_ids = {}, set()
+    for studio in studios:
+        names = studio_names(studio)
+        sid = str(studio["id"])
+        if sid in hosts or any(n in hosts for n in names):
+            host_ids.add(sid)
+            continue
+        for key in set(names):
+            if len(key) >= MIN_KEY and key not in hosts:
+                keys.setdefault(key, []).append(sid)
+    return keys, host_ids
+
+
+def watermarks(texts, keys, sizes=None):
+    """[(studio id, key)] of every studio whose key is in `texts`, the likeliest first: the longest key, then the
+    studio with most scenes (`sizes`: {id: count}), then the lowest id."""
+    joined = normalise(" ".join(texts or []))
+    if not joined:
+        return []
+    best = {}
+    for key, ids in keys.items():
+        if key in joined:
+            for sid in ids:
+                if len(key) > len(best.get(sid, "")):
+                    best[sid] = key
+    sizes = sizes or {}
+    return sorted(best.items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+
+
+def _id_order(sid):
+    return (0, int(sid), "") if str(sid).isdigit() else (1, 0, str(sid))
+
+
+def handles(texts, hosts):
+    """[{host, handle}] read in `texts`: the word after a host's name ('OnlyFans.com/ann', 'onlyfans/ann') or
+    after '@' (host None). Each handle once, as written."""
+    out, seen = [], set()
+    names = sorted(hosts, key=len, reverse=True)
+    after_host = re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*@?%s" % ("|".join(map(re.escape, names)), _HANDLE),
+                            re.I) if names else None
+    for text in texts or []:
+        found = [(m.group(1).lower(), m.group(2), m.span()) for m in after_host.finditer(text)] if after_host else []
+        spans = [span for *_, span in found]
+        found += [(None, m.group(1), m.span()) for m in re.finditer(r"@\s?%s" % _HANDLE, text)
+                  if not any(a <= m.start() < b for a, b in spans)]
+        for host, handle, _ in found:
+            handle = handle.rstrip(".-")
+            if normalise(handle) in hosts or len(normalise(handle)) < 3 or normalise(handle) in seen:
+                continue
+            seen.add(normalise(handle))
+            out.append({"host": host, "handle": handle})
+    return out
+
+
+def performer_handles(performers):
+    """{normalised handle or name: performer id}: names, aliases, and the last path part of each URL."""
+    out = {}
+    for p in performers:
+        names = [p.get("name"), *(p.get("alias_list") or [])]
+        names += [str(u).rstrip("/").rsplit("/", 1)[-1] for u in p.get("urls") or [] if "/" in str(u).rstrip("/")]
+        for name in names:
+            key = normalise(name)
+            if len(key) >= 3:
+                out.setdefault(key, str(p["id"]))
+    return out
+
+
+def look(neighbour_studios, host_ids=()):
+    """(studio id, share) of the studio most common among the neighbours (their studio ids, None for none). A host
+    is never the answer but still counts in the share, which is of the neighbours with any studio: one studio among
+    24 RedGifs neighbours isn't a sure look. None when no neighbour has a studio that isn't a host."""
+    with_studio = [s for s in neighbour_studios if s is not None]
+    votes = collections.Counter(s for s in with_studio if s not in host_ids)
+    if not votes:
+        return None
+    top = min(votes.items(), key=lambda kv: (-kv[1], _id_order(kv[0])))
+    return top[0], round(top[1] / len(with_studio), 2)
+
+
+def combine(watermark, seen):
+    """The guess from a watermark (a studio id or None) and the look ((id, share) or None), as measured in #29: a
+    watermark wins and is sure; else the look, sure when over half the neighbours share it."""
+    share = seen[1] if seen else None
+    if watermark is not None:
+        return {"id": watermark, "how": "watermark", "sure": True, "share": share}
+    if seen is not None:
+        return {"id": seen[0], "how": "look", "sure": seen[1] > SURE_SHARE, "share": share}
+    return None
