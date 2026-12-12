@@ -12,6 +12,8 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 
 Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
 
+Text reading (OCR) is optional and adds a third model of about 21 MB of files. On an AMD GPU (ROCm) its model takes about 5.6 GB of GPU memory while loaded, and unloads with the idle timeout. See [Text reading](../features/text-reading.md).
+
 RAM is for the ML server running on the CPU, with its models loaded. With an AMD GPU (ROCm), Immich ML needs more, as measured below. After 5 idle minutes it unloads the models and drops back down; see [Memory when idle](../reference/performance.md#memory-when-idle).
 
 **Memory when idle, AMD GPU**

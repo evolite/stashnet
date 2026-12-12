@@ -57,6 +57,16 @@ Learning a tag counts its children in Stash as the tag, where the parent is a ta
 
 StashDB's tree has Deepthroat, Face Fuck and Gagging next to Blowjob under Acts, not under it, and Cum in Mouth, Facial and Cum on Tits next to Cumshot under Finishers; their items rank high when searching Blowjob or Cumshot but count as wrong. Putting such tags under the tag they're a kind of is the change most likely to help.
 
+## Text in frames
+
+Reading the text in frames, on 60 scenes with a known studio (at most 2 per studio). The studio results are in [Text reading](../features/text-reading.md#studios).
+
+- **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
+- **Performer names** are read in 7 of 60 scenes, mostly OnlyFans handles. **Tag names** in 2 of 60.
+- **RedGifs as studio:** of 300 clips stored with RedGifs as studio, 42 (14%) showed a real studio's watermark.
+
+The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
+
 ## What didn't help
 
 Tried, measured and left out.

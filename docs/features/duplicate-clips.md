@@ -12,6 +12,7 @@ Finds videos that are in your library more than once: the same clip at another r
     - **Find where a clip comes from.** A cut's `at` from [`duplicates`](../developers/plugin-api.md#duplicates) is where it starts in `keep`: add a marker there and link the two.
     - **Merge before deleting.** Copy tags, performers, rating and O-count from the copies onto `keep`, then delete the copies.
     - **Warn about a better copy** on a scene's page.
+    - **Prefer the copy without a watermark.** [`text`](../developers/plugin-api.md#text) on each copy shows which one has a studio's watermark; see [Combining calls](../developers/plugin-api.md#combining-calls).
 
     More ideas: [Endless Possibilities](../developers/ideas.md).
 

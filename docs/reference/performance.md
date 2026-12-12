@@ -51,6 +51,14 @@ The comparison runs on up to 4 CPU cores with ~200 MB of memory: ~1 second per m
 | Clips against clips, scenes and markers | 78 s | ~9 s |
 | Scenes against scenes | ~2 minutes | ~16 s |
 
+## Text reading
+
+Measured on 30 items of a real library, Immich ML on an AMD Radeon RX 9070 XT:
+
+- **Reading** takes about 1 s per video, mostly ffmpeg getting the five frames. Each OCR call takes about 0.07 s (median 0.05–0.07 s, p90 0.27–0.45 s).
+- **Text search** answers in about a second for a whole library; **studio** suggestions in a few seconds.
+- **Memory:** on Immich ML with ROCm, the OCR model takes about 5.6 GB of GPU memory while loaded, and unloads after the idle timeout ([Memory when idle](#memory-when-idle)). The first use takes a few minutes to prepare on ROCm, again for each new picture size.
+
 ## Memory when idle
 
 ![The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.](../idle-memory.svg)

@@ -12,11 +12,12 @@ Start with [Tools → StashNet](../tools/stashnet.md): it shows what's wrong and
 
 ## A model doesn't load
 
-`faces_model` or `search_model`
+`faces_model`, `search_model` or `ocr_model`
 
 - [Tools → StashNet](../tools/stashnet.md) says which model and why; `docker logs immich-ml` has more.
 - The first use downloads the models: it needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
+- `ocr_model`: only with **Read text in frames** on. Update Immich ML, or use [stashnet-ml](stashnet-ml.md) 0.3 or later.
 
 ## numpy couldn't be installed
 
@@ -39,6 +40,15 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run, with
 `index_empty`: run **Update index**. One update runs at a time.
 
 Items that fail are retried on the next update. Unreadable files are listed with the reason in `<stash config>/stashnet/search/failed.json`.
+
+## Text search finds nothing
+
+`ocr_off`, `nothing_read` or `not_read`
+
+- `ocr_off`: **Read text in frames** is off (Stash → Settings → Plugins → StashNet). Turn it on, then run **Update search index**.
+- `nothing_read`: no text has been read yet: run **Update search index**.
+- `not_read`: the item changed since its text was read: run **Update search index**.
+- [Tools → StashNet](../tools/stashnet.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
 
 ## External sources don't download
 

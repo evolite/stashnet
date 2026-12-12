@@ -46,6 +46,8 @@ Use it when:
 
 stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address in step 2. Like Immich ML, it has no login, so don't expose it to the internet.
 
+Text reading (OCR) needs stashnet-ml 0.3 or later. Update it with `uv tool upgrade stashnet-ml`, or download the newest `stashnet-ml.exe` on Windows.
+
 ---
 
 ## 2. Point StashNet at it

@@ -32,6 +32,10 @@ How StashNet got faster, measured before and after on a real library: ~13,000 cl
 - **Scenes against scenes, and clips against clips,** pick and pair their openings with numpy instead of Python loops.
 - **Only the frames that are compared are decoded.** Hashes come out within 7 bits (0.4 bits on average) of decoding every frame, well under the 10 that count as the same.
 
+## Text reading
+
+- **Averaging frames in numpy.** The five keyframes are averaged into one picture in numpy instead of ffmpeg's mix filter: 90 s → 43 s for 30 items, about 2 times faster.
+
 ## Tried and rejected
 
 - **A higher look-alike bar** (0.95 instead of 0.92) would read fewer clips, but the lowest real duplicate scored 0.9233: 16 of 286 duplicates would be lost.

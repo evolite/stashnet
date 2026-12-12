@@ -15,6 +15,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
     - **Review only the performers you care about.** Leave out suggestions for anyone who isn't a favourite or is in fewer than, say, 5 of your scenes, so a large library leaves a short list to review.
     - **Catch wrong performers.** A performer on a scene whose face `identify` never finds there was probably added by mistake: list those scenes for a second look.
     - **Tag the right performer.** For a tag about a person, such as "tattoos", [`search`](../developers/plugin-api.md#search) the scene for it, `identify` who's on screen at each hit, and tag only them, not their co-stars.
+    - **Confirm with the name on screen.** A performer's name or account handle read by [`text`](../developers/plugin-api.md#text) with `names: ['performer']` is a second signal for a face match.
 
     More ideas: [Endless Possibilities](../developers/ideas.md).
 

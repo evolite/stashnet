@@ -43,4 +43,4 @@ Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet
 
 ## Licence
 
-StashNet is [MIT](LICENSE) licensed. The `buffalo_l` face model it uses is licensed separately, for non-commercial use only.
+StashNet is [MIT](LICENSE) licensed. The `buffalo_l` face model it uses is licensed separately, for non-commercial use only. The PP-OCRv5 text model used for text reading is Apache-2.0.

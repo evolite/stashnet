@@ -19,6 +19,7 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 | Setting | Set it to |
 |---|---|
 | Auto-update | On, to keep faces, external sources and the search index up to date after every change. |
+| Read text in frames (OCR) | On, to find scenes by words on screen and name studios in the text. Off by default. See [Text reading](../features/text-reading.md). |
 
 Leave the rest at their defaults ([Configuration](configuration.md)).
 
