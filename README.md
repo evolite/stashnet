@@ -12,13 +12,13 @@
 
 StashNet answers questions about your library, like:
 
-- **"Who's that?"** The performers on screen, even ones not in your Stash yet.
-- **"Who else is in this scene?"** Co-stars you haven't added.
-- **"Where's the one with the red dress?"** The moment, no tags needed.
-- **"What else looks like this?"** Similar scenes, markers and images.
-- **"What should I watch next?"** A feed like your favourites.
-- **"Do I have this twice?"** And which copy to keep.
-- **"Which scene is this clip cut from?"** And where it starts.
+- **"Who's that?"**
+- **"Who else is in this scene?"**
+- **"Where's the one with the red dress?"**
+- **"What else looks like this?"**
+- **"What should I watch next?"**
+- **"Do I have this twice?"**
+- **"Which scene is this clip cut from?"**
 
 Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)):
 
