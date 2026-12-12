@@ -56,7 +56,7 @@
     <text x="440" y="400">1</text><text x="492" y="400">2</text><text x="544" y="400">4</text>
     <text x="596" y="400">8</text><text x="648" y="400">12</text><text x="690" y="400">16</text>
   </g>
-  <text class="k" x="410" y="420" fill="#3dcc91">KEPT  ~8 faces from scenes</text>
+  <text class="k" x="410" y="420" fill="#3dcc91">KEPT  up to 16 faces each</text>
 
   <!-- 3. No gain -->
   <rect class="card" x="750" y="70" width="330" height="370" rx="12"/>
