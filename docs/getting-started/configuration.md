@@ -9,7 +9,7 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 | Immich ML address | `http://immich-ml:3003` | Address of the Immich machine-learning container. |
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
-| Workers | `0` (half the CPU cores) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
+| Workers | `0` (half the CPU cores Stash can use; in Docker, within its CPU limit) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Auto-update every N hours | off | Runs Update face gallery (with new external sources) and, once you've built it, Update search index every N hours. See [Face Learning](../features/face-learning.md#auto-update). |
 
 Face databases, including the [external sources](../features/performer-identification.md#external-sources), are added and removed under **Face databases** in [Tools → StashNet](../tools/stashnet.md).

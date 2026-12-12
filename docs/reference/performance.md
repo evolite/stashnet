@@ -11,7 +11,7 @@ Speed on a GPU and on CPU only.
 
 - **Updates:** a GPU is about 10× faster for faces and 45× for visual search.
 - **Identify and search** are timed end to end, from Stash to Immich ML.
-- **Workers:** the default is half the CPU cores. More speeds up CPU index updates by about 40 %, but takes more of the machine.
+- **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More speeds up CPU index updates by about 40 %, but takes more of the machine.
 - **NAS CPUs** (Ryzen V1500B, Celeron) manage about half these numbers.
 
 ## First updates

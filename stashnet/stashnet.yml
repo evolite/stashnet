@@ -47,7 +47,7 @@ settings:
     type: STRING
   workers:
     displayName: Workers
-    description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores.
+    description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores Stash can use (in Docker, within its CPU limit).
     type: NUMBER
   autoUpdateHours:
     displayName: Auto-update every N hours

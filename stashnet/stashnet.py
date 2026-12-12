@@ -143,10 +143,42 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
+def cpu_limit(cgroup="/sys/fs/cgroup"):
+    """The CPUs a container limit (docker --cpus, cgroup v2 or v1) allows, or None without one."""
+    try:
+        with open(os.path.join(cgroup, "cpu.max")) as f:
+            quota, period = f.read().split()[:2]
+        if quota != "max":
+            return max(1, -(-int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(os.path.join(cgroup, "cpu", "cpu.cfs_quota_us")) as f:
+            quota = int(f.read())
+        with open(os.path.join(cgroup, "cpu", "cpu.cfs_period_us")) as f:
+            period = int(f.read())
+        if quota > 0 and period > 0:
+            return max(1, -(-quota // period))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def available_cpus():
+    """The CPU cores Stash may use: those it's pinned to (--cpuset-cpus), within a container's CPU limit (--cpus)."""
+    try:
+        count = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        count = os.cpu_count() or 2
+    limit = cpu_limit()
+    return min(count, limit) if limit else count
+
+
 def worker_count(value):
-    """Items read at once by the face gallery and search index updates; 0 (the default) is half the CPU cores."""
+    """Items read at once by the face gallery and search index updates; 0 (the default) is half the CPU cores
+    Stash may use."""
     count = int(float(value))
-    return count if count > 0 else max(1, (os.cpu_count() or 2) // 2)
+    return count if count > 0 else max(1, available_cpus() // 2)
 
 
 WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
