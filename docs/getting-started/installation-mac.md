@@ -2,6 +2,8 @@
 
 StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the face and picture recognition. On a Mac you can run it in Docker, or natively on the Mac itself.
 
+![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)
+
 !!! success "A GPU isn't required"
     Docker can't give containers access to the Apple GPU or Neural Engine, so Immich ML in Docker runs on the CPU. That's fine. It's slower on the first update, and later updates only read what's new. See [Performance](../reference/performance.md). Stash doesn't need a GPU either.
 
