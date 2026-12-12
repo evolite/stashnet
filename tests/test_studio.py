@@ -211,5 +211,5 @@ try:
     check(by_id["text_pending"]["ok"] == 7 and by_id["text_failed"]["items"][0]["id"] == "9",
           "checks: what's read, and what couldn't be")
 finally:
-    shutil.rmtree(tmp)
+    shutil.rmtree(tmp, ignore_errors=True)  # Windows: the index is still memory-mapped
 print("all studio tests passed")
