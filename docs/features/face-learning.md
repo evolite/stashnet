@@ -24,7 +24,7 @@ StashNet learns each performer's face from their profile picture and the scenes 
 
 Once a performer has reached those limits, later scenes aren't read for them, and their faces stay as they are.
 
-Add every performer in a scene to it, so each face can be placed. Why faces from scenes match better: [Accuracy](../reference/accuracy.md#why-faces-from-scenes).
+Add every performer in a scene to it, so each face can be placed. Why faces from scenes match better: [Accuracy](../reference/accuracy.md#faces-per-performer).
 
 ## Add faces yourself
 

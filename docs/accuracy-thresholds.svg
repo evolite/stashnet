@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" width="760" height="320" role="img" aria-label="Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect width="760" height="320" rx="10" fill="#110F1A"/>
+<text x="20" y="26" class="t">Finding the performer against naming the wrong one</text>
+<line x1="60" y1="274.0" x2="720" y2="274.0" stroke="#322C4A"/><text x="50" y="278.0" class="m s" text-anchor="end">60%</text>
+<line x1="60" y1="199.33333333333334" x2="720" y2="199.33333333333334" stroke="#322C4A"/><text x="50" y="203.33333333333334" class="m s" text-anchor="end">70%</text>
+<line x1="60" y1="124.66666666666667" x2="720" y2="124.66666666666667" stroke="#322C4A"/><text x="50" y="128.66666666666669" class="m s" text-anchor="end">80%</text>
+<line x1="60" y1="50.0" x2="720" y2="50.0" stroke="#322C4A"/><text x="50" y="54.0" class="m s" text-anchor="end">90%</text>
+<text x="60.0" y="294" class="m s" text-anchor="middle">0%</text>
+<text x="225.0" y="294" class="m s" text-anchor="middle">4%</text>
+<text x="390.0" y="294" class="m s" text-anchor="middle">8%</text>
+<text x="555.0" y="294" class="m s" text-anchor="middle">12%</text>
+<text x="720.0" y="294" class="m s" text-anchor="middle">16%</text>
+<text x="720" y="312" class="m s" text-anchor="end">wrong performer on top →  (lower is better)</text>
+<text x="66" y="64" class="m s">↑ right performer found</text>
+<circle cx="390.0" cy="102.26666666666667" r="7" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="402.0" y="92.26666666666667" class="b s" text-anchor="start">0.25 · 8 frames (default): 83% · 8%</text>
+<circle cx="637.5" cy="132.13333333333333" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
+<text x="625.5" y="152.13333333333333" class="s" text-anchor="end">0.25 · 1 frame: 79% · 14%</text>
+<circle cx="204.375" cy="176.93333333333334" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
+<text x="216.375" y="180.93333333333334" class="s" text-anchor="start">0.35 · 8 frames: 73% · 3.5%</text>
+<circle cx="266.25" cy="221.73333333333332" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
+<text x="278.25" y="225.73333333333332" class="s" text-anchor="start">0.40 · 1 frame: 67% · 5%</text>
+</svg>
