@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 470" width="1110" height="470" role="img" aria-label="StashNet Playground, sketched: a health line that says No issues, the tests Identify, Search, Similar, Duplicates and For you with Search chosen, an Input panel with the words red dress, Scenes, Images and Markers ticked and a Run button, and an answer panel with Preview, JSON and Code tabs, the time the call took, and the results as pictures with their scores, scenes at the matching second.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .t{font-size:20px;font-weight:800;fill:#f5f8fa}.h{font-size:13px;font-weight:700;fill:#a7b6c2}
+    .r{font-size:14px;fill:#e1e8ed}.s{font-size:12px;fill:#a7b6c2}.b{font-size:12px;font-weight:800;fill:#182026}
+    .btn{font-size:13px;font-weight:700;fill:#f5f8fa}.card{fill:#30404d}.q{font-size:11px;font-weight:800;fill:#202b33}
+    .l{font-size:12px;fill:#48aff0}
+  </style>
+  <rect x="1" y="1" width="1108" height="468" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="t" x="30" y="44">StashNet Playground</text>
+  <text class="l" x="1030" y="42" text-anchor="end">← StashNet</text><text class="l" x="1080" y="42" text-anchor="end">Docs</text>
+  <rect class="card" x="30" y="62" width="1050" height="44" rx="10"/>
+  <rect x="46" y="73" width="34" height="20" rx="4" fill="#3dcc91"/><text class="b" x="63" y="87" text-anchor="middle">OK</text>
+  <text class="r" x="96" y="88">Health</text><text class="s" x="1064" y="88" text-anchor="end">No issues</text>
+  <rect x="30" y="124" width="80.8" height="28" rx="4" fill="#5c7080"/><text class="btn" x="70.4" y="143" text-anchor="middle">Identify</text>
+  <rect x="118.8" y="124" width="65.6" height="28" rx="4" fill="#137cbd"/><text class="btn" x="151.6" y="143" text-anchor="middle">Search</text>
+  <rect x="192.39999999999998" y="124" width="73.19999999999999" height="28" rx="4" fill="#5c7080"/><text class="btn" x="228.99999999999997" y="143" text-anchor="middle">Similar</text>
+  <rect x="273.59999999999997" y="124" width="96.0" height="28" rx="4" fill="#5c7080"/><text class="btn" x="321.59999999999997" y="143" text-anchor="middle">Duplicates</text>
+  <rect x="377.59999999999997" y="124" width="73.19999999999999" height="28" rx="4" fill="#5c7080"/><text class="btn" x="414.19999999999993" y="143" text-anchor="middle">For you</text>
+  <rect class="card" x="30" y="166" width="340" height="280" rx="10"/>
+  <text class="h" x="46" y="192">Input</text>
+  <circle cx="94" cy="188" r="8" fill="#8a9ba8" opacity="0.8"/><text class="q" x="94" y="192" text-anchor="middle">?</text>
+  <rect x="46" y="206" width="308" height="32" rx="4" fill="#182026" stroke="#5c7080"/><text class="r" x="56" y="227">red dress</text>
+  <rect x="46" y="252" width="14" height="14" rx="3" fill="#137cbd"/><path d="M49 259 l3 3 l6 -6" stroke="#fff" stroke-width="2" fill="none"/><text class="r" x="66" y="264">Scenes</text>
+  <rect x="142" y="252" width="14" height="14" rx="3" fill="#137cbd"/><path d="M145 259 l3 3 l6 -6" stroke="#fff" stroke-width="2" fill="none"/><text class="r" x="162" y="264">Images</text>
+  <rect x="238" y="252" width="14" height="14" rx="3" fill="#137cbd"/><path d="M241 259 l3 3 l6 -6" stroke="#fff" stroke-width="2" fill="none"/><text class="r" x="258" y="264">Markers</text>
+  <rect x="46" y="286" width="64" height="28" rx="4" fill="#137cbd"/><text class="btn" x="78.0" y="305" text-anchor="middle">Run</text>
+  <rect class="card" x="386" y="166" width="694" height="280" rx="10"/>
+  <rect x="402" y="178" width="73.19999999999999" height="24" rx="4" fill="#137cbd"/><text class="btn" x="438.6" y="195" text-anchor="middle">Preview</text>
+  <rect x="481.2" y="178" width="50.4" height="24" rx="4" fill="#5c7080"/><text class="btn" x="506.4" y="195" text-anchor="middle">JSON</text>
+  <rect x="537.6" y="178" width="50.4" height="24" rx="4" fill="#5c7080"/><text class="btn" x="562.8000000000001" y="195" text-anchor="middle">Code</text>
+  <text class="s" x="1040" y="196" text-anchor="end">0.4 s</text>
+  <circle cx="1056" cy="191" r="8" fill="#8a9ba8" opacity="0.8"/><text class="q" x="1056" y="195" text-anchor="middle">?</text>
+  <rect x="402" y="218" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M456 242 l16 11 l-16 11 Z" fill="#a7b6c2"/><rect x="402" y="284" width="122" height="4" fill="#202b33"/><rect x="402" y="284" width="12" height="4" fill="#48aff0"/>
+  <text class="s" x="402" y="306">scene at 0:12:40</text><text class="s" x="524" y="306" text-anchor="end" style="fill:#3dcc91">0.31</text>
+  <rect x="536" y="218" width="122" height="70" rx="4" fill="#394b59"/>
+  <circle cx="622" cy="238" r="7" fill="#a7b6c2"/><path d="M550 278 l28 -26 l20 18 l14 -12 l32 20 Z" fill="#a7b6c2"/>
+  <text class="s" x="536" y="306">image</text><text class="s" x="658" y="306" text-anchor="end" style="fill:#3dcc91">0.29</text>
+  <rect x="670" y="218" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M724 242 l16 11 l-16 11 Z" fill="#a7b6c2"/><rect x="670" y="284" width="122" height="4" fill="#202b33"/><rect x="670" y="284" width="70" height="4" fill="#48aff0"/>
+  <text class="s" x="670" y="306">scene at 0:03:05</text><text class="s" x="792" y="306" text-anchor="end" style="fill:#3dcc91">0.28</text>
+  <rect x="804" y="218" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M858 238 h16 v28 l-8 -7 l-8 7 Z" fill="#a7b6c2"/>
+  <text class="s" x="804" y="306">marker at 0:21:10</text><text class="s" x="926" y="306" text-anchor="end" style="fill:#3dcc91">0.27</text>
+  <rect x="938" y="218" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M992 242 l16 11 l-16 11 Z" fill="#a7b6c2"/><rect x="938" y="284" width="122" height="4" fill="#202b33"/><rect x="938" y="284" width="28" height="4" fill="#48aff0"/>
+  <text class="s" x="938" y="306">scene at 0:44:52</text><text class="s" x="1060" y="306" text-anchor="end" style="fill:#3dcc91">0.26</text>
+  <rect x="402" y="330" width="122" height="70" rx="4" fill="#394b59"/>
+  <circle cx="488" cy="350" r="7" fill="#a7b6c2"/><path d="M416 390 l28 -26 l20 18 l14 -12 l32 20 Z" fill="#a7b6c2"/>
+  <text class="s" x="402" y="418">image</text><text class="s" x="524" y="418" text-anchor="end" style="fill:#3dcc91">0.25</text>
+  <rect x="536" y="330" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M590 354 l16 11 l-16 11 Z" fill="#a7b6c2"/><rect x="536" y="396" width="122" height="4" fill="#202b33"/><rect x="536" y="396" width="86" height="4" fill="#48aff0"/>
+  <text class="s" x="536" y="418">scene at 0:08:31</text><text class="s" x="658" y="418" text-anchor="end" style="fill:#3dcc91">0.24</text>
+  <rect x="670" y="330" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M724 350 h16 v28 l-8 -7 l-8 7 Z" fill="#a7b6c2"/>
+  <text class="s" x="670" y="418">marker at 0:02:14</text><text class="s" x="792" y="418" text-anchor="end" style="fill:#3dcc91">0.23</text>
+  <rect x="804" y="330" width="122" height="70" rx="4" fill="#394b59"/>
+  <path d="M858 354 l16 11 l-16 11 Z" fill="#a7b6c2"/><rect x="804" y="396" width="122" height="4" fill="#202b33"/><rect x="804" y="396" width="44" height="4" fill="#48aff0"/>
+  <text class="s" x="804" y="418">scene at 0:31:07</text><text class="s" x="926" y="418" text-anchor="end" style="fill:#3dcc91">0.22</text>
+  <rect x="938" y="330" width="122" height="70" rx="4" fill="#394b59"/>
+  <circle cx="1024" cy="350" r="7" fill="#a7b6c2"/><path d="M952 390 l28 -26 l20 18 l14 -12 l32 20 Z" fill="#a7b6c2"/>
+  <text class="s" x="938" y="418">image</text><text class="s" x="1060" y="418" text-anchor="end" style="fill:#3dcc91">0.21</text>
+</svg>

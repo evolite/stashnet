@@ -2,6 +2,8 @@
 
 The playground runs every StashNet feature on your own library and shows the answer as pictures, as JSON and as code for your own plugin. Open it from **Settings → Tools → StashNet Playground**.
 
+![The Playground: health at the top, the tests, the input with a Run button, and the answer as pictures with their scores](playground.svg)
+
 ## Use it
 
 1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [Tools → StashNet](stashnet.md).
