@@ -11,7 +11,10 @@ These are measurements on a real library, used to choose StashNet's model and de
 - **Model:** `buffalo_l` was right 92.6% of the time, against 77–81% for FaceNet512 and ArcFace. Immich runs it out of the box.
 - **Faces per performer:** accuracy rises from 81% with 1 face to 89% with 8, then stays flat. StashNet learns from the scenes your performers are in, up to 16 faces each.
 - **No gain:** mirrored faces, matching against a performer's best single face instead of their average face, extra posed photos, and using a performer's StashDB faces as a guide when picking their faces from your scenes. (StashDB faces still name performers who aren't in your Stash: [external sources](../features/performer-identification.md#external-sources).)
-- **More people:** a bigger database raises the chance of a wrong guess: from 4.8% to 8.1% going from 1,100 to 4,600 people.
+- **More people:** every extra person is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library, not everyone there is:
+    - Add only the [external sources](../features/performer-identification.md#external-sources) and [databases](../developers/database-format.md) that fit what you collect.
+    - Set **Suggest genders** to the genders you want suggested.
+    - Your own performers, learned from your scenes, are worth more than many strangers with one profile picture each.
 - **Search queries learned from your tags** (average precision on held-out tagged items, 20 most used tags): a classifier per tag scores 0.43 against 0.26 for the tag's name as text. A tag's average picture (0.24), text mixed into the classifier (0.41), a neural net (+0.01–0.02) and nearest neighbours (worse on markers) gave no gain over it. Search uses the classifier, with the CLIP vectors whitened first: [Search by your tags](#search-by-your-tags).
 
 ## Why faces from scenes
