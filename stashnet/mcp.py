@@ -126,7 +126,8 @@ def plugin_version():
 
 
 def read_config(path=None):
-    """Stash's config.yml as {api_key, host, port} (only those keys, read without a YAML library); {} if not found."""
+    """Stash's config.yml as {api_key, host, port} (only those keys, read without a YAML library) and `dir`, the
+    folder it's in; {} if not found."""
     candidates = [path, os.environ.get("STASH_CONFIG")]
     folder = HERE
     for _ in range(4):  # <config>/plugins/stashnet/mcp.py, or one level deeper for plugins installed from a source
@@ -138,8 +139,32 @@ def read_config(path=None):
             with open(os.path.expanduser(candidate), encoding="utf-8") as f:
                 text = f.read()
             found = {k: re.search(rf"^{k}:\s*[\"']?([^\"'\s#]+)", text, re.M) for k in ("api_key", "host", "port")}
-            return {k: m.group(1) for k, m in found.items() if m}
+            return {**{k: m.group(1) for k, m in found.items() if m},
+                    "dir": os.path.dirname(os.path.abspath(os.path.expanduser(candidate)))}
     return {}
+
+
+def remember_client(data_dir, info):
+    """Note the AI app that connected in <data>/mcp.json, for Tools → StashNet ("Connected: Claude, 2 min ago").
+    Best effort: a folder it can't write to only loses the note."""
+    if not data_dir or not os.path.isdir(data_dir):
+        return
+    info = info if isinstance(info, dict) else {}
+    name = str(info.get("title") or info.get("name") or "An AI app")[:80]
+    path = os.path.join(data_dir, "mcp.json")
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                clients = json.load(f).get("clients") or {}
+        except (OSError, ValueError, AttributeError):
+            clients = {}
+        clients[name] = {"version": str(info.get("version") or "")[:40], "at": int(time.time())}
+        clients = dict(sorted(clients.items(), key=lambda c: -c[1].get("at", 0))[:10])
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump({"clients": clients}, f)
+        os.replace(path + ".tmp", path)
+    except OSError as e:
+        log(f"couldn't note the connection in {path}: {e}")
 
 
 class Stash:
@@ -466,8 +491,8 @@ HANDLERS = {"search_library": tool_search, "find_similar": tool_similar, "who_is
 # ---- MCP ----
 
 class Server:
-    def __init__(self, stash):
-        self.stash = stash
+    def __init__(self, stash, data_dir=None):
+        self.stash, self.data_dir = stash, data_dir
 
     def state(self):
         """(on, health or None, why not) for listing tools and checking a call."""
@@ -514,6 +539,7 @@ class Server:
             return None
         mid, method, params = msg["id"], msg["method"], msg.get("params") or {}
         if method == "initialize":
+            remember_client(self.data_dir, params.get("clientInfo"))
             asked = params.get("protocolVersion")
             return reply(mid, {
                 "protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0],
@@ -585,7 +611,8 @@ def main(argv=None):
            or f"http://{'localhost' if host in ('0.0.0.0', '::', '') else host}:{config.get('port') or 9999}")
     key = opts.api_key or os.environ.get("STASH_API_KEY") or config.get("api_key") or ""
     log(f"Stash at {url}" + (", with an API key" if key else ""))
-    serve(Server(Stash(url, key)), sys.stdin.buffer, sys.stdout.buffer)
+    data_dir = os.path.join(config["dir"], PLUGIN_ID) if config.get("dir") else None
+    serve(Server(Stash(url, key), data_dir), sys.stdin.buffer, sys.stdout.buffer)
 
 
 if __name__ == "__main__":

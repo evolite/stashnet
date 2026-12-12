@@ -7,15 +7,20 @@ The server is `mcp.py` in StashNet's plugin folder. Your AI app starts it, on th
 !!! warning "What leaves your computer"
     With a cloud model (Claude, ChatGPT), the titles, dates, studios, performers, tags and links that StashNet finds are sent to that model. With a local model (for example through Ollama), everything stays on your computer.
 
-## Turn it on
+## Set it up
 
-1. Stash → **Settings → Plugins → StashNet**: turn on **Allow AI apps (MCP)**. Until then the AI app only sees **status**, which says how to turn it on.
-2. Add StashNet to your AI app with the command below.
-3. Restart the AI app, or reconnect StashNet in it.
+Open **Settings → Tools → StashNet** and scroll to **AI apps**.
 
-Turning the setting off works at once: every call checks it.
+1. Press **Turn on** next to **Allow AI apps (MCP)**. It's the same as the setting in **Settings → Plugins → StashNet**. Until it's on, an AI app only sees **status**, which says how to turn it on.
+2. Choose your app (**Claude Desktop**, **Claude Code**, **Other apps** or **From another computer**) and press **Copy**. The command already has the right folder and Python for your Stash.
+3. Paste it into your AI app as the row says, and restart the app.
+4. Reload the page: **Connected** names the app and when it last connected.
 
-## The command
+Turning it off works at once: every call checks it.
+
+## The command by hand
+
+The AI apps row writes these for you.
 
 **Stash in Docker** (container named `stash`; use yours):
 
@@ -60,6 +65,16 @@ claude mcp add stashnet -- docker exec -i stash python3 /root/.stash/plugins/sta
 
 Any app that runs MCP servers over stdio: give it the command above.
 
+### Stash on another computer
+
+When Stash runs on a server (a VPS, a NAS), the AI app's computer runs the same command over SSH. Your SSH login is the only access needed; no port is opened:
+
+```sh
+ssh you@your-server docker exec -i stash python3 /root/.stash/plugins/stashnet/mcp.py
+```
+
+Use an SSH key, so the AI app isn't asked for a password.
+
 ## Tools
 
 | Tool | Plugin API | Ask for example |
@@ -77,4 +92,4 @@ The tools appear only when this StashNet has the mode behind them. Problems come
 
 ## Phone and web apps
 
-Phone and web apps need an address on the internet to reach, and `mcp.py` only talks to an app on the same computer. That isn't supported yet.
+Phone and web apps run on their maker's servers and can't start `mcp.py` on your computer: they need an address on the internet to connect to. That isn't supported yet. Use a desktop app, with SSH if Stash runs on a server.

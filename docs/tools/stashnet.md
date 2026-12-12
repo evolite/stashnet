@@ -46,3 +46,13 @@ A button says **Queued** until the job is done; progress is under **Settings →
 Listed at the bottom of each column, with a **List** button and the reason under each item. **File is missing:** restore the file, or remove it with **Settings → Tasks → Clean**. **Failed to index:** press **Update index** again.
 
 Then try each feature in the [Playground](playground.md).
+
+## AI apps
+
+| Row | What to do |
+|---|---|
+| **Allow AI apps (MCP)** | **Turn on** to let AI apps such as Claude Desktop use StashNet. They only read. |
+| **Connected** | The AI apps that have connected, and when. **Not yet** until one has. |
+
+Under them, choose your app and **Copy** its setup, ready for this Stash's folders and Python. See [AI apps (MCP)](mcp.md).
+

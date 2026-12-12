@@ -287,6 +287,100 @@
       }));
   }
 
+  // ---- AI apps (MCP): the setting, the command for each app, and which apps have connected ----
+
+  async function setPluginSetting(key, value) {
+    const { configuration } = await gql(`{ configuration { plugins(include: ["${PLUGIN}"]) } }`);
+    const settings = (configuration.plugins || {})[PLUGIN] || {};
+    // configurePlugin replaces every setting, so the others are sent back as they are
+    await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
+      { p: PLUGIN, i: { ...settings, [key]: value } });
+  }
+
+  // a command line for a shell: Windows paths in double quotes, anything else unusual in single quotes
+  const shellWord = (word) => {
+    if (/^[\w@%+=:,./-]+$/.test(word)) return word;
+    return /^[A-Za-z]:\\/.test(word) ? `"${word}"` : `'${word.replace(/'/g, "'\\''")}'`;
+  };
+  const shellLine = (words) => words.map(shellWord).join(" ");
+
+  function ago(seconds) {
+    const minutes = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60));
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes} min ago`;
+    if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h ago`;
+    return day(seconds);
+  }
+
+  const APPS = {
+    "Claude Desktop": (command) => ({
+      how: "Settings → Developer → Edit Config, add this to claude_desktop_config.json, then restart Claude.",
+      text: JSON.stringify({ mcpServers: { stashnet: { command: command[0], args: command.slice(1) } } }, null, 2),
+    }),
+    "Claude Code": (command) => ({
+      how: "Run this in a terminal on this computer.",
+      text: `claude mcp add stashnet -- ${shellLine(command)}`,
+    }),
+    "Other apps": (command) => ({
+      how: "The command to give any app that runs MCP servers (stdio).",
+      text: shellLine(command),
+    }),
+    "From another computer": (command) => ({
+      how: "When Stash runs on a server: the AI app's computer runs the command over SSH. Put your server's SSH " +
+        "login in place of you@your-server.",
+      text: shellLine(["ssh", "you@your-server", ...command]),
+    }),
+  };
+
+  function AIApps({ data, reload }) {
+    const mcp = data.mcp;
+    const [app, setApp] = React.useState("Claude Desktop");
+    const [busy, setBusy] = React.useState(false);
+    const [note, setNote] = React.useState(null);
+    if (!mcp) return null;
+    async function toggle() {
+      setBusy(true);
+      try {
+        await setPluginSetting("mcp", !mcp.on);
+        await reload();
+        setNote(null);
+      } catch (error) {
+        setNote(error.message);
+      }
+      setBusy(false);
+    }
+    const [last, ...others] = mcp.connected || [];
+    const { how, text } = APPS[app](mcp.command);
+    return h(React.Fragment, null,
+      h(Heading, { className: "mt-4", text: "AI apps", docs: "tools/mcp/" }),
+      h(Card, null,
+        h(Row, {
+          state: mcp.on ? "ok" : "info", name: "Allow AI apps (MCP)", value: mcp.on ? "On" : "Off",
+          sub: mcp.on ? "AI apps can search the library, find similar items and duplicates, and say who's on " +
+            "screen. They only read." : "Lets AI apps such as Claude use StashNet. With a cloud model, titles, " +
+            "names and tags leave this computer.",
+        }, h("button", {
+          type: "button", className: `btn btn-sm ${mcp.on ? "btn-secondary" : "btn-primary"}`, disabled: busy,
+          onClick: toggle,
+        }, mcp.on ? "Turn off" : "Turn on")),
+        mcp.on && h(Row, {
+          state: last ? "ok" : "info", name: "Connected",
+          value: last ? `${last.client} · ${ago(last.at)}` : "Not yet",
+          sub: last ? others.length > 0 && `Also ${others.map((c) => `${c.client} (${ago(c.at)})`).join(", ")}`
+            : "Add StashNet to your AI app with the command below, then reload this page.",
+        }),
+        mcp.on && h("div", { className: "stashnet-mcp" },
+          h("div", { className: "stashnet-tabs" }, Object.keys(APPS).map((name) => h("button", {
+            key: name, type: "button", className: `btn btn-sm ${name === app ? "btn-primary" : "btn-secondary"}`,
+            onClick: () => setApp(name),
+          }, name))),
+          h("div", { className: "small text-muted mb-2" }, how,
+            mcp.docker && ` If your Stash container isn't called ${mcp.container}, put its name in its place ` +
+              "(docker ps lists them)."),
+          h(Code, { key: app, text })),
+        note && h("div", { className: "small text-muted pb-2" }, note)));
+  }
+
   function Page({ data, jobs, reload }) {
     // checks that couldn't be made are left out
     const checks = {};
@@ -389,7 +483,8 @@
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
-            problems("search_failed", "Items that failed to index")))));
+            problems("search_failed", "Items that failed to index")))),
+      h(AIApps, { data, reload }));
   }
 
   function StashNetPage() {

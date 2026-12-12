@@ -72,6 +72,31 @@ tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 # rebuild (profile pictures only), health, identify
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 check(sn.health(conn)["faces"]["problem"] == "gallery_empty", "health: empty gallery reported")
+
+# health tells Tools → StashNet how to set up AI apps (MCP): the setting, the command, the apps mcp.py answered
+m = sn.health(conn)["mcp"]
+check(m["on"] is False and m["connected"] == [], "AI apps: off until the setting is on, nobody connected")
+check(m["command"][-2:] == [sys.executable, os.path.join(ROOT, "stashnet", "mcp.py")],
+      "the command runs mcp.py on the plugin's own Python")
+SETTINGS["mcp"] = True; sn.configure(FakeStash({}))
+os.makedirs(d, exist_ok=True)
+json.dump({"clients": {"Claude Code": {"version": "2", "at": 5}, "Claude": {"version": "1", "at": 9}}},
+          open(os.path.join(d, sn.MCP_FILE), "w"))
+m = sn.mcp_setup({**conn, "PluginDir": "/p/stashnet"})
+check(m["on"] and [c["client"] for c in m["connected"]] == ["Claude", "Claude Code"], "on; connections newest first")
+check(m["command"][-1] == "/p/stashnet/mcp.py", "mcp.py is found in Stash's plugin folder")
+os.environ["HOSTNAME"], real_exists = "0123456789ab", sn.os.path.exists
+sn.os.path.exists = lambda path: path == "/.dockerenv" or real_exists(path)
+m = sn.mcp_setup(conn)
+check(m["docker"] and m["command"][:4] == ["docker", "exec", "-i", "stash"],
+      "in Docker: docker exec, and a container ID as hostname is taken as \"stash\"")
+os.environ["HOSTNAME"] = "my-stash"
+check(sn.mcp_setup(conn)["container"] == "my-stash", "a hostname that's a name is used")
+sn.os.path.exists = real_exists
+open(os.path.join(d, sn.MCP_FILE), "w").write("{broken")
+check(sn.mcp_setup(conn)["connected"] == [], "a broken mcp.json is ignored")
+os.remove(os.path.join(d, sn.MCP_FILE))
+SETTINGS.clear(); sn.configure(FakeStash({}))
 only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one external database
 source = os.path.join(sn.data_dir(only), "external", "my-db"); os.makedirs(source)
 numpy.asarray(BASE["ann"], "<f2").tofile(f"{source}/vectors.f16")

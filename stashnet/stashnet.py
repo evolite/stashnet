@@ -191,6 +191,8 @@ def worker_count(value):
 WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
+MCP_ON = False  # the "Allow AI apps (MCP)" setting; mcp.py checks it itself, health only reports it
+MCP_FILE = "mcp.json"  # in the data folder: the AI apps mcp.py has answered, written by mcp.py
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
 AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
@@ -255,7 +257,7 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE_HOURS, SUGGEST_GENDERS
+        AUTO_UPDATE_HOURS, SUGGEST_GENDERS, MCP_ON
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -273,6 +275,7 @@ def configure(stash):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
+    MCP_ON = settings.get("mcp") is True
     if setting_text(settings, "suggestGenders"):
         try:
             SUGGEST_GENDERS = parse_genders(settings["suggestGenders"])
@@ -3122,13 +3125,36 @@ def health_checks(conn, gallery):
     return out
 
 
+def mcp_setup(conn):
+    """What Tools → StashNet needs to show the command for AI apps: whether the setting is on, the command that runs
+    mcp.py on this Python (through `docker exec` when Stash runs in a container, whose name it can only guess), and
+    the AI apps mcp.py last answered (newest first)."""
+    plugin_dir = conn.get("PluginDir") or os.path.dirname(os.path.abspath(__file__))
+    command = [sys.executable or "python3", os.path.join(plugin_dir, "mcp.py")]
+    docker = os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")
+    container = None
+    if docker:
+        host = os.environ.get("HOSTNAME") or ""
+        # a container's default hostname is its ID, which changes when it's recreated: its name is likelier "stash"
+        container = "stash" if not host or re.fullmatch(r"[0-9a-f]{12,64}", host) else host
+        command = ["docker", "exec", "-i", container] + command
+    try:
+        with open(os.path.join(data_dir(conn), MCP_FILE), encoding="utf-8") as f:
+            clients = json.load(f).get("clients") or {}
+    except (OSError, ValueError, AttributeError):
+        clients = {}
+    connected = sorted(({"client": name, **info} for name, info in clients.items() if isinstance(info, dict)),
+                       key=lambda c: -(c.get("at") or 0))
+    return {"on": MCP_ON, "command": command, "docker": docker, "container": container, "connected": connected}
+
+
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "auto_update": {"hours": AUTO_UPDATE_HOURS, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
                  **dict.fromkeys(search.TYPES, 0), "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
-              "search": searching}
+              "search": searching, "mcp": mcp_setup(conn)}
     if np is None:
         return result
     gallery = Gallery(conn)

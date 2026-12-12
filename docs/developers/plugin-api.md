@@ -305,6 +305,13 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     built_at,
     task_error,
   },
+  mcp: {          // AI apps (MCP), StashNet 0.16.0 and later
+    on,           // the "Allow AI apps (MCP)" setting
+    command,      // the command that runs mcp.py, as a list: docker exec in a container
+    docker,       // Stash runs in a container
+    container,    // its name, a guess ("stash" when the hostname is the container ID), or null
+    connected,    // [{ client, version, at }]: the AI apps mcp.py answered, newest first (Unix time)
+  },
   checks,         // only with checks: true
 }
 ```

@@ -35,6 +35,7 @@
 .stashnet-match img { width: 3rem; height: 2rem; object-fit: contain; }
 .stashnet-picked { margin-top: 0.75rem; }
 .stashnet-picked .btn { display: block; margin-top: 0.5rem; }
+.stashnet-mcp { padding: 0.6rem 0; }
 .stashnet-code { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; margin: 0; }
 @media (max-width: 900px) {
   .stashnet-columns, .stashnet-panels { grid-template-columns: minmax(0, 1fr); }

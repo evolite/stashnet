@@ -103,8 +103,15 @@ for bad in ("", "http://localhost:9999/performers/3", {"type": "studio", "id": "
 check(mcp.clock(65) == "1:05" and mcp.clock(3725.4) == "1:02:05", "times read as m:ss and h:mm:ss")
 cfg = tempfile.mkdtemp()
 open(os.path.join(cfg, "config.yml"), "w").write('host: 0.0.0.0\nport: 9998\napi_key: "abc.def"\nother: 1\n')
-check(mcp.read_config(os.path.join(cfg, "config.yml")) == {"api_key": "abc.def", "host": "0.0.0.0", "port": "9998"},
-      "config.yml gives the key, host and port")
+check(mcp.read_config(os.path.join(cfg, "config.yml")) == {"api_key": "abc.def", "host": "0.0.0.0", "port": "9998",
+                                                          "dir": cfg}, "config.yml gives the key, host, port, folder")
+data = os.path.join(cfg, "stashnet"); os.makedirs(data)
+mcp.remember_client(data, {"name": "claude-ai", "title": "Claude", "version": "1.2"})
+mcp.remember_client(data, {"name": "claude-code", "version": "2"})
+mcp.remember_client(os.path.join(cfg, "missing"), {"name": "x"})  # no data folder: nothing, no error
+seen = json.load(open(os.path.join(data, "mcp.json")))["clients"]
+check(set(seen) == {"Claude", "claude-code"} and seen["Claude"]["version"] == "1.2" and seen["Claude"]["at"] > 0,
+      "each AI app that connects is noted, by its title")
 check(isinstance(mcp.read_config(os.path.join(cfg, "missing.yml")), dict), "a missing config.yml isn't an error")
 names = [t["name"] for t, _ in mcp.TOOLS]
 check(names == ["search_library", "find_similar", "who_is_this", "recommend", "find_duplicates", "status"],
