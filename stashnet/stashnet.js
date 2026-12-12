@@ -405,11 +405,11 @@
   const PLAYGROUND = `${PATH}-playground`; // not under PATH: Stash would show both pages
   // types: what can be picked as the item
   const TESTS = {
-    Identify: { mode: "identify", types: ["scene", "image", "performer"] },
-    Search: { mode: "search" },
-    Similar: { mode: "similar", types: ["scene", "image", "marker"] },
-    Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"] },
-    "For you": { mode: "for_you" },
+    Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performer-identification/" },
+    Search: { mode: "search", docs: "features/visual-search/" },
+    Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/" },
+    Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
+    "For you": { mode: "for_you", docs: "features/for-you/" },
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
@@ -671,7 +671,7 @@
       });
     return h(Card, null,
       issues.length
-        ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub },
+        ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub, docs: "reference/troubleshooting/" },
           h(Link, { to: PATH, className: "btn btn-sm btn-secondary" }, "Open StashNet")))
         : h(Row, { state: "ok", name: "Health", value: "No issues" }));
   }
@@ -730,7 +730,7 @@
     }
     const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
 
-    const { mode, types } = TESTS[name];
+    const { mode, types, docs } = TESTS[name];
     const kind = types && (kinds[name] || types[0]);
     const start = mode === "duplicates" && kind === "image" ? "clip" : kind !== ALL && kind;
     const item = start ? picked[name] || starts[start] : undefined;
@@ -794,7 +794,8 @@
         "aria-pressed": name === each, onClick: () => { if (name !== each) { reset(); setName(each); } },
       }, each))),
       h("div", { className: "stashnet-panels" },
-        h("section", { className: "card" }, h("h6", { className: "text-muted" }, "Input"), input,
+        h("section", { className: "card" },
+          h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
           mode === "duplicates" && h("div", { className: "alert alert-warning mt-3 mb-0" },
             "Duplicates can take a while, especially the first time."),
           h("button", { type: "button", className: "btn btn-primary mt-3", disabled: blocked, onClick: test }, "Run")),
@@ -804,8 +805,9 @@
               key: each, type: "button", "aria-pressed": tab === each,
               className: `btn btn-sm ${tab === each ? "btn-primary" : "btn-secondary"}`, onClick: () => setTab(each),
             }, each)),
-            run && run.seconds !== undefined &&
-              h("span", { className: "small text-muted ml-auto" }, `${run.seconds.toFixed(1)} s`)),
+            h("span", { className: "small text-muted ml-auto" },
+              run && run.seconds !== undefined && `${run.seconds.toFixed(1)} s`,
+              h(Help, { docs: `developers/plugin-api/#${mode}`, about: `the ${mode} mode in the Plugin API` }))),
           output)));
   }
 
