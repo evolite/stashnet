@@ -12,6 +12,15 @@ These are measurements on a real library, used to choose StashNet's model and de
 - **More people:** a bigger database raises the chance of a wrong guess: from 4.8% to 8.1% going from 1,100 to 4,600 people.
 - **Search queries learned from your tags** (average precision on held-out tagged items, 20 most used tags): a classifier per tag scores 0.43 against 0.26 for the tag's name as text. A tag's average picture (0.24), text mixed into the classifier (0.41), a neural net (+0.01–0.02) and nearest neighbours (worse on markers) gave no gain over it. Search uses the text today.
 
+## Why faces from scenes
+
+A profile picture is one posed, well-lit, front-on shot. The frames you ask about are not: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames, so matching gets easier:
+
+- **More faces help, posed ones don't.** Accuracy rises from 81% with 1 face per performer to 89% with 8, but ~16 extra posed profile shots each gave no gain (89.4% → 89.1%), see the chart above. What counts is faces as they look in your videos.
+- **Scenes with several performers count too.** Most scenes have more than one person, so StashNet learns from those as well: each face goes to the performer on the scene it clearly looks most like.
+- **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
+- **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces cover different scenes, angles and looks.
+
 ---
 
 ## Thresholds
