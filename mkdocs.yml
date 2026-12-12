@@ -37,7 +37,7 @@ nav:
       - Installation (Mac): getting-started/installation-mac.md
       - Configuration: getting-started/configuration.md
   - Using StashNet:
-      - The StashNet page: using/stashnet-page.md
+      - Setup: using/stashnet-page.md
       - Playground: using/playground.md
   - Features:
       - Performer Identification: features/performer-identification.md

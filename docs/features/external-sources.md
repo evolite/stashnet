@@ -4,6 +4,8 @@ Suggests StashDB and FansDB performers who aren't in your Stash yet, from face d
 
 **Needs:** the site under **Settings → Metadata Providers**, with your API key.
 
+**Try it:** [Playground](../using/playground.md) → **Identify**: people from external sources show without a link to Stash.
+
 ## Turn them on
 
 1. **Settings → Plugins → StashNet:** turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.

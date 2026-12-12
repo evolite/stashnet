@@ -21,9 +21,9 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 Leave the rest at their defaults ([Configuration](configuration.md)).
 
-## 4. Open the StashNet page (Stash → Settings → Tools → StashNet)
+## 4. Open the setup page (Stash → Settings → Tools → StashNet)
 
-Work down [the StashNet page](../using/stashnet-page.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
+Work down [the setup page](../using/stashnet-page.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 
 ## 5. Try it in the Playground (Stash → Settings → Tools → StashNet playground)
 

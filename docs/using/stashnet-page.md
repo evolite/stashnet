@@ -1,8 +1,8 @@
-# The StashNet page
+# Setup
 
-Checks your setup and has a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**.
+The setup page checks that StashNet is ready and has a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**.
 
-![The StashNet page on a new Stash: requirements at the top, then a Faces column and a Visual search column](stashnet-page.png)
+![The setup page on a new Stash: requirements at the top, then a Faces column and a Visual search column](stashnet-page.png)
 
 The first check downloads Immich ML's models (2.4 GB), so it can take a few minutes.
 

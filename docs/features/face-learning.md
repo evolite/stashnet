@@ -1,6 +1,8 @@
 # Face Learning
 
-StashNet learns each performer's face from their profile picture and the scenes and images they're added to. Run **Update faces** on [the StashNet page](../using/stashnet-page.md) (the **Update face gallery** task). Each run reads only what's new.
+StashNet learns each performer's face from their profile picture and the scenes and images they're added to. Run **Update faces** on [the setup page](../using/stashnet-page.md) (the **Update face gallery** task). Each run reads only what's new.
+
+**Try it:** [Playground](../using/playground.md) → **Identify**: pick a performer to see whether their learned faces find them.
 
 ![How a face is learned: a scene or image with performers added in Stash; large, clear faces in its frames; a face fits when it looks like one of the item's performers, clearly more than its other performers, with no look-alike who isn't on the item; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
