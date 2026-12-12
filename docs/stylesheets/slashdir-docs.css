@@ -43,6 +43,10 @@
 body, input { font-family: var(--sd-font-sans); }
 code, kbd, pre, samp { font-family: var(--sd-font-mono); }
 .md-typeset h1, .md-typeset h2, .md-typeset h3 { font-weight: 600; color: var(--sd-text); }
+.md-typeset h2 { padding-top: .8em; border-top: 1px solid var(--sd-line); }
+.md-typeset h3 { font-size: 1em; }
+.md-typeset h4 { font-size: .8em; color: var(--sd-muted); }
+.md-typeset hr:has(+ h2) { display: none; } /* the h2 draws its own rule */
 
 .md-header, .md-tabs { border-bottom: 1px solid var(--sd-line); box-shadow: none; }
 .md-search__form { background-color: var(--sd-raised); border-radius: var(--sd-radius-sm); }

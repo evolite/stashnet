@@ -73,7 +73,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 | Argument | Required | Meaning |
 |---|---|---|
 | `image` | optional | The frame on screen, base64 JPEG. Counts double. |
-| `item` | optional | `{type: scene\|image, id, start?, end?, at?}` or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
+| `item` | optional | <code>{type: scene&#124;image, id, start?, end?, at?}</code> or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
 | `exclude_ids` | optional | Your performer IDs to leave out. |
 | `top_k` | optional | Suggestions per face, default 3. |
 
@@ -163,7 +163,7 @@ await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `item` | required | `{type: marker\|image\|scene, id, at?}`, or a Stash link to a scene or image. |
+| `item` | required | <code>{type: marker&#124;image&#124;scene, id, at?}</code>, or a Stash link to a scene or image. |
 | `image` | optional | The frame on screen, plain base64 JPEG. |
 | `types` | optional | As in `search`. |
 | `limit` | optional | As in `search`. |
