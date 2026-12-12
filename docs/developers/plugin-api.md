@@ -337,7 +337,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 
 **Auto-update**
 
-`health` starts the [auto-update](../features/face-learning.md#auto-update) when it's due, at `faces.auto_update.next_at`.
+`health` starts the [auto-update](../features/face-learning.md#auto-update) (face gallery, then the search index once built) when it's due, at `faces.auto_update.next_at`.
 
 ---
 

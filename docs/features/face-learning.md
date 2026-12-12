@@ -22,7 +22,7 @@ Add every performer in a scene to it, so each face can be placed. **Profile pict
 
 ## Auto-update
 
-**Auto-update every N hours** runs **Update face gallery** when it's due, checked whenever Stash content changes or a plugin calls `health`. It also downloads new external sources.
+**Auto-update every N hours** runs **Update face gallery** when it's due, then **Update search index** once you've built the index. It's checked whenever Stash content changes or a plugin calls `health`. It also downloads new external sources.
 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:

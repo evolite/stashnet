@@ -6,7 +6,7 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 **Needs:** Immich ML, and scrubber sprites, image thumbnails and markers generated in Stash ([Your Stash library](../getting-started/stash-library.md)).
 
-**Run it:** **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task). The first run can take hours on a large library; later runs only read what's new or changed.
+**Run it:** **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task). The first run can take hours on a large library; later runs only read what's new or changed, and [Auto-update every N hours](face-learning.md#auto-update) runs them for you.
 
 ## How it works
 

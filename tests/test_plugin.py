@@ -428,6 +428,12 @@ try: sn.refresh(conn)
 except RuntimeError: pass
 with sn.auto_state(conn) as st:
     check(st["finished_at"] >= st["started_at"], "a failed update ends too, and the next is due N hours later")
+with sn.auto_state(conn) as st: st.update(started_at=0, finished_at=0)
+TaskStash.queued.clear(); _built = sn.index_built; sn.index_built = lambda c: True
+check(sn.start_update_if_due(conn) and TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK],
+      "with a search index built, it's queued right after the face gallery")
+sn.index_built = _built
+check(not sn.index_built(conn), "no search index yet: the first build stays a manual step")
 sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
 SETTINGS.clear(); shutil.rmtree(tmp, ignore_errors=True)
 

@@ -143,6 +143,7 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE_HOURS = env("FACE_AUTO_UPDATE_HOURS", "0")  # 0: off
 FACE_TASK = "Update face gallery"
+SEARCH_TASK = "Update search index"
 AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
@@ -1230,9 +1231,16 @@ def update_due(state, now):
     return now - max(started, finished) >= AUTO_UPDATE_HOURS * 3600
 
 
+def index_built(conn):
+    try:
+        return np is not None and len(search.Index(np, data_dir(conn), CLIP_MODEL)) > 0
+    except Exception:
+        return False
+
+
 def start_update_if_due(conn):
-    """Queues the face gallery task when auto-update is on and the last update is at least AUTO_UPDATE_HOURS old.
-    Returns whether it did."""
+    """Queues the face gallery task when auto-update is on and the last update is at least AUTO_UPDATE_HOURS old,
+    then the search index task once an index has been built. Returns whether it did."""
     now = time.time()
     with auto_state(conn) as state:
         if not update_due(state, now):
@@ -1247,11 +1255,18 @@ def start_update_if_due(conn):
         log("w", f"auto-update couldn't start: {e}")
         return False
     log("i", f"auto-update: queued {FACE_TASK}")
+    if index_built(conn):
+        try:
+            Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
+                              {"p": PLUGIN_ID, "t": SEARCH_TASK})
+            log("i", f"auto-update: queued {SEARCH_TASK}")
+        except Exception as e:
+            log("w", f"auto-update couldn't start {SEARCH_TASK}: {e}")
     return True
 
 
 def hook(conn):
-    """A Stash hook: any edit starts the face gallery update when one is due."""
+    """A Stash hook: any edit starts the auto-update when one is due."""
     if AUTO_UPDATE_HOURS <= 0:
         return {"queued": False}
     return {"queued": start_update_if_due(conn)}

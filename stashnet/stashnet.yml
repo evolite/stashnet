@@ -21,8 +21,8 @@ tasks:
     defaultArgs:
       mode: update_search
 hooks:
-  - name: Auto-update face gallery
-    description: With "Auto-update every N hours" set, starts Update face gallery when the last update is that old. Stash runs plugins only when something happens, so the check runs on Stash edits and scans, and whenever StashGifs opens.
+  - name: Auto-update
+    description: With "Auto-update every N hours" set, starts Update face gallery, and Update search index once you've built it, when the last update is that old. Stash runs plugins only when something happens, so the check runs on Stash edits and scans, and whenever StashGifs opens.
     triggeredBy:
       - Performer.Create.Post
       - Performer.Update.Post
@@ -30,6 +30,8 @@ hooks:
       - Scene.Update.Post
       - Image.Create.Post
       - Image.Update.Post
+      - SceneMarker.Create.Post
+      - SceneMarker.Update.Post
 settings:
   mlUrl:
     displayName: Immich ML address
@@ -45,7 +47,7 @@ settings:
     type: NUMBER
   autoUpdateHours:
     displayName: Auto-update every N hours
-    description: Update the face gallery (and download new versions of the external sources) by itself every N hours. Empty or 0 is off.
+    description: Update the face gallery (and download new versions of the external sources) and, once you've built it, the search index, by itself every N hours. Empty or 0 is off.
     type: NUMBER
   getStashdb:
     displayName: "Fetch external sources: StashDB (female)"
