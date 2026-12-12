@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 420" width="1160" height="420" role="img" aria-label="How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as OnlyFans or RedGifs. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#ffb366}
+  </style>
+<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffb366"/></marker></defs>
+<rect x="1" y="1" width="1158" height="418" rx="14" fill="#202b33" stroke="#394b59"/>
+<text x="24" y="44" class="h">How a studio is guessed</text>
+<g transform="translate(0 30)">
+<text x="20" y="50" class="k" fill="#ffb366">GUESS · the studio mode</text>
+<rect x="20" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="91" r="11" fill="#ffb366"/><text x="45" y="96" text-anchor="middle" class="n">1</text><text x="64" y="96" class="t">Watermark</text>
+<text x="34" y="122" class="m">a studio named in the text:</text>
+<text x="34" y="141" class="m">name, alias or website; never a host</text>
+<text x="34" y="160" class="c">with Read text in frames</text>
+<path d="M370 122H403" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="405" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="430" cy="91" r="11" fill="#ffb366"/><text x="430" y="96" text-anchor="middle" class="n">2</text><text x="449" y="96" class="t">The look</text>
+<text x="419" y="122" class="m">the studios of the 25 most alike</text>
+<text x="419" y="141" class="m">items in the search index; no hosts</text>
+<text x="419" y="160" class="c">needs no text</text>
+<path d="M755 122H788" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="790" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#ffb366" stroke-width="2"/>
+<circle cx="815" cy="91" r="11" fill="#ffb366"/><text x="815" y="96" text-anchor="middle" class="n">3</text><text x="834" y="96" class="t">Guess</text>
+<text x="804" y="122" class="m">a watermark wins and is sure; else</text>
+<text x="804" y="141" class="m">the look, sure over half its neighbours</text>
+<text x="804" y="160" class="c">{ id, name, how, sure, share }</text>
+<text x="20" y="225" class="k" fill="#ffb366">ONE SCENE</text>
+<text x="20" y="264" class="m">text</text>
+<rect x="120" y="245" width="107" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="128" y="264" class="c">BRAZZERS.COM</text>
+<rect x="237.2" y="245" width="84" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="245.2" y="264" class="c">SUBSCRIBE</text>
+<text x="20" y="304" class="m">watermark</text>
+<rect x="120" y="285" width="160" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="128" y="304" class="c">Brazzers (brazzers)</text>
+<text x="20" y="344" class="m">look</text>
+<rect x="120" y="325" width="259" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="128" y="344" class="c">Brazzers · 14 of 25 alike scenes</text>
+<path d="M750 299H784" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="790" y="271" width="350" height="56" rx="10" fill="#ffb366"/>
+<text x="806" y="295" class="n" style="font-size:15px">Brazzers · from its watermark · sure</text>
+<text x="806" y="315" class="n" style="font-weight:600">the look agrees: share 0.56</text>
+</g></svg>

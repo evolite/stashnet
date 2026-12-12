@@ -2,7 +2,7 @@
 
 StashNet reads the text in every scene, clip and image once (watermarks, website addresses, account handles, title cards and captions) and keeps it. The [`text`](../developers/plugin-api.md#text) mode finds items by it, and the [`studio`](../developers/plugin-api.md#studio) mode suggests [studios](#studios) from it.
 
-![How text in frames is read and used. During Update search index, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode finds items by their text and the studios and performers it names, by name, alias, website or handle, never a host's. The studio mode adds the look, the studios of the 25 most alike items: a watermark wins and is sure, else the look, sure when over half the neighbours share it.](../text-flow.svg)
+![How text in frames is read and found. During Update search index, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
 
 **Needs:** the [content index](content-indexing.md), **Read text in frames** on (Stash → Settings → Plugins → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later.
 
@@ -37,6 +37,8 @@ Matching happens when you ask, so a new studio or alias needs no new read.
 ## Studios
 
 [`studio`](../developers/plugin-api.md#studio) suggests which studio made a scene or clip, from two signals:
+
+![How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as OnlyFans or RedGifs. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.](../studio-flow.svg)
 
 1. **The watermark:** a studio named in the text (see above).
 2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Read text in frames** off too.

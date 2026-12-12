@@ -30,7 +30,7 @@ Reads watermarks, website addresses and handles in your scenes and clips. Find s
 
 It also suggests a [studio](features/text-reading.md#studios) for scenes without one: the studio the watermark names, else the one the scenes that look like it share.
 
-![How text in frames is read and used: five frames of each video are averaged into one picture, where a watermark stays sharp; OCR reads it once, and only the text is kept. Asking finds items by their text and the studios and performers it names; studio suggestions add the studios of the most alike items](text-flow.svg)
+![How StashNet reads what's on screen: five frames of a video differ, but its watermark is in the same place in each; averaged into one picture, the picture blurs and the watermark stays sharp, so OCR reads it in one go. Only the text is kept. From it StashNet finds scenes by their words, names the studios and performers they mention, and suggests a studio.](ocr-home.svg)
 
 ## Set up in minutes
 
