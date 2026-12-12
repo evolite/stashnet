@@ -2,13 +2,13 @@
 
 These are measurements on a real library, used to choose StashNet's model and defaults.
 
-![buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, per-face matching and posed photos gave no gain, and more people raised wrong guesses](../experiments.svg)
+![buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, matching the best single face instead of the average, and posed photos gave no gain, and more people raised wrong guesses](../experiments.svg)
 
 ## Findings
 
 - **Model:** `buffalo_l` was right 92.6% of the time, against 77–81% for FaceNet512 and ArcFace. Immich runs it out of the box.
 - **Faces per performer:** accuracy rises from 81% with 1 face to 89% with 8, then stays flat. StashNet learns from the scenes your performers are in, up to 16 faces each.
-- **No gain:** mirrored faces, matching each face separately instead of the average, and extra posed photos.
+- **No gain:** mirrored faces, matching against a performer's best single face instead of their average face, and extra posed photos.
 - **More people:** a bigger database raises the chance of a wrong guess.
 
 ---
