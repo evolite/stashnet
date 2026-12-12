@@ -13,6 +13,8 @@ StashNet learns each performer's face from their profile picture and the scenes 
     - **Check performer images.** Before a scraped or downloaded picture becomes a performer's image, `identify` it and keep it only if their face is in it.
     - **Performer chapters.** `identify` a scene at moments across it and add a marker where each performer comes on screen.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **Profile pictures** give each performer a first face.

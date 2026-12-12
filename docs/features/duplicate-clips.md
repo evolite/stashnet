@@ -13,6 +13,8 @@ Finds videos that are in your library more than once: the same clip at another r
     - **Merge before deleting.** Copy tags, performers, rating and O-count from the copies onto `keep`, then delete the copies.
     - **Warn about a better copy** on a scene's page.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **Look-alikes are paired** from the search index.

@@ -13,6 +13,8 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
     - **Bulk tagging.** `search` for a tag's name and offer to add the tag to the top results.
     - **Tag audit.** `search` for a tag's name and list items that have the tag but score low: they're probably tagged wrong.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **The words become numbers** through the CLIP model's text encoder.

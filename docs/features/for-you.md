@@ -12,6 +12,8 @@ A feed of markers, images and scene moments that look like what you like. StashG
     - **Suggest ratings.** Offer each unrated scene the rating of the rated scenes it looks most like ([`similar`](../developers/plugin-api.md#similar)).
     - **Smart playlists.** Saved [`search`](../developers/plugin-api.md#search) phrases such as "beach" or "red dress", next to the For you feed.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **A sample of your favourites:** up to 100 rated or O-counted scenes and images, picked at random each call. Higher ratings and more O's are picked more often.

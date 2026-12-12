@@ -50,6 +50,7 @@ nav:
       - StashNet Playground: tools/playground.md
   - Developers:
       - Plugin API: developers/plugin-api.md
+      - Endless Possibilities: developers/ideas.md
       - Problems and errors: developers/plugin-api-troubleshooting.md
       - Database Format: developers/database-format.md
   - Reference:

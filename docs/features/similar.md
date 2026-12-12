@@ -13,6 +13,8 @@ Finds markers, images and scene moments that look like the one you're watching: 
     - **Group loose images into sets.** Images that look alike, such as one photoshoot, become a gallery.
     - **Suggest tags for the frame on screen** from the tags of the items that look most like it. StashGifs does this.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **The starting picture** is the item's saved pictures: a marker, image or clip as a whole, a scene at its current moment. Or send the frame on screen.

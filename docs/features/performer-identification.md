@@ -14,6 +14,8 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
     - **Catch wrong performers.** A performer on a scene whose face `identify` never finds there was probably added by mistake: list those scenes for a second look.
     - **Tag the right performer.** For a tag about a person, such as "tattoos", [`search`](../developers/plugin-api.md#search) the scene for it, `identify` who's on screen at each hit, and tag only them, not their co-stars.
 
+    More ideas: [Endless Possibilities](../developers/ideas.md).
+
 ## How it works
 
 1. **8 frames are read,** around a moment (`at`, or `?t=` in a link) or across the scene.
