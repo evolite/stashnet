@@ -77,7 +77,7 @@ VERSION = "0.13.1"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
-                "for_you", "duplicates.against", "duplicates.item", "health.checks", "health.features"]
+                "for_you", "duplicates.against", "duplicates.item", "health.checks", "health.features", "health.task_errors"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -2633,12 +2633,14 @@ def health(conn, args=None):
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
         last = max(state.get("started_at") or 0, state.get("finished_at") or 0)
+        task_errors = state.get("errors") or {}
         auto = {"hours": AUTO_UPDATE_HOURS,
                 "next_at": (last + AUTO_UPDATE_HOURS * 3600) if AUTO_UPDATE_HOURS > 0 else None}
     result = {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
               "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
               "people": index.manifest["people"] if index else performers, "version": VERSION,
-              "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
+              "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto,
+              "task_errors": task_errors}
     unsearchable = None if result["search"]["items"] else "index_empty"
     features = {"faces": problem, "search": "ml_unreachable" if problem == "ml_unreachable" else unsearchable}
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
@@ -2652,6 +2654,20 @@ def health(conn, args=None):
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def run_task(conn, mode, run):
+    """A task's error only reaches Stash's log, so keep the last one for health to show, until a run succeeds."""
+    error = None
+    try:
+        return run(conn)
+    except Exception as e:
+        error = str(e)
+        raise
+    finally:
+        with auto_state(conn) as state:
+            errors = {key: value for key, value in (state.get("errors") or {}).items() if key != mode}
+            state["errors"] = {**errors, mode: error} if error else errors
 
 
 def main():
@@ -2669,8 +2685,8 @@ def main():
         np = people.ensure_numpy(data_dir(conn))
         if np is None and mode != "health":
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn),
-                    "health": lambda: health(conn, args), "index": lambda: build_search(conn),
+        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: run_task(conn, mode, refresh),
+                    "health": lambda: health(conn, args), "index": lambda: run_task(conn, mode, build_search),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args)}

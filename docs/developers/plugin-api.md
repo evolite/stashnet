@@ -36,6 +36,7 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 | `duplicates.item` | `duplicates` takes `item`. |
 | `health.checks` | `health` takes `checks` and returns them. |
 | `health.features` | `health` returns `features`. |
+| `health.task_errors` | `health` returns `task_errors`. |
 
 A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 
@@ -357,6 +358,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   version,
   ml_url,        // where StashNet looks for Immich ML
   auto_update,   // { hours, next_at }, see Auto-update
+  task_errors,   // { refresh?, index? }: why that task's last run failed, until a run succeeds
 }
 ```
 

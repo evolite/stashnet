@@ -422,6 +422,21 @@ with sn.auto_state(conn) as st:
 sn.update_gallery, sn.Stash, sn.AUTO_UPDATE_HOURS = _upd, _stash, _hours
 SETTINGS.clear(); shutil.rmtree(tmp, ignore_errors=True)
 
+# a failed task is kept for health until one succeeds
+tmp = tempfile.mkdtemp()
+def _fail(conn):
+    raise RuntimeError("Immich ML isn't reachable")
+try:
+    sn.run_task({"Dir": tmp}, "index", _fail)
+except RuntimeError:
+    pass
+with sn.auto_state({"Dir": tmp}) as state:
+    check(state["errors"] == {"index": "Immich ML isn't reachable"}, "a failed task is kept")
+sn.run_task({"Dir": tmp}, "index", lambda conn: {})
+with sn.auto_state({"Dir": tmp}) as state:
+    check(state["errors"] == {}, "and dropped once it succeeds")
+shutil.rmtree(tmp, ignore_errors=True)
+
 # Stash refuses to load the plugin when its yml doesn't parse (e.g. an unquoted ": " in a description)
 try:
     import yaml

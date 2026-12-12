@@ -9,6 +9,7 @@
 
   const PLUGIN = "stashnet";
   const PATH = "/plugins/stashnet";
+  const GUIDE = "https://evolite.github.io/stashnet/getting-started/tldr/";
 
   async function gql(query, variables) {
     const response = await fetch(new URL("graphql", document.baseURI), {
@@ -25,6 +26,10 @@
     gql("mutation($a: Map) { runPluginOperation(plugin_id: \"stashnet\", args: $a) }", {
       a: { mode: "health", checks: true },
     }).then((data) => data.runPluginOperation);
+
+  // the jobs of StashNet's own tasks that are queued or running, by task name
+  const runningTasks = () => gql("{ jobQueue { id description } }").then(({ jobQueue }) => Object.fromEntries(
+    (jobQueue || []).map((job) => [String(job.description).replace("Running plugin task: ", ""), job.id])));
 
   const runTask = (name) =>
     gql("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }", { p: PLUGIN, t: name })
@@ -86,14 +91,15 @@
   }
 
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
-  function TaskButton({ label, run, primary, done }) {
+  function TaskButton({ label, run, primary, done, job }) {
     const [state, setState] = React.useState(null);
     const alive = React.useRef(true);
     React.useEffect(() => () => { alive.current = false; }, []);
-    async function click() {
-      setState("Queued");
+    React.useEffect(() => { if (job) follow(() => job, "Running"); }, [job]);
+    async function follow(start, label = "Queued") {
+      setState(label);
       try {
-        await waitForJob(await run(), alive);
+        await waitForJob(await start(), alive);
         if (alive.current) await done();
         if (alive.current) setState(null);
       } catch (error) {
@@ -103,8 +109,8 @@
     return h("button", {
       type: "button",
       className: `btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`,
-      disabled: state === "Queued",
-      onClick: click,
+      disabled: state === "Queued" || state === "Running",
+      onClick: () => follow(run),
     }, state || label);
   }
 
@@ -160,7 +166,7 @@
       note && h("div", { className: "small text-muted pb-2" }, note));
   }
 
-  function Page({ data, reload }) {
+  function Page({ data, jobs, reload }) {
     // checks that couldn't be made are left out
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
@@ -191,18 +197,23 @@
     const problems = (id, name) => checks[id] && missing(checks[id]) > 0 &&
       h(ItemList, { state: "warn", name, check: checks[id] });
 
-    function update(id, name, task, label, value, empty) {
+    function update(id, name, task, mode, label, value, empty) {
       const pending = checks[id] ? missing(checks[id]) : 0;
+      const failed = !jobs[task] && (data.task_errors || {})[mode];
       return h(Row, {
-        state: pending || empty ? "run" : "ok", name, value,
-        sub: pending > 0 && `${number(pending)} to read`,
-      }, h(TaskButton, { label, primary: pending > 0, run: () => runTask(task), done: reload }));
+        state: failed ? "warn" : pending || empty ? "run" : "ok", name, value,
+        sub: failed ? `Last run failed: ${failed}` : pending > 0 && `${number(pending)} to read`,
+      }, h(TaskButton, { label, primary: pending > 0, job: jobs[task], run: () => runTask(task), done: reload }));
     }
 
     const models = checks.ml_models;
     let immich = h(Row, { state: "ok", name: "Immich ML", value: models ? "Both models load" : "Reachable" });
     if (data.problem === "ml_unreachable") {
-      immich = h(Row, { state: "warn", name: "Immich ML", sub: data.ml_url, value: "Not reachable" });
+      immich = h(Row, {
+        state: "warn", name: "Immich ML", value: "Not reachable",
+        sub: h(React.Fragment, null, `${data.ml_url} · the container that runs the models · `,
+          h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide")),
+      });
     } else if (models && missing(models)) {
       immich = h(Row, {
         state: "warn", name: "Immich ML", value: "A model doesn't load",
@@ -225,7 +236,7 @@
             generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
-            update("faces_pending", "Face gallery", "Update face gallery", "Update faces",
+            update("faces_pending", "Face gallery", "Update face gallery", "refresh", "Update faces",
               `${number(data.performers)} performers`, !data.performers)),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
@@ -240,7 +251,7 @@
             generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
             generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
-            update("search_pending", "Search index", "Update search index", "Update index")),
+            update("search_pending", "Search index", "Update search index", "index", "Update index")),
           h(Card, { title: "Info" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
@@ -254,12 +265,14 @@
   function StashNetPage() {
     const [data, setData] = React.useState(null);
     const [error, setError] = React.useState(null);
+    const [jobs, setJobs] = React.useState({});
     const reload = React.useCallback(
-      () => health().then((result) => { setData(result); setError(null); }, (e) => setError(e.message)), []);
+      () => Promise.all([health(), runningTasks().catch(() => ({}))]).then(
+        ([result, running]) => { setData(result); setJobs(running); setError(null); }, (e) => setError(e.message)), []);
     React.useEffect(() => { reload(); }, [reload]);
 
     let body = h("p", { className: "text-muted" }, "Checking your library…");
-    if (data) body = h(Page, { data, reload });
+    if (data) body = h(Page, { data, jobs, reload });
     if (error) {
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
