@@ -1,41 +1,24 @@
-# What StashNet needs from your library
+# Your Stash library
 
-StashNet reads the pictures Stash has already made where it can, and decodes video with ffmpeg only for the rest. These **Generate** options make it faster and find more.
+StashNet reads the pictures Stash has already made, and decodes video only for the rest. Generate these with **Tasks → Generate**, and tick them under **Scan** too, so new files get them:
 
-## In short
-
-Before the first **StashNet: Update search index** or **Update face gallery**, run **Tasks → Generate** with:
-
-- **Scrubber sprites**
-- **Scene covers**
-- **Image thumbnails**
-- **Markers**, with **Marker screenshots**, for libraries with markers
-
-Tick the same options under **Scan** so new files get them as they're added.
-
-[The StashNet page](../using/stashnet-page.md) shows how many of these your library still lacks, and generates them.
-
-## What each one is used for
-
-| Stash option | Used by | Without it |
+| Generate | Used for | Without it |
 |---|---|---|
-| **Scrubber sprites** | Visual search: a scene is read from the 81 tiles of its sprite, one about every 22 seconds of a 30-minute scene. | The most important one. Frames are decoded from each scene's video instead: much slower, and only 3 to 12 per scene (one a minute), so "more like this" and searches find fewer moments. |
-| **Scene covers** | Face learning: the cover of a scene with performers is its first frame, read without decoding video. | One more frame is decoded from the video. Slower, same result. |
-| **Image thumbnails** | Visual search: a still image is read from its thumbnail. | Stash makes each thumbnail when StashNet first asks for it, so the first update is slower. |
-| **Markers** (the 20-second marker previews) | Visual search: a marker's first 20 seconds are read from its small preview video. Duplicates: a marker's opening is read from it. | Those frames are decoded from the scene's video instead. Slower, same result. |
-| **Marker screenshots** | Visual search: the screenshot is a marker's first picture. Face learning also reads them as frames of scenes with performers. | The marker is read from its other frames. A marker whose scene has no video file can't be read at all. |
+| **Scrubber sprites** | Visual search reads each scene from its 81 sprite tiles. | Much slower, and fewer moments found. The most important one. |
+| **Scene covers** | Face learning reads them as a scene's first frame. | Slower. |
+| **Image thumbnails** | Visual search reads each image from its thumbnail. | Slower first update. |
+| **Markers** (previews) | Visual search and duplicates read a marker's start from them. | Slower. |
+| **Marker screenshots** | A marker's first picture, also used by face learning. | A marker of a scene without a video file can't be read. |
 
-StashNet needs no other Generate option.
+[The StashNet page](../using/stashnet-page.md) shows what's missing and generates it.
 
 ## How each item is read
 
 | Item | Visual search | Face learning |
 |---|---|---|
-| Scene | Its 81 sprite tiles, or 3 to 12 decoded frames without a sprite. | 5 frames: its cover, up to 4 marker screenshots, and decoded frames for the rest. |
-| Marker | Its screenshot, plus a frame about every 4 seconds from its start to its end (20 seconds when it has no end), 3 to 8 frames. | Through its scene. |
-| Clip (a video Stash lists as an image) | A frame about every 4 seconds across the clip, 3 to 8 frames, decoded from the file. | 4 frames decoded from the file. |
-| Still image | Its thumbnail. | The file itself. |
+| Scene | 81 sprite tiles (or 3–12 frames without a sprite) | Cover, up to 4 marker screenshots, decoded frames: 5 in all |
+| Marker | Screenshot, plus a frame every 4 seconds to its end (3–8) | Through its scene |
+| Clip | A frame every 4 seconds (3–8) | 4 frames |
+| Still image | Thumbnail | The file |
 
-## Files
-
-StashNet runs inside Stash and uses the paths Stash has, so any file Stash can play works. Files on a slow drive (USB, network share) mostly slow down the first update; later updates only read what's new or changed.
+Any file Stash can play works. A slow drive mostly slows the first update.

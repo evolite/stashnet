@@ -1,6 +1,6 @@
 # Configuration
 
-All settings are in **Stash → Settings → Plugins → StashNet**. The defaults work with the container from [Installation (Linux)](installation-linux.md) or [Installation (Windows)](installation-windows.md) or [Installation (Mac)](installation-mac.md), once you set the address for Windows. An empty setting uses the default.
+In **Stash → Settings → Plugins → StashNet**. An empty setting uses the default; on Windows and Mac, set the address to `http://localhost:3003`.
 
 ## Settings
 
@@ -21,13 +21,13 @@ The models are fixed. Faces always use `buffalo_l`: every face database, yours a
 
 ## Choosing a match threshold
 
-The threshold trades finding the right performer against suggesting a wrong one. The default, `0.25`, favours finding the performer, because a person picks from the list: with 8 frames it finds the right one 83% of the time, but puts a wrong one on top 8% of the time. At `0.35` that's 73% and 3.5%. Raise it when the suggestions are acted on automatically. All measurements: [Accuracy](../reference/accuracy.md#thresholds).
+`0.25` finds the right performer 83 % of the time, with a wrong one on top 8 % of the time. `0.35` gives 73 % and 3.5 %: use it when suggestions are applied automatically. See [Accuracy](../reference/accuracy.md#thresholds).
 
 ---
 
 ## Environment variables
 
-Each setting can also come from the environment of the Stash process; a setting in Stash wins.
+Set in Stash's environment; a setting in Stash wins.
 
 | Variable | Setting |
 |---|---|

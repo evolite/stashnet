@@ -1,6 +1,6 @@
 # Performance
 
-How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML image tag and **Workers**, and to know how long a first update takes.
+Speed on a GPU and on CPU only.
 
 | Immich ML v3.4 | Ryzen 7 3700X, 4 cores | Ryzen 7 3700X, 8 cores | Radeon RX 9070 XT |
 |---|---|---|---|
@@ -9,10 +9,10 @@ How fast StashNet is on a GPU and on CPU only. Use it to pick the Immich ML imag
 | **Search index update** (pictures per second) | 1.9 | 3.0 | about 90 |
 | **Search**, from Stash, on 158,000 pictures | 0.69 s | 0.38 s | 0.35 s |
 
-- **Updates:** a GPU is about 10× faster for faces and about 45× for visual search. That decides whether a first update takes minutes or hours, and later ones only read what's new.
-- **Identify and search** are timed end to end, from Stash through the plugin to Immich ML. Identify reads the picture on screen plus 7 keyframes from the video, decoded by ffmpeg.
-- **Workers:** the figures use the default, half your CPU cores (2 on 4 cores, 4 on 8). Raising it speeds up search index updates on CPU by about 40% (1.9 to 2.6 pictures per second on 4 cores with 4 workers), but takes more of the machine.
-- **Slower CPUs:** NAS processors (Ryzen V1500B, Intel Celeron) manage about half these numbers, and Stash decodes video on the same machine.
+- **Updates:** a GPU is about 10× faster for faces and 45× for visual search.
+- **Identify and search** are timed end to end, from Stash to Immich ML.
+- **Workers:** the default is half the CPU cores. More speeds up CPU index updates by about 40 %, but takes more of the machine.
+- **NAS CPUs** (Ryzen V1500B, Celeron) manage about half these numbers.
 
 ## First updates
 
@@ -23,12 +23,12 @@ An interrupted update carries on where it stopped.
 
 ## Searching
 
-The comparison runs on the CPU in Stash's plugin process, with about 200 MB of memory however big the index is. The GPU only turns the query text into a vector.
-
-With the index in the file cache, the comparison takes about 1 second per million pictures on 4 cores (2 on 1): 0.17 s on a 158,000-picture index, so 5 million pictures take about 5 seconds. The rest of the time in the table is Stash starting the plugin for each search (about 0.2 s, of which about 0.06 s is loading numpy). It uses up to 4 of the **Workers** cores; more doesn't help because the scan is limited by memory bandwidth, not by how much RAM you have. Spare RAM does help in one way: the system keeps the index in its file cache, so free RAM about the size of the index (about 1.5 GB per million pictures) keeps searches fast.
+The comparison runs on up to 4 CPU cores with about 200 MB of memory: about 1 second per million pictures. Stash starting the plugin adds about 0.2 s per search. Free RAM about the size of the index (1.5 GB per million pictures) keeps it in the file cache and searches fast.
 
 ## Duplicate clips
 
-*Update search index* also reads what `duplicates` needs from each new or changed look-alike clip, about 1.75 seconds of work per clip: a quarter of an hour for 4,000 clips, then only new ones. A `duplicates` call compares saved fingerprints: about 7 seconds for 13,000 clips and 59,000 look-alike pairs.
-
-Scenes and markers are read only when a plugin asks to compare them. On 795 scenes, comparing 129,521 look-alike pairs takes about 16 seconds once their openings are saved; the first call also checked 414 pairs further in, about 2 minutes. See [Duplicates](../features/duplicate-clips.md).
+| On 13,000 clips, 795 scenes, 2,768 markers | First time | After that |
+|---|---|---|
+| Clips against clips | about 15 minutes, during *Update search index* | about 7 s |
+| Clips against clips, scenes and markers | 78 s | about 9 s |
+| Scenes against scenes | about 2 minutes | about 16 s |

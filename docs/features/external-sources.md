@@ -1,56 +1,26 @@
 # External Sources
 
-External sources let StashNet suggest StashDB and FansDB performers you don't have in your Stash yet. They're ready-made face databases, updated weekly.
+Suggests StashDB and FansDB performers who aren't in your Stash yet, from face databases updated weekly.
 
-## Prerequisites
+**Needs:** the site under **Settings → Metadata Providers**, with your API key.
 
-- The site connected in Stash: **Settings → Metadata Providers**, with your StashDB or FansDB API key. StashNet only fetches a site's database while Stash can sign in to that site. It asks Stash to check the connection, so your key stays in Stash.
+## Turn them on
 
----
-
-## Turning them on
-
-1. Open **Settings → Plugins → StashNet**.
-2. Turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
-3. Run **Tasks → StashNet: Update face gallery**.
-
-The update downloads the databases of the sites Stash is connected to. If a site isn't connected, the log says so and StashNet keeps any copy it already has. Turning a source off removes it on the next update.
+1. **Settings → Plugins → StashNet:** turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
+2. Run **Update faces**.
 
 | Source | Size |
 |---|---|
 | StashDB (female) | about 25 MB, growing to about 110 MB |
 | FansDB (female) | about 11 MB |
 
----
+Each update downloads a database only when it has changed. **Auto-update every N hours** keeps them current.
 
 ## What's in them
 
-For each performer, 1 to 3 faces: the profile picture, plus up to 2 scene covers where the face clearly matches that picture.
-
-Each database holds:
-
-- **Face vectors:** numbers that describe a face, made with `buffalo_l`. No images.
-- **Performer details:** stash-box ID, name, disambiguation, aliases and the profile picture link, so a suggestion can show a picture and a plugin can create the performer.
-
-When one of your performers is linked to the same StashDB or FansDB entry, or has the same name or alias and a matching face, StashNet treats them as one person and suggests your performer.
-
----
-
-## How updates work
-
-The databases are rebuilt and published every week. Each update of your face gallery:
-
-1. Reads the list of databases and their checksums.
-2. Downloads a database only when its checksum differs from the version you have, so each one is fetched at most once a week.
-3. Checks the download against the checksum before using it.
-
-If the download service can't be reached, StashNet keeps using the version it has. With **Auto-update every N hours** on, new versions arrive by themselves.
-
----
-
-## Use and removal
+1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
 
 !!! info "Personal, non-commercial use"
-    The databases are for personal, non-commercial use. The `buffalo_l` face model is licensed for non-commercial use only.
+    The databases and the `buffalo_l` face model are for personal, non-commercial use.
 
-To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID. Removed performers are left out of every later version and never crawled again.
+To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.
