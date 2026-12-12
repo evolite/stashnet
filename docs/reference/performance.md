@@ -1,6 +1,6 @@
 # Performance
 
-Speed on a GPU and on CPU only.
+Speed on a GPU and on CPU only. How it got this fast: [Speed Improvements](speed.md).
 
 | Immich ML v3.4 | Ryzen 7 3700X, 4 cores | Ryzen 7 3700X, 8 cores | Radeon RX 9070 XT |
 |---|---|---|---|
@@ -16,7 +16,7 @@ Speed on a GPU and on CPU only.
 
 ## First updates
 
-- **Face gallery:** ~50 frames per performer (their picture, up to 8 scenes at 5 frames, up to 12 images). A few thousand performers take hours on 4 CPU cores and minutes on a GPU.
+- **Face gallery:** ~45 frames per performer (their picture, up to 8 scenes at 4 frames, up to 12 images). A few thousand performers take hours on 4 CPU cores and minutes on a GPU.
 - **Search index:** 80,000 pictures take ~15 minutes on a GPU and ~12 hours on 4 CPU cores. On a large library, ffmpeg decoding of marker and clip frames adds hours; scenes with a scrubber sprite need none (see [Your Stash library](../getting-started/stash-library.md)).
 
 An interrupted update carries on where it stopped.
