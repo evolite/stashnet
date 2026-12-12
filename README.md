@@ -13,9 +13,19 @@
 StashNet answers questions about your library, like:
 
 - **"Who's that?"** The performers in a frame or scene, learned from the ones you've added, including StashDB and FansDB performers who aren't in your Stash yet.
+- **"Who else is in this scene?"** Co-stars you haven't added yet.
 - **"Where's the one with the red dress?"** Describe it and find the moment, no tags needed.
-- **"What else looks like this?"** Similar markers, images and moments, and a feed like your favourites.
-- **"Do I have this twice?"** Videos you have more than once, and which copy to keep.
+- **"What else looks like this?"** Similar markers, images and moments.
+- **"What should I watch next?"** A feed of what looks like your favourites, new every time.
+- **"Do I have this twice?"** Videos you have more than once, at any quality, and which copy to keep.
+- **"Which scene is this clip cut from?"** And the second it starts.
+
+Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)):
+
+- **"Is that really her?"** Performers on a scene whose face never shows up in it.
+- **"Where did this GIF come from?"** The scene and the second, from a screenshot.
+- **"Which studio made this?"** The studio its look-alikes share.
+- **"Is this tag right?"** Items with a tag they don't look like.
 
 Other plugins can ask it too, through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library.
 
