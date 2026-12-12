@@ -362,12 +362,13 @@ class Stash:
 
     def item_tags(self):
         """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}). A
-        marker's tags include its primary tag."""
+        marker's tags include its primary tag, and an item's tags their parents that are tags in use themselves
+        (learned.with_parents: Sloppy Blowjob counts as Blowjob, a category like Acts isn't a tag)."""
         data = self.query(
             "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
             "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
             "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
-            "findTags(filter: {per_page: -1}) { tags { name aliases } } }")
+            "findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }")
         items = {}
         for kind, field, rows in (("scene", "findScenes", "scenes"), ("image", "findImages", "images"),
                                   ("marker", "findSceneMarkers", "scene_markers")):
@@ -376,7 +377,9 @@ class Stash:
                     {row["primary_tag"]["name"]} if row.get("primary_tag") else set())
                 if names:
                     items[f"{kind}:{row['id']}"] = names
-        return items, {t["name"]: t.get("aliases") or [] for t in data["findTags"]["tags"]}
+        tags = data["findTags"]["tags"]
+        parents = {t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags}
+        return learned.with_parents(items, parents), {t["name"]: t.get("aliases") or [] for t in tags}
 
     def search_sources(self):
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes

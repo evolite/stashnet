@@ -36,6 +36,14 @@ labels = [names or {"Other"} for names in labels]
 
 check(learned.learnable([{"a"}] * 40 + [{"b"}] * 29 + [{"c"}]) == ["a"] and learned.learnable([{"a"}] * 60) == [],
       "a tag needs 30 items with it and 30 without")
+family = learned.with_parents(
+    {"a": {"Sloppy Blowjob"}, "b": {"Blowjob"}, "c": {"Big Ass", "Brown Hair"}, "d": {"Loop"}},
+    {"Sloppy Blowjob": ["Blowjob"], "Blowjob": ["Acts"], "Big Ass": ["Ass"], "Ass": ["Body", "Big Ass"],
+     "Loop": ["Loop"]})
+check(family == {"a": {"Sloppy Blowjob", "Blowjob"}, "b": {"Blowjob"}, "c": {"Big Ass", "Brown Hair"}, "d": {"Loop"}},
+      f"a tag counts as its parents that are in use, not categories ({family})")
+check(learned.with_parents({"a": {"A"}, "b": {"B"}}, {"A": ["B"], "B": ["A"]}) == {"a": {"A", "B"}, "b": {"A", "B"}},
+      "a loop in the tree ends")
 names, Q, bias, counts = learned.fit(np, X, labels)
 check("Night" not in names and {"Beach", "Snow", "Kitchen"} <= set(names), f"too rare a tag isn't learned ({names})")
 check(counts[names.index("Beach")] == sum("Beach" in l for l in labels), "the item count per tag is kept")
