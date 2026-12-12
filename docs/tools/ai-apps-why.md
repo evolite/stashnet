@@ -10,9 +10,9 @@ For a single quick search, the [Playground](playground.md) or [StashGifs](https:
 
 **Checking the doubtful results.** Visual search scores how much a picture looks like your words, and the edges are fuzzy: glasses and sunglasses, "wearing glasses" and "glasses on a table". It also handles "no glasses", counting, and actions that happen over time badly. An AI app that can see pictures can look at the results near the cut-off and decide.
 
-**Decisions, with reasons.** "Which of these duplicates should I keep?" means weighing resolution, length, ratings, tags and markers, then saying why. "Which of my tags mean the same thing?"
+**Decisions, with reasons.** "Which of these duplicates should I keep?" means weighing resolution, length, ratings, tags and markers, then saying why.
 
-**Summaries.** "What have I added this month that I haven't watched?" "What does For You keep suggesting, and why?"
+**Going through many items.** "Who's in the scenes that have no performers yet?" asks **who_is_this** for each one and lists the likely names. "What does For You keep suggesting, and why?"
 
 ## Two ways to set it up
 
