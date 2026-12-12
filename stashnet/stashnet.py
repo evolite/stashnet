@@ -2342,9 +2342,10 @@ def generated_checks(stash):
     scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
     markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
                           f"scene {{ id {files} }} }} }} }}")
-    sprites, no_sprite = 0, []
+    videos, sprites, no_sprite = 0, 0, []
     for scene in scenes["findScenes"]["scenes"]:
         duration, name = video(scene)
+        videos += bool(duration)
         if duration and name:
             sprites += 1
             base = os.path.join(root, "vtt", name)
@@ -2365,9 +2366,11 @@ def generated_checks(stash):
             if not os.path.isfile(os.path.join(root, "markers", name, f"{int(seconds)}.jpg")):
                 no_shot.append(item)
     return [check_result("scrubber_sprites", sprites, no_sprite)
-            if sprites and os.path.isdir(os.path.join(root, "vtt")) else unknown_check("scrubber_sprites"),
+            if (sprites or not videos) and os.path.isdir(os.path.join(root, "vtt"))
+            else unknown_check("scrubber_sprites"),
             check_result("marker_screenshots", shots, no_shot)
-            if shots and os.path.isdir(os.path.join(root, "markers")) else unknown_check("marker_screenshots"),
+            if (shots or not timed) and os.path.isdir(os.path.join(root, "markers"))
+            else unknown_check("marker_screenshots"),
             check_result("markers_past_end", timed, past)]
 
 
@@ -2386,8 +2389,8 @@ def cover_checks(stash):
 def thumbnail_checks(stash):
     """Still images large enough to get a thumbnail, looked up as files."""
     root = stash.query("{ configuration { general { generatedPath } } }")["configuration"]["general"]["generatedPath"]
-    folder = os.path.join(root or "", "thumbnails")
-    if not os.path.isdir(folder):
+    folder = os.path.join(root or "", "thumbnails")  # Stash makes it with the first thumbnail
+    if not os.path.isdir(root or ""):
         return [unknown_check("image_thumbnails")]
     images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { "
                          "... on ImageFile { width height fingerprints { type value } } } } } }")
@@ -2405,9 +2408,7 @@ def thumbnail_checks(stash):
 def scan_option_checks(stash):
     """Whether Stash's saved Scan options make the pictures StashNet reads for new files."""
     ui = stash.query("{ configuration { ui } }")["configuration"].get("ui") or {}
-    scan = (ui.get("taskDefaults") or {}).get("scan")
-    if not scan:
-        return [unknown_check("scan_options")]
+    scan = (ui.get("taskDefaults") or {}).get("scan") or {}  # none saved: Scan makes none of them
     return [check_result("scan_options", len(SCAN_OPTIONS),
                          [{"type": "option", "id": name} for name in SCAN_OPTIONS if not scan.get(name)])]
 
@@ -2445,8 +2446,12 @@ def performer_checks(stash, gallery):
         f"taggedScenes: findScenes(filter: {{per_page: 0}}, scene_filter: {{{tagged}}}) {{ count }} "
         "images: findImages(filter: {per_page: 0}) { count } "
         f"taggedImages: findImages(filter: {{per_page: 0}}, image_filter: {{{tagged}}}) {{ count }} }}")
-    return [check_result("performer_faces", len(performers), without(learned), "info"),
-            check_result("performer_pictures", len(performers), without(pictured), "info"),
+    people_checks = [check_result("performer_faces", len(performers), without(learned), "info"),
+                     check_result("performer_pictures", len(performers), without(pictured), "info")]
+    if not performers:  # nobody to learn: not a pass
+        for entry in people_checks:
+            entry["status"] = "warn"
+    return [*people_checks,
             count_check("scenes_with_performers", counts["taggedScenes"]["count"], counts["scenes"]["count"]),
             count_check("images_with_performers", counts["taggedImages"]["count"], counts["images"]["count"])]
 

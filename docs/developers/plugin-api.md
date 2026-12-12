@@ -186,7 +186,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 {"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-`status` is `ok`, `warn` (something to fix), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all.
+`status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all.
 
 | id | Counts | Items |
 |---|---|---|
@@ -195,7 +195,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `markers_past_end` | Markers that start before their video ends. | `{type, id, scene}` of those that don't. |
 | `scene_covers` | Scenes with a cover. | Scenes without. |
 | `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
-| `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. `unknown` until Scan options are saved. |
+| `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. All off until Scan options are saved. |
 | `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
 | `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. |
 | `performer_faces` | Performers with a learned face. | Performers without, with `name`. |

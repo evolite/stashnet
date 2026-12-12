@@ -193,6 +193,23 @@ check(got["search_pending"] == "unknown" and got["scrubber_sprites"] == "warn", 
 sn.Stash = FakeStash
 shutil.rmtree(CheckStash.root, ignore_errors=True)
 
+class NewStash(CheckStash):  # just installed: no performers, no thumbnail yet, Scan options never saved
+    def query(self, q):
+        if "configuration { ui }" in q:
+            return {"configuration": {"ui": {}}}
+        return super().query(q)
+    def performers(self): return []
+    def search_sources(self): return {}
+CheckStash.root = tempfile.mkdtemp()
+sn.Stash = NewStash
+got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
+check(got["image_thumbnails"]["status"] == "info" and got["image_thumbnails"]["ok"] == 0,
+      "no thumbnail folder yet: thumbnails are missing, not unchecked")
+check((got["scan_options"]["status"], got["scan_options"]["ok"]) == ("warn", 0), "unsaved Scan options are all off")
+check(got["performer_faces"]["status"] == got["performer_pictures"]["status"] == "warn", "no performers is not a pass")
+sn.Stash = FakeStash
+shutil.rmtree(CheckStash.root, ignore_errors=True)
+
 # without numpy, health names the problem
 sn.np = None
 check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")
