@@ -15,6 +15,7 @@ StashNet answers questions and delivers information about your library, like:
 - **"Who's that?"**
 - **"Name everyone in this scene, even the ones I've never heard of."**
 - **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
+- **"Find the moments where they eat a banana, so I can add a marker there."**
 - **"Show me more like this scene."**
 - **"What should I watch next?"**
 - **"Do I have a longer version of this clip?"**
