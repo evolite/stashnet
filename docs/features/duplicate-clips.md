@@ -23,7 +23,7 @@ Finds videos that are in your library more than once: the same clip at another r
 What it saves, in `<stash config>/stashnet/search/`: `frames.json` (fingerprints, safe to delete) and `duplicates.json` (the types plugins compare).
 
 !!! tip "Build on it"
-    StashNet only gives the answers. To use them like this, build it into your own plugin:
+    StashNet doesn't do these by itself, but a plugin you write could:
 
     - A clean-up page that lists each group with `keep` first, to delete or tag the rest.
     - Hide copies in a feed, keeping only `keep`.

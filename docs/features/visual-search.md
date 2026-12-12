@@ -17,7 +17,7 @@ Short descriptive phrases work best. Choose which of markers, images and scenes 
 A search uses about 200 MB of memory and up to 4 **Workers** cores: about 1 second per million pictures ([Performance](../reference/performance.md)).
 
 !!! tip "Build on it"
-    StashNet only gives the answers. To use them like this, build it into your own plugin:
+    StashNet doesn't do these by itself, but a plugin you write could:
 
     - Saved searches as smart playlists: "beach", "red dress".
     - Bulk tagging: search for a tag's name and offer to add the tag to the top results.

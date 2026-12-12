@@ -15,7 +15,7 @@ A feed of markers, images and scene moments that look like what you like. StashG
 Each call gives a new mix; send a `seed` to repeat one.
 
 !!! tip "Build on it"
-    StashNet only gives the answers. To use them like this, build it into your own plugin:
+    StashNet doesn't do these by itself, but a plugin you write could:
 
     - A "For you" row on Stash's home page.
     - A daily mix: the same `seed` all day, a new one tomorrow.

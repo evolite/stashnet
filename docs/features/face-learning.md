@@ -25,7 +25,7 @@ Add every performer in a scene to it, so each face can be placed. **Profile pict
 **Auto-update every N hours** runs **Update face gallery** when it's due, checked whenever Stash content changes or a plugin calls `health`. It also downloads new external sources.
 
 !!! tip "Build on it"
-    StashNet only gives the answers. To use them like this, build it into your own plugin:
+    StashNet doesn't do these by itself, but a plugin you write could:
 
     - List performers without a learned face (`health` checks `performer_faces`) and ask for a profile picture.
     - Fill the drop folder from your own photo collection, to teach StashNet people it can't learn from scenes.

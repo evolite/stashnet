@@ -13,7 +13,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 3. **The closest come first,** leaving out the item and the rest of its scene.
 
 !!! tip "Build on it"
-    StashNet only gives the answers. To use them like this, build it into your own plugin:
+    StashNet doesn't do these by itself, but a plugin you write could:
 
     - Suggest tags for the frame on screen: those of the items that look most like it. StashGifs does this.
     - An "up next" row after a scene ends.
