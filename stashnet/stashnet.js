@@ -338,7 +338,7 @@
     let immich = h(Row, { state: "ok", name: "ML server", value: models ? "Both models load" : "Reachable" });
     if (data.faces.problem === "ml_unreachable") {
       immich = h(Row, {
-        state: "warn", name: "ML server", value: "Not reachable", docs: "reference/troubleshooting/#immich-ml-isnt-reachable",
+        state: "warn", name: "ML server", value: "Not reachable", docs: "reference/troubleshooting/#the-ml-server-isnt-reachable",
         sub: h(React.Fragment, null, `${data.ml_url} · Immich ML or stashnet-ml · `,
           h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide")),
       });

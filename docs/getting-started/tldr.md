@@ -12,7 +12,7 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 1. Stash → **Settings → Plugins → Available Plugins** → add source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. When Immich ML runs at another address than `http://immich-ml:3003`, set **Immich ML address** in StashNet's settings.
+3. When Immich ML runs at another address than `http://immich-ml:3003`, set **ML server address** in StashNet's settings.
 
 ## 3. Choose settings (Stash → Settings → Plugins → StashNet)
 

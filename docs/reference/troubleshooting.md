@@ -2,12 +2,12 @@
 
 Start with [Tools → StashNet](../tools/stashnet.md): it shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
 
-## Immich ML isn't reachable
+## The ML server isn't reachable
 
 `ml_unreachable`
 
 - The container runs: `docker ps | grep immich-ml`.
-- **Immich ML address** is right. In Docker, Stash and Immich ML share a network; the default `http://immich-ml:3003` uses the container name.
+- **ML server address** is right. In Docker, Stash and Immich ML share a network; the default `http://immich-ml:3003` uses the container name.
 - `<address>/ping` answers `pong` from the Stash container.
 
 ## A model doesn't load

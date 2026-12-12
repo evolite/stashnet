@@ -1,6 +1,6 @@
 # StashNet
 
-StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**.
+StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**. The **?** next to a heading or row opens its page in these docs, and **Playground** at the top opens the [Playground](playground.md).
 
 ![Tools → StashNet on a new Stash: requirements at the top, then a Faces column and a Visual search column](stashnet.png)
 
@@ -15,7 +15,7 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 
 ## Requirements
 
-- **ML server** (Immich ML or stashnet-ml): reachable, and both models load. Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#immich-ml-isnt-reachable).
+- **ML server** (Immich ML or stashnet-ml): reachable, and both models load. Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable).
 - **numpy:** installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed).
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.

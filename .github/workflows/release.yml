@@ -74,7 +74,7 @@ jobs:
           CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
           PLUGIN_ID: stashnet
           PLUGIN_NAME: StashNet
-          PLUGIN_DESCRIPTION: Recognises performers' faces with Immich machine learning (used by StashGifs)
+          PLUGIN_DESCRIPTION: Who's on screen, visual search, similar items and duplicates for your Stash library (used by StashGifs)
         run: |
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "github-actions[bot]"

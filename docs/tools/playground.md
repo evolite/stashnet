@@ -33,4 +33,4 @@ To choose an input, pick a type and type a few words to search your library, or 
 
 Next to the tabs is how long the call took. When there is no answer, the preview names the [`problem`](../developers/plugin-api-troubleshooting.md) and what to do about it.
 
-Each test is one mode of the [Plugin API](../developers/plugin-api.md).
+Each test is one mode of the [Plugin API](../developers/plugin-api.md). The **?** next to **Input** opens the test's feature page, and the one next to the tabs its mode in the Plugin API. **← StashNet** at the top goes back to [Tools → StashNet](stashnet.md).

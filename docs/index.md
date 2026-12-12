@@ -24,7 +24,7 @@ Finds videos you have twice, at any quality or length, and picks the best copy. 
 
 ## Set up in minutes
 
-Install it from Stash's plugin list, start the Immich ML container, then check [Tools → StashNet](tools/stashnet.md). Try every feature in the [Playground](tools/playground.md). A CPU is enough; a GPU is faster.
+Install it from Stash's plugin list, start an ML server (Immich ML in Docker, or stashnet-ml without), then check [Tools → StashNet](tools/stashnet.md). Try every feature in the [Playground](tools/playground.md). A CPU is enough; a GPU is faster.
 
 [Quick start](getting-started/tldr.md)
 
