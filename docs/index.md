@@ -22,7 +22,7 @@ Pause on a face and StashNet names the performer: right **[83% of the time](refe
 
 Type "red dress", "beach" or "cap and glasses" and find it, down to the moment in a scene. No tags needed. [Learn more](features/visual-search.md)
 
-Search any tag you use, like "Amateur", and it finds what your tagged items look like, untagged ones too: over twice as well as searching the tag's name ([Your tags](features/visual-search.md#your-tags)).
+Search any tag you use, like "Tattoos", and it finds what your tagged items look like, untagged ones too: over twice as well as searching the tag's name ([Your tags](features/visual-search.md#your-tags)).
 
 ![How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture.](search-flow.svg)
 

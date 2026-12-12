@@ -319,7 +319,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 | `item` | optional | One scene or image, as `{type, id}` or a Stash link. `which` and `types` are ignored. |
 | `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a host as studio included; none without text. `all`: every item in the search index. |
 | `types` | optional | Any of `scene` and `image`. Default both. |
-| `hosts` | optional | Names or studio IDs to treat as hosts instead of the default: OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter, TikTok. |
+| `hosts` | optional | Names or studio IDs to treat as hosts instead of the default: fan sites, clip and video sites, and social networks such as Instagram, Reddit, Twitter and TikTok (`DEFAULT_HOSTS` in `text.py`). |
 | `limit` | optional | Most items to return. Default all. |
 
 **Response**
@@ -331,7 +331,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
   items: [            // sure guesses first, then watermarks before looks, then by share
     {
       type, id,
-      studio,         // the stored one: { id, name, host } or null; host: true when it's a host, like RedGifs
+      studio,         // the stored one: { id, name, host } or null; host: true when it's a host, like a clip site
       guess,          // { id, name, how: 'watermark' | 'look', sure, share } or null
       watermark,      // [{ id, name, key }]: every studio whose name, alias or website is in the text, likeliest first
       look,           // { id, name, share } or null: the studio most common among the 25 most alike items
@@ -352,7 +352,7 @@ The text read in scenes and images, the ones whose text contains some words, and
 
 ```js
 await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item
-await ask({ mode: 'text', query: 'onlyfans.com/ann_rose' });            // items whose text contains this
+await ask({ mode: 'text', query: 'instagram.com/ann_rose' });           // items whose text contains this
 await ask({ mode: 'text', names: ['studio', 'performer'] });            // items that name a studio or performer
 ```
 
@@ -361,7 +361,7 @@ await ask({ mode: 'text', names: ['studio', 'performer'] });            // items
 | Argument | Required | Meaning |
 |---|---|---|
 | `item` | optional | One scene or image, as `{type, id}` or a Stash link. |
-| `query` | optional | Only items whose text contains this. Case, spaces and punctuation are ignored, so `Vixen . com` finds `VIXEN.COM`. |
+| `query` | optional | Only items whose text contains this. Case, spaces and punctuation are ignored, so `Northlight . com` finds `NORTHLIGHT.COM`. |
 | `names` | optional | Any of `studio` and `performer`: fill in `found`. Without `item` or `query`, only items that name one are returned. |
 | `types` | optional | Any of `scene` and `image`. Default both. |
 | `hosts` | optional | As in [`studio`](#studio). |

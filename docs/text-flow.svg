@@ -42,7 +42,7 @@
 <circle cx="430" cy="286" r="11" fill="#ffb366"/><text x="430" y="291" text-anchor="middle" class="n">5</text><text x="449" y="291" class="t">Words</text>
 <text x="419" y="317" class="m">the items whose text contains them;</text>
 <text x="419" y="336" class="m">case, spaces and punctuation ignored</text>
-<text x="419" y="355" class="c">query: 'vixen.com'</text>
+<text x="419" y="355" class="c">query: 'northlight.com'</text>
 <rect x="790" y="265" width="350" height="105" rx="10" fill="#30404d" stroke="#ffb366" stroke-width="2"/>
 <circle cx="815" cy="286" r="11" fill="#ffb366"/><text x="815" y="291" text-anchor="middle" class="n">6</text><text x="834" y="291" class="t">Names</text>
 <text x="804" y="317" class="m">studios and performers by name, alias,</text>
@@ -50,14 +50,14 @@
 <text x="804" y="355" class="c">names: ['studio', 'performer']</text>
 <text x="20" y="420" class="k" fill="#ffb366">ONE CLIP</text>
 <text x="20" y="459" class="m">read</text>
-<rect x="110" y="440" width="84" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="459" class="c">VIXEN.COM</text>
-<rect x="204.39999999999998" y="440" width="176" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="212.39999999999998" y="459" class="c">OnlyFans.com/ann_rose</text>
-<rect x="390.0" y="440" width="84" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="398.0" y="459" class="c">SUBSCRIBE</text>
+<rect x="110" y="440" width="122" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="459" class="c">NORTHLIGHT.COM</text>
+<rect x="242.39999999999998" y="440" width="183" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="250.39999999999998" y="459" class="c">instagram.com/ann_rose</text>
+<rect x="435.59999999999997" y="440" width="62" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="443.59999999999997" y="459" class="c">FOLLOW</text>
 <text x="20" y="499" class="m">query</text>
-<rect x="110" y="480" width="168" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="499" class="c">'vixen.com' finds it</text>
-<rect x="288.0" y="480" width="160" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="296.0" y="499" class="c">'ann rose' finds it</text>
-<rect x="458.4" y="480" width="153" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="466.4" y="499" class="c">'brazzers' doesn't</text>
+<rect x="110" y="480" width="206" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="499" class="c">'northlight.com' finds it</text>
+<rect x="326.0" y="480" width="160" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="334.0" y="499" class="c">'ann rose' finds it</text>
+<rect x="496.4" y="480" width="168" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="504.4" y="499" class="c">'brightwave' doesn't</text>
 <text x="20" y="539" class="m">names</text>
-<rect x="110" y="520" width="183" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="539" class="c">studio · Vixen (vixen)</text>
-<rect x="303.2" y="520" width="244" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="311.2" y="539" class="c">performer · Ann Rose (annrose)</text>
+<rect x="110" y="520" width="259" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="539" class="c">studio · Northlight (northlight)</text>
+<rect x="379.2" y="520" width="244" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="387.2" y="539" class="c">performer · Ann Rose (annrose)</text>
 </g></svg>

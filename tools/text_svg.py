@@ -85,17 +85,17 @@ text.add(f'<path d="M{x3} 175V205H{x2}V243" fill="none" stroke="{A}" stroke-widt
 text.add(f'<text x="{(x2+x3)/2}" y="198" text-anchor="middle" class="m">no ML server needed from here</text>')
 text.row(265, "ASK · the text mode, any of", [
     ("One item", ["the text read in a scene or image,", "and the account handles in it"], "item"),
-    ("Words", ["the items whose text contains them;", "case, spaces and punctuation ignored"], "query: 'vixen.com'"),
+    ("Words", ["the items whose text contains them;", "case, spaces and punctuation ignored"], "query: 'northlight.com'"),
     ("Names", ["studios and performers by name, alias,", "website or handle; never a host's"], "names: ['studio', 'performer']"),
 ], first=4, highlight=(2,), arrows=False)
-text.chips(440, "ONE CLIP", [("read", ["VIXEN.COM", "OnlyFans.com/ann_rose", "SUBSCRIBE"]),
-                             ("query", ["'vixen.com' finds it", "'ann rose' finds it", "'brazzers' doesn't"]),
-                             ("names", ["studio · Vixen (vixen)", "performer · Ann Rose (annrose)"])])
+text.chips(440, "ONE CLIP", [("read", ["NORTHLIGHT.COM", "instagram.com/ann_rose", "FOLLOW"]),
+                             ("query", ["'northlight.com' finds it", "'ann rose' finds it", "'brightwave' doesn't"]),
+                             ("names", ["studio · Northlight (northlight)", "performer · Ann Rose (annrose)"])])
 text.save("text-flow.svg")
 
 studio = Svg("How a studio is guessed",
              "How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as "
-             "OnlyFans or RedGifs. The look: the studios of the 25 most alike items in the search index, hosts left "
+             "Instagram or a clip site. The look: the studios of the 25 most alike items in the search index, hosts left "
              "out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half "
              "the neighbours share its studio, otherwise with its share to judge by.", 420)
 studio.row(70, "GUESS · the studio mode", [
@@ -103,10 +103,10 @@ studio.row(70, "GUESS · the studio mode", [
     ("The look", ["the studios of the 25 most alike", "items in the search index; no hosts"], "needs no text"),
     ("Guess", ["a watermark wins and is sure; else", "the look, sure over half its neighbours"], "{ id, name, how, sure, share }"),
 ], highlight=(2,))
-studio.chips(245, "ONE SCENE", [("text", ["BRAZZERS.COM", "SUBSCRIBE"]),
-                                ("watermark", ["Brazzers (brazzers)"]),
-                                ("look", ["Brazzers · 14 of 25 alike scenes"])], x0=120)
-studio.answer(790, 271, "Brazzers · from its watermark · sure", "the look agrees: share 0.56", arrow_from=750)
+studio.chips(245, "ONE SCENE", [("text", ["BRIGHTWAVE.TV", "FOLLOW"]),
+                                ("watermark", ["Brightwave (brightwave)"]),
+                                ("look", ["Brightwave · 14 of 25 alike scenes"])], x0=120)
+studio.answer(790, 271, "Brightwave · from its watermark · sure", "the look agrees: share 0.56", arrow_from=750)
 studio.save("studio-flow.svg")
 
 
@@ -114,7 +114,7 @@ studio.save("studio-flow.svg")
 home = Svg("How StashNet reads what's on screen",
            "How StashNet reads what's on screen. Five frames of a video differ, but its watermark is in the same place "
            "in each; averaged into one picture, the picture blurs and the watermark stays sharp, so OCR reads it in "
-           "one go. Only the text is kept, such as VIXEN.COM and OnlyFans.com/ann_rose. From it StashNet finds scenes "
+           "one go. Only the text is kept, such as NORTHLIGHT.COM and instagram.com/ann_rose. From it StashNet finds scenes "
            "by their words, names the studios and performers they mention, and suggests a studio.", 400)
 home.add('<defs><filter id="blur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter>'
          '<clipPath id="big"><rect x="300" y="95" width="240" height="150" rx="8"/></clipPath></defs>')
@@ -133,7 +133,7 @@ def frame(x, y, w, h, bg, blobs, scale=1.0, opacity=1.0):
 
 
 def mark(x, y, size=11):
-    return f'<text x="{x}" y="{y}" text-anchor="end" style="font-size:{size}px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">VIXEN.COM</text>'
+    return f'<text x="{x}" y="{y}" text-anchor="end" style="font-size:{size}px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>'
 
 
 # five frames, fanned out
@@ -146,18 +146,18 @@ home.add(f'<path d="M250 170H292" fill="none" stroke="{A}" stroke-width="2" mark
 blurred = "".join(frame(300, 95, 240, 150, bg, blobs, 1.5, 0.35) for bg, blobs in SCENES)
 home.add(f'<g clip-path="url(#big)"><rect x="300" y="95" width="240" height="150" fill="#2b2b33"/><g filter="url(#blur)">{blurred}</g></g>')
 home.add(f'<rect x="300" y="95" width="240" height="150" rx="8" fill="none" stroke="{EDGE}"/>' + mark(530, 234, 15))
-home.add(f'<rect x="436" y="218" width="98" height="22" rx="4" fill="none" stroke="{A}" stroke-width="2"/>')
+home.add(f'<rect x="390" y="218" width="144" height="22" rx="4" fill="none" stroke="{A}" stroke-width="2"/>')
 home.add(f'<text x="300" y="300" class="m">averaged: the picture blurs,</text><text x="300" y="318" class="m">the watermark stays sharp</text>')
 home.add(f'<path d="M548 170H600" fill="none" stroke="{A}" stroke-width="2" marker-end="url(#ma)"/><text x="574" y="160" text-anchor="middle" class="k" fill="{A}">OCR</text>')
 # the text kept
-for n, chip in enumerate(["VIXEN.COM", "OnlyFans.com/ann_rose"]):
+for n, chip in enumerate(["NORTHLIGHT.COM", "instagram.com/ann_rose"]):
     y = 135 + n * 44
     home.add(f'<rect x="608" y="{y}" width="{16 + 7.6 * len(chip):.0f}" height="30" rx="6" fill="{BOX}" stroke="{EDGE}"/><text x="616" y="{y+20}" class="c">{chip}</text>')
 home.add(f'<text x="608" y="300" class="m">only the text is kept</text>')
 home.add(f'<path d="M790 170H826" fill="none" stroke="{A}" stroke-width="2" marker-end="url(#ma)"/>')
 # what it's for
-for n, (t, sub) in enumerate([("Find by words", "scenes that show 'vixen.com'"),
-                              ("Name who's mentioned", "Vixen, and Ann Rose from a handle"),
+for n, (t, sub) in enumerate([("Find by words", "scenes that show 'northlight.com'"),
+                              ("Name who's mentioned", "Northlight, and Ann Rose from a handle"),
                               ("Suggest a studio", "with the scenes that look alike")]):
     y = 85 + n * 62
     home.add(f'<rect x="834" y="{y}" width="302" height="52" rx="10" fill="{BOX}" stroke="{A if n == 2 else EDGE}" stroke-width="{2 if n == 2 else 1.5}"/>'

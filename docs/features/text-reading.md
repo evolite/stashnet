@@ -30,15 +30,15 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 Matching happens when you ask, so a new studio or alias needs no new read.
 
-- **Studios** by their name, aliases or website (`brazzers` from `brazzers.com`); **performers** by their name, aliases or the end of a link on their page (`ann_rose` from `onlyfans.com/ann_rose`). Case, spaces and punctuation are ignored, and names under 5 characters don't count.
-- **Hosts:** OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok put other people's work online, so their names never count. The word after one, or after `@`, is read as an account handle.
+- **Studios** by their name, aliases or website (`brightwave` from `brightwave.tv`); **performers** by their name, aliases or the end of a link on their page (`ann_rose` from `instagram.com/ann_rose`). Case, spaces and punctuation are ignored, and names under 5 characters don't count.
+- **Hosts:** fan sites, clip and video sites, and social networks such as Instagram, Reddit, Twitter and TikTok put other people's work online, so their names never count (the full list is `DEFAULT_HOSTS` in `text.py`). The word after one, or after `@`, is read as an account handle.
 - **Tags aren't matched:** tag names are rarely on screen (in 2 of 60 scenes tested), and short ones would match words that aren't about the tag.
 
 ## Studios
 
 [`studio`](../developers/plugin-api.md#studio) suggests which studio made a scene or clip, from two signals:
 
-![How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as OnlyFans or RedGifs. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.](../studio-flow.svg)
+![How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as Instagram or a clip site. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.](../studio-flow.svg)
 
 1. **The watermark:** a studio named in the text (see above).
 2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Read text in frames** off too.
@@ -54,7 +54,7 @@ Measured on a real library (60 scenes with a known studio, at most 2 per studio;
 | **Five frames averaged** | **39** | **0** | **21** |
 | Five frames, one by one | 41 | 0 | 19 |
 
-Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without text, trust only the sure guesses. Most misses are watermarks that don't match a studio's name: words split in two, short names, a network's logo, or only an OnlyFans handle.
+Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without text, trust only the sure guesses. Most misses are watermarks that don't match a studio's name: words split in two, short names, a network's logo, or only a fan-site handle.
 
 ## The model
 

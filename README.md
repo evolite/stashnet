@@ -20,7 +20,7 @@
 
 1. **Faces: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
 2. **Visual search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
-3. **Text reading: "Which studio made this, and whose OnlyFans is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
+3. **Text reading: "Which studio made this, and whose account is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
 
 From the same index: **similar** scenes and moments, a feed **for you** from what you rate, and **duplicates** at any resolution, quality or length. Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 

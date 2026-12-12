@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 276" width="760" height="276" role="img" aria-label="Search for a tag, average precision on held-out items, as tagged against counting a tag's kinds (its children in Stash) as the tag: Ass 0.33 to 0.40; Blowjob 0.77 to 0.78; Doggy Style 0.46 to 0.46; Tattoos 0.41 to 0.42; All 135 tags 0.26 to 0.26.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 276" width="760" height="276" role="img" aria-label="Search for a tag, average precision on held-out items, as tagged against counting a tag's kinds (its children in Stash) as the tag: a body tag 0.33 to 0.40; an act tag 0.77 to 0.78; a position tag 0.46 to 0.46; Tattoos 0.41 to 0.42; All 135 tags 0.26 to 0.26.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
 <rect y="30" width="760" height="276" rx="10" fill="#110F1A"/>
 <circle cx="26" cy="48" r="6" fill="#e76624"/><text x="38" y="52" class="s">As tagged</text>
@@ -9,15 +9,15 @@
 <line x1="582.5" y1="62" x2="582.5" y2="234" stroke="#322C4A"/><text x="582.5" y="252" class="m s" text-anchor="middle">0.6</text>
 <line x1="710.0" y1="62" x2="710.0" y2="234" stroke="#322C4A"/><text x="710.0" y="252" class="m s" text-anchor="middle">0.8</text>
 <text x="710" y="270" class="m s" text-anchor="end">average precision on held-out items, 3 splits (1.0 = every tagged item first)</text>
-<text x="186" y="80" text-anchor="end">Ass</text><text x="186" y="94" text-anchor="end" class="m s">+ Big Ass, PAWG, …</text>
+<text x="186" y="80" text-anchor="end">A body tag</text><text x="186" y="94" text-anchor="end" class="m s">+ its kinds, …</text>
 <line x1="410.4" y1="76" x2="456.9" y2="76" stroke="#4A4363" stroke-width="3"/>
 <circle cx="410.4" cy="76" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="456.9" cy="76" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
 <text x="468.9" y="80" class="b s">0.40</text>
-<text x="186" y="114" text-anchor="end">Blowjob</text><text x="186" y="128" text-anchor="end" class="m s">+ Sloppy, Double, POV, …</text>
+<text x="186" y="114" text-anchor="end">An act tag</text><text x="186" y="128" text-anchor="end" class="m s">+ its variants, …</text>
 <line x1="689.6" y1="110" x2="696.6" y2="110" stroke="#4A4363" stroke-width="3"/>
 <circle cx="689.6" cy="110" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="696.6" cy="110" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
 <text x="708.6" y="114" class="b s">0.78</text>
-<text x="186" y="148" text-anchor="end">Doggy Style</text><text x="186" y="162" text-anchor="end" class="m s">+ Standing, POV, …</text>
+<text x="186" y="148" text-anchor="end">A position tag</text><text x="186" y="162" text-anchor="end" class="m s">+ its variants, …</text>
 <line x1="490.1" y1="144" x2="491.3" y2="144" stroke="#4A4363" stroke-width="3"/>
 <circle cx="490.1" cy="144" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="491.3" cy="144" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
 <text x="503.3" y="148" class="b s">0.46</text>

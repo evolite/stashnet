@@ -51,19 +51,19 @@ On the 20 most used tags, a classifier per tag scored 0.43 against 0.26 for the 
 
 ## Your tag tree
 
-![Search for a tag, average precision on held-out items, as tagged against counting a tag's kinds (its children in Stash) as the tag: Ass 0.33 to 0.40; Blowjob 0.77 to 0.78; Doggy Style 0.46 to 0.46; Tattoos 0.42 to 0.42; all 135 tags 0.26 to 0.26.](../accuracy-tag-tree.svg)
+![Search for a tag, average precision on held-out items, as tagged against counting a tag's kinds (its children in Stash) as the tag: a body tag 0.33 to 0.40; an act tag 0.77 to 0.78; a position tag 0.46 to 0.46; Tattoos 0.42 to 0.42; all 135 tags 0.26 to 0.26.](../accuracy-tag-tree.svg)
 
-Learning a tag counts its children in Stash as the tag, where the parent is a tag in use itself ([Your tag tree](../features/visual-search.md#your-tag-tree)): Big Ass and PAWG count as Ass, Sloppy and Double Blowjob as Blowjob. This library uses [StashDB's tag tree](https://stashdb.org/tags), which sorts tags into categories (Acts, Finishers, Hair Color, …) and puts only a few under the tag they're a kind of: about 30 parents are tags in use, and 1,372 items gained a tag. Ass gained the most (0.33 → 0.40 over 3 splits), Blowjob a little (0.77 → 0.78), and the other tags didn't change, as no other tag's children are used on items.
+Learning a tag counts its children in Stash as the tag, where the parent is a tag in use itself ([Your tag tree](../features/visual-search.md#your-tag-tree)): a body tag's kinds count as that tag, and an act's variants as the act. This library uses [StashDB's tag tree](https://stashdb.org/tags), which sorts tags into categories (Acts, Hair Color, …) and puts only a few under the tag they're a kind of: about 30 parents are tags in use, and 1,372 items gained a tag. A body tag gained the most (0.33 → 0.40 over 3 splits), an act tag a little (0.77 → 0.78), and the other tags didn't change, as no other tag's children are used on items.
 
-StashDB's tree has Deepthroat, Face Fuck and Gagging next to Blowjob under Acts, not under it, and Cum in Mouth, Facial and Cum on Tits next to Cumshot under Finishers; their items rank high when searching Blowjob or Cumshot but count as wrong. Putting such tags under the tag they're a kind of is the change most likely to help.
+StashDB's tree puts several kinds of an act next to it under Acts, not under it; their items rank high when searching the act but count as wrong. Putting such tags under the tag they're a kind of is the change most likely to help.
 
 ## Text in frames
 
 Reading the text in frames, on 60 scenes with a known studio (at most 2 per studio). The studio results are in [Text reading](../features/text-reading.md#studios).
 
 - **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
-- **Performer names** are read in 7 of 60 scenes, mostly OnlyFans handles. **Tag names** in 2 of 60.
-- **RedGifs as studio:** of 300 clips stored with RedGifs as studio, 42 (14%) showed a real studio's watermark.
+- **Performer names** are read in 7 of 60 scenes, mostly fan-site handles. **Tag names** in 2 of 60.
+- **A clip site as studio:** of 300 clips stored with a clip-hosting site as studio, 42 (14%) showed a real studio's watermark.
 
 The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
 
@@ -84,8 +84,8 @@ Tried, measured and left out.
 | Text mixed into the tag's classifier | the classifier alone | 0.425 → 0.413 |
 | A small neural net | the classifier | +0.01–0.02, but runs on every frame of every search |
 | Nearest neighbours, on markers | the classifier | 0.392 → 0.263 |
-| Guiding a tag with a part it needs (Blowjob needs "penis", as words or your Big Dick tag) | the classifier alone | Blowjob 0.756 → 0.59–0.65; same for Deepthroat, Cumshot, Doggy Style and Handjob |
-| Each tag learned only on the kinds it's used on (Blowjob on images and markers, Hairless Pussy on scenes) | learned on every item | its own kinds 0.261–0.283 → 0.258–0.281; all items 0.25–0.28 → 0.17–0.22 |
+| Guiding a tag with a part it needs (an act with the body part it involves, as words or a tag) | the classifier alone | that tag 0.756 → 0.59–0.65; same for 4 other act and position tags |
+| Each tag learned only on the kinds it's used on (one tag on images and markers, another on scenes) | learned on every item | its own kinds 0.261–0.283 → 0.258–0.281; all items 0.25–0.28 → 0.17–0.22 |
 | Rejected suggestions as extra negatives (simulated, up to 17,300) | no feedback | 0.288 → 0.286, 0.262 weighted 10× |
 | **Suggest tags for the frame on screen** · average precision of the tags offered, held-out items | | |
 | Learned tags (corrected for how common each tag is) | the tags of the 25 most alike items, as [StashGifs](https://github.com/evolite/stashgifs) does | 0.54–0.57 → 0.52–0.54 |
