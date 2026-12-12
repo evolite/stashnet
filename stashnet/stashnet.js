@@ -129,22 +129,22 @@
       count > check.items.length && h(Row, { name: `${number(count - check.items.length)} more` }));
   }
 
-  const SOURCE_NAMES = { "stashdb.org": "StashDB (female)", "fansdb.cc": "FansDB (female)" };
-  const ADD_PROBLEMS = {
+  const DATABASE_PROBLEMS = {
     database_unreachable: "Couldn't download it. Check the link.",
     not_a_database: "That file isn't a face database.",
     wrong_model: "That database was made with another face model, so StashNet can't use it.",
+    not_connected: "Set up that site under Settings → Metadata Providers first.",
+    sources_unreachable: "The download server can't be reached right now. Try again later.",
   };
+  const megabytes = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
   // What removing a database does, said before it happens.
   function removeMessage(db) {
     const people = `${number(db.performers)} people`;
     if (db.source === "stashnet") {
-      const name = SOURCE_NAMES[db.site] || db.site;
-      return [`Remove ${name}?`, `Its ${people} are deleted and "Fetch external sources: ${name}" is turned off. ` +
-        "Turn it on again in Settings → Plugins → StashNet to get it back."];
+      return [`Remove ${db.name}?`, `Its ${people} are deleted. Add it again under Face databases to get it back.`];
     }
-    return [`Remove ${db.site}?`, `Its ${people} are deleted. Add the link again to get them back.`];
+    return [`Remove ${db.name}?`, `Its ${people} are deleted. Add the link again to get them back.`];
   }
 
   function ConfirmRemove({ db, onCancel, onConfirm }) {
@@ -166,51 +166,79 @@
   function Databases({ data, reload }) {
     const [url, setUrl] = React.useState("");
     const [note, setNote] = React.useState(null);
-    const [busy, setBusy] = React.useState(false);
+    const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
-    async function add(event) {
-      event.preventDefault();
-      setBusy(true);
+    const [sources, setSources] = React.useState([]);
+    const loadSources = () => ask({ mode: "sources" })
+      .then((result) => setSources(result.sources || []))
+      .catch(() => setSources([]));
+    React.useEffect(() => { loadSources(); }, []);
+
+    async function run(key, args, done) {
+      setBusy(key);
       setNote("Downloading…");
       try {
-        const result = await ask({ mode: "add_database", url: url.trim() });
+        const result = await ask(args);
         if (result.problem) {
-          setNote(ADD_PROBLEMS[result.problem] || result.problem);
+          setNote(DATABASE_PROBLEMS[result.problem] || result.problem);
         } else {
-          setUrl("");
-          setNote(`Added ${result.site}: ${number(result.performers)} people.`);
-          await reload();
+          done(result);
+          await Promise.all([reload(), loadSources()]);
         }
       } catch (error) {
         setNote(error.message);
       }
-      setBusy(false);
+      setBusy(null);
+    }
+    function addLink(event) {
+      event.preventDefault();
+      run("link", { mode: "add_database", url: url.trim() }, (result) => {
+        setUrl("");
+        setNote(`Added ${result.site}: ${number(result.performers)} people.`);
+      });
+    }
+    function addSource(source) {
+      run(source.site, { mode: "add_database", source: source.site }, (result) =>
+        setNote(`Added ${source.name}: ${number(result.performers)} people.`));
     }
     async function remove(db) {
       setRemoving(null);
       try {
         const result = await ask({ mode: "remove_database", site: db.site });
-        setNote(result.problem ? `${db.site} can't be removed here.` : `Removed ${db.site}.`);
-        await reload();
+        setNote(result.problem ? `${db.name} can't be removed here.` : `Removed ${db.name}.`);
+        await Promise.all([reload(), loadSources()]);
       } catch (error) {
         setNote(error.message);
       }
     }
-    const rows = [{ site: "Your library", performers: data.faces.performers }, ...data.faces.external];
+
+    const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers },
+      ...data.faces.external];
+    const available = sources.filter((source) => !source.added);
     return h(Card, { title: "Face databases" },
       rows.map((db) => h(Row, {
-        key: db.site, state: db.performers ? "ok" : "run", name: SOURCE_NAMES[db.site] || db.site,
+        key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site,
         value: `${number(db.performers)} performers`,
       }, (db.source === "stashnet" || db.source === "link") && h("button", {
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
       }, "Remove"))),
-      h("form", { className: "stashnet-add", onSubmit: add },
+      available.map((source) => h(Row, {
+        key: `add-${source.site}`, name: source.name,
+        sub: source.connected ? `${megabytes(source.bytes)} download` :
+          `Set up ${source.site} under Settings → Metadata Providers to add it`,
+        value: `${number(source.performers)} performers`,
+      }, h("button", {
+        className: "btn btn-sm btn-primary", type: "button", disabled: !source.connected || busy !== null,
+        onClick: () => addSource(source),
+      }, busy === source.site ? "Adding…" : "Add"))),
+      h("form", { className: "stashnet-add", onSubmit: addLink },
         h("input", {
           className: "form-control form-control-sm", type: "url", required: true, value: url,
           "aria-label": "Database link", placeholder: "Link to a database .zip",
           onChange: (event) => setUrl(event.target.value),
         }),
-        h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy }, "Add database")),
+        h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },
+          busy === "link" ? "Adding…" : "Add database")),
       note && h("div", { className: "small text-muted pb-2" }, note),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),

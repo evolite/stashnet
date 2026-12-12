@@ -338,22 +338,51 @@ check(sn.remove_database(dbs, {"site": "mine"}) == {"problem": "not_removable"} 
 check(sn.remove_database(dbs, {"site": "shared-db"}) == {"problem": None} and sn.linked_databases(dd) == []
       and not os.path.exists(os.path.join(dd, "external", "shared-db"))
       and not os.path.exists(sn.download_state_path(dd, f"{base}/good.zip")), "removing a link deletes it and its files")
-sent = []
-class _Cfg:
-    def __init__(self, c): pass
-    def query(self, q, v=None): sent.append((q, v)); return {"configurePlugin": {}}
-_st, _ps = sn.Stash, sn.PLUGIN_SETTINGS; sn.Stash = _Cfg; sn.PLUGIN_SETTINGS = {"getStashdb": True, "getFansdb": True, "workers": 4}
 json.dump({"stashdb.org": "abc"}, open(os.path.join(dd, "external", ".sources.json"), "w"))
+_ls = sn.LEGACY_SOURCES; sn.LEGACY_SOURCES = ["stashdb.org", "fansdb.cc"]; os.remove(sn.sources_path(dd))
+check(sn.subscribed_sources(dd) == ["stashdb.org", "fansdb.cc"], "sources turned on in the old settings are moved over")
+sn.LEGACY_SOURCES = []
 check(sn.remove_database(dbs, {"site": "stashdb.org"}) == {"problem": None} and not os.path.exists(src)
-      and "stashdb.org" not in json.load(open(os.path.join(dd, "external", ".sources.json"))),
-      "removing StashDB deletes its files")
-check(len(sent) == 1 and "configurePlugin" in sent[0][0] and sent[0][1]["i"] == {"getStashdb": False, "getFansdb": True, "workers": 4},
-      f"and turns its setting off, keeping the other settings ({sent})")
+      and "stashdb.org" not in json.load(open(os.path.join(dd, "external", ".sources.json")))
+      and sn.subscribed_sources(dd) == ["fansdb.cc"], "removing StashDB deletes its files and turns it off")
 try:
     sn.remove_database(dbs, {"site": "nope"}); check(False, "an unknown site is refused")
 except ValueError:
     check(True, "an unknown site is refused")
-sn.Stash, sn.PLUGIN_SETTINGS, sn.LEGACY_DATABASE_URLS = _st, _ps, _legacy
+
+# external sources are listed and added in Tools → StashNet
+src_zip = open(os.path.join(srv_dir, "good.zip"), "rb").read()
+import hashlib
+with zipfile.ZipFile(os.path.join(srv_dir, "fdb.zip"), "w") as z:
+    z.writestr("db/manifest.json", json.dumps({"format": 1, "model": "buffalo_l", "dim": 512, "site": "fansdb.cc",
+                                               "performers": 1, "faces": 1, "updated_at": 0, "genders": ["FEMALE"]}))
+    z.writestr("db/centroids.jsonl", json.dumps({"id": "f1", "name": "Fay", "offset": 0, "count": 1}) + "\n")
+    z.writestr("db/vectors.f16", b"\0" * 1024)
+fdb = open(os.path.join(srv_dir, "fdb.zip"), "rb").read()
+index = {"fansdb.cc": {"file": "fdb.zip", "sha256": hashlib.sha256(fdb).hexdigest(), "model": "buffalo_l",
+                       "performers": 1, "bytes": len(fdb), "genders": ["FEMALE"]},
+         "stashdb.org": {"file": "x.zip", "sha256": "0", "model": "buffalo_l", "performers": 9, "bytes": 5, "genders": ["FEMALE"]}}
+_si, _sg, _cs = sn.source_index, sn.source_get, sn.connected_sites
+sn.source_index = lambda: index; sn.source_get = lambda name, version=None: fdb
+sn.connected_sites = lambda stash, sites: {"fansdb.cc"} & set(sites)
+shutil.rmtree(os.path.join(dd, "external", "fansdb.cc"), ignore_errors=True)
+sn.write_json_file(sn.sources_path(dd), [])
+listed = sn.list_sources(dbs)["sources"]
+check([(s["site"], s["name"], s["added"], s["connected"]) for s in listed]
+      == [("fansdb.cc", "FansDB (female)", False, True), ("stashdb.org", "StashDB (female)", False, False)],
+      f"sources lists what can be added, with its genders and whether Stash is connected ({listed})")
+check(sn.add_database(dbs, {"source": "stashdb.org"})["problem"] == "not_connected" and sn.subscribed_sources(dd) == [],
+      "a source Stash isn't connected to isn't added")
+r = sn.add_database(dbs, {"source": "fansdb.cc"})
+check(r == {"problem": None, "site": "fansdb.cc", "performers": 1} and sn.subscribed_sources(dd) == ["fansdb.cc"]
+      and os.path.exists(os.path.join(dd, "external", "fansdb.cc", "manifest.json")), f"adding a source downloads it now ({r})")
+check(sn.external_entry(dd, {"site": "fansdb.cc", "folder": "fansdb.cc", "performers": 1, "genders": ["FEMALE"]})
+      == {"site": "fansdb.cc", "name": "FansDB (female)", "performers": 1, "source": "stashnet"}, "health names a source with its genders")
+check(sn.source_label("fansdb.cc", {}) == "FansDB (female)", "an older build without genders is still named female")
+sn.source_index = lambda: None
+check(sn.list_sources(dbs) == {"problem": "sources_unreachable", "sources": []}, "an unreachable download server is reported")
+sn.source_index, sn.source_get, sn.connected_sites = _si, _sg, _cs
+sn.LEGACY_DATABASE_URLS, sn.LEGACY_SOURCES = _legacy, _ls
 shutil.rmtree(dbs["Dir"], ignore_errors=True)
 httpd.shutdown()
 

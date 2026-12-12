@@ -29,10 +29,9 @@ Set **Suggest genders** to only see the genders you want; it uses the gender on 
 Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
 
 1. Add the site under **Settings → Metadata Providers**, with your API key.
-2. In **Settings → Plugins → StashNet**, turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
-3. Run **Update faces**.
+2. Under **Face databases** in [Tools → StashNet](../tools/stashnet.md), press **Add** next to it. It's downloaded right away.
 
-To remove one, press **Remove** next to it under **Face databases** in [Tools → StashNet](../tools/stashnet.md). That deletes its faces and turns its setting off.
+**Remove** next to it deletes it again.
 
 | Source | Performers | Download |
 |---|---|---|

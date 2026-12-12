@@ -25,23 +25,26 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
-            external: [{site, performers, source: stashnet|link|folder}],
+            external: [{site, name, performers, source: stashnet|link|folder}],
             built_at, auto_update: {hours, next_at}, task_error}, search: {problem, model, pictures, marker, image,
             scene, built_at, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one)
-  add_database     {url} -> {problem, site, performers}: adds a premade database by link and downloads it now
-  remove_database  {site} -> {problem}: removes a database added by link, or an external source (its setting is
-            turned off), with its files; faces.external says which can be removed (source "link" or "stashnet")
+  sources   {} -> {problem, sources: [{site, name, performers, bytes, genders, added, connected}]}: the external
+            sources that can be added (StashDB, FansDB)
+  add_database     {source} or {url} -> {problem, site, performers}: adds an external source, or a premade database
+            by link, and downloads it now
+  remove_database  {site} -> {problem}: removes a database added by link, or an external source, with its files;
+            faces.external says which can be removed (source "link" or "stashnet")
   (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
             (and "Update search index" once built) when the last update is that old (health does too)
 
 Problems: needs_numpy (numpy couldn't be installed), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), database_unreachable, not_a_database and wrong_model (add_database),
-not_removable (remove_database).
+not_connected and sources_unreachable (external sources), not_removable (remove_database).
 """
 
 import base64
@@ -79,7 +82,7 @@ API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "add_database", "remove_database"]
+                "sources", "add_database", "remove_database"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -194,7 +197,6 @@ def unit(v):
 
 # links from before databases were managed in Tools → StashNet, moved into databases.json once
 LEGACY_DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
-PLUGIN_SETTINGS = {}
 GENDERS = {"FEMALE", "MALE", "TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "INTERSEX", "NON_BINARY"}
 
 
@@ -213,8 +215,8 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, LEGACY_DATABASE_URLS, SUBSCRIBED, \
-        AUTO_UPDATE_HOURS, SUGGEST_GENDERS, PLUGIN_SETTINGS
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
+        AUTO_UPDATE_HOURS, SUGGEST_GENDERS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -232,7 +234,6 @@ def configure(stash):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
         LEARN_FROM_SCENES = False
-    PLUGIN_SETTINGS = dict(settings)
     if str(settings.get("databaseUrls") or "").strip():
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if str(settings.get("suggestGenders") or "").strip():
@@ -241,7 +242,7 @@ def configure(stash):
         except ValueError as e:
             log("w", f"Suggest genders: {e}")
     if any(setting in settings for setting in SOURCES.values()):
-        SUBSCRIBED = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
+        LEGACY_SOURCES = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
 
 
 def data_dir(conn):
@@ -1151,10 +1152,13 @@ def linked_databases(root):
 
 
 def add_database(conn, args):
-    """Adds a premade database by link and downloads it now, so a bad link is reported at once."""
+    """Adds an external source ({source}) or a premade database by link ({url}) and downloads it now, so a problem
+    is reported at once."""
+    if args.get("source"):
+        return add_source(conn, str(args["source"]))
     url = str(args.get("url") or "").strip()
     if not re.match(r"https?://", url):
-        raise ValueError("add_database needs a url (http or https)")
+        raise ValueError("add_database needs a source, or a url (http or https)")
     root = data_dir(conn)
     problem, site, manifest = download_database(root, url, force=True)
     if problem:
@@ -1169,15 +1173,21 @@ def database_source(root, site):
     or "folder" (put there by hand or another tool; StashNet leaves it alone)."""
     if os.path.exists(os.path.join(root, "external", site, "state.json")):
         return "folder"
-    if site in SOURCES:
+    if site in SOURCES or site in subscribed_sources(root):
         return "stashnet"
     if any(e.get("site") == site for e in linked_databases(root)):
         return "link"
     return "folder"
 
 
+def external_entry(root, db):
+    source = database_source(root, db["folder"])
+    return {"site": db["site"], "name": source_label(db["site"], db) if source == "stashnet" else db["site"],
+            "performers": db["performers"], "source": source}
+
+
 def remove_database(conn, args):
-    """Removes a database added by link, or an external source (and turns its setting off), with its files."""
+    """Removes a database added by link, or an external source, with its files."""
     root = data_dir(conn)
     folders = {db["site"]: db["folder"] for db in people.summary(root, MODEL)}
     if args.get("site") not in folders:
@@ -1187,12 +1197,7 @@ def remove_database(conn, args):
     if source == "folder":
         return {"problem": "not_removable"}
     if source == "stashnet":
-        global SUBSCRIBED
-        settings = {**{k: v for k, v in PLUGIN_SETTINGS.items() if k != "databaseUrls"}, SOURCES[site]: False}
-        Stash(conn).query('mutation($i: Map!) { configurePlugin(plugin_id: "%s", input: $i) }' % PLUGIN_ID,
-                          {"i": settings})
-        PLUGIN_SETTINGS[SOURCES[site]] = False
-        SUBSCRIBED = [s for s in SUBSCRIBED if s != site]
+        write_json_file(sources_path(root), [s for s in subscribed_sources(root) if s != site])
         state_path = os.path.join(root, "external", ".sources.json")
         state = read_json_file(state_path, {})
         state.pop(site, None)
@@ -1212,10 +1217,66 @@ def remove_database(conn, args):
 
 # External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and served from a
 # private bucket through a small download server (a Cloudflare Worker). index.json lists each database's file and sha256.
-SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> setting
+SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> its old plugin setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
 SOURCE_API = "https://stashnet-faces.stashnet.workers.dev"
-SUBSCRIBED = [s for s in LIST_SPLIT.split(os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
+# sources turned on before they were managed in Tools → StashNet, moved into sources.json once
+LEGACY_SOURCES = [s for s in LIST_SPLIT.split(os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
+
+
+def sources_path(root):
+    return os.path.join(root, "external", "sources.json")
+
+
+def subscribed_sources(root):
+    """The external sources added in Tools → StashNet. The first time, the old Fetch external sources settings (and
+    FACE_SOURCES) are moved in; after that only this list counts."""
+    sites = read_json_file(sources_path(root), None)
+    if sites is None:
+        sites = list(dict.fromkeys(LEGACY_SOURCES))
+        write_json_file(sources_path(root), sites)
+    return sites
+
+
+def source_label(site, entry=None):
+    """"StashDB (female)": the site's name and, when the database holds only some genders, which."""
+    genders = (entry or {}).get("genders") or (["FEMALE"] if site in SOURCES else [])  # older builds don't say
+    name = SOURCE_NAMES.get(site, site)
+    return f"{name} ({', '.join(g.lower().replace('_', ' ') for g in genders)})" if genders else name
+
+
+def list_sources(conn, args=None):
+    """The external sources that can be added, from the download server."""
+    root = data_dir(conn)
+    index = source_index()
+    if index is None:
+        return {"problem": "sources_unreachable", "sources": []}
+    added = set(subscribed_sources(root))
+    connected = connected_sites(Stash(conn), list(index))
+    return {"problem": None, "sources": [
+        {"site": site, "name": source_label(site, entry), "performers": entry.get("performers", 0),
+         "bytes": entry.get("bytes", 0), "genders": entry.get("genders") or [], "added": site in added,
+         "connected": site in connected}
+        for site, entry in sorted(index.items())]}
+
+
+def add_source(conn, site):
+    """Adds an external source and downloads it now."""
+    root = data_dir(conn)
+    index = source_index()
+    if index is None:
+        return {"problem": "sources_unreachable", "site": None, "performers": 0}
+    if site not in index:
+        raise ValueError(f"unknown source {site}: use one that the sources mode lists")
+    if site not in connected_sites(Stash(conn), [site]):
+        return {"problem": "not_connected", "site": None, "performers": 0}
+    sites = [s for s in subscribed_sources(root) if s != site] + [site]
+    subscribe(root, sites, {site})
+    manifest = read_json_file(os.path.join(root, "external", site, MANIFEST), {})
+    if not manifest.get("performers"):
+        return {"problem": "database_unreachable", "site": None, "performers": 0}
+    write_json_file(sources_path(root), sites)
+    return {"problem": None, "site": site, "performers": manifest["performers"]}
 
 
 def source_get(name, version=None):
@@ -1420,7 +1481,8 @@ def update_gallery(conn):
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
     download_databases(gallery.root, [e["url"] for e in linked_databases(gallery.root)])
-    subscribe(gallery.root, SUBSCRIBED, connected_sites(stash, SUBSCRIBED) if SUBSCRIBED else set())
+    sites = subscribed_sources(gallery.root)
+    subscribe(gallery.root, sites, connected_sites(stash, sites) if sites else set())
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
@@ -2801,9 +2863,7 @@ def health(conn, args=None):
         errors = state.get("errors") or {}
     faces.update(problem=problem, performers=performers, learned=len(with_face),
                  people=index.manifest["people"] if index else performers,
-                 external=[{"site": db["site"], "performers": db["performers"],
-                            "source": database_source(gallery.root, db["folder"])}
-                           for db in people.summary(gallery.root, MODEL)],
+                 external=[external_entry(gallery.root, db) for db in people.summary(gallery.root, MODEL)],
                  built_at=gallery.updated_at or None,
                  task_error=errors.get("update_faces"))
     if AUTO_UPDATE_HOURS > 0:
@@ -2866,11 +2926,12 @@ def main():
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),
+                    "sources": lambda: list_sources(conn, args),
                     "add_database": lambda: add_database(conn, args),
                     "remove_database": lambda: remove_database(conn, args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if np is None and mode not in ("health", "add_database", "remove_database"):
+        if np is None and mode not in ("health", "sources", "add_database", "remove_database"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
         print(json.dumps({"output": handlers[mode]()}))

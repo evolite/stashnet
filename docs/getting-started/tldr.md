@@ -16,12 +16,13 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 | Setting | Set it to |
 |---|---|
-| Fetch external sources: StashDB / FansDB (female) | On, for suggestions of female performers who aren't in your Stash. Needs that site under **Metadata Providers**. |
 | Auto-update every N hours | `24`, to keep faces, external sources and the search index up to date. |
 
 Leave the rest at their defaults ([Configuration](configuration.md)).
 
 ## 4. Check health (Stash → Settings → Tools → StashNet)
+
+Under **Face databases**, press **Add** next to StashDB (female) and FansDB (female) for suggestions of performers who aren't in your Stash. Each needs that site under **Settings → Metadata Providers**.
 
 Work down [Tools → StashNet](../tools/stashnet.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 

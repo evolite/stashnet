@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces`, `update_search`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
 
 ---
 
@@ -289,7 +289,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     performers,   // performers with a learned face
     learned,      // learned faces
     people,       // everyone identify can match, external databases included
-    external,     // [{ site, performers, source }]: source is 'stashnet' (StashDB/FansDB), 'link' or 'folder'
+    external,     // [{ site, name, performers, source }]: source is 'stashnet' (StashDB/FansDB), 'link' or 'folder'
     built_at,     // face gallery's last update (Unix time), or null
     auto_update,  // { hours, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
@@ -369,17 +369,48 @@ No arguments.
 
 ## add_database
 
-Adds a [premade database](database-format.md) by link and downloads it now. StashNet 0.16.0 and later.
+Adds an [external source](../features/performer-identification.md#external-sources) or a [premade database](database-format.md) by link, and downloads it now. StashNet 0.16.0 and later.
 
 ```js
+await ask({ mode: 'add_database', source: 'stashdb.org' });
 await ask({ mode: 'add_database', url: 'https://example.com/my-db.zip' });
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `url` | yes | Link to the database `.zip`. |
+| `source` | one of the two | A `site` from [`sources`](#sources). |
+| `url` | one of the two | Link to a database `.zip`. |
 
-**Response:** `{ problem, site, performers }`. `problem` is `database_unreachable`, `not_a_database` or `wrong_model`; the link is then not saved.
+**Response:** `{ problem, site, performers }`. `problem` is `database_unreachable`, `not_a_database`, `wrong_model`, `not_connected` or `sources_unreachable`; nothing is added then.
+
+---
+
+## sources
+
+The external sources that can be added. StashNet 0.16.0 and later.
+
+```js
+await ask({ mode: 'sources' });
+```
+
+No arguments.
+
+**Response**
+
+```js
+{
+  problem,      // null, or sources_unreachable
+  sources: [{
+    site,       // 'stashdb.org'
+    name,       // 'StashDB (female)'
+    performers,
+    bytes,      // download size
+    genders,    // ['FEMALE']
+    added,      // already added
+    connected,  // the site is set up under Metadata Providers, which adding needs
+  }],
+}
+```
 
 ---
 
@@ -396,7 +427,7 @@ await ask({ mode: 'remove_database', site: 'my-db' });
 | `site` | yes | A `site` from `health`'s `faces.external`. |
 
 - `source: 'link'`: the link and its files are removed.
-- `source: 'stashnet'` (StashDB, FansDB): its files are removed and its **Fetch external sources** setting is turned off.
+- `source: 'stashnet'` (StashDB, FansDB): it's turned off and its files are removed.
 - `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
 
 **Response:** `{ problem }`.
