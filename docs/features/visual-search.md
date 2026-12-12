@@ -27,12 +27,24 @@ So "Amateur" and "doggy style" search by your tagged items, if you have those ta
 
 ## Your tags
 
-CLIP knows "beach" but not what your library means by "Amateur" or "Homemade". So **Update index** also learns your tags: for each tag on at least 30 indexed markers, images and scenes, it learns what those items look like compared with the rest, in about a minute and a half for 16,000 tagged items.
+CLIP knows "beach" but not what your library means by "Amateur" or "Homemade". So **Update index** also learns your tags: for each tag on at least 30 indexed markers, images and scenes, it learns what those items look like compared with the rest, in about 5 seconds for 16,000 tagged items.
 
 Searching for a learned tag's name or alias then finds what your tagged items look like, instead of what CLIP thinks the words mean. It needs no ML server and is faster. Untagged items that look like your tagged ones come first, so it also finds what you haven't tagged yet. Any other words are searched as before.
 
 On a real library, with a quarter of the items held out, it found tagged items over twice as well as the tag's name ([Accuracy](../reference/accuracy.md#search-by-your-tags)). It helps most for tags CLIP can't know by name, and least for the few with under 250 items, where it's sometimes worse.
 
 The model is unchanged: only how a search for a tag reads the index is learned. Only your own tags are learned, and only on your computer.
+
+### Your tag tree
+
+A tag counts as its parent tags in Stash too, when the parent is a tag you put on items yourself: an item tagged **Sloppy Blowjob** under **Blowjob** also counts as Blowjob, so searching "Blowjob" finds it, and Blowjob learns from more items. A parent that only sorts tags, like **Acts** or **Hair Color**, is never on an item, so it's left out.
+
+So it helps to:
+
+- **Put a kind of a tag under that tag.** Keep it in its category and add the tag as a second parent, as Stash allows: Deepthroat under Acts *and* Blowjob, Cum in Mouth under Finishers *and* Cumshot. Search for Blowjob then finds deepthroats too, as Stash's "include sub-tags" filter does.
+- **Merge tags that mean the same** (Latin and Latina, Fake Tits and Fake Boobs), with the other name as an alias. Each half learns from fewer items, and a search finds only one of them.
+- **Leave categories as they are.** Sorting tags into categories doesn't change what's learned.
+
+How much it helps depends on your tree: on a real library it raised the tags it changed, Ass the most, and left the rest as they were ([Accuracy](../reference/accuracy.md#your-tag-tree)).
 
 A search uses ~200 MB of memory and up to 4 **Workers** cores: ~1 second per million pictures ([Performance](../reference/performance.md)).

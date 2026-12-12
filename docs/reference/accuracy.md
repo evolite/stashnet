@@ -49,6 +49,14 @@ The learned search did worse than the tag's name for 8 of the 135 tags, all with
 
 On the 20 most used tags, a classifier per tag scored 0.43 against 0.26 for the tag's name, and whitening the CLIP vectors first (so every direction counts the same) took it to 0.50. That's what search uses. The scores are low partly because many items show a tag without carrying it, and those count as wrong. Measure your own library with `tests/tag_eval.py`.
 
+## Your tag tree
+
+![Search for a tag, average precision on held-out items, as tagged against counting a tag's kinds (its children in Stash) as the tag: Ass 0.33 to 0.40; Blowjob 0.77 to 0.78; Doggy Style 0.46 to 0.46; Tattoos 0.42 to 0.42; all 135 tags 0.26 to 0.26.](../accuracy-tag-tree.svg)
+
+Learning a tag counts its children in Stash as the tag, where the parent is a tag in use itself ([Your tag tree](../features/visual-search.md#your-tag-tree)): Big Ass and PAWG count as Ass, Sloppy and Double Blowjob as Blowjob. In this library about 30 parents are tags in use (the rest are categories like Acts), and 1,372 items gained a tag. Ass gained the most (0.33 → 0.40 over 3 splits), Blowjob a little (0.77 → 0.78), and the other tags didn't change, as no other tag's children are used on items.
+
+The same library's tree has Deepthroat, Face Fuck and Gagging next to Blowjob under Acts, not under it, and Cum in Mouth, Facial and Cum on Tits next to Cumshot under Finishers; their items rank high when searching Blowjob or Cumshot but count as wrong. Putting such tags under the tag they're a kind of is the change most likely to help.
+
 ## What didn't help
 
 Tried, measured and left out.
