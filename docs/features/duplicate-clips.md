@@ -21,3 +21,9 @@ Finds videos that are in your library more than once: the same clip at another r
 **Update search index** prepares new clips, about a quarter of an hour for 4,000 the first time. A `duplicates` call then answers in seconds. Scenes and markers are prepared the first time a plugin compares them. Figures: [Performance](../reference/performance.md#duplicate-clips).
 
 What it saves, in `<stash config>/stashnet/search/`: `frames.json` (fingerprints, safe to delete) and `duplicates.json` (the types plugins compare).
+
+## Ideas
+
+- A clean-up page that lists each group with `keep` first, to delete or tag the rest.
+- Hide copies in a feed, keeping only `keep`.
+- Warn on a scene's page when it has a better copy.

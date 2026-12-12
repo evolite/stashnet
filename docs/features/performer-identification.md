@@ -41,3 +41,9 @@ Each update downloads a database only when it has changed; **Auto-update every N
 
 !!! info "Personal, non-commercial use"
     The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.
+
+## Ideas
+
+- Suggest performers for scenes that have none, as a review queue.
+- Spot co-stars missing from a scene: identify it with `exclude_ids` set to the performers already on it.
+- Offer to create a performer from a StashDB or FansDB match. StashGifs does this.

@@ -15,3 +15,8 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 Short descriptive phrases work best. Choose which of markers, images and scenes to search.
 
 A search uses about 200 MB of memory and up to 4 **Workers** cores: about 1 second per million pictures ([Performance](../reference/performance.md)).
+
+## Ideas
+
+- Saved searches as smart playlists: "beach", "red dress".
+- Bulk tagging: search for a tag's name and offer to add the tag to the top results.
