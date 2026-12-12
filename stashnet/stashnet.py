@@ -17,8 +17,8 @@ Modes (args.mode):
   refresh   updates the face gallery
   (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
             when the last update is that old (health does too)
-  health    -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
-            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}}
+  health    {checks?} -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
+            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}, checks?}
   index     builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one)
@@ -74,7 +74,7 @@ VERSION = "0.12.2"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
-                "for_you", "duplicates.against", "duplicates.item"]
+                "for_you", "duplicates.against", "duplicates.item", "health.checks"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -2307,7 +2307,127 @@ def ml_reachable():
         return False
 
 
-def health(conn):
+CHECK_ITEMS = 50  # most items a health check lists; its ok and total count them all
+
+
+def check_result(name, total, failing, status="warn"):
+    """One health check of `total` things: `failing` are those that don't pass, `status` what they make of it."""
+    failing = list(failing)
+    return {"id": name, "status": status if failing else "ok", "ok": total - len(failing), "total": total,
+            "items": failing[:CHECK_ITEMS]}
+
+
+def count_check(name, ok, total):
+    """A check that only counts: some things not passing is how a library is, not a fault."""
+    return {"id": name, "status": "ok" if ok == total else "info", "ok": ok, "total": total, "items": []}
+
+
+def unknown_check(name):
+    """A check that couldn't be made, which says nothing about whether it would pass."""
+    return {"id": name, "status": "unknown", "ok": 0, "total": 0, "items": []}
+
+
+def generated_checks(stash):
+    """Scrubber sprites and marker screenshots, looked up as files: Stash answers the URL of a missing screenshot
+    with a placeholder. "unknown" when the generated folder or the files' hashes can't be found."""
+    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
+    general = general["configuration"]["general"]
+    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
+    files = "files { duration fingerprints { type value } }"
+
+    def video(scene):
+        f = ((scene or {}).get("files") or [None])[0] or {}
+        return f.get("duration"), next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == kind), None)
+
+    scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
+    markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
+                          f"scene {{ id {files} }} }} }} }}")
+    sprites, no_sprite = 0, []
+    for scene in scenes["findScenes"]["scenes"]:
+        duration, name = video(scene)
+        if duration and name:
+            sprites += 1
+            base = os.path.join(root, "vtt", name)
+            if not (os.path.isfile(f"{base}_sprite.jpg") and os.path.isfile(f"{base}_thumbs.vtt")):
+                no_sprite.append({"type": "scene", "id": str(scene["id"])})
+    shots, no_shot, timed, past = 0, [], 0, []
+    for marker in markers["findSceneMarkers"]["scene_markers"]:
+        duration, name = video(marker.get("scene"))
+        if not duration:
+            continue
+        timed += 1
+        item = {"type": "marker", "id": str(marker["id"]), "scene": str(marker["scene"]["id"])}
+        seconds = float(marker.get("seconds") or 0)
+        if seconds >= duration:
+            past.append(item)
+        elif name:
+            shots += 1
+            if not os.path.isfile(os.path.join(root, "markers", name, f"{int(seconds)}.jpg")):
+                no_shot.append(item)
+    return [check_result("scrubber_sprites", sprites, no_sprite)
+            if sprites and os.path.isdir(os.path.join(root, "vtt")) else unknown_check("scrubber_sprites"),
+            check_result("marker_screenshots", shots, no_shot)
+            if shots and os.path.isdir(os.path.join(root, "markers")) else unknown_check("marker_screenshots"),
+            check_result("markers_past_end", timed, past)]
+
+
+def search_index_checks(stash, conn):
+    """What the next "Update search index" would read, and what it skips as unreadable."""
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    stored, sources = index.sources(), stash.search_sources()
+    failed = people.read_json(os.path.join(index.dir, "failed.json"), {})
+    skipped = {item: entry.get("error") for item, entry in failed.items()
+               if item in sources and entry.get("src") == sources[item][0] and entry.get("version") == VERSION}
+
+    def as_item(key):
+        kind, item_id = key.split(":", 1)
+        return {"type": kind, "id": item_id}
+
+    pending = [as_item(item) for item, (src, _) in sources.items() if stored.get(item) != src and item not in skipped]
+    return [check_result("search_pending", len(sources), pending),
+            check_result("search_unreadable", len(sources),
+                         [{**as_item(item), "error": error} for item, error in skipped.items()])]
+
+
+def performer_checks(stash, gallery):
+    """Who has a face, who has a picture to start from, and how much of the library names its performers."""
+    performers = stash.performers()
+    learned = {row["id"] for row in gallery.rows if row["face"]}
+    pictured = {pid for _, pid, _, _ in local_profile_pictures(performers)}
+
+    def without(ids):
+        return [{"type": "performer", "id": str(p["id"]), "name": p["name"]} for p in performers if p["id"] not in ids]
+
+    tagged = "performer_count: {value: 0, modifier: GREATER_THAN}"
+    counts = stash.query(
+        "{ scenes: findScenes(filter: {per_page: 0}) { count } "
+        f"taggedScenes: findScenes(filter: {{per_page: 0}}, scene_filter: {{{tagged}}}) {{ count }} "
+        "images: findImages(filter: {per_page: 0}) { count } "
+        f"taggedImages: findImages(filter: {{per_page: 0}}, image_filter: {{{tagged}}}) {{ count }} }}")
+    return [check_result("performer_faces", len(performers), without(learned), "info"),
+            check_result("performer_pictures", len(performers), without(pictured), "info"),
+            count_check("scenes_with_performers", counts["taggedScenes"]["count"], counts["scenes"]["count"]),
+            count_check("images_with_performers", counts["taggedImages"]["count"], counts["images"]["count"])]
+
+
+def health_checks(conn, gallery):
+    """health's `checks`, one entry per check. A group that fails reports "unknown" instead of failing health."""
+    stash = Stash(conn)
+    out = []
+    for names, run in (
+            (("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
+            (("search_pending", "search_unreadable"), lambda: search_index_checks(stash, conn)),
+            (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
+             lambda: performer_checks(stash, gallery))):
+        try:
+            out += run()
+        except Exception as e:
+            log("w", f"health checks {', '.join(names)}: {e}")
+            out += [unknown_check(name) for name in names]
+    return out
+
+
+def health(conn, args=None):
     if np is None:
         return {"problem": "needs_numpy", "ml_url": ML_URL, "performers": 0, "faces": 0, "built_at": None,
                 "external": [], "people": 0, "version": VERSION, "capabilities": CAPABILITIES}
@@ -2330,10 +2450,13 @@ def health(conn):
         last = max(state.get("started_at") or 0, state.get("finished_at") or 0)
         auto = {"hours": AUTO_UPDATE_HOURS,
                 "next_at": (last + AUTO_UPDATE_HOURS * 3600) if AUTO_UPDATE_HOURS > 0 else None}
-    return {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
-            "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
-            "people": index.manifest["people"] if index else performers, "version": VERSION,
-            "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
+    result = {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
+              "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
+              "people": index.manifest["people"] if index else performers, "version": VERSION,
+              "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
+    if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
+        result["checks"] = health_checks(conn, gallery)
+    return result
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
@@ -2355,7 +2478,7 @@ def main():
         if np is None and mode != "health":
             raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
         handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: refresh(conn),
-                    "health": lambda: health(conn), "index": lambda: build_search(conn),
+                    "health": lambda: health(conn, args), "index": lambda: build_search(conn),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args)}

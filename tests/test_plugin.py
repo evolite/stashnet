@@ -130,6 +130,55 @@ check(_g["format"] == 1 and _g["site"] == "local" and [c["id"] for c in _c] == [
       and os.path.getsize(os.path.join(d, "gallery", "vectors.f16")) == _g["faces"] * _g["dim"] * 2,
       f"the gallery is stored in the external database format ({_g})")
 
+# health {checks: true}: what an update or Stash's Generate would still have to do
+class CheckStash(FakeStash):
+    root = tempfile.mkdtemp()
+    def query(self, q):
+        video = {"duration": 100, "fingerprints": [{"type": "oshash", "value": "aa"}]}
+        if "generatedPath" in q:
+            return {"configuration": {"general": {"generatedPath": self.root, "videoFileNamingAlgorithm": "OSHASH"}}}
+        if "findSceneMarkers" in q:
+            return {"findSceneMarkers": {"scene_markers": [
+                {"id": i, "seconds": s, "scene": {"id": "1", "files": [video]}} for i, s in (("5", 10.5), ("6", 20), ("7", 150))]}}
+        if "taggedScenes" in q:
+            return {"scenes": {"count": 2}, "taggedScenes": {"count": 2}, "images": {"count": 4}, "taggedImages": {"count": 1}}
+        if "findScenes" in q:
+            other = {"duration": 100, "fingerprints": [{"type": "oshash", "value": "bb"}]}
+            return {"findScenes": {"scenes": [{"id": "1", "files": [video]}, {"id": "2", "files": [other]}]}}
+        return super().query(q)
+    def performers(self):
+        return super().performers() + [{"id": "3", "name": "Cat", "image_path": "http://s/performer/3/image?default=true"}]
+    def search_sources(self): return {"scene:1": ("a", None), "marker:5": ("b", None)}
+
+sn.Stash = CheckStash
+check("checks" not in sn.health(conn), "health: no checks unless asked, as StashGifs calls it")
+got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
+check(got["scrubber_sprites"]["status"] == "unknown", "no vtt folder: sprites can't be checked, not missing")
+for folder, names in (("vtt", ["aa_sprite.jpg", "aa_thumbs.vtt"]), ("markers/aa", ["10.jpg"])):
+    os.makedirs(os.path.join(CheckStash.root, folder))
+    for name in names:
+        open(os.path.join(CheckStash.root, folder, name), "wb").close()
+os.makedirs(os.path.join(d, "search"), exist_ok=True)
+json.dump({"marker:5": {"src": "b", "version": sn.VERSION, "error": "gone"}},
+          open(os.path.join(d, "search", "failed.json"), "w"))
+got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
+ids = lambda name: [i["id"] for i in got[name]["items"]]
+check(ids("scrubber_sprites") == ["2"] and got["scrubber_sprites"]["ok"] == 1, "a scene without its sprite is named")
+check(ids("marker_screenshots") == ["6"] and got["marker_screenshots"]["total"] == 2, "a missing marker screenshot is named")
+check(ids("markers_past_end") == ["7"], "a marker starting after its video ends is named")
+check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone"}],
+      "not yet indexed and unreadable items are told apart")
+check(ids("performer_faces") == ["3"] and ids("performer_pictures") == ["3"], "a placeholder is no picture")
+check((got["images_with_performers"]["ok"], got["images_with_performers"]["status"]) == (1, "info"),
+      "images without performers are information, not a fault")
+class NoQueries(CheckStash):
+    def search_sources(self): raise RuntimeError("boom")
+sn.Stash = NoQueries
+got = {c["id"]: c["status"] for c in sn.health(conn, {"checks": True})["checks"]}
+check(got["search_pending"] == "unknown" and got["scrubber_sprites"] == "warn", "a failing check doesn't fail the rest")
+sn.Stash = FakeStash
+shutil.rmtree(CheckStash.root, ignore_errors=True)
+
 # without numpy, health names the problem
 sn.np = None
 check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")

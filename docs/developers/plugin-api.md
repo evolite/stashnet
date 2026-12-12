@@ -170,13 +170,37 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link:
 
 | problem | Meaning |
 |---|---|
 | `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
 | `gallery_empty` | No faces learned yet; run *Update face gallery*. |
 | `needs_numpy` | numpy couldn't be installed for the plugin. |
+
+### Checks
+
+`{mode: 'health', checks: true}` adds `checks`, which says what an update or Stash's **Generate** still has to do. It reads the whole library, so ask for it when someone is looking, not on every start. Without numpy there are no checks.
+
+```json
+{"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
+```
+
+`status` is `ok`, `warn` (something to fix), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all.
+
+| id | Counts | Items |
+|---|---|---|
+| `scrubber_sprites` | Scenes whose sprite and `.vtt` files exist. | Scenes without them. |
+| `marker_screenshots` | Markers whose screenshot file exists. | `{type, id, scene}` of those without. |
+| `markers_past_end` | Markers that start before their video ends. | `{type, id, scene}` of those that don't. |
+| `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
+| `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. |
+| `performer_faces` | Performers with a learned face. | Performers without, with `name`. |
+| `performer_pictures` | Performers with a profile picture. | Performers without, with `name`. |
+| `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
+| `images_with_performers` | Images with at least one performer. | None, counts only. |
+
+The two Generate checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
 
 ### Capabilities
 
@@ -195,6 +219,7 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 | `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
 | `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
 | `duplicates.item` | `duplicates` takes `item`. |
+| `health.checks` | `health` takes `checks` and returns them. |
 
 A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 
