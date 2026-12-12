@@ -6,7 +6,7 @@
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
-<img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library, then names who is on screen, finds the moment in a scene that matches a description, and finds videos you have twice" width="100%">
+<img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library and answers: who's that, where's the red dress, what else looks like this, and do I have this twice" width="100%">
 
 ## What it does
 
