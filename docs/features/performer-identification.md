@@ -12,6 +12,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
     - Name performers in scenes stash-box doesn't know: Stash's Identify needs a fingerprint match, so amateur and re-encoded files get nothing, but faces still match.
     - Tag performers on images and galleries, which have no fingerprints at all.
     - Flag likely mistakes: performers on a scene whose face StashNet never matches there.
+    - Tag the right performer: search a scene for a tag such as "tattoos", identify who's on screen at each hit, and tag only them, not their co-stars.
 
 ## How it works
 
