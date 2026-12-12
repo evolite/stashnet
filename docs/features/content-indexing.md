@@ -22,7 +22,8 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 About 1.7 KB per picture: 80,000 pictures make a 131 MB index. Items that fail are retried on the next update; unreadable files are listed in `<stash config>/stashnet/search/failed.json`. Speed: [Performance](../reference/performance.md).
 
-## Use cases
+!!! tip "Build on it"
+    StashNet only gives the answers. To use them like this, build it into your own plugin:
 
-- Start `update_search` after a scan, so new content is searchable right away.
-- Show `search.pictures` and the last update time on your own status page.
+    - Start `update_search` after a scan, so new content is searchable right away.
+    - Show `search.pictures` and the last update time on your own status page.
