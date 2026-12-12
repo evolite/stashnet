@@ -2,6 +2,12 @@
 
 Other plugins call StashNet through Stash's `runPluginOperation`, with nothing to install. StashNet never changes the library. For a `problem` or a failed call, see [Troubleshooting](plugin-api-troubleshooting.md).
 
+Every mode follows the same rules:
+
+- `problem` is `null` when there is an answer, else why there isn't. A failed GraphQL call means a bad request or a bug.
+- A library item is `{type, id, at?}`, in arguments and results. An `item` argument also takes a Stash link to a scene or image.
+- `limit` caps the number of results.
+
 ## Calling StashNet
 
 ```js
@@ -19,24 +25,14 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`health` returns `capabilities`, the names of what this StashNet can do. Check a name before relying on it, and if it's missing, tell your users to update StashNet. Treat a missing list as empty.
+`health` returns `api`, raised when a change breaks callers (now `1`), and `capabilities`, the names of what this StashNet can do. Check before relying on something, and if it's missing, tell your users to update StashNet.
 
 ```js
 const health = await ask({ mode: 'health' });
-const can = name => (health.capabilities ?? []).includes(name);
-if (!can('similar.image')) showHint('Update StashNet to search from the frame on screen');
+const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-| Name | Means |
-|---|---|
-| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. |
-| `similar.image` | `similar` takes `image`, the frame on screen. |
-| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
-| `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
-| `duplicates.item` | `duplicates` takes `item`. |
-| `health.checks` | `health` takes `checks` and returns them. |
-| `health.features` | `health` returns `features`. |
-| `health.task_errors` | `health` returns `task_errors`. |
+The names are the modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces` and `update_search`. A name is added when something is added that callers may rely on, and isn't reused.
 
 ---
 
@@ -74,7 +70,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 | `image` | optional | The frame on screen, base64 JPEG. Counts double. |
 | `item` | optional | <code>{type: scene&#124;image, id, start?, end?, at?}</code> or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
 | `exclude_ids` | optional | Your performer IDs to leave out. |
-| `top_k` | optional | Suggestions per face, default 3. |
+| `limit` | optional | Most suggestions per face, default 3. |
 
 **Response**
 
@@ -121,7 +117,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 
 ```js
 {
-  problem,            // null when it worked, see Troubleshooting
+  problem,            // null, or see Troubleshooting
   results: [          // closest first, each item once
     {
       type,           // "marker", "image" or "scene"
@@ -157,12 +153,12 @@ With `image`, that picture is compared. Without it, the item itself is (for a sc
 
 The same shape as [`search`](#search).
 
-## index
+## update_search
 
 Runs the *Update search index* task. Prefer starting the task, since it can take hours. Failed and skipped items: [Visual search](../features/visual-search.md#size).
 
 ```js
-await ask({ mode: 'index' });
+await ask({ mode: 'update_search' });
 ```
 
 No arguments.
@@ -171,7 +167,7 @@ No arguments.
 
 ```js
 {
-  items,             // pictures in the index
+  pictures,          // pictures in the index
   new,               // pictures added by this update
   failed,            // items to try again next update
   unreadable,        // items skipped until they change
@@ -181,8 +177,6 @@ No arguments.
   duplicate_groups,  // groups of duplicate clips, null if they couldn't be prepared
 }
 ```
-
-`health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
 
 ## duplicates
 
@@ -215,30 +209,25 @@ Finds videos that are in the library more than once: clips (videos Stash lists a
 
 **Response**
 
-=== "Clips"
+=== "Groups"
 
     ```js
-    { groups: [{ keep: '12', others: ['34', '56'] }] }
-    ```
-
-    A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the best one.
-
-=== "Other types"
-
-    ```js
-    { groups: [{ keep: { type: 'scene', id: '5' },
+    { problem: null,
+      groups: [{ keep: { type: 'scene', id: '5' },
                  copies: [{ type: 'image', id: '34' }],
                  cuts: [{ type: 'image', id: '56', at: 12.5 }],
                  markers: [{ type: 'marker', id: '7' }] }] }
     ```
 
+    - A group is copies of one video and shorter cuts of it. `keep` is the best one.
     - `copies` are within 10 % of the length of `keep`. `cuts` are shorter and start `at` seconds into `keep`.
     - `markers` show the same moment. A marker is never kept, a copy or a cut, so a group of only markers has `keep: null`.
 
 === "One item"
 
     ```js
-    { copies: [{ type: 'scene', id: '5' }],
+    { problem: null,
+      copies: [{ type: 'scene', id: '5' }],
       cut_of: [{ type: 'scene', id: '9', at: 23.5 }],   // this item starts 23.5 s into scene 9
       cuts: [],                                          // items that are cuts of this one, with `at`
       markers: [{ type: 'marker', id: '7' }] }
@@ -290,25 +279,31 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 
 ```js
 {
-  problem,       // the same as features.faces
-  features: {    // what's broken for each feature, null when it works
-    faces,
-    search,
-  },
-  capabilities,  // what this StashNet can do, see Capabilities
-  checks,        // only with checks: true
-
-  performers,    // performers with a learned face
-  faces,         // learned faces
-  people,        // everyone identify can match, external databases included
-  external,      // [{ site, performers }]
-  built_at,      // face gallery's last update (Unix time), or null
-  search,        // the search index: { model, items, built_at, marker, image, scene }
-
+  api,            // 1
   version,
-  ml_url,        // where StashNet looks for Immich ML
-  auto_update,   // { hours, next_at }, see Auto-update
-  task_errors,   // { refresh?, index? }: why that task's last run failed, until a run succeeds
+  capabilities,   // see Capabilities
+  ml_url,         // where StashNet looks for Immich ML
+  faces: {
+    problem,      // why performer suggestions don't work, or null
+    performers,   // performers with a learned face
+    learned,      // learned faces
+    people,       // everyone identify can match, external databases included
+    external,     // [{ site, performers }]
+    built_at,     // face gallery's last update (Unix time), or null
+    auto_update,  // { hours, next_at }, see Auto-update
+    task_error,   // why the last face update failed, until one succeeds
+  },
+  search: {
+    problem,      // why visual search doesn't work, or null
+    model,
+    pictures,     // pictures in the index
+    marker,       // items of each type in the index
+    image,
+    scene,
+    built_at,
+    task_error,
+  },
+  checks,         // only with checks: true
 }
 ```
 
@@ -318,10 +313,10 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 `checks` says what an update or Stash's **Generate** still has to do, as on [the StashNet page](../reference/troubleshooting.md#the-stashnet-page). It reads the whole library and runs both models (minutes the first time), so don't ask on every start.
 
 ```json
-{"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
+{"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-Find a check by `id`, not by order. `status` is `ok`, `warn`, `info` or `unknown` (couldn't be checked). `items` lists up to 50 that don't pass. Markers in it also have `scene` and `name`.
+Find a check by `id`, not by order. `feature` is `faces`, `search`, or `null` for a check about both. `status` is `ok`, `warn`, `info` or `unknown` (couldn't be checked). `items` lists up to 50 that don't pass. Markers in it also have `scene` and `name`.
 
 `items` lists what doesn't pass, unless noted.
 
@@ -346,16 +341,16 @@ Find a check by `id`, not by order. `status` is `ok`, `warn`, `info` or `unknown
 
 **Auto-update**
 
-A `health` call can start the [auto-update](../features/face-learning.md#auto-update) when it's due. `auto_update.next_at` is when that is (Unix time).
+A `health` call can start the [auto-update](../features/face-learning.md#auto-update) when it's due. `faces.auto_update.next_at` is when that is (Unix time).
 
 ---
 
-## refresh
+## update_faces
 
 Runs the *Update face gallery* task. Prefer starting the task, since it can take a while.
 
 ```js
-await ask({ mode: 'refresh' });
+await ask({ mode: 'update_faces' });
 ```
 
 No arguments.
@@ -365,7 +360,7 @@ No arguments.
 ```js
 {
   performers,  // performers with a learned face
-  faces,       // learned faces
+  learned,     // learned faces
   new,         // faces newly learned from scenes and images
   failed,      // to be retried next update
 }

@@ -82,11 +82,11 @@ Things that concern single items show up at the bottom of each column, with a **
 
 ## The log
 
-Check the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin can also call [`health`](../developers/plugin-api.md#health), which names the first problem.
+Check the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin can also call [`health`](../developers/plugin-api.md#health), which says what each feature is missing.
 
 ## Immich ML isn't reachable
 
-`problem: "ml_unreachable"`
+`faces.problem` or `search.problem`: `"ml_unreachable"`
 
 - Check the container runs: `docker ps | grep immich-ml`.
 - Stash must reach it by the address in **Immich ML address**. In Docker, both need to be on the same network; the default `http://immich-ml:3003` uses the container name.
@@ -94,7 +94,7 @@ Check the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin ca
 
 ## A model doesn't load
 
-`features.faces: "faces_model"` or `features.search: "search_model"`
+`faces.problem: "faces_model"` or `search.problem: "search_model"`
 
 The **Immich ML** row on the StashNet page says which model failed and why.
 
@@ -104,7 +104,7 @@ The **Immich ML** row on the StashNet page says which model failed and why.
 
 ## No faces learned
 
-`problem: "gallery_empty"`
+`faces.problem: "gallery_empty"`
 
 - Run **Tasks → StashNet: Update face gallery**.
 - Performers need a profile picture, or to be added to scenes and images. See [Face Learning](../features/face-learning.md).
@@ -123,7 +123,7 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run. That
 
 ## Visual search finds nothing
 
-`search.items` is 0 in `health`, or a search returns `problem: "index_empty"`.
+`search.pictures` is 0 in `health`, or a search returns `problem: "index_empty"`.
 
 - Run **Tasks → StashNet: Update search index**.
 - Only one update runs at a time: a second one stops with `the search index is already being updated`. Let the first finish.
