@@ -79,5 +79,8 @@ Tried, measured and left out.
 | Text mixed into the tag's classifier | the classifier alone | 0.425 → 0.413 |
 | A small neural net | the classifier | +0.01–0.02, but runs on every frame of every search |
 | Nearest neighbours, on markers | the classifier | 0.392 → 0.263 |
+| **Suggest tags for the frame on screen** · average precision of the tags offered, held-out items | | |
+| Learned tags (corrected for how common each tag is) | the tags of the 25 look-alikes, as StashGifs does | 0.54–0.57 → 0.52–0.54 |
+| Look-alikes mixed with learned tags, 0.3 learned | the look-alikes alone | 0.54–0.57 → 0.57–0.59; top tag right 61–66% → 64–69%; not worth a new mode |
 
 StashDB faces still name performers who aren't in your Stash: [external sources](../features/performer-identification.md#external-sources).
