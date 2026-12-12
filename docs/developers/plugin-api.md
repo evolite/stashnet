@@ -35,6 +35,45 @@ Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text
 
 ---
 
+## Combining calls
+
+Every mode names items the same way, `{type, id}`, so one answer can feed the next call, and two answers about the same item can be joined. Two signals that agree, such as a face and a handle on screen, or a watermark and the look, are surer than either alone.
+
+**Suggest everything for a scene:** who's in it and which studio made it, in one go.
+
+```js
+const item = { type: 'scene', id: '123' };
+const [faces, studio, text] = await Promise.all([      // independent calls, so at once
+  ask({ mode: 'identify', item }),
+  ask({ mode: 'studio', item }),
+  ask({ mode: 'text', item, names: ['performer'] }),   // problem 'ocr_off' without Read text in frames
+]);
+
+// a performer both seen (their face) and written (their name or handle on screen) is a sure suggestion
+const written = new Set((text.items[0]?.found ?? []).map(found => found.id));
+const performers = faces.faces.flatMap(face => face.matches)
+  .filter(match => match.local)                        // in Stash already
+  .map(match => ({ id: match.id, name: match.name, sure: written.has(match.id) }));
+
+const guess = studio.items[0]?.guess;                  // { id, name, how, sure, share } or null
+```
+
+Show the suggestions, and once the user confirms, write them with Stash's own GraphQL (`sceneUpdate` with `performer_ids` and `studio_id`): StashNet never changes the library.
+
+More combinations:
+
+| Goal | Calls |
+|---|---|
+| Fill in a whole studio | [`studio`](#studio) with `which: 'missing'` for the sure guesses; then [`similar`](#similar) on that studio's scenes finds look-alikes without a studio, to offer as well. |
+| Keep the clean copy | [`duplicates`](#duplicates) for the groups; [`text`](#text) on each copy, to prefer one without a watermark or captions over StashNet's `keep`. |
+| Find more of a performer | [`text`](#text) with `query` set to their account handle lists the clips that show it; [`identify`](#identify) on each confirms the face before adding them. |
+| Tag new items | After each update, [`search`](#search) your learned tags over the new items; [`text`](#text) with `query` adds tags for words on screen, such as a site's name. |
+
+- **Check first:** `health` says which modes the user's StashNet has (`capabilities`) and whether text is read (`search.ocr.on`). Leave out what's missing instead of failing.
+- **What costs what:** `text`, `studio`, `for_you` and `similar` for an indexed item only read what's stored and answer in seconds. `identify` with an `item` reads frames, and `duplicates` can take a while the first time.
+
+---
+
 ## identify
 
 Who the faces in a frame, image or scene are. Send `image`, `item` or both.

@@ -1,6 +1,6 @@
 # Endless Possibilities
 
-StashNet answers questions: who is this, what looks like this, what's in the library twice. What to do with the answers is up to the plugins built on it. Each feature page lists a few ideas under **Build on it**; here are more. None of them is built yet, and each works with today's [Plugin API](plugin-api.md).
+StashNet answers questions: who is this, what looks like this, what's in the library twice. What to do with the answers is up to the plugins built on it. Each feature page lists a few ideas under **Build on it**; here are more. None of them is built yet, and each works with today's [Plugin API](plugin-api.md); many combine a few calls ([Combining calls](plugin-api.md#combining-calls)).
 
 ## Performers
 
