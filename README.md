@@ -16,7 +16,7 @@
 
 <img src="docs/search.svg" alt="How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words, or the frame on screen, go through the same model; “more like this”, “For you” and duplicate clips otherwise start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies" width="100%">
 
-- **Visual search:** describe it ("red dress"), "more like this", or a feed like your favourites.
+- **Visual search:** describe it ("red dress"), find similar items, or get a feed like your favourites.
 - **Duplicates:** videos you have more than once, and which copy to keep.
 
 ## Set up

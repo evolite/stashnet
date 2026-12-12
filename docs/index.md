@@ -14,7 +14,7 @@ Names the performer on screen, right **83 %** of the time, and learns from the p
 
 Type "red dress" and find it, down to the moment in a scene. No tags needed. [Learn more](features/visual-search.md)
 
-Or find [more like this](features/more-like-this.md), and get a feed [for you](features/for-you.md) from what you rate.
+Or find [similar](features/similar.md) markers, images and moments, and get a feed [for you](features/for-you.md) from what you rate.
 
 ![StashNet reads your library once to build a search index, then answers searches from it](search.svg)
 

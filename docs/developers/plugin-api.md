@@ -130,7 +130,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 
 ## similar
 
-"More like this": `search` from an item instead of words ([More Like This](../features/more-like-this.md)).
+`search` from an item instead of words ([Similar](../features/similar.md)).
 
 ```js
 await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or type 'marker' / 'image'

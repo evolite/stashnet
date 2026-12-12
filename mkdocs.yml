@@ -41,7 +41,7 @@ nav:
       - Content Indexing: features/content-indexing.md
       - Performer Identification: features/performer-identification.md
       - Visual Search: features/visual-search.md
-      - More Like This: features/more-like-this.md
+      - Similar: features/similar.md
       - For You: features/for-you.md
       - Duplicates: features/duplicate-clips.md
   - Tools:
