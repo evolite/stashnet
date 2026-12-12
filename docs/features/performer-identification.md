@@ -1,6 +1,6 @@
 # Performer Identification
 
-Names the people in a frame, an image or a whole scene, from your performers and, with [external sources](external-sources.md) on, StashDB and FansDB.
+Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, StashDB and FansDB performers who aren't in your Stash yet.
 
 **Needs:** Immich ML and a face gallery (**Tasks → StashNet: Update face gallery**).
 
@@ -23,3 +23,21 @@ Send the frame on screen with its scene for the best results.
 - Each person appears once. `exclude_ids` leaves out performers already on the item.
 
 Raise **Match threshold** for fewer, surer suggestions ([Configuration](../getting-started/configuration.md)). With 8 frames, the right performer is found 83 % of the time ([Accuracy](../reference/accuracy.md)), in under a second on a GPU.
+
+## External sources
+
+Face databases of StashDB and FansDB performers, updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
+
+1. Add the site under **Settings → Metadata Providers**, with your API key.
+2. In **Settings → Plugins → StashNet**, turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
+3. Run **Update faces**.
+
+| Source | Size |
+|---|---|
+| StashDB (female) | about 25 MB, growing to about 110 MB |
+| FansDB (female) | about 11 MB |
+
+Each update downloads a database only when it has changed; **Auto-update every N hours** keeps them current.
+
+!!! info "Personal, non-commercial use"
+    The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.

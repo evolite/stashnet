@@ -24,7 +24,7 @@ The first check downloads Immich ML's models (2.4 GB), so it can take a few minu
 
 | Row | What to do |
 |---|---|
-| **Face databases** | Your library, plus any external database. Add one by link with **Add database**, or turn on [external sources](../features/external-sources.md). |
+| **Face databases** | Your library, plus any external database. Add one by link with **Add database**, or turn on [external sources](../features/performer-identification.md#external-sources). |
 | **Scene covers** | **Generate**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |

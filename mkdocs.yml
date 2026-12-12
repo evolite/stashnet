@@ -42,7 +42,6 @@ nav:
   - Features:
       - Performer Identification: features/performer-identification.md
       - Face Learning: features/face-learning.md
-      - External Sources: features/external-sources.md
       - Visual Search: features/visual-search.md
       - Duplicates: features/duplicate-clips.md
   - Developers:
