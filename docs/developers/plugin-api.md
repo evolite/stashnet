@@ -379,7 +379,7 @@ await ask({ mode: 'add_database', url: 'https://example.com/my-db.zip' });
 | Argument | Required | Meaning |
 |---|---|---|
 | `source` | one of the two | A `site` from [`sources`](#sources). |
-| `url` | one of the two | Link to a database `.zip`. |
+| `url` | one of the two | Web address (http or https) of a database `.zip`. Local paths are not accepted. |
 
 **Response:** `{ problem, site, performers }`. `problem` is `database_unreachable`, `not_a_database`, `wrong_model`, `not_connected` or `sources_unreachable`; nothing is added then.
 

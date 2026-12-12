@@ -234,7 +234,7 @@
       h("form", { className: "stashnet-add", onSubmit: addLink },
         h("input", {
           className: "form-control form-control-sm", type: "url", required: true, value: url,
-          "aria-label": "Database link", placeholder: "Link to a database .zip",
+          "aria-label": "Database web address", placeholder: "Web address of a database .zip (https://…)",
           onChange: (event) => setUrl(event.target.value),
         }),
         h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },

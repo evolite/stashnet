@@ -24,7 +24,7 @@ The first check downloads Immich ML's models (2.4 GB), so it can take a few minu
 
 | Row | What to do |
 |---|---|
-| **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (female StashDB and FansDB performers), or a database by link with **Add database**. **Remove** deletes a database added by link, or StashDB/FansDB (and turns its setting off), after you confirm. |
+| **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (female StashDB and FansDB performers), or a database from a web address (http or https, not a local file) with **Add database**; StashNet downloads it. **Remove** deletes a database added by link, or StashDB/FansDB (and turns its setting off), after you confirm. |
 | **Scene covers** | **Generate**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
