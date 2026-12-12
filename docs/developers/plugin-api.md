@@ -70,7 +70,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
 | `image` | optional | The frame on screen, base64 JPEG. Counts double. |
 | `item` | optional | <code>{type: scene&#124;image, id, start?, end?, at?}</code> or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
 | `exclude_ids` | optional | Your performer IDs to leave out. |
-| `genders` | optional | Only suggest these genders: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY` (the same names as Stash and StashDB). People whose gender isn't known are always suggested. Default: the **Suggest genders** setting. StashNet 0.16.0 and later; older versions suggest everyone. |
+| `genders` | optional | Only suggest these genders: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY` (the same names as Stash and StashDB). People whose gender isn't known are always suggested. Default: the **Suggest genders** setting. StashNet 0.16.0 and later. |
 | `limit` | optional | Most suggestions per face, default 3. |
 
 **Response**
@@ -283,7 +283,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   api,            // 1
   version,
   capabilities,   // see Capabilities
-  ml_url,         // where StashNet looks for Immich ML
+  ml_url,         // where StashNet looks for the ML server
   faces: {
     problem,      // why performer suggestions don't work, or null
     performers,   // performers with a learned face
@@ -328,7 +328,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `scene_covers` | Scenes with a cover. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
-| `ml_models` | The two models Immich ML can run. Items: `{type: "model", id, error}`, `id` being `search` or `faces`. `unknown` when Immich ML isn't reachable. |
+| `ml_models` | The two models the ML server can run. Items: `{type: "model", id, error}`, `id` being `search` or `faces`. `unknown` when the ML server isn't reachable. |
 | `faces_pending` | Pictures and items the face gallery has read. |
 | `faces_failed` | Those the last gallery update could read. Items have `error`. |
 | `search_pending` | Items the search index is up to date with. |
@@ -437,24 +437,9 @@ await ask({ mode: 'remove_database', index: 'https://example.com/index.json' });
 | `index` | `site` or `index` | An index's `url` from [`sources`](#sources): it's removed with every database added from it. |
 
 - `source: 'link'`: the link and its files are removed.
-- `source: 'index'`: the database is turned off and its files are removed; the index stays.
-- `source: 'stashnet'` (StashDB, FansDB): it's turned off and its files are removed.
+- `source: 'index'`: the database and its files are removed; the index stays.
+- `source: 'stashnet'` (StashDB, FansDB): it's removed with its files, and can be added again.
 - `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
 
 **Response:** `{ problem }`.
 
----
-
-## Moving to API 1
-
-| Before | API 1 |
-|---|---|
-| `mode: 'refresh'` | `mode: 'update_faces'`; its `faces` count is `learned` |
-| `mode: 'index'` | `mode: 'update_search'`; its `items` count is `pictures` |
-| `identify` with `top_k` | `limit` |
-| `health` fields at the top (`problem`, `performers`, `faces`, `features`, `search.items`) | grouped in `faces` and `search`, each with its own `problem` (`faces.learned`, `search.pictures`) |
-| `duplicates` without arguments: `groups: [{keep, others}]` | the same groups as with `of`/`against`: `keep`, `copies`, `cuts`, `markers` |
-| `{error}` from `duplicates` with `item`, a GraphQL error from an unreadable item | `problem`: `not_video`, `not_indexed`, `unreadable` |
-| Dotted capabilities (`similar.image`, `duplicates.item`, `health.checks`, …) | one name per mode; every feature of a mode comes with it |
-
-Check `health.api === 1` before calling.

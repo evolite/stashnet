@@ -52,7 +52,7 @@ stashnet-ml listens only on this computer by default. If Stash runs in Docker or
 
 ## 2. Point StashNet at it
 
-In Stash, open **Settings → Plugins → StashNet** and set **Immich ML address** to `http://localhost:3003`.
+In Stash, open **Settings → Plugins → StashNet** and set **ML server address** to `http://localhost:3003`.
 
 Then continue with the plugin steps of your system's guide: [Windows](installation-windows.md#4-check-python-for-stash) (from step 4) or [Mac](installation-mac.md).
 

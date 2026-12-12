@@ -2,7 +2,7 @@
 
 Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, female StashDB and FansDB performers who aren't in your Stash yet.
 
-**Needs:** Immich ML and a face gallery (**Tasks → StashNet: Update face gallery**).
+**Needs:** the ML server and a face gallery (**Tasks → StashNet: Update face gallery**).
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
@@ -21,7 +21,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 ## How it works
 
 1. **8 frames are read,** around a moment (`at`, or `?t=` in a link) or across the scene.
-2. **Faces are found** by Immich ML (`buffalo_l`).
+2. **Faces are found** by the ML server (`buffalo_l`).
 3. **Each face on screen is followed** through the frames and scored against everyone. The frame on screen counts double.
 4. **Up to 3 people per face** come back, best first.
 

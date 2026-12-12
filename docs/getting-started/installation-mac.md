@@ -129,7 +129,7 @@ python3 --version
 
 1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. Open **Settings → Plugins → StashNet** and set **Immich ML address** to `http://localhost:3003`.
+3. Open **Settings → Plugins → StashNet** and set **ML server address** to `http://localhost:3003`.
 
 Both paths use the same address. The default only works when Stash runs in Docker, so for a Mac install it must be `localhost`. numpy is installed into StashNet's folder the first time it runs, which needs internet access. See [Configuration](configuration.md) for the other settings.
 
@@ -153,9 +153,9 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 
 **`http://localhost:3003/ping` doesn't load.** For Path A, run `docker compose ps` in `~/StashNet`, and if `immich-ml` isn't running, run `docker compose logs immich-ml` and read the last error. For Path B, check the Terminal window where stashnet-ml is running for errors.
 
-**Port 3003 is already in use.** Path A: change the first `3003` in the `ports:` line to another number, such as `3103`, then run `docker compose up -d` again. Path B: start `stashnet-ml --port 3103`. In both cases, set **Immich ML address** to match.
+**Port 3003 is already in use.** Path A: change the first `3003` in the `ports:` line to another number, such as `3103`, then run `docker compose up -d` again. Path B: start `stashnet-ml --port 3103`. In both cases, set **ML server address** to match.
 
-**Stash says `ml_unreachable`.** Path A: make sure Docker Desktop is running. Path B: make sure `stashnet-ml` is still running. In both cases, check that **Immich ML address** matches the port.
+**Stash says `ml_unreachable`.** Path A: make sure Docker Desktop is running. Path B: make sure `stashnet-ml` is still running. In both cases, check that **ML server address** matches the port.
 
 **Stash's log says `python3` isn't found.** Follow the Python step above, then restart Stash.
 

@@ -9,9 +9,9 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | Value | From | Meaning |
 |---|---|---|
 | `needs_numpy` | every mode but the updates | numpy couldn't be installed for the plugin. |
-| `ml_unreachable` | `health`, `identify`, `search`, `similar` | Immich ML isn't reachable at `ml_url`. `for_you`, `duplicates` and `similar` for an item already in the index still work. |
-| `faces_model` | `health` with `checks: true`, `identify` | Immich ML can't run the face model. |
-| `search_model` | `health` with `checks: true`, `search`, `similar` | Immich ML can't run the search model. |
+| `ml_unreachable` | `health`, `identify`, `search`, `similar` | The ML server isn't reachable at `ml_url`. `for_you`, `duplicates` and `similar` for an item already in the index still work. |
+| `faces_model` | `health` with `checks: true`, `identify` | The ML server can't run the face model. |
+| `search_model` | `health` with `checks: true`, `search`, `similar` | The ML server can't run the search model. |
 | `gallery_empty` | `health`, `identify` | Nobody to match against: no faces learned and no external database. Run *Update face gallery*. |
 | `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates` | Nothing is indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No rated or O-counted scene or image is in the search index yet. |

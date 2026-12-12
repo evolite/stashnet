@@ -2,7 +2,7 @@
 
 Finds markers, images and moments in scenes by describing them: "red dress", "beach at sunset". No tags needed.
 
-**Needs:** Immich ML and the [content index](content-indexing.md).
+**Needs:** the ML server and the [content index](content-indexing.md).
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Search**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**. API: [`search`](../developers/plugin-api.md#search).
 

@@ -4,7 +4,7 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 ![How the search index works. Build: markers, clips and images, and scenes from their sprite tiles, go through Immich ML's CLIP model, which describes each picture as numbers saved in the search index. Use: words, or the frame on screen, go through the same model; "more like this", "For you" and duplicate clips otherwise start from saved entries. They are compared with every picture, giving the closest first, a feed, or groups of copies](../search.svg)
 
-**Needs:** Immich ML, and scrubber sprites, image thumbnails and markers generated in Stash ([Your Stash library](../getting-started/stash-library.md)).
+**Needs:** the ML server, and scrubber sprites, image thumbnails and markers generated in Stash ([Your Stash library](../getting-started/stash-library.md)).
 
 **Run it:** **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task). The first run can take hours on a large library; later runs only read what's new or changed, and [Auto-update every N hours](face-learning.md#auto-update) runs them for you.
 
@@ -16,7 +16,7 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 ## The model
 
-`ViT-B-16-SigLIP-384__webli`, a CLIP model in Immich ML. It describes pictures and words as the same kind of numbers, so words find pictures and pictures find pictures. 1.8 GB; runs on a CPU or any GPU. Every index uses this model.
+`ViT-B-16-SigLIP-384__webli`, a CLIP model the ML server runs. It describes pictures and words as the same kind of numbers, so words find pictures and pictures find pictures. 1.8 GB; runs on a CPU or any GPU. Every index uses this model.
 
 ## Size
 

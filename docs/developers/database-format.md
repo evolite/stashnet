@@ -32,7 +32,7 @@ One folder with these files:
 | Field | Meaning |
 |---|---|
 | `format` | `1`. |
-| `model` | `buffalo_l`, the face model from Immich ML. |
+| `model` | `buffalo_l`, the face model the ML server runs. |
 | `dim` | Numbers per vector: `512`. |
 | `site` | The database's name. |
 | `performers`, `faces` | How many lines of `centroids.jsonl` and vectors of `vectors.f16` count. More may follow, so files can be appended to. |
@@ -56,7 +56,7 @@ One folder with these files:
 
 ### vectors.f16
 
-`faces × dim` little-endian float16 numbers: the face embeddings Immich ML returns for `buffalo_l`, one row per face.
+`faces × dim` little-endian float16 numbers: the face embeddings the ML server returns for `buffalo_l`, one row per face.
 
 ## Share it
 

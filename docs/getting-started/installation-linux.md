@@ -257,7 +257,7 @@ Pick how you run containers, then your hardware:
               immich-ml-cache:
             ```
 
-        Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `"3003:3003"` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
+        Then set **ML server address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `"3003:3003"` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
 === "Podman Quadlet"
 
@@ -459,7 +459,7 @@ Pick how you run containers, then your hardware:
             WantedBy=default.target
             ```
 
-        Then set **Immich ML address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `PublishPort=3003:3003` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
+        Then set **ML server address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `PublishPort=3003:3003` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
 
 CPU only works fine; a GPU mostly speeds up the first update. See [Performance](../reference/performance.md). For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, you can reuse its machine-learning container.
 
@@ -472,7 +472,7 @@ CPU only works fine; a GPU mostly speeds up the first update. See [Performance](
 
 1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. If Immich ML isn't reachable at `http://immich-ml:3003`, set **Immich ML address** in the plugin's settings. See [Configuration](configuration.md).
+3. If Immich ML isn't reachable at `http://immich-ml:3003`, set **ML server address** in the plugin's settings. See [Configuration](configuration.md).
 
 numpy is installed into StashNet's folder the first time it runs, which needs internet access.
 

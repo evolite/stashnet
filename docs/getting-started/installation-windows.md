@@ -188,7 +188,7 @@ python3 --version
 
 1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. Open **Settings → Plugins → StashNet** and set **Immich ML address** to `http://localhost:3003`.
+3. Open **Settings → Plugins → StashNet** and set **ML server address** to `http://localhost:3003`.
 
 The default address only works when Stash runs in Docker, so for a Windows install it must be `localhost`. numpy is installed into StashNet's folder the first time it runs, which needs internet access. See [Configuration](configuration.md) for the other settings.
 
@@ -216,9 +216,9 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 
 **`http://localhost:3003/ping` doesn't load.** Run `docker compose ps` in `C:\StashNet`. If `immich-ml` isn't running, run `docker compose logs immich-ml` and read the last error.
 
-**Port 3003 is already in use.** Change the first `3003` in the `ports:` line to another number, such as `3103`. Run `docker compose up -d` again, and set **Immich ML address** to `http://localhost:3103`.
+**Port 3003 is already in use.** Change the first `3003` in the `ports:` line to another number, such as `3103`. Run `docker compose up -d` again, and set **ML server address** to `http://localhost:3103`.
 
-**Stash says `ml_unreachable`.** Make sure Docker Desktop is running, and check that **Immich ML address** matches the port above.
+**Stash says `ml_unreachable`.** Make sure Docker Desktop is running, and check that **ML server address** matches the port above.
 
 **Stash's log says `python3` isn't found.** Follow step 4, then restart Stash.
 
