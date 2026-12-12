@@ -74,7 +74,7 @@ Things that concern single items show up at the bottom of each column, with a **
 |---|---|
 | **Items the face gallery couldn't read** | The line under each item says why. |
 | **Markers starting after their video ends** | Move or delete the marker. |
-| **Items that can't be read** | Repair or replace the file. |
+| **Items that can't be read** | The line under each says why. **File is missing:** put the file back, or remove its entry with **Settings → Tasks → Clean** (turn on **Dry Run** first to see what it would remove). A broken file needs replacing. |
 | **Items that failed to index** | Press **Update index** again. |
 
 ## After setup

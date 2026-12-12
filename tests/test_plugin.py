@@ -198,6 +198,9 @@ check(again["faces_failed"]["items"] == [{"type": "scene", "id": "9", "error": "
       "why the last updates couldn't read something is reported")
 check(again["ml_models"]["items"] == [{"type": "model", "id": "search", "error": "model missing"}],
       "a model that doesn't load is named, though Immich ML answers")
+check(sn.missing_file(("s", ("clip", None, None, "/no/such.mp4", 1, 0, 5))) == "/no/such.mp4"
+      and sn.missing_file(("s", ("sprite", None, None, __file__, 5))) is None
+      and sn.missing_file(("s", ("url", "http://x"))) is None, "a file gone from disk is told from one that is there")
 check(ids("scene_covers") == ["2"], "a scene without a cover is named")
 check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2,
       "only large still images need a thumbnail")

@@ -2446,6 +2446,13 @@ def scan_option_checks(stash):
                          [{"type": "option", "id": name} for name in SCAN_OPTIONS if not scan.get(name)])]
 
 
+def missing_file(source):
+    """The video or picture file a search source is read from, when it's gone from disk; else None."""
+    what = source[1]
+    path = what[3] if what[0] in ("clip", "sprite") else what[1] if what[0] == "frame" else None
+    return path if path and not os.path.exists(path) else None
+
+
 def search_index_checks(stash, conn):
     """What the next "Update search index" would read, and what it skips as unreadable."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
@@ -2462,11 +2469,16 @@ def search_index_checks(stash, conn):
     waiting = [item for item, (src, _) in sources.items()
                if (stored.get(item) != src or item in sprited) and item not in skipped]
     retry = people.read_json(os.path.join(index.dir, "retry.json"), {})
+
+    def why(item, error):
+        gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
+        return f"File is missing: {gone}" if gone else error
+
     return [check_result("search_pending", len(sources), [as_item(item) for item in waiting]),
             check_result("search_failed", len(sources),
-                         [{**as_item(item), "error": retry[item]} for item in waiting if item in retry]),
+                         [{**as_item(item), "error": why(item, retry[item])} for item in waiting if item in retry]),
             check_result("search_unreadable", len(sources),
-                         [{**as_item(item), "error": error} for item, error in skipped.items()])]
+                         [{**as_item(item), "error": why(item, error)} for item, error in skipped.items()])]
 
 
 def face_update_checks(stash, gallery):
