@@ -1,6 +1,6 @@
 """Offline test of duplicate clips: which look-alike clips count as the same clip, which copy is kept and the frame
 hash cache. Stash and ffmpeg are faked. Run: python3 tests/test_duplicates.py (needs numpy)."""
-import json, os, shutil, sys, tempfile
+import glob, json, os, shutil, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "stashnet"))
@@ -160,6 +160,14 @@ try:
     reads.clear(); middles.clear()
     check(clips(conn) == groups and not reads and not middles,
           "after that, the duplicates call only compares what's saved")
+    for f in glob.glob(os.path.join(sn.data_dir(conn), "search", "lookalikes", "unlike-*.npy")):
+        os.remove(f)
+    compared, real_cut = [], sn.cut_start
+    sn.cut_start = lambda *a, **k: compared.append(1) or real_cut(*a, **k)
+    first = clips(conn); before = len(compared); compared.clear()
+    second = clips(conn); sn.cut_start = real_cut
+    check(first == second == groups and len(compared) < before,
+          f"pairs that don't open alike are remembered, so their openings aren't compared again ({before} -> {len(compared)})")
     real_typed, sn.typed_duplicates = sn.typed_duplicates, lambda conn, of, against: 1 / 0
     check(sn.prepare_duplicates(conn) is None, "a failure there doesn't fail the search index update")
     sn.typed_duplicates = real_typed
@@ -202,6 +210,19 @@ try:
     check(sn.lookalike_pairs(index, items, {"image:1"}, {k for k in items if k.startswith("scene:")})
           == [("image:1", "scene:20"), ("image:1", "scene:21"), ("image:1", "scene:22")],
           "only pairs between `of` and `against` are compared")
+    saved = os.path.join(tmp, "lookalikes.json")
+    every = set(items)
+    check(sn.lookalike_pairs(index, items, every, every, saved) == pairs and os.path.exists(saved),
+          "look-alike pairs are saved, the same as without saving")
+    check(any("scene:22" in p for p in pairs), "scene 22 looks like others at first")
+    index.update([("scene:22", "changed", [("scene:22", unit(rng.normal(size=16)).astype(np.float32), None)])],
+                 drop=["image:6"])
+    index = search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL)
+    full = sn.lookalike_pairs(index, items, every, every)
+    again = sn.lookalike_pairs(index, items, every, every, saved)
+    check(again == full and not any("scene:22" in p or "image:6" in p for p in again),
+          "next run: a changed item's old pairs are gone and a removed item's too, as in a full compare")
+    check(sn.lookalike_pairs(index, items, every, every, saved) == full, "and with nothing changed, the same")
     reads.clear(); middles.clear()
     groups = sn.duplicates(conn, {"of": ["image"], "against": ["image", "scene", "marker"]})["groups"]
     check(groups == [

@@ -2249,19 +2249,45 @@ def prepare_duplicates(conn):
     for each other combination a caller has asked for (duplicates.json). Part of Update search index,
     which reads every new clip anyway; a failure here doesn't fail the update, as the call then reads what's missing
     itself. Returns the number of groups, None after a failure."""
+    global _RUN
     started = time.time()
+    _RUN = {"items": {}, "vectors": {}}  # read once for every combination
     try:
-        groups = typed_duplicates(conn, ("image",), ("image",))
-    except Exception as e:
-        log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
-        return None
-    for of, against in asked_duplicates(conn):
         try:
-            typed_duplicates(conn, of, against)
+            groups = typed_duplicates(conn, ("image",), ("image",))
         except Exception as e:
-            log("w", f"duplicates {of} against {against}: not prepared ({e})")
+            log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
+            return None
+        for of, against in asked_duplicates(conn):
+            try:
+                typed_duplicates(conn, of, against)
+            except Exception as e:
+                log("w", f"duplicates {of} against {against}: not prepared ({e})")
+    finally:
+        _RUN = None
     log("i", f"duplicates: {len(groups)} groups of clips, prepared in {time.time() - started:.0f} s")
     return len(groups)
+
+
+_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?}
+
+
+def run_index(conn):
+    """The search index, opened once per prepare_duplicates."""
+    if _RUN is None:
+        return search.Index(np, data_dir(conn), CLIP_MODEL)
+    if "index" not in _RUN:
+        _RUN["index"] = search.Index(np, data_dir(conn), CLIP_MODEL)
+    return _RUN["index"]
+
+
+def kind_vectors(index, kind):
+    """index.item_vectors(kind), read once per prepare_duplicates."""
+    if _RUN is None:
+        return index.item_vectors(kind)
+    if kind not in _RUN["vectors"]:
+        _RUN["vectors"][kind] = index.item_vectors(kind)
+    return _RUN["vectors"][kind]
 
 
 def read_into_index(stash, index, todo, reuse=None):
@@ -2500,9 +2526,10 @@ def duplicate_groups(conn, of, against):
     stash = Stash(conn)
     types = set(of) | set(against)
     items = duplicate_items(stash, types)
-    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    index = run_index(conn)
+    saved = os.path.join(index.dir, "lookalikes", f"{'+'.join(sorted(of))}-{'+'.join(sorted(against))}.json")
     found = same_items(stash, index, items, {k for k, v in items.items() if v["type"] in of},
-                       {k for k, v in items.items() if v["type"] in against}, types)
+                       {k for k, v in items.items() if v["type"] in against}, types, saved)
     groups = []
     for members in same_clip_groups([(s, l) for s, l, _ in found]):
         files = keeper_order(items, members)
@@ -2576,10 +2603,10 @@ def positions(found, root):
     return pos
 
 
-def same_items(stash, index, items, of, against, types):
+def same_items(stash, index, items, of, against, types, saved=None):
     """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs between the keys `of`
-    and `against` that are the same clip."""
-    pairs = lookalike_pairs(index, items, of, against)
+    and `against` that are the same clip; saved: where to keep the look-alike pairs between runs."""
+    pairs = lookalike_pairs(index, items, of, against, saved)
     return same_clip_pairs(stash, index.dir, items, pairs, types) if pairs else []
 
 
@@ -2655,7 +2682,12 @@ def duplicate_items(stash, types):
     items = {}
     for kind, read in (("image", duplicate_clips), ("scene", duplicate_scenes), ("marker", duplicate_markers)):
         if kind in types:
-            items.update(read(stash))
+            if _RUN is None:
+                items.update(read(stash))
+            else:
+                if kind not in _RUN["items"]:
+                    _RUN["items"][kind] = read(stash)
+                items.update(_RUN["items"][kind])
     return items
 
 
@@ -2696,39 +2728,69 @@ def same_video(a, b):
     return scene_a is not None and scene_a == scene_b
 
 
-def lookalike_pairs(index, items, of, against):
+def lookalike_pairs(index, items, of, against, saved=None):
     """Pairs of items (keys of `items`), one in `of` and the other in `against`, whose search-index pictures
     (averaged over each item's frames) look alike (DUPLICATE_LOOK), each pair once, shorter first by key; [] when
-    none of them is in the index."""
+    none of them is in the index. With `saved` (a file), the pairs are kept there with what the index read of each
+    item, and the next run compares only new and changed items with the rest: a minute less per update on 16,000
+    items, as comparing everything with everything is most of the work."""
     keys, vectors = [], []
     for kind in sorted({k.split(":")[0] for k in of | against}):
-        found, vecs = index.item_vectors(kind)
+        found, vecs = kind_vectors(index, kind)
         rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
         keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
         vectors.append(vecs[rows])
-    rows_of = [n for n, k in enumerate(keys) if k in of]
-    rows_against = [n for n, k in enumerate(keys) if k in against]
-    if not rows_of or not rows_against:
+    rows_of = np.array([n for n, k in enumerate(keys) if k in of], np.int64)
+    rows_against = np.array([n for n, k in enumerate(keys) if k in against], np.int64)
+    if not len(rows_of) or not len(rows_against):
         return []
     vectors = np.concatenate(vectors)
-    by_rank = sorted(keys, key=lambda c: _order(*c.split(":")))
-    rank = np.array([r for r, _ in sorted(enumerate(keys), key=lambda e: _order(*e[1].split(":")))])
-    rank = np.argsort(rank)  # rank[row]: the row's place in by_rank
+    order = sorted(range(len(keys)), key=lambda n: _order(*keys[n].split(":")))
+    rank = np.argsort(np.array(order))  # rank[row]: the row's place in key order
+    by_rank = [keys[n] for n in order]
     marker = np.array([items[k]["type"] == "marker" for k in by_rank])
-    rows_of, rows_against = np.array(rows_of), np.array(rows_against)
-    others = vectors[rows_against].T
-    pairs = set()
-    for start in range(0, len(rows_of), 2000):
-        chunk = rows_of[start:start + 2000]
-        a, b = np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)
-        ra, rb = rank[chunk[a]], rank[rows_against[b]]
-        lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
-        keep = lo != hi
-        lo, hi = lo[keep], hi[keep]
-        for x, y in zip(lo.tolist(), hi.tolist()):
-            if not ((marker[x] or marker[y]) and same_video(items[by_rank[x]], items[by_rank[y]])):
-                pairs.add((x, y))
-    return [(by_rank[x], by_rank[y]) for x, y in sorted(pairs)]
+
+    def between(rows_a, rows_b):
+        out = set()
+        if not len(rows_a) or not len(rows_b):
+            return out
+        others = vectors[rows_b].T
+        for start in range(0, len(rows_a), 2000):
+            chunk = rows_a[start:start + 2000]
+            a, b = np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)
+            ra, rb = rank[chunk[a]], rank[rows_b[b]]
+            lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
+            keep = lo != hi
+            for x, y in zip(lo[keep].tolist(), hi[keep].tolist()):
+                if not ((marker[x] or marker[y]) and same_video(items[by_rank[x]], items[by_rank[y]])):
+                    out.add((by_rank[x], by_rank[y]))
+        return out
+
+    stamps = {}
+    if saved:
+        sources = _RUN.setdefault("sources", None) if _RUN is not None else None
+        if sources is None:
+            sources = index.sources()
+            if _RUN is not None:
+                _RUN["sources"] = sources
+        stamps = {k: sources.get(k) for k in keys}
+    before = people.read_json(saved, {}) if saved else {}
+    if before.get("look") == DUPLICATE_LOOK and isinstance(before.get("stamps"), dict):
+        same = {k for k in keys if k in before["stamps"] and before["stamps"][k] == stamps[k]}
+        new = np.array([n for n, k in enumerate(keys) if k not in same], np.int64)
+        pairs = {(a, b) for a, b in before.get("pairs") or [] if a in same and b in same
+                 and ((a in of and b in against) or (a in against and b in of))}
+        pairs |= between(np.intersect1d(rows_of, new), rows_against) | between(rows_of, np.intersect1d(rows_against, new))
+    else:
+        pairs = between(rows_of, rows_against)
+    pairs = sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
+    if saved and (before.get("stamps") != stamps or before.get("pairs") != [list(p) for p in pairs]
+                  or before.get("look") != DUPLICATE_LOOK):
+        os.makedirs(os.path.dirname(saved), exist_ok=True)
+        with open(saved + ".tmp", "w") as f:
+            json.dump({"look": DUPLICATE_LOOK, "stamps": stamps, "pairs": pairs}, f)
+        os.replace(saved + ".tmp", saved)
+    return [tuple(p) for p in pairs]
 
 
 def clip_cache_key(f):
@@ -2770,7 +2832,11 @@ def same_clip_pairs(stash, folder, items, pairs, types):
             save()
         found, starts = checked_pairs(items, pairs, key, cache)
         openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
-        starts = opening_starts(starts, openings)
+        unlike_path = os.path.join(folder, "lookalikes", f"unlike-{'+'.join(sorted(types))}.npy")
+        digest = {pair: pair_digest(key[pair[0]] + "\n" + key[pair[1]]) for pair in starts}
+        known, unlike = unlike_digests(unlike_path), set()
+        starts = opening_starts(starts, openings, {pair for pair, d in digest.items() if d in known}, unlike)
+        save_unlike(unlike_path, known, {digest[pair] for pair in unlike}, len(digest))
         pending = {pool.submit(middle_matches, items[short], items[long], start):
                    (short, long, key[short] + "\n" + key[long], start)
                    for (short, long), start in starts.items() if start is not None}
@@ -2784,8 +2850,36 @@ def same_clip_pairs(stash, folder, items, pairs, types):
                 found.append((short, long, pair_key))
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
-    save()
+    if todo or pending:  # unchanged otherwise: 8 MB not written again
+        save()
     return same_pairs(found, key, cache)
+
+
+def pair_digest(pair_key):
+    """8 bytes standing for a pair's files (their keys in frames.json), as an int."""
+    return int.from_bytes(hashlib.blake2b(pair_key.encode(), digest_size=8).digest(), "little", signed=True)
+
+
+def unlike_digests(path):
+    """The pairs known not to open alike (lookalikes/unlike-<types>.npy, for this DUPLICATE_CHECK), as a set of
+    digests."""
+    try:
+        saved = np.load(path)
+    except (OSError, ValueError):
+        return set()
+    return set(saved[1:].tolist()) if len(saved) and int(saved[0]) == DUPLICATE_CHECK else set()
+
+
+def save_unlike(path, known, found, pairs):
+    """Saves the unlike pairs: those known before and those found now. Only those found now once they've grown to 4
+    times the pairs there are, as pairs of files that are gone or changed pile up (a digest can't tell whose it is),
+    and every combination of types adds its own."""
+    if found <= known:
+        return
+    digests = known | found if len(known | found) <= 4 * max(pairs, 1000) else found
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    np.save(path + ".tmp.npy", np.array([DUPLICATE_CHECK, *sorted(digests)], np.int64))
+    os.replace(path + ".tmp.npy", path)
 
 
 def checked_pairs(items, pairs, key, cache):
@@ -2815,12 +2909,16 @@ def same_pairs(found, key, cache):
     return out
 
 
-def opening_starts(pairs, openings):
+def opening_starts(pairs, openings, unlike=frozenset(), found_unlike=None):
     """{(shorter, longer): seconds into the longer where the shorter starts, or None} of `pairs`, from the saved
     `openings`. An item that opens like more than DUPLICATE_COMMON others opens with an intro (a studio's animated
-    logo): where it's the shorter one, it's looked for again further in, until its saved seconds run out."""
+    logo): where it's the shorter one, it's looked for again further in, until its saved seconds run out. Pairs in
+    `unlike` are known not to open alike from their start (an earlier run), so their openings aren't compared
+    again; found_unlike, a set, gets every pair that doesn't."""
     after = {}
-    starts = {pair: cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
+    starts = {pair: None if pair in unlike else cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
+    if found_unlike is not None:
+        found_unlike.update(pair for pair, start in starts.items() if start is None)
     for _ in range(DUPLICATE_WINDOW // DUPLICATE_CUT_SECONDS):
         common = collections.Counter(c for pair, start in starts.items() if start is not None for c in pair)
         again = {c for c, n in common.items() if n > DUPLICATE_COMMON}

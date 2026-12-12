@@ -26,6 +26,7 @@ How StashNet got faster, measured before and after on a real library: ~13,000 cl
 
 ![Duplicates, how many times faster, before divided by after: First call, 13,000 clips: ~150 times, 18 min → ~7 s; Compare 58,773 openings: 5.2 times, 10.9 → 2.1 s; Scenes against scenes: 2.6 times, 42 → 16 s; Decode only the frames compared: 1.5 times, every frame → the ones compared; Clips against clips: 1.2 times, 8.6 → 7.2 s.](../speed-duplicates.svg)
 
+- **Each update compares only what changed.** Update search index used to find every look-alike pair from scratch, and compare the openings of every pair, for each combination of types plugins asked for: about a minute on 16,000 items even with nothing new. It now keeps the pairs, and which pairs don't open alike, and compares only new and changed items: 572 s → 17 s on a slow machine, with nothing new or one item changed.
 - **The first call no longer reads clips.** The first `duplicates` call used to read the opening of every look-alike clip itself. Update search index reads each new clip anyway, so it now saves the fingerprints, and the call only compares them.
 - **58,773 openings are compared in one numpy step.** Each clip's fingerprints are parsed once, not once per pair, and every offset is compared at once. Same distances.
 - **Scenes against scenes, and clips against clips,** pick and pair their openings with numpy instead of Python loops.
