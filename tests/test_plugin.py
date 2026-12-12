@@ -158,9 +158,12 @@ class CheckStash(FakeStash):
         return super().query(q)
     def performers(self):
         return super().performers() + [{"id": "3", "name": "Cat", "image_path": "http://s/performer/3/image?default=true"}]
-    def search_sources(self): return {"scene:1": ("a", None), "marker:5": ("b", None)}
+    def search_sources(self): return {"scene:1": ("a", ("url", "a")), "marker:5": ("b", ("url", "b"))}
+    def tagged_items(self): return [("scene:9", ["1"], [])]
 
-sn.Stash = CheckStash
+_real_vector, _real_faces = sn.ml_image_vector, sn.ml_faces
+sn.ml_image_vector, sn.ml_faces = (lambda b: None), (lambda b, min_score=0.7: [])
+sn.Stash, sn.LEARN_FROM_SCENES = CheckStash, True  # an earlier test left "Profile pictures only" on
 check("checks" not in sn.health(conn), "health: no checks unless asked, as StashGifs calls it")
 got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
 check(got["scrubber_sprites"]["status"] == "unknown", "no vtt folder: sprites can't be checked, not missing")
@@ -176,6 +179,18 @@ ids = lambda name: [i["id"] for i in got[name]["items"]]
 check(ids("scrubber_sprites") == ["2"] and got["scrubber_sprites"]["ok"] == 1, "a scene without its sprite is named")
 check(ids("marker_screenshots") == ["6"] and got["marker_screenshots"]["total"] == 2, "a missing marker screenshot is named")
 check(ids("markers_past_end") == ["7"], "a marker starting after its video ends is named")
+check(got["ml_models"]["status"] == "ok", "both models answer")
+check(ids("faces_pending") == ["9"], f"a scene the face gallery hasn't read is named ({ids('faces_pending')})")
+json.dump({"scene:9": "no frame"}, open(os.path.join(d, "gallery", "retry.json"), "w"))
+json.dump({"scene:1": "ml timed out"}, open(os.path.join(d, "search", "retry.json"), "w"))
+def _broken(b): raise RuntimeError("model missing")
+sn.ml_image_vector = _broken
+again = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
+check(again["faces_failed"]["items"] == [{"type": "scene", "id": "9", "error": "no frame"}]
+      and again["search_failed"]["items"] == [{"type": "scene", "id": "1", "error": "ml timed out"}],
+      "why the last updates couldn't read something is reported")
+check(again["ml_models"]["items"] == [{"type": "model", "id": "search", "error": "model missing"}],
+      "a model that doesn't load is named, though Immich ML answers")
 check(ids("scene_covers") == ["2"], "a scene without a cover is named")
 check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2,
       "only large still images need a thumbnail")
@@ -191,6 +206,7 @@ sn.Stash = NoQueries
 got = {c["id"]: c["status"] for c in sn.health(conn, {"checks": True})["checks"]}
 check(got["search_pending"] == "unknown" and got["scrubber_sprites"] == "warn", "a failing check doesn't fail the rest")
 sn.Stash = FakeStash
+sn.ml_image_vector, sn.ml_faces = _real_vector, _real_faces
 shutil.rmtree(CheckStash.root, ignore_errors=True)
 
 class NewStash(CheckStash):  # just installed: no performers, no thumbnail yet, Scan options never saved

@@ -196,6 +196,10 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `scene_covers` | Scenes with a cover. | Scenes without. |
 | `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
 | `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. All off until Scan options are saved. |
+| `ml_models` | The two models Immich ML can run. | Those that fail, with `error`. |
+| `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read. |
+| `faces_failed` | Those the last update could read. | Those it couldn't, with `error`. |
+| `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
 | `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
 | `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. |
 | `performer_faces` | Performers with a learned face. | Performers without, with `name`. |

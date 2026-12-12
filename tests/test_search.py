@@ -82,7 +82,8 @@ try:
           == ["scene:8@15.0", "scene:8@25.0", "scene:8@35.0", "scene:8@5.0"], "sprite tiles keyed at their cue's middle")
     reads.clear()
     r = sn.build_search(conn)
-    check(r["new"] == 0 and not reads, "a second build reads nothing unchanged")
+    check(r["new"] == 0 and all(url.endswith("/vtt/thumbs") for url in reads),
+          "a second build reads nothing unchanged, only asks whether a sprite has more")
 
     found = sn.search_text(conn, {"text": "beach"})["results"]
     top = [(x["type"], x["id"]) for x in found[:3]]
@@ -126,7 +127,7 @@ try:
     reads.clear()
     r = sn.build_search(conn)
     FakeStash.query = old
-    check(reads == ["http://s/image/t3?t=2"] and r["image"] == 2 and r["items"] == 11,
+    check([u for u in reads if not u.endswith("/vtt/thumbs")] == ["http://s/image/t3?t=2"] and r["image"] == 2 and r["items"] == 11,
           f"only the changed thumbnail is read; the removed image is dropped ({reads}, {r})")
     health = sn.search_health(conn)
     check(health["items"] == 11 and health["model"] == sn.CLIP_MODEL and health["built_at"], "health reports the index")
@@ -406,3 +407,26 @@ if shutil.which("ffmpeg"):
     except RuntimeError as e:
         check("SVG" in str(e), f"SVG refused where ffmpeg can't read it ({e})")
 print("all search tests passed")
+
+# a scene read from decoded frames is read again once Stash has made its sprite
+CUES = "\n\n".join(f"00:00:{i:02d}.000 --> 00:00:{i + 1:02d}.000\ns.jpg#xywh={i},0,1,1" for i in range(40))
+class Sprited:
+    def get(self, url):
+        if url == "none": raise RuntimeError("404")
+        return CUES.encode()
+class Counted:
+    def picture_counts(self, kind): return {"scene:1": 3, "scene:2": 3, "scene:3": 40}
+how = lambda vtt: ("sprite", "s", vtt, "/v.mp4", 100)
+sources = {"scene:1": ("a", how("vtt")), "scene:2": ("b", how("none")), "scene:3": ("c", how("vtt"))}
+got = sn.scenes_with_new_sprite(Sprited(), Counted(), sources, {"scene:1": "a", "scene:2": "b", "scene:3": "c"})
+assert got == {"scene:1"}, got
+print("PASS only a scene read without the sprite it now has is read again")
+class Markers(sn.Stash):
+    def __init__(self): pass
+    def query(self, q):
+        video = {"files": [{"path": "/v.mp4", "duration": 100, "size": 1}]}
+        return {"findSceneMarkers": {"scene_markers": [
+            {"id": "1", "seconds": 150, "screenshot": "u1", "scene": video},
+            {"id": "2", "seconds": 5, "screenshot": "u2", "scene": {"files": []}}]}}
+assert list(Markers().marker_sources()) == ["marker:2"], list(Markers().marker_sources())
+print("PASS a marker past the end of its video has nothing to read")

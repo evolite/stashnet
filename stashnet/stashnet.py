@@ -51,6 +51,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -61,6 +62,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -305,7 +307,7 @@ class Stash:
                 end = marker_end(m, start, f["duration"])
                 out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
                                             ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
-            elif shot:
+            elif shot and not (f.get("duration") and start >= f["duration"]):  # past the end: only a placeholder
                 out[f"marker:{m['id']}"] = (shot, ("url", shot))
         return out
 
@@ -936,14 +938,14 @@ def add_diverse(existing, new, cap):
     return added
 
 
-def mine(stash, profile_rows, kept_rows, mined, names):
+def mine(stash, profile_rows, kept_rows, mined, names, errors):
     """Phase 2. Returns (new rows, failed items)."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
     picked = pick_items(stash.tagged_items(), refs, mined, names)
-    read, failed = read_picked(stash, picked, mined)
+    read, failed = read_picked(stash, picked, mined, errors)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
     for key, tagged, wanted, frames in read:
@@ -960,7 +962,15 @@ def mine(stash, profile_rows, kept_rows, mined, names):
     return learned.rows, failed
 
 
-def read_picked(stash, picked, mined):
+def write_errors(path, errors):
+    """{item: error} of what the last update failed to read and will try again, for health's checks."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(f"{path}.part", "w") as f:
+        json.dump(errors, f)
+    os.replace(f"{path}.part", path)
+
+
+def read_picked(stash, picked, mined, errors):
     """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for.
     Returns ([(key, tagged, wanted, frames)], failed items)."""
     def work(entry):
@@ -976,6 +986,7 @@ def read_picked(stash, picked, mined):
                 key, tagged, wanted, frames = future.result()
             except Exception as e:
                 failed += 1
+                errors[list(picked)[n]] = str(e)[:200]
                 log("w", f"{list(picked)[n]}: {e}")
                 continue
             read.append((key, tagged, wanted, frames))
@@ -1273,7 +1284,10 @@ def update_gallery(conn):
                  if row.get("source") == "mined" and row["id"] in mined]
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
-    new_rows, mine_failed = mine(stash, profile_rows, kept_rows, mined, names) if LEARN_FROM_SCENES else ([], 0)
+    errors = {}
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors) if LEARN_FROM_SCENES
+                             else ([], 0))
+    write_errors(os.path.join(gallery.root, "gallery", "retry.json"), errors)
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
     built = build_index(gallery, performers)
@@ -1481,11 +1495,29 @@ def build_search(conn):
         return update_search(conn)
 
 
+def scenes_with_new_sprite(stash, index, sources, stored):
+    """Scenes that were read from decoded frames and have a sprite now. Decoding gives at most SCENE_FRAMES[1]
+    pictures, so only scenes with that few are asked about, and only a sprite with more counts."""
+    found = set()
+    for item, count in index.picture_counts("scene").items():
+        src, how = sources.get(item, (None, None))
+        if count > SCENE_FRAMES[1] or src is None or stored.get(item) != src or how[0] != "sprite":
+            continue
+        _, sprite, vtt, _, _ = how
+        try:
+            if sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))) > count:
+                found.add(item)
+        except Exception:
+            pass  # no sprite yet
+    return found
+
+
 def update_search(conn):
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     stored, sources = index.sources(), stash.search_sources()
-    todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src]
+    sprited = scenes_with_new_sprite(stash, index, sources, stored)
+    todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src or item in sprited]
     stale = [item for item, src in stored.items() if item not in sources or sources[item][0] != src]
     unreadable = people.read_json(os.path.join(index.dir, "failed.json"), {})
     waiting = {item: unreadable[item] for item, src, _ in todo
@@ -1503,6 +1535,7 @@ def update_search(conn):
     with open(os.path.join(index.dir, "failed.json.part"), "w") as f:
         json.dump(unreadable, f)
     os.replace(os.path.join(index.dir, "failed.json.part"), os.path.join(index.dir, "failed.json"))
+    write_errors(os.path.join(index.dir, "retry.json"), {item: error for item, _, error, lasting in failed if not lasting})
     retry = sum(1 for *_, lasting in failed if not lasting)
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
@@ -2425,10 +2458,67 @@ def search_index_checks(stash, conn):
         kind, item_id = key.split(":", 1)
         return {"type": kind, "id": item_id}
 
-    pending = [as_item(item) for item, (src, _) in sources.items() if stored.get(item) != src and item not in skipped]
-    return [check_result("search_pending", len(sources), pending),
+    sprited = scenes_with_new_sprite(stash, index, sources, stored)
+    waiting = [item for item, (src, _) in sources.items()
+               if (stored.get(item) != src or item in sprited) and item not in skipped]
+    retry = people.read_json(os.path.join(index.dir, "retry.json"), {})
+    return [check_result("search_pending", len(sources), [as_item(item) for item in waiting]),
+            check_result("search_failed", len(sources),
+                         [{**as_item(item), "error": retry[item]} for item in waiting if item in retry]),
             check_result("search_unreadable", len(sources),
                          [{**as_item(item), "error": error} for item, error in skipped.items()])]
+
+
+def face_update_checks(stash, gallery):
+    """What the next "Update face gallery" would read (new profile pictures, scenes and images), picked the way the
+    update picks it, and why the last one couldn't read some."""
+    performers = stash.performers()
+    names = {p["id"]: p["name"] for p in performers}
+    known = {row["key"]: row["url"] for row in gallery.rows}
+    wanted = [*local_profile_pictures(performers), *folder_pictures(gallery.root, performers)]
+    changed = {pid for key, pid, _, url in wanted if known.get(key) != url}
+    mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
+    refs = {}
+    for row, emb in gallery.embeddings():
+        if emb is not None:
+            refs.setdefault(row["id"], []).append(emb)
+    tagged = stash.tagged_items() if LEARN_FROM_SCENES else []
+    picked = pick_items(tagged, refs, mined, names)
+
+    def as_item(key):
+        kind, item_id = key.split(":", 1)
+        return {"type": kind, "id": item_id}
+
+    pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
+    retry = people.read_json(os.path.join(gallery.root, "gallery", "retry.json"), {})
+    total = len(wanted) + len(tagged)
+    return [check_result("faces_pending", total, pending),
+            check_result("faces_failed", total,
+                         [{**as_item(key), "error": error} for key, error in retry.items() if key in picked])]
+
+
+def blank_picture(side=64):
+    """A grey PNG, to ask Immich ML for an answer."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = (b"\x00" + b"\x80" * side) * side
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def model_checks():
+    """Whether Immich ML can load and run both models: it answers /ping without them. The first call loads them,
+    and downloads them when they are new."""
+    if not ml_reachable():
+        return [unknown_check("ml_models")]
+    picture, failing = blank_picture(), []
+    for name, run in (("search", ml_image_vector), ("faces", ml_faces)):
+        try:
+            run(picture)
+        except Exception as e:
+            failing.append({"type": "model", "id": name, "error": str(e)[:200]})
+    return [check_result("ml_models", 2, failing)]
 
 
 def performer_checks(stash, gallery):
@@ -2461,11 +2551,13 @@ def health_checks(conn, gallery):
     stash = Stash(conn)
     out = []
     for names, run in (
+            (("ml_models",), model_checks),
+            (("faces_pending", "faces_failed"), lambda: face_update_checks(stash, gallery)),
             (("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
             (("scene_covers",), lambda: cover_checks(stash)),
             (("image_thumbnails",), lambda: thumbnail_checks(stash)),
             (("scan_options",), lambda: scan_option_checks(stash)),
-            (("search_pending", "search_unreadable"), lambda: search_index_checks(stash, conn)),
+            (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)),
             (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
              lambda: performer_checks(stash, gallery))):
         try:

@@ -368,6 +368,16 @@ class Index:
                 out[items[g]["key"]] = items[g]["src"]
         return out
 
+    def picture_counts(self, kind):
+        """{item: pictures stored} of the items of one kind."""
+        out = {}
+        for seg in self.segments:
+            items = seg.items()
+            for g in self.np.flatnonzero(seg.alive):
+                if items[g]["key"].startswith(f"{kind}:"):
+                    out[items[g]["key"]] = int(seg.ends[g] - seg.starts[g])
+        return out
+
     def pictures(self, items=None):
         """{picture: vector} of the stored pictures that name what they are (a frame's pic, a single picture's
         src), of all items or those in `items`. Vectors are read when asked for, and stay readable after updates."""
