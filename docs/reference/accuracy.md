@@ -2,7 +2,9 @@
 
 These are measurements on a real library, used to choose StashNet's model and defaults.
 
-![What was measured: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; no gain from mirroring, the best single face, posed photos or crawled StashDB pictures, and more people raised wrong guesses; for search, a tag's average picture, text mixed into a tag classifier, a neural net and nearest neighbours gave no gain](../experiments.svg)
+![What was measured: buffalo_l puts the right performer on top 92.6% of the time against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat](../experiments.svg)
+
+![What didn't help: mirrored faces, the best single face, posed photos and crawled StashDB pictures gave no gain, and more people raised wrong guesses from 4.8 to 8.1%; for search, a tag's average picture, text mixed into a tag classifier, a neural net and nearest neighbours gave no gain over a classifier per tag](../no-gain.svg)
 
 ## Findings
 
@@ -16,7 +18,7 @@ These are measurements on a real library, used to choose StashNet's model and de
 
 A profile picture is one posed, well-lit, front-on shot. The frames you ask about are not: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames, so matching gets easier:
 
-- **More faces help, posed ones don't.** Accuracy rises from 81% with 1 face per performer to 89% with 8, but ~16 extra posed profile shots each gave no gain (89.4% → 89.1%), see the chart above. What counts is faces as they look in your videos.
+- **More faces help, posed ones don't.** Accuracy rises from 81% with 1 face per performer to 89% with 8, but ~16 extra posed profile shots each gave no gain (89.4% → 89.1%), see the charts above. What counts is faces as they look in your videos.
 - **Scenes with several performers count too.** Most scenes have more than one person, so StashNet learns from those as well: each face goes to the performer on the scene it clearly looks most like.
 - **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
 - **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces cover different scenes, angles and looks.
