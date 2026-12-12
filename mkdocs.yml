@@ -29,13 +29,16 @@ theme:
 nav:
   - Home: index.md
   - Getting Started:
-      - TL;DR: getting-started/tldr.md
+      - Quick start: getting-started/tldr.md
       - System Requirements: getting-started/requirements.md
       - Your Stash Library: getting-started/stash-library.md
       - Installation (Linux): getting-started/installation-linux.md
       - Installation (Windows): getting-started/installation-windows.md
       - Installation (Mac): getting-started/installation-mac.md
       - Configuration: getting-started/configuration.md
+  - Using StashNet:
+      - The StashNet page: using/stashnet-page.md
+      - Playground: using/playground.md
   - Features:
       - Performer Identification: features/performer-identification.md
       - Face Learning: features/face-learning.md
@@ -44,7 +47,7 @@ nav:
       - Duplicates: features/duplicate-clips.md
   - Developers:
       - Plugin API: developers/plugin-api.md
-      - Plugin API Troubleshooting: developers/plugin-api-troubleshooting.md
+      - Problems and errors: developers/plugin-api-troubleshooting.md
       - Database Format: developers/database-format.md
   - Reference:
       - Accuracy: reference/accuracy.md

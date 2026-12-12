@@ -9,7 +9,7 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 - Immich ML running and reachable. See [Installation (Linux)](../getting-started/installation-linux.md) or [Installation (Windows)](../getting-started/installation-windows.md) or [Installation (Mac)](../getting-started/installation-mac.md). The CLIP model (1.8 GB) is downloaded the first time it's needed.
 - A search index: run **Tasks → StashNet: Update search index**.
 - Scrubber sprites, image thumbnails and markers generated in Stash. Without sprites, scenes are slow to read and only a few of their moments are found. See [Your Stash library](../getting-started/stash-library.md).
-- A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs) (turn on **Visual search** in its settings).
+- A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs) (turn on **Visual search** in its settings). Try it in the [Playground](../using/playground.md) → **Search**, **Similar** or **For you**.
 
 ---
 
@@ -17,7 +17,7 @@ StashNet can find markers, images and moments in scenes by what they look like. 
 
 Visual search uses a CLIP model: one that has learned from pictures and their captions to describe both as the same kind of numbers, so a picture and the words for what it shows come out close together. That's why it can search by words without any tags, and compare pictures with each other for "more like this".
 
-StashNet uses `ViT-B-16-SigLIP-384__webli`, a SigLIP model (a CLIP variant) that reads pictures at 384 pixels and runs in Immich ML. It's a base-size model: 1.8 GB on disk, 1–2 GB of RAM and about 1 GB of GPU memory. That's small enough to run on a CPU as well as on an NVIDIA, AMD or Intel GPU. A GPU mostly makes the first update faster. Every index is built with this one model, so search results can always be compared, and it isn't a setting. Sizes per part: [System requirements](../getting-started/requirements.md).
+StashNet uses `ViT-B-16-SigLIP-384__webli`, a SigLIP model (a CLIP variant) that reads pictures at 384 pixels and runs in Immich ML. It's a base-size model: 1.8 GB on disk, 1–2 GB of RAM and about 1 GB of GPU memory. That's small enough to run on a CPU as well as on an NVIDIA, AMD or Intel GPU. A GPU mostly makes the first update faster. Every index is built with this one model, so search results can always be compared. Sizes per part: [System requirements](../getting-started/requirements.md).
 
 ---
 
@@ -46,7 +46,7 @@ A new sample is taken every time, so the results change. No words and no Immich 
 ## What to expect
 
 - **It knows what it sees.** Plain, visible things work best. Short descriptive phrases do better than single words.
-- **It always ranks.** There's no cut-off: the best matches come first and later ones get looser.
+- **It always ranks.** The best matches come first and later ones get looser.
 - **"More like this" is the strongest part.** It needs no words, so it finds the same pose, angle or setting even when that's hard to describe.
 - **Only indexed pictures count.** A marker or clip is judged by a frame about every 4 seconds, a still image by its thumbnail, a scene by its sprite tiles, which cover a 30-minute scene about every 22 seconds.
 

@@ -201,7 +201,7 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 2. Run **Settings → Tasks → StashNet: Update search index** for [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md). The first run can take hours on a large library, so start it when you won't need the PC for a while.
 
 !!! success "Check it works"
-    Open [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with buttons for the rest: see [Troubleshooting](../reference/troubleshooting.md#the-stashnet-page).
+    Open [the StashNet page](../using/stashnet-page.md) at [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with a button for each step. Then run each feature in the [Playground](../using/playground.md).
 
 ---
 
@@ -217,4 +217,4 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 
 **Stash's log says `python3` isn't found.** Follow step 4, then restart Stash.
 
-**Stash runs in Docker too?** Use `http://immich-ml:3003` as the address and put both containers on the same Docker network, as shown in [Installation (Linux)](installation-linux.md). This guide doesn't cover Podman on Windows, and Quadlet files only work on Linux.
+**Stash runs in Docker too?** Use `http://immich-ml:3003` as the address and put both containers on the same Docker network, as shown in [Installation (Linux)](installation-linux.md).

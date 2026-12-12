@@ -1,12 +1,15 @@
 # Plugin API
 
-Other plugins call StashNet through Stash's `runPluginOperation`, with nothing to install. StashNet never changes the library. For a `problem` or a failed call, see [Troubleshooting](plugin-api-troubleshooting.md).
+Other plugins call StashNet through Stash's `runPluginOperation`, with nothing to install. This page is **API 1**, in StashNet 0.15.0 and later. StashNet only reads your library.
+
+Try any mode first in the [Playground](../using/playground.md): it shows the answer and the code that made it.
 
 Every mode follows the same rules:
 
-- `problem` is `null` when there is an answer, else why there isn't. A failed GraphQL call means a bad request or a bug.
-- A library item is `{type, id, at?}`, in arguments and results. An `item` argument also takes a Stash link to a scene or image.
-- `limit` caps the number of results.
+- **`problem`:** `null` when there is an answer, else why there isn't, as a fixed name: see [Problems and errors](plugin-api-troubleshooting.md). A GraphQL error means a bad request or a bug.
+- **One shape per mode:** a mode always answers with the same fields, with or without a `problem`.
+- **Items:** a library item is `{type, id, at?}`, in arguments and results. An `item` argument also takes a Stash link to a scene or image.
+- **`limit`** caps the number of results.
 
 ## Calling StashNet
 
@@ -25,7 +28,7 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`health` returns `api`, raised when a change breaks callers (now `1`), and `capabilities`, the names of what this StashNet can do. Check before relying on something, and if it's missing, tell your users to update StashNet.
+`health` returns `api`, raised when a change breaks callers (now `1`), and `capabilities`, the names of what this StashNet can do. Check both before relying on a mode, and otherwise ask your users to update StashNet, as StashGifs does.
 
 ```js
 const health = await ask({ mode: 'health' });
@@ -310,7 +313,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 **Checks**
 { #checks }
 
-`checks` says what an update or Stash's **Generate** still has to do, as on [the StashNet page](../reference/troubleshooting.md#the-stashnet-page). It reads the whole library and runs both models (minutes the first time), so don't ask on every start.
+`checks` says what an update or Stash's **Generate** still has to do, as on [the StashNet page](../using/stashnet-page.md). It reads the whole library and runs both models (minutes the first time), so don't ask on every start.
 
 ```json
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
@@ -365,3 +368,21 @@ No arguments.
   failed,      // to be retried next update
 }
 ```
+
+---
+
+## Moving to API 1
+
+For plugins written against StashNet 0.14 or earlier:
+
+| Before | API 1 |
+|---|---|
+| `mode: 'refresh'` | `mode: 'update_faces'`; its `faces` count is `learned` |
+| `mode: 'index'` | `mode: 'update_search'`; its `items` count is `pictures` |
+| `identify` with `top_k` | `limit` |
+| `health` fields at the top (`problem`, `performers`, `faces`, `features`, `search.items`) | grouped in `faces` and `search`, each with its own `problem` (`faces.learned`, `search.pictures`) |
+| `duplicates` without arguments: `groups: [{keep, others}]` | the same groups as with `of`/`against`: `keep`, `copies`, `cuts`, `markers` |
+| `{error}` from `duplicates` with `item`, a GraphQL error from an unreadable item | `problem`: `not_video`, `not_indexed`, `unreadable` |
+| Dotted capabilities (`similar.image`, `duplicates.item`, `health.checks`, …) | one name per mode; every feature of a mode comes with it |
+
+Check `health.api === 1` before calling.

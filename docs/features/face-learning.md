@@ -55,4 +55,4 @@ A performer with no profile picture starts from the items they're added to: when
 
 Set **Auto-update every N hours** (off by default) and StashNet runs **Update face gallery** every N hours, which also downloads new versions of the external sources.
 
-Stash can't start plugins on a schedule. Instead, StashNet checks whether an update is due whenever a performer, scene or image is created or edited (scans included) and whenever a plugin calls `health`, which StashGifs does each time it opens. If you don't use Stash for a while, the update runs the next time you do.
+StashNet checks whether an update is due whenever a performer, scene or image is created or edited (scans included) and whenever a plugin calls `health`, which StashGifs does each time it opens. After a quiet spell, the update runs the next time you use Stash.

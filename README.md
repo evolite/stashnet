@@ -27,13 +27,15 @@
 - **Matches across frames:** follows each face through a scene and scores it against every person.
 - **Keeps a search index** and ranks it for words, "more like this" and "For you".
 - **Finds duplicates** (clips, scenes, markers) by checking look-alikes frame by frame.
-- **One API** for other plugins: [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/).
+- **One API** for other plugins: [Plugin API 1](https://evolite.github.io/stashnet/developers/plugin-api/).
 - **Local and read-only:** StashNet never changes your library, and nothing from it is uploaded. The only downloads are the models, numpy on the first run, and the face databases you turn on.
 
 Used by [StashGifs](https://github.com/evolite/stashgifs).
 
-**Set up:** install, then open **Settings → Tools → StashNet** in Stash. It checks your setup and has buttons for what's left: [Troubleshooting](https://evolite.github.io/stashnet/reference/troubleshooting/#the-stashnet-page).
+**Set up:** install, then open **Settings → Tools → StashNet** in Stash. [The StashNet page](https://evolite.github.io/stashnet/using/stashnet-page/) checks your setup and has a button for each step that's left.
 
-**Get started:** [TL;DR](https://evolite.github.io/stashnet/getting-started/tldr/) · [Requirements](https://evolite.github.io/stashnet/getting-started/requirements/) · [Installation (Linux)](https://evolite.github.io/stashnet/getting-started/installation-linux/) · [Installation (Windows)](https://evolite.github.io/stashnet/getting-started/installation-windows/) · [Installation (Mac)](https://evolite.github.io/stashnet/getting-started/installation-mac/) · [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/)
+**Try it:** **Settings → Tools → StashNet playground** runs every feature on your library and shows the answer as pictures, JSON and code: [Playground](https://evolite.github.io/stashnet/using/playground/).
+
+**Get started:** [Quick start](https://evolite.github.io/stashnet/getting-started/tldr/) · [Requirements](https://evolite.github.io/stashnet/getting-started/requirements/) · [Installation (Linux)](https://evolite.github.io/stashnet/getting-started/installation-linux/) · [Installation (Windows)](https://evolite.github.io/stashnet/getting-started/installation-windows/) · [Installation (Mac)](https://evolite.github.io/stashnet/getting-started/installation-mac/) · [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/)
 
 StashNet is [MIT licensed](LICENSE). The `buffalo_l` face model it uses through Immich is licensed separately, for non-commercial use only.

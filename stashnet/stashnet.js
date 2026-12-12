@@ -280,7 +280,7 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: DOCS }), body);
+    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}using/stashnet-page/` }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
@@ -650,7 +650,7 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
-      h(Title, { text: "StashNet playground", docs: `${DOCS}developers/plugin-api/` }), top,
+      h(Title, { text: "StashNet playground", docs: `${DOCS}using/playground/` }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,

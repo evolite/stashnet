@@ -1,6 +1,6 @@
 # Installation (Linux)
 
-StashNet has two parts: the Immich machine-learning container, which runs the models (finds faces, and turns faces, pictures and words into numbers), and the plugin in Stash, which does the rest: learns your performers, keeps the search index, matches, ranks, finds duplicates and answers other plugins. For the short version, see [TL;DR](tldr.md).
+StashNet has two parts: the Immich machine-learning container, which runs the models (finds faces, and turns faces, pictures and words into numbers), and the plugin in Stash, which does the rest: learns your performers, keeps the search index, matches, ranks, finds duplicates and answers other plugins. For the short version, see [Quick start](tldr.md).
 
 ## Prerequisites
 
@@ -495,4 +495,4 @@ The first run takes a while on a large library. Later runs only read what's new,
 For [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. Run it again after adding content.
 
 !!! success "Check it works"
-    Open [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with buttons for the rest: see [Troubleshooting](../reference/troubleshooting.md#the-stashnet-page).
+    Open [the StashNet page](../using/stashnet-page.md) at [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with a button for each step. Then run each feature in the [Playground](../using/playground.md).

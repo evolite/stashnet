@@ -6,7 +6,7 @@ StashNet looks at the faces in an image, a video frame or a whole scene, and sug
 
 - Immich ML running and reachable. See [Installation (Linux)](../getting-started/installation-linux.md) or [Installation (Windows)](../getting-started/installation-windows.md) or [Installation (Mac)](../getting-started/installation-mac.md).
 - A face gallery: run **Tasks → StashNet: Update face gallery** at least once.
-- A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs). StashNet itself has no buttons; other plugins call its [API](../developers/plugin-api.md).
+- A plugin that asks StashNet, such as [StashGifs](https://github.com/evolite/stashgifs), through the [Plugin API](../developers/plugin-api.md). Try it in the [Playground](../using/playground.md) → **Identify**.
 
 ---
 
@@ -56,7 +56,7 @@ Performers already on the item can be left out with `exclude_ids`, so a plugin o
 
 - **Score:** the similarity, from 0 to 1. Above about 0.40 is a strong match; between 0.25 and 0.35, check the suggestion.
 - **Order:** best first, up to 3 people per face.
-- **No suggestion:** nobody scored above the match threshold. The performer may not be in the database yet, or the faces were too small or turned away.
+- **No suggestion:** nobody scored above the match threshold: the faces were small or turned away, or the person has no faces in the gallery.
 - **Wrong suggestion:** the right performer may have few faces in the gallery. Add them to more scenes and update the face gallery; see [Face Learning](face-learning.md).
 
 ### Settings that change results

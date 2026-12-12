@@ -1,6 +1,6 @@
 # What StashNet needs from your library
 
-StashNet reads the pictures Stash has already made where it can, and decodes video with ffmpeg only for the rest. Some of Stash's **Generate** options make a big difference; others aren't used at all.
+StashNet reads the pictures Stash has already made where it can, and decodes video with ffmpeg only for the rest. These **Generate** options make it faster and find more.
 
 ## In short
 
@@ -13,7 +13,7 @@ Before the first **StashNet: Update search index** or **Update face gallery**, r
 
 Tick the same options under **Scan** so new files get them as they're added.
 
-The [StashNet page](../reference/troubleshooting.md#the-stashnet-page) shows how many of these your library still lacks, and can generate them.
+[The StashNet page](../using/stashnet-page.md) shows how many of these your library still lacks, and generates them.
 
 ## What each one is used for
 
@@ -24,8 +24,8 @@ The [StashNet page](../reference/troubleshooting.md#the-stashnet-page) shows how
 | **Image thumbnails** | Visual search: a still image is read from its thumbnail. | Stash makes each thumbnail when StashNet first asks for it, so the first update is slower. |
 | **Markers** (the 20-second marker previews) | Visual search: a marker's first 20 seconds are read from its small preview video. Duplicates: a marker's opening is read from it. | Those frames are decoded from the scene's video instead. Slower, same result. |
 | **Marker screenshots** | Visual search: the screenshot is a marker's first picture. Face learning also reads them as frames of scenes with performers. | The marker is read from its other frames. A marker whose scene has no video file can't be read at all. |
-| Previews, animated image previews, image clip previews | Not used. | No difference. |
-| Perceptual hashes (phash) | Not used. Duplicate clips makes its own fingerprints, because Stash's video phash doesn't tell short clips apart. | No difference. |
+
+StashNet needs no other Generate option.
 
 ## How each item is read
 

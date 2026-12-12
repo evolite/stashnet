@@ -1,8 +1,8 @@
-# Plugin API Troubleshooting
+# Problems and errors
 
-What can go wrong when another plugin calls StashNet through the [Plugin API](plugin-api.md). For problems with StashNet itself, see [Troubleshooting](../reference/troubleshooting.md).
+What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Playground](../using/playground.md) shows the same problems for each test. For StashNet itself, see [Troubleshooting](../reference/troubleshooting.md).
 
-## problem values
+## `problem` values
 
 `identify`, `search`, `similar`, `for_you` and `duplicates` return `problem`, which is `null` when there is an answer. `health` returns it per feature, in `faces.problem` and `search.problem`.
 
@@ -19,6 +19,6 @@ What can go wrong when another plugin calls StashNet through the [Plugin API](pl
 | `not_indexed` | `duplicates` with `item` | The item was added since the last index update. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
 
-## Failed calls
+## GraphQL errors
 
-A GraphQL error means the request was wrong (an unknown mode or type, a missing argument) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.
+A GraphQL error means the request was wrong (an unknown mode, an unknown value in `types`, `of` or `against`, `identify` with neither `image` nor `item`) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.
