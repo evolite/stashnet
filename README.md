@@ -21,7 +21,7 @@ Other plugins can ask it too, through the [Plugin API](https://evolite.github.io
 
 ## Quick start
 
-1. Run an ML server next to Stash: [Immich ML](https://evolite.github.io/stashnet/getting-started/installation-linux/) (Docker) or [stashnet-ml](https://evolite.github.io/stashnet/getting-started/installation-no-docker/) (no Docker).
+1. Run an ML server next to Stash: [Immich ML](https://github.com/immich-app/immich/tree/main/machine-learning) with Docker ([setup](https://evolite.github.io/stashnet/getting-started/installation-linux/)), or [stashnet-ml](https://github.com/evolite/stashnet-ml) without ([setup](https://evolite.github.io/stashnet/getting-started/installation-no-docker/)).
 2. Stash → **Settings → Plugins → Available Plugins** → add `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
 3. Open **Settings → Tools → StashNet** and press the button on each row left to do.
 
