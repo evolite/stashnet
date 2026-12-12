@@ -135,13 +135,24 @@
     wrong_model: "That database was made with another face model, so StashNet can't use it.",
     not_connected: "Set up that site under Settings → Metadata Providers first.",
     sources_unreachable: "The download server can't be reached right now. Try again later.",
+    index_unreachable: "That index can't be reached right now. Try again later.",
+    database_damaged: "The download was damaged (its checksum doesn't match). Try again later.",
+    site_taken: "Another face database already uses that site.",
   };
+  const day = (seconds) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
+  // "Version 2 · Dec 12, 2026": what a database's publisher says about it
+  const versionLine = (db) => [db.version && `Version ${db.version}`, db.updated_at && day(db.updated_at)]
+    .filter(Boolean).join(" · ") || null;
   const megabytes = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
   // What removing a database does, said before it happens.
   function removeMessage(db) {
     const people = `${number(db.performers)} people`;
-    if (db.source === "stashnet") {
+    if (db.index) {
+      return [`Remove the index ${db.name}?`,
+        "It's removed with every database you added from it, and their people are deleted."];
+    }
+    if (db.source === "stashnet" || db.source === "index") {
       return [`Remove ${db.name}?`, `Its ${people} are deleted. Add it again under Face databases to get it back.`];
     }
     return [`Remove ${db.name}?`, `Its ${people} are deleted. Add the link again to get them back.`];
@@ -169,9 +180,10 @@
     const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
     const [sources, setSources] = React.useState([]);
+    const [indexes, setIndexes] = React.useState([]);
     const loadSources = () => ask({ mode: "sources" })
-      .then((result) => setSources(result.sources || []))
-      .catch(() => setSources([]));
+      .then((result) => { setSources(result.sources || []); setIndexes(result.indexes || []); })
+      .catch(() => { setSources([]); setIndexes([]); });
     React.useEffect(() => { loadSources(); }, []);
 
     async function run(key, args, done) {
@@ -194,17 +206,20 @@
       event.preventDefault();
       run("link", { mode: "add_database", url: url.trim() }, (result) => {
         setUrl("");
-        setNote(`Added ${result.site}: ${number(result.performers)} people.`);
+        setNote(result.index
+          ? `Added the index ${result.index.name}: ${number(result.index.databases)} databases to choose from.`
+          : `Added ${result.site}: ${number(result.performers)} people.`);
       });
     }
     function addSource(source) {
-      run(source.site, { mode: "add_database", source: source.site }, (result) =>
+      run(sourceKey(source), { mode: "add_database", source: source.site, index: source.index || undefined }, (result) =>
         setNote(`Added ${source.name}: ${number(result.performers)} people.`));
     }
     async function remove(db) {
       setRemoving(null);
       try {
-        const result = await ask({ mode: "remove_database", site: db.site });
+        const result = await ask(db.index ? { mode: "remove_database", index: db.index }
+          : { mode: "remove_database", site: db.site });
         setNote(result.problem ? `${db.name} can't be removed here.` : `Removed ${db.name}.`);
         await Promise.all([reload(), loadSources()]);
       } catch (error) {
@@ -215,26 +230,35 @@
     const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers },
       ...data.faces.external];
     const available = sources.filter((source) => !source.added);
+    const sourceKey = (source) => `${source.index || ""}|${source.site}`;
+    const indexName = (url) => (indexes.find((index) => index.url === url) || {}).name || url;
     return h(Card, { title: "Face databases" },
       rows.map((db) => h(Row, {
-        key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site,
+        key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site, sub: versionLine(db),
         value: `${number(db.performers)} performers`,
-      }, (db.source === "stashnet" || db.source === "link") && h("button", {
+      }, ["stashnet", "index", "link"].includes(db.source) && h("button", {
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
       }, "Remove"))),
       available.map((source) => h(Row, {
-        key: `add-${source.site}`, name: source.name,
-        sub: source.connected ? `${megabytes(source.bytes)} download` :
-          `Set up ${source.site} under Settings → Metadata Providers to add it`,
+        key: `add-${sourceKey(source)}`, name: source.name,
+        sub: !source.connected ? `Set up ${source.site} under Settings → Metadata Providers to add it` :
+          [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
+            source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
         value: `${number(source.performers)} performers`,
       }, h("button", {
         className: "btn btn-sm btn-primary", type: "button", disabled: !source.connected || busy !== null,
         onClick: () => addSource(source),
-      }, busy === source.site ? "Adding…" : "Add"))),
+      }, busy === sourceKey(source) ? "Adding…" : "Add"))),
+      indexes.map((index) => h(Row, {
+        key: `index-${index.url}`, state: index.problem ? "warn" : null, name: `Index: ${index.name}`,
+        sub: index.problem ? `${index.url} · can't be reached right now` : index.url,
+      }, h("button", {
+        className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving({ ...index, index: index.url }),
+      }, "Remove"))),
       h("form", { className: "stashnet-add", onSubmit: addLink },
         h("input", {
           className: "form-control form-control-sm", type: "url", required: true, value: url,
-          "aria-label": "Database web address", placeholder: "Web address of a database .zip (https://…)",
+          "aria-label": "Database or index web address", placeholder: "Web address of a database .zip or index (https://…)",
           onChange: (event) => setUrl(event.target.value),
         }),
         h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },

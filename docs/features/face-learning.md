@@ -24,7 +24,7 @@ Add every performer in a scene to it, so each face can be placed.
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`. A new name adds a new person.
 - **[External sources](performer-identification.md#external-sources):** StashDB and FansDB, female performers.
-- **Premade databases:** paste a `.zip` web address under **Add database** in [Tools → StashNet](../tools/stashnet.md), and remove it there with **Remove**; or unzip a local one into `<stash config>/stashnet/external/<name>/` ([Database Format](../developers/database-format.md)).
+- **Premade databases:** paste the web address of a `.zip` or an index (which keeps its databases up to date) under **Add database** in [Tools → StashNet](../tools/stashnet.md), and remove it there with **Remove**; or unzip a local one into `<stash config>/stashnet/external/<name>/` ([Database Format](../developers/database-format.md)).
 
 ## Auto-update
 

@@ -80,7 +80,7 @@ def site_dirs(db_dir, model):
 
 def summary(db_dir, model):
     return [{"site": m.get("site"), "folder": os.path.basename(path), "performers": m.get("performers", 0),
-             "genders": m.get("genders") or []}
+             "genders": m.get("genders") or [], "updated_at": m.get("updated_at")}
             for path, m in site_dirs(db_dir, model)]
 
 

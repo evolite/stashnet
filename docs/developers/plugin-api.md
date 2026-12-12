@@ -289,7 +289,8 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     performers,   // performers with a learned face
     learned,      // learned faces
     people,       // everyone identify can match, external databases included
-    external,     // [{ site, name, performers, source }]: source is 'stashnet' (StashDB/FansDB), 'link' or 'folder'
+    external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
+                  // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
     auto_update,  // { hours, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
@@ -369,25 +370,28 @@ No arguments.
 
 ## add_database
 
-Adds an [external source](../features/performer-identification.md#external-sources) or a [premade database](database-format.md) by link, and downloads it now. StashNet 0.16.0 and later.
+Adds an [external source](../features/performer-identification.md#external-sources), a database from an [index](database-format.md#index), or by link a [premade database](database-format.md) or an index. A database is downloaded now. StashNet 0.16.0 and later.
 
 ```js
 await ask({ mode: 'add_database', source: 'stashdb.org' });
+await ask({ mode: 'add_database', source: 'my-site', index: 'https://example.com/index.json' });
 await ask({ mode: 'add_database', url: 'https://example.com/my-db.zip' });
+await ask({ mode: 'add_database', url: 'https://example.com/index.json' });
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `source` | one of the two | A `site` from [`sources`](#sources). |
-| `url` | one of the two | Web address (http or https) of a database `.zip`. Local paths are not accepted. |
+| `source` | `source` or `url` | A `site` from [`sources`](#sources). |
+| `index` | with an index's `source` | Its `index` from [`sources`](#sources). |
+| `url` | `source` or `url` | Web address (http or https) of a database `.zip` or an index. Local paths are not accepted. |
 
-**Response:** `{ problem, site, performers }`. `problem` is `database_unreachable`, `not_a_database`, `wrong_model`, `not_connected` or `sources_unreachable`; nothing is added then.
+**Response:** `{ problem, site, performers, index }`. For an index link, `index` is `{ url, name, databases }` and nothing is downloaded yet; otherwise it's `null`. `problem` is `database_unreachable`, `not_a_database`, `wrong_model`, `database_damaged`, `site_taken`, `index_unreachable`, `not_connected` or `sources_unreachable`; nothing is added then.
 
 ---
 
 ## sources
 
-The external sources that can be added. StashNet 0.16.0 and later.
+The databases that can be added: the external sources, and those of each index added. StashNet 0.16.0 and later.
 
 ```js
 await ask({ mode: 'sources' });
@@ -399,15 +403,19 @@ No arguments.
 
 ```js
 {
-  problem,      // null, or sources_unreachable
+  problem,      // null, or sources_unreachable (the indexes' databases are still listed)
+  indexes: [{ url, name, problem }],  // problem: null, or index_unreachable
   sources: [{
-    site,       // 'stashdb.org'
+    site,       // 'stashdb.org', or the database's ID in its index
     name,       // 'StashDB (female)'
     performers,
     bytes,      // download size
     genders,    // ['FEMALE']
     added,      // already added
-    connected,  // the site is set up under Metadata Providers, which adding needs
+    connected,  // the site is set up under Metadata Providers, which adding needs; always true from an index
+    index,      // the index it's from, or null for an external source
+    version,    // from the index, or null
+    updated_at, // Unix time, or null
   }],
 }
 ```
@@ -420,13 +428,16 @@ Removes a database and its files. StashNet 0.16.0 and later. Ask the user to con
 
 ```js
 await ask({ mode: 'remove_database', site: 'my-db' });
+await ask({ mode: 'remove_database', index: 'https://example.com/index.json' });
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `site` | yes | A `site` from `health`'s `faces.external`. |
+| `site` | `site` or `index` | A `site` from `health`'s `faces.external`. |
+| `index` | `site` or `index` | An index's `url` from [`sources`](#sources): it's removed with every database added from it. |
 
 - `source: 'link'`: the link and its files are removed.
+- `source: 'index'`: the database is turned off and its files are removed; the index stays.
 - `source: 'stashnet'` (StashDB, FansDB): it's turned off and its files are removed.
 - `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
 
