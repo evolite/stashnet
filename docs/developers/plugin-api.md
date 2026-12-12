@@ -17,6 +17,30 @@ const ask = args => fetch('/graphql', {
 
 ---
 
+## Capabilities
+
+`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly. Treat a missing list as empty.
+
+```js
+const health = await ask({ mode: 'health' });
+const can = name => (health.capabilities ?? []).includes(name);
+if (!can('similar.image')) showHint('Update StashNet to search from the frame on screen');
+```
+
+| Name | Means |
+|---|---|
+| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. |
+| `similar.image` | `similar` takes `image`, the frame on screen. |
+| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
+| `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
+| `duplicates.item` | `duplicates` takes `item`. |
+| `health.checks` | `health` takes `checks` and returns them. |
+| `health.features` | `health` returns `features`. |
+
+A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
+
+---
+
 ## identify
 
 Suggests who the faces in an image, frame or scene are. Send `image`, `item` or both.
@@ -166,11 +190,41 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 
 ## health
 
+Says what's working, what's broken and what's left to do.
+
 ```js
 await ask({ mode: 'health' });
+await ask({ mode: 'health', checks: true });  // slower, see Checks
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}, features: {faces, search}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `features` says what's broken for each feature, `null` when it works. `problem` is the same as `features.faces`, so check `features.search` before offering visual search.
+### Response
+
+```js
+{
+  problem,       // the same as features.faces
+  features: {    // what's broken for each feature, null when it works
+    faces,
+    search,
+  },
+  capabilities,  // what this StashNet can do, see Capabilities
+  checks,        // only with checks: true
+
+  performers,    // performers with a learned face
+  faces,         // learned faces
+  people,        // everyone identify can match, external databases included
+  external,      // [{ site, performers }]
+  built_at,      // face gallery's last update (Unix time), or null
+  search,        // the search index: { model, items, built_at, marker, image, scene }
+
+  version,
+  ml_url,        // where StashNet looks for Immich ML
+  auto_update,   // { hours, next_at }, see Auto-update
+}
+```
+
+### Problems
+
+The values of `features.faces` and `features.search`. `problem` is only about faces, so check `features.search` before offering visual search. `features` needs the `health.features` capability.
 
 | Value | In | Meaning |
 |---|---|---|
@@ -181,7 +235,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `gallery_empty` | `faces` | Nobody to match against: no faces learned and no external database. Run *Update face gallery*. |
 | `index_empty` | `search` | Nothing is indexed yet. Run *Update search index*. |
 
-Only the checks try the models, so `faces_model` and `search_model` show up in `health` with `checks: true`. `identify`, `search` and `similar` also answer them as their `problem` when the model fails during the call. `features` needs the `health.features` capability.
+Only the checks try the models, so `faces_model` and `search_model` show up in `health` with `checks: true`. `identify`, `search` and `similar` also answer them as their `problem` when the model fails during the call.
 
 ### Checks
 
@@ -193,7 +247,9 @@ Only the checks try the models, so `faces_model` and `search_model` show up in `
 
 Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag, and `""` with neither).
 
-| id | Counts | Items |
+#### Stash files
+
+| id | `ok` counts | `items` lists |
 |---|---|---|
 | `scrubber_sprites` | Scenes whose sprite and `.vtt` files exist. | Scenes without them. |
 | `marker_screenshots` | Markers whose screenshot file exists. | `{type, id, scene}` of those without. |
@@ -201,40 +257,42 @@ Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (som
 | `scene_covers` | Scenes with a cover. | Scenes without. |
 | `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
 | `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. All off until Scan options are saved. |
+
+The sprite, screenshot and thumbnail checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
+
+#### Immich ML
+
+| id | `ok` counts | `items` lists |
+|---|---|---|
 | `ml_models` | The two models Immich ML can run. | `{type: "model", id}` of those that fail (`search` or `faces`), with `error`. `unknown` when Immich ML isn't reachable. |
+
+#### Face gallery
+
+| id | `ok` counts | `items` lists |
+|---|---|---|
 | `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read: performers with a new picture, scenes and images. |
 | `faces_failed` | Those the last update could read. | Those it couldn't, with `error`. |
-| `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
+
+#### Search index
+
+| id | `ok` counts | `items` lists |
+|---|---|---|
 | `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
+| `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
 | `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. In this and `search_failed`, a file gone from disk gives `File is missing: <path>`. |
+
+#### Library
+
+| id | `ok` counts | `items` lists |
+|---|---|---|
 | `performer_faces` | Performers with a learned face. | Performers without, with `name`. |
 | `performer_pictures` | Performers with a profile picture. | Performers without, with `name`. |
 | `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
 | `images_with_performers` | Images with at least one performer. | None, counts only. |
 
-The sprite, screenshot and thumbnail checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
+### Auto-update
 
-### Capabilities
-
-`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly. Treat a missing list as empty.
-
-```js
-const health = await ask({ mode: 'health' });
-const can = name => (health.capabilities ?? []).includes(name);
-if (!can('similar.image')) showHint('Update StashNet to search from the frame on screen');
-```
-
-| Name | Means |
-|---|---|
-| `identify`, `search`, `similar`, `index`, `duplicates`, `refresh` | The mode of that name. |
-| `similar.image` | `similar` takes `image`, the frame on screen. |
-| `for_you` | The `for_you` mode, with `types`, `limit` and `seed`. |
-| `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
-| `duplicates.item` | `duplicates` takes `item`. |
-| `health.checks` | `health` takes `checks` and returns them. |
-| `health.features` | `health` returns `features`. |
-
-A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
+A `health` call can start an update: when **Auto-update every N hours** is on the last update is that old and `features.faces` would be `null` without the model checks. `auto_update.next_at` is when the next one is due (Unix time).
 
 ---
 
