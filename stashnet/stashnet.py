@@ -3095,7 +3095,8 @@ STUDIO_WHICH = ("missing", "differs", "all")
 def studio(conn, args):
     """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
     handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
-    of the items that look most alike (the look). See text.py; changes nothing in Stash."""
+    of the items that look most alike (the look). With Read text in frames off, or before an item's text is read,
+    the look alone answers. See text.py; changes nothing in Stash."""
     item = parse_item(args.get("item")) if args.get("item") is not None else None
     if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
         raise ValueError("studio's item is a scene or an image: {type: scene|image, id} or its Stash link")
@@ -3107,25 +3108,24 @@ def studio(conn, args):
     if any(t not in STUDIO_TYPES for t in types):
         raise ValueError(f"studio's types are scene and image, not {[t for t in types if t not in STUDIO_TYPES][0]!r}")
     limit = int(args["limit"]) if args.get("limit") else None
-    if not READ_TEXT:
-        return {"problem": "ocr_off", "read": 0, "items": []}
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "read": 0, "items": []}
-    read = read_text_file(index.dir)
-    if not read:
-        return {"problem": "nothing_read", "read": 0, "items": []}
+    read = read_text_file(index.dir) if READ_TEXT else {}
+    indexed = set(index.sources())
     code = f"{item['type']}:{item['id']}" if item else None
-    if code and code not in read:
-        return {"problem": "not_read", "read": len(read), "items": []}
+    if code and code not in indexed and code not in read:
+        return {"problem": "not_indexed", "read": len(read), "items": []}
+    universe = [code] if code else sorted(
+        (c for c in indexed | set(read) if c.split(":")[0] in types),
+        key=lambda c: (c.split(":")[0], int(c.split(":")[1]) if c.split(":")[1].isdigit() else 0))
     stash = Stash(conn)
     studios = {str(s["id"]): s for s in stash.studios()}
     hosts = text.host_set(args.get("hosts"))
     keys, host_ids = text.studio_keys(studios.values(), hosts)
     sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
     stored = stash.item_studios()
-    found = {c: text.watermarks(entry.get("text"), keys, sizes)
-             for c, entry in read.items() if (c == code if code else c.split(":")[0] in types)}
+    found = {c: text.watermarks((read.get(c) or {}).get("text"), keys, sizes) for c in universe}
     if code:
         chosen = [code]
     elif which == "missing":
@@ -3136,7 +3136,9 @@ def studio(conn, args):
     else:
         chosen = list(found)
     seen = item_looks(index, chosen, stored, host_ids)
-    people_found = stash.performer_urls() if chosen else []
+    plain_hosts = {h for h in hosts if not h.isdigit()}
+    handles = {c: text.handles((read.get(c) or {}).get("text"), plain_hosts) for c in chosen}
+    people_found = stash.performer_urls() if any(handles.values()) else []
     performers = text.performer_handles(people_found)
     names = {str(p["id"]): p["name"] for p in people_found}
     out = []
@@ -3153,8 +3155,8 @@ def studio(conn, args):
                     "look": seen.get(c) and {"id": seen[c][0], "name": studio_name(seen[c][0], studios),
                                              "share": seen[c][1]},
                     "handles": [{**h, "performer": performer_entry(performers.get(text.normalise(h["handle"])), names)}
-                                for h in text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()})],
-                    "text": read[c].get("text") or []})
+                                for h in handles[c]],
+                    "text": (read.get(c) or {}).get("text") or []})
     out.sort(key=lambda e: (not (e["guess"] or {}).get("sure"), (e["guess"] or {}).get("how") != "watermark",
                             e["guess"] is None, -((e["guess"] or {}).get("share") or 0)))
     return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}

@@ -17,10 +17,10 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio` | Nothing is indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No rated or O-counted scene or image is in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read from the item: it doesn't exist, or its file is gone or broken. |
-| `not_indexed` | `duplicates` with `item` | The item was added since the last index update. |
-| `ocr_off` | `studio`, `text` | **Read text in frames** is off (Stash → Settings → Plugins → StashNet). |
-| `nothing_read` | `studio`, `text` | No text read yet. Run *Update search index*. |
-| `not_read` | `studio`, `text` with `item` | The item was added or changed since the last index update. |
+| `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
+| `ocr_off` | `text` | **Read text in frames** is off (Stash → Settings → Plugins → StashNet). |
+| `nothing_read` | `text` | No text read yet. Run *Update search index*. |
+| `not_read` | `text` with `item` | The item was added or changed since the last index update. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
 | `database_unreachable` | `add_database` | The link couldn't be downloaded. |
 | `not_a_database` | `add_database` | The file isn't a face database: it must be a `.zip` with one `manifest.json`. |

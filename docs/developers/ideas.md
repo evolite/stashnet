@@ -10,7 +10,6 @@ StashNet answers questions: who is this, what looks like this, what's in the lib
 ## Look-alikes
 
 - **Reverse image search.** Paste a screenshot or GIF from anywhere: [`similar`](plugin-api.md#similar) with `image` finds the scene and the second it's from. It works when the picture is close to a frame of something in your library.
-- **Guess a studio.** For a scene without one, offer the studio most of its look-alikes share.
 - **Self-building collections.** Group the library by look, such as pool scenes or one studio's set, into tags or galleries that grow as new content arrives.
 
 ## Search
@@ -18,6 +17,12 @@ StashNet answers questions: who is this, what looks like this, what's in the lib
 - **Tag new items as they arrive.** After each index update, [`search`](plugin-api.md#search) your [learned tags](../features/visual-search.md#your-tags) over the new items only and offer the tags that match.
 - **Alerts for saved searches.** Tell the user when new content matches a phrase they saved, such as "red dress".
 - **Safe-for-work covers.** `search` each scene for a phrase such as "people talking, clothed" and offer the best frame as its cover.
+
+## Text on screen
+
+- **Fix scene titles.** A title card read by [`text`](plugin-api.md#text) is often the scene's real title; offer it for scenes without one.
+- **Find the original.** A website address on screen says where a clip came from; search that site's scraper for it.
+- **Studio sets.** Group the clips of one studio, from [`studio`](plugin-api.md#studio)'s guesses, into a gallery or tag.
 
 ## Duplicates
 

@@ -24,6 +24,14 @@ Or find [similar](features/similar.md) markers, images and moments, and get a fe
 
 Finds videos you have twice, at any resolution, file size, quality or length, and picks the best copy. [Learn more](features/duplicate-clips.md)
 
+## Read what's on screen
+
+Reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, and see which studios and performers they name. [Learn more](features/text-on-screen.md)
+
+It also suggests a [studio](features/studios.md) for scenes without one: the studio the watermark names, else the one the scenes that look like it share.
+
+![How text in frames is read and used: five frames of each video are averaged into one picture, where a watermark stays sharp; OCR reads it once, and only the text is kept. Asking finds items by their text and the studios and performers it names; studio suggestions add the studios of the most alike items](text-flow.svg)
+
 ## Set up in minutes
 
 Install it from Stash's plugin list, start an ML server (Immich ML in Docker, or stashnet-ml without), then check [Tools → StashNet](tools/stashnet.md). Try every feature in the [Playground](tools/playground.md). A CPU is enough; a GPU is faster.

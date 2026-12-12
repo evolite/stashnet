@@ -265,7 +265,7 @@ The same shape as [`search`](#search), best first.
 
 ## studio
 
-Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/studios.md)). Needs **Read text in frames** on and *Update search index* run since. StashNet 0.17.0 and later.
+Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/studios.md)). With **Read text in frames** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'studio', item: 'http://localhost:9999/scenes/123' });   // one scene or image
@@ -278,7 +278,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 | Argument | Required | Meaning |
 |---|---|---|
 | `item` | optional | One scene or image, as `{type, id}` or a Stash link. `which` and `types` are ignored. |
-| `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a host as studio included. `all`: every item read. |
+| `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a host as studio included; none without text. `all`: every item in the search index. |
 | `types` | optional | Any of `scene` and `image`. Default both. |
 | `hosts` | optional | Names or studio IDs to treat as hosts instead of the default: OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter, TikTok. |
 | `limit` | optional | Most items to return. Default all. |
@@ -287,8 +287,8 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ```js
 {
-  problem,            // null, needs_numpy, ocr_off, index_empty, nothing_read; with item: not_read
-  read,               // items whose text is stored (all types)
+  problem,            // null, needs_numpy, index_empty; with item: not_indexed
+  read,               // items whose text is stored (all types), 0 with Read text in frames off
   items: [            // sure guesses first, then watermarks before looks, then by share
     {
       type, id,
@@ -309,7 +309,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ## text
 
-The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Studios](../features/studios.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
+The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text on Screen](../features/text-on-screen.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item

@@ -45,6 +45,7 @@ nav:
       - Similar: features/similar.md
       - For You: features/for-you.md
       - Duplicates: features/duplicate-clips.md
+      - Text on Screen: features/text-on-screen.md
       - Studios: features/studios.md
   - Tools:
       - StashNet: tools/stashnet.md

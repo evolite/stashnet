@@ -20,6 +20,7 @@ StashNet answers questions and delivers information about your library, like:
 - **"What should I watch next?"**
 - **"Do I have a longer version of this clip?"**
 - **"Which scene is this clip cut from?"**
+- **"Which studio made this, and whose OnlyFans is that?"** From the text on screen.
 
 Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 
@@ -30,7 +31,7 @@ Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet
 1. Run an ML server next to Stash: [Immich ML](https://github.com/immich-app/immich/tree/main/machine-learning) with Docker ([setup](https://evolite.github.io/stashnet/getting-started/installation-linux/)), or [stashnet-ml](https://github.com/evolite/stashnet-ml) without ([setup](https://evolite.github.io/stashnet/getting-started/installation-no-docker/)).
 2. Stash → **Settings → Plugins → Available Plugins** → add `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
 3. Open **Settings → Tools → StashNet** and press the button on each row left to do.
-4. Try it in **Settings → Tools → StashNet Playground**: who's on screen, search, similar, duplicates and For you, on your own library.
+4. Try it in **Settings → Tools → StashNet Playground**: who's on screen, search, similar, duplicates, For you, studios and text on screen, on your own library.
 
 ## Documentation
 

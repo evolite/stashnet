@@ -95,8 +95,6 @@ folder = os.path.join(tmp, "stashnet", "search")
 try:
     sn.READ_TEXT = False
     check(sn.read_text(FakeStash(), folder) is None, "Read text off: nothing is read, text_read is null")
-    check(sn.studio(conn, {})["problem"] == "ocr_off", "Read text off: studio says ocr_off")
-    sn.READ_TEXT = True
     check(sn.studio(conn, {})["problem"] == "index_empty", "no search index: index_empty")
 
     index = search.Index(np, os.path.join(tmp, "stashnet"), sn.CLIP_MODEL)
@@ -106,7 +104,17 @@ try:
     rows += [(f"scene:{n}@5.0", f"s{n}", look("studioB")) for n in range(30, 40)]
     rows += [(f"image:{n}", f"i{n}", look("redgifs")) for n in range(50, 60)]
     index.save(rows)
-    check(sn.studio(conn, {})["problem"] == "nothing_read", "indexed but no text read yet: nothing_read")
+    # Read text in frames off: the look alone (issue #19)
+    look_only = sn.studio(conn, {})
+    found = {f"{e['type']}:{e['id']}": e for e in look_only["items"]}
+    check(look_only["problem"] is None and look_only["read"] == 0, "Read text off: studio still answers")
+    check(found["scene:3"]["guess"]["how"] == "look" and found["scene:3"]["guess"]["id"] == "2"
+          and found["scene:1"]["guess"]["how"] == "look" and not found["scene:1"]["watermark"],
+          "Read text off: the look of its neighbours guesses, without watermarks")
+    check(sn.studio(conn, {"which": "differs"})["items"] == [], "Read text off: nothing differs without watermarks")
+    check(sn.studio(conn, {"item": {"type": "scene", "id": "77"}})["problem"] == "not_indexed",
+          "an item that isn't in the search index: not_indexed")
+    sn.READ_TEXT = True
 
     read = sn.read_text(FakeStash(), folder)
     stored = sn.read_text_file(folder)
@@ -150,12 +158,12 @@ try:
     differs = sn.studio(conn, {"which": "differs"})["items"]
     check([(e["type"], e["id"]) for e in differs] == [("image", "20")],
           "differs: the watermark names another studio than the stored one; a parent's child doesn't count")
-    check(len(sn.studio(conn, {"which": "all", "types": ["scene"]})["items"]) == 4, "all, of one type")
+    check(len(sn.studio(conn, {"which": "all", "types": ["scene"]})["items"]) == 14, "all indexed items, of one type")
     check(len(sn.studio(conn, {"which": "all", "limit": 2})["items"]) == 2, "limit caps the items")
     one = sn.studio(conn, {"item": "http://localhost:9999/scenes/4"})
     check(one["items"][0]["guess"]["id"] == "4", "one item by its Stash link, whatever its stored studio")
-    check(sn.studio(conn, {"item": {"type": "scene", "id": "40"}})["problem"] == "not_read",
-          "an item not read yet: not_read")
+    check(sn.studio(conn, {"item": {"type": "scene", "id": "30"}})["items"][0]["text"] == [],
+          "an indexed item whose text isn't read yet: the look alone")
     check(sn.studio(conn, {"hosts": ["vixen"]})["items"] and
           all((e["guess"] or {}).get("id") != "2" for e in sn.studio(conn, {"hosts": ["vixen"]})["items"]),
           "hosts replaces the list: a host is never a guess")
