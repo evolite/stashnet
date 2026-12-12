@@ -10,11 +10,14 @@
 
 ## What it does
 
-- **Who's on screen:** suggests the performers in a frame or scene, and learns from the ones you've added. Also knows StashDB and FansDB performers who aren't in your Stash yet.
-- **Visual search:** describe it ("red dress"), find similar moments, or get a feed like your favourites.
-- **Duplicates:** videos you have more than once, and which copy to keep.
-- **Plugin API:** other plugins use all of this, as [StashGifs](https://github.com/evolite/stashgifs) does.
-- **Local and read-only:** never changes your library, uploads nothing.
+StashNet answers questions about your library, like:
+
+- **"Who's that?"** The performers in a frame or scene, learned from the ones you've added, including StashDB and FansDB performers who aren't in your Stash yet.
+- **"Where's the one with the red dress?"** Describe it and find the moment, no tags needed.
+- **"What else looks like this?"** Similar markers, images and moments, and a feed like your favourites.
+- **"Do I have this twice?"** Videos you have more than once, and which copy to keep.
+
+Other plugins can ask it too, through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library.
 
 ## Quick start
 

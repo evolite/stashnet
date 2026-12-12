@@ -152,24 +152,28 @@ def gallery_nodes(np, db_dir, model, local_performers):
     manifest = read_json(os.path.join(path, MANIFEST), {})
     loaded = load_site(np, path, manifest) if manifest.get("model") == model and manifest.get("performers") else []
     by_id = {p["id"]: p for p in local_performers}
-    nodes = []
-    for n in loaded:
-        if n.key.startswith("folder:"):
-            n.site, n.key = "folder", n.key[len("folder:"):]
-        elif n.key in by_id:
-            p = by_id[n.key]
-            n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
-            n.gender = p.get("gender") or None
-        else:
-            continue  # a performer deleted since the last update
-        nodes.append(n)
+    nodes = [n for n in loaded if name_gallery_node(n, by_id)]
     have = {n.key for n in nodes if n.site == "local"}
     dim = manifest.get("dim")
-    for p in local_performers:
-        if p["id"] not in have and p.get("stash_ids") and dim:
-            nodes.append(Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
-                              None, None, np.zeros(dim, np.float32), 0, p.get("gender") or None))
+    if dim:
+        nodes += [Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
+                       None, None, np.zeros(dim, np.float32), 0, p.get("gender") or None)
+                  for p in local_performers if p["id"] not in have and p.get("stash_ids")]
     return nodes
+
+
+def name_gallery_node(n, by_id):
+    """Fill in a gallery node from the drop folder or from its Stash performer; False for a performer deleted since
+    the last update."""
+    if n.key.startswith("folder:"):
+        n.site, n.key = "folder", n.key[len("folder:"):]
+        return True
+    p = by_id.get(n.key)
+    if p is None:
+        return False
+    n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
+    n.gender = p.get("gender") or None
+    return True
 
 
 def build(np, db_dir, model, threshold, local_performers, totals=None):

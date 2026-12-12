@@ -75,9 +75,10 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import filelock  # noqa: E402  (sibling module: one lock on Linux, macOS and Windows)
-import people  # noqa: E402  (sibling module: the unified people index)
-import search  # noqa: E402  (sibling module: the visual search index)
+# Sibling modules: one file lock on Linux, macOS and Windows; the unified people index; the visual search index.
+import filelock  # noqa: E402
+import people  # noqa: E402
+import search  # noqa: E402
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
@@ -99,6 +100,8 @@ def env(name, default, kind=float):
 
 
 ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
+RETRY_FILE = "retry.json"  # what failed for a reason that can pass; tried again next update
+FAILED_FILE = "failed.json"  # what can never be read
 LEARN_FROM_SCENES = True  # off only in tests
 MODEL = "buffalo_l"  # every database (yours and the external sources) is built with it; not a setting
 # Visual search. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
@@ -259,24 +262,30 @@ def configure(stash):
     except Exception as e:
         log("w", f"couldn't read plugin settings, using environment: {e}")
         return
-    if str(settings.get("mlUrl") or "").strip():
-        ML_URL = str(settings["mlUrl"]).strip().rstrip("/")
+    if setting_text(settings, "mlUrl"):
+        ML_URL = setting_text(settings, "mlUrl").rstrip("/")
     if settings.get("matchThreshold"):
         MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
-    if str(settings.get("workers") if settings.get("workers") is not None else "").strip():
+    if setting_text(settings, "workers"):
         WORKERS = worker_count(settings["workers"])
         search.THREADS = WORKERS
     if settings.get("autoUpdateHours"):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
-    if str(settings.get("databaseUrls") or "").strip():
+    if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
-    if str(settings.get("suggestGenders") or "").strip():
+    if setting_text(settings, "suggestGenders"):
         try:
             SUGGEST_GENDERS = parse_genders(settings["suggestGenders"])
         except ValueError as e:
             log("w", f"Suggest genders: {e}")
     if any(setting in settings for setting in SOURCES.values()):
         LEGACY_SOURCES = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
+
+
+def setting_text(settings, key):
+    """A plugin setting as stripped text; "" when it isn't set."""
+    value = settings.get(key)
+    return "" if value is None else str(value).strip()
 
 
 def data_dir(conn):
@@ -1473,7 +1482,7 @@ def source_label(site, entry=None):
     return f"{name} ({', '.join(g.lower().replace('_', ' ') for g in genders)})" if genders else name
 
 
-def list_sources(conn, args=None):
+def list_sources(conn):
     """The external sources that can be added, from the download server."""
     root = data_dir(conn)
     indexes, listed = index_listing(root)
@@ -1724,7 +1733,7 @@ def update_gallery(conn):
     errors = {}
     new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors) if LEARN_FROM_SCENES
                              else ([], 0))
-    write_errors(os.path.join(gallery.root, "gallery", "retry.json"), errors)
+    write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
     built = build_index(gallery, performers)
@@ -1972,7 +1981,7 @@ def update_search(conn):
     sprited = scenes_with_new_sprite(stash, index, sources, stored)
     todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src or item in sprited]
     stale = [item for item, src in stored.items() if item not in sources or sources[item][0] != src]
-    unreadable = people.read_json(os.path.join(index.dir, "failed.json"), {})
+    unreadable = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
     waiting = {item: unreadable[item] for item, src, _ in todo
                if (unreadable.get(item) or {}).get("src") == src and unreadable[item].get("version") == VERSION}
     todo = [entry for entry in todo if entry[0] not in waiting]
@@ -1985,10 +1994,10 @@ def update_search(conn):
     unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
                                 for item, src, error, lasting in failed if lasting}}
     os.makedirs(index.dir, exist_ok=True)
-    with open(os.path.join(index.dir, "failed.json.part"), "w") as f:
+    with open(os.path.join(index.dir, FAILED_FILE + ".part"), "w") as f:
         json.dump(unreadable, f)
-    os.replace(os.path.join(index.dir, "failed.json.part"), os.path.join(index.dir, "failed.json"))
-    write_errors(os.path.join(index.dir, "retry.json"), {item: error for item, _, error, lasting in failed if not lasting})
+    os.replace(os.path.join(index.dir, FAILED_FILE + ".part"), os.path.join(index.dir, FAILED_FILE))
+    write_errors(os.path.join(index.dir, RETRY_FILE), {item: error for item, _, error, lasting in failed if not lasting})
     retry = sum(1 for *_, lasting in failed if not lasting)
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
@@ -2285,13 +2294,7 @@ def duplicates_of(conn, item, against):
         return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
     for short, long, at in same_items(stash, index, items, {key},
                                       {k for k, v in items.items() if v["type"] in against}, types):
-        other = long if short == key else short
-        if items[other]["type"] == "marker":
-            out["markers"].append(_ref(items, other))
-        elif items[short]["duration"] >= (1 - DUPLICATE_LENGTH) * items[long]["duration"]:
-            out["copies"].append(_ref(items, other))
-        else:
-            out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
+        file_duplicate(out, items, key, short, long, at)
     for refs in list(out.values())[1:]:
         refs.sort(key=lambda r: _order(r["type"], r["id"]))
     return out
@@ -2396,32 +2399,55 @@ def video_clips(stash):
     return clips
 
 
+def file_duplicate(out, items, key, short, long, at):
+    """Put the other item of a same-clip pair into out's markers, copies, cut_of or cuts, as seen from `key`."""
+    other = long if short == key else short
+    if items[other]["type"] == "marker":
+        out["markers"].append(_ref(items, other))
+    elif items[short]["duration"] >= (1 - DUPLICATE_LENGTH) * items[long]["duration"]:
+        out["copies"].append(_ref(items, other))
+    else:
+        out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
+
+
 def duplicate_items(stash, types):
     """{"image:12" / "scene:5" / "marker:7": item} of the videos of `types`: clips, scenes with a file and markers
     in one. An item is its file's fields plus type, id and offset (where it starts in the file); a marker also has
     its scene's id and preview (the url of the mp4 Stash makes of it), its length running to its end or for
     MARKER_LENGTH seconds."""
     items = {}
-    if "image" in types:
-        for i, f in video_clips(stash).items():
-            items[f"image:{i}"] = {**f, "type": "image", "id": str(i), "offset": 0}
-    if "scene" in types:
-        for s in stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { "
-                             f"{VIDEO_FIELDS} }} }} }} }}")["findScenes"]["scenes"]:
-            f = (s.get("files") or [None])[0] or {}
-            if f.get("duration") and f.get("path"):
-                items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
-    if "marker" in types:
-        for m in stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds end_seconds "
-                             f"stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"
-                             )["findSceneMarkers"]["scene_markers"]:
-            scene = m.get("scene") or {}
-            f = (scene.get("files") or [None])[0] or {}
-            start = float(m.get("seconds") or 0)
-            if f.get("path") and f.get("duration") and start < f["duration"]:
-                items[f"marker:{m['id']}"] = {**f, "type": "marker", "id": str(m["id"]), "offset": start,
-                                              "duration": marker_end(m, start, f["duration"]) - start,
-                                              "scene": str(scene.get("id")), "preview": m.get("stream")}
+    for kind, read in (("image", duplicate_clips), ("scene", duplicate_scenes), ("marker", duplicate_markers)):
+        if kind in types:
+            items.update(read(stash))
+    return items
+
+
+def duplicate_clips(stash):
+    return {f"image:{i}": {**f, "type": "image", "id": str(i), "offset": 0} for i, f in video_clips(stash).items()}
+
+
+def duplicate_scenes(stash):
+    items = {}
+    for s in stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { "
+                         f"{VIDEO_FIELDS} }} }} }} }}")["findScenes"]["scenes"]:
+        f = (s.get("files") or [None])[0] or {}
+        if f.get("duration") and f.get("path"):
+            items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
+    return items
+
+
+def duplicate_markers(stash):
+    items = {}
+    for m in stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds end_seconds "
+                         f"stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"
+                         )["findSceneMarkers"]["scene_markers"]:
+        scene = m.get("scene") or {}
+        f = (scene.get("files") or [None])[0] or {}
+        start = float(m.get("seconds") or 0)
+        if f.get("path") and f.get("duration") and start < f["duration"]:
+            items[f"marker:{m['id']}"] = {**f, "type": "marker", "id": str(m["id"]), "offset": start,
+                                          "duration": marker_end(m, start, f["duration"]) - start,
+                                          "scene": str(scene.get("id")), "preview": m.get("stream")}
     return items
 
 
@@ -2489,11 +2515,7 @@ def same_clip_pairs(stash, folder, items, pairs, types):
     (middle_matches()). Both are kept in frames.json between runs, for items that still exist (of `types`; those of
     other types are kept as they are); an item that can't be read is tried again next run."""
     cache_path = os.path.join(folder, "frames.json")
-    try:
-        with open(cache_path) as f:
-            cache = json.load(f)
-    except (OSError, ValueError):
-        cache = {}
+    cache = people.read_json(cache_path, {})
     key = {c: clip_cache_key(items[c]) for pair in pairs for c in pair}
     todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=lambda c: _order(*c.split(":")))
     live = {clip_cache_key(f) for f in items.values()}
@@ -2509,15 +2531,7 @@ def same_clip_pairs(stash, folder, items, pairs, types):
         read_openings(pool, stash, items, todo, key, cache)
         if todo:
             save()
-        found, starts = [], {}
-        for a, b in pairs:
-            short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
-            pair_key = key[short] + "\n" + key[long]
-            saved = cache.get(pair_key)
-            if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
-                found.append((short, long, pair_key))
-            else:
-                starts[short, long] = None
+        found, starts = checked_pairs(items, pairs, key, cache)
         openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
         starts = opening_starts(starts, openings)
         pending = {pool.submit(middle_matches, items[short], items[long], start):
@@ -2534,6 +2548,25 @@ def same_clip_pairs(stash, folder, items, pairs, types):
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
     save()
+    return same_pairs(found, key, cache)
+
+
+def checked_pairs(items, pairs, key, cache):
+    """([(short, long, pair key)] already checked with this DUPLICATE_CHECK, {(short, long): None} still to check)."""
+    found, todo = [], {}
+    for a, b in pairs:
+        short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
+        pair_key = key[short] + "\n" + key[long]
+        saved = cache.get(pair_key)
+        if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
+            found.append((short, long, pair_key))
+        else:
+            todo[short, long] = None
+    return found, todo
+
+
+def same_pairs(found, key, cache):
+    """[(short, long, seconds in)] of the checked pairs whose verdict is the same clip."""
     out = []
     for short, long, pair_key in found:
         verdict = cache[pair_key]
@@ -2708,18 +2741,25 @@ def similar(conn, args):
     stash = Stash(conn)
     query = None if args.get("image") else index.vector_of(kind, item_id, at)
     if query is None:
-        try:
-            picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
-            if picture is None:
-                return {"problem": "unreadable", "results": []}
-            query = ml_image_vector(picture)
-        except urllib.error.HTTPError as e:
-            return {"problem": ml_problem(e, "search"), "results": []}
-        except (urllib.error.URLError, TimeoutError, ConnectionError):
-            return {"problem": "ml_unreachable", "results": []}
+        query, problem = picture_vector(stash, item, args)
+        if problem:
+            return {"problem": problem, "results": []}
     exclude = same_scene(stash, kind, item_id)
     results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=exclude)
     return {"problem": None, "results": results}
+
+
+def picture_vector(stash, item, args):
+    """(vector, None) for the picture sent with the call, else the item's own picture; (None, problem) if that fails."""
+    try:
+        picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
+        if picture is None:
+            return None, "unreadable"
+        return ml_image_vector(picture), None
+    except urllib.error.HTTPError as e:
+        return None, ml_problem(e, "search")
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return None, "ml_unreachable"
 
 
 def search_health(conn):
@@ -2813,33 +2853,31 @@ def unknown_check(name):
     return {"id": name, "status": "unknown", "ok": 0, "total": 0, "items": []}
 
 
-def generated_checks(stash):
-    """Scrubber sprites and marker screenshots, looked up as files: Stash answers the URL of a missing screenshot
-    with a placeholder. "unknown" when the generated folder or the files' hashes can't be found."""
-    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
-    general = general["configuration"]["general"]
-    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
-    files = "files { duration fingerprints { type value } }"
+def video_file(scene, kind):
+    """(duration, file hash named by `kind`) of a scene's first file; Nones when it has none."""
+    f = ((scene or {}).get("files") or [None])[0] or {}
+    return f.get("duration"), next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == kind), None)
 
-    def video(scene):
-        f = ((scene or {}).get("files") or [None])[0] or {}
-        return f.get("duration"), next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == kind), None)
 
-    scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
-    markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
-                          f"scene {{ id {files} }} }} }} }}")
-    videos, sprites, no_sprite = 0, 0, []
-    for scene in scenes["findScenes"]["scenes"]:
-        duration, name = video(scene)
+def sprite_files(scenes, root, kind):
+    """(videos, scenes with a hash, [those without their scrubber sprite files])."""
+    videos, sprites, missing = 0, 0, []
+    for scene in scenes:
+        duration, name = video_file(scene, kind)
         videos += bool(duration)
         if duration and name:
             sprites += 1
             base = os.path.join(root, "vtt", name)
             if not (os.path.isfile(f"{base}_sprite.jpg") and os.path.isfile(f"{base}_thumbs.vtt")):
-                no_sprite.append({"type": "scene", "id": str(scene["id"])})
-    shots, no_shot, timed, past = 0, [], 0, []
-    for marker in markers["findSceneMarkers"]["scene_markers"]:
-        duration, name = video(marker.get("scene"))
+                missing.append({"type": "scene", "id": str(scene["id"])})
+    return videos, sprites, missing
+
+
+def marker_shots(markers, root, kind):
+    """(markers on a video, markers with a hash, [those without a screenshot], [those past their video's end])."""
+    timed, shots, missing, past = 0, 0, [], []
+    for marker in markers:
+        duration, name = video_file(marker.get("scene"), kind)
         if not duration:
             continue
         timed += 1
@@ -2850,7 +2888,22 @@ def generated_checks(stash):
         elif name:
             shots += 1
             if not os.path.isfile(os.path.join(root, "markers", name, f"{int(seconds)}.jpg")):
-                no_shot.append(item)
+                missing.append(item)
+    return timed, shots, missing, past
+
+
+def generated_checks(stash):
+    """Scrubber sprites and marker screenshots, looked up as files: Stash answers the URL of a missing screenshot
+    with a placeholder. "unknown" when the generated folder or the files' hashes can't be found."""
+    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
+    general = general["configuration"]["general"]
+    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
+    files = "files { duration fingerprints { type value } }"
+    scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
+    markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
+                          f"scene {{ id {files} }} }} }} }}")
+    videos, sprites, no_sprite = sprite_files(scenes["findScenes"]["scenes"], root, kind)
+    timed, shots, no_shot, past = marker_shots(markers["findSceneMarkers"]["scene_markers"], root, kind)
     return [check_result("scrubber_sprites", sprites, no_sprite)
             if (sprites or not videos) and os.path.isdir(os.path.join(root, "vtt"))
             else unknown_check("scrubber_sprites"),
@@ -2902,7 +2955,12 @@ def scan_option_checks(stash):
 def missing_file(source):
     """The video or picture file a search source is read from, when it's gone from disk; else None."""
     what = source[1]
-    path = what[3] if what[0] in ("clip", "sprite") else what[1] if what[0] == "frame" else None
+    if what[0] in ("clip", "sprite"):
+        path = what[3]
+    elif what[0] == "frame":
+        path = what[1]
+    else:
+        return None
     return path if path and not os.path.exists(path) else None
 
 
@@ -2910,7 +2968,7 @@ def search_index_checks(stash, conn):
     """What the next "Update search index" would read, and what it skips as unreadable."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     stored, sources = index.sources(), stash.search_sources()
-    failed = people.read_json(os.path.join(index.dir, "failed.json"), {})
+    failed = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
     skipped = {item: entry.get("error") for item, entry in failed.items()
                if item in sources and entry.get("src") == sources[item][0] and entry.get("version") == VERSION}
 
@@ -2921,7 +2979,7 @@ def search_index_checks(stash, conn):
     sprited = scenes_with_new_sprite(stash, index, sources, stored)
     waiting = [item for item, (src, _) in sources.items()
                if (stored.get(item) != src or item in sprited) and item not in skipped]
-    retry = people.read_json(os.path.join(index.dir, "retry.json"), {})
+    retry = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
 
     def why(item, error):
         gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
@@ -2955,7 +3013,7 @@ def face_update_checks(stash, gallery):
         return {"type": kind, "id": item_id}
 
     pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
-    retry = people.read_json(os.path.join(gallery.root, "gallery", "retry.json"), {})
+    retry = people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {})
     total = len(wanted) + len(tagged)
     return [check_result("faces_pending", total, pending),
             check_result("faces_failed", total,
@@ -3076,16 +3134,8 @@ def health(conn, args=None):
     gallery = Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
     performers = len({row["id"] for row in with_face if not is_folder_person(row["id"])})
-    index = None
-    try:
-        index = load_index(Stash(conn), gallery)
-    except Exception as e:
-        log("w", f"people database unavailable: {e}")
-    problem = None
-    if not ml_reachable():
-        problem = "ml_unreachable"
-    elif not index and not performers:  # external sources alone are enough to suggest from
-        problem = "gallery_empty"
+    index = people_index(conn, gallery)
+    problem = faces_problem(index, performers)
     if not problem:
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
@@ -3102,12 +3152,32 @@ def health(conn, args=None):
     unsearchable = None if searching["pictures"] else "index_empty"
     searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
-        result["checks"] = health_checks(conn, gallery)
-        # only the checks try the models, so only they can say one doesn't run
-        for check in result["checks"]:
-            for model in check["items"] if check["id"] == "ml_models" else []:
-                result[model["id"]]["problem"] = f"{model['id']}_model"
+        add_health_checks(result, conn, gallery)
     return result
+
+
+def people_index(conn, gallery):
+    try:
+        return load_index(Stash(conn), gallery)
+    except Exception as e:
+        log("w", f"people database unavailable: {e}")
+        return None
+
+
+def faces_problem(index, performers):
+    if not ml_reachable():
+        return "ml_unreachable"
+    if not index and not performers:  # external sources alone are enough to suggest from
+        return "gallery_empty"
+    return None
+
+
+def add_health_checks(result, conn, gallery):
+    result["checks"] = health_checks(conn, gallery)
+    # only the checks try the models, so only they can say one doesn't run
+    for check in result["checks"]:
+        for model in check["items"] if check["id"] == "ml_models" else []:
+            result[model["id"]]["problem"] = f"{model['id']}_model"
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
@@ -3156,7 +3226,7 @@ def main():
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),
-                    "sources": lambda: list_sources(conn, args),
+                    "sources": lambda: list_sources(conn),
                     "add_database": lambda: add_database(conn, args),
                     "remove_database": lambda: remove_database(conn, args)}
         if mode not in handlers:
