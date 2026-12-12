@@ -1457,6 +1457,8 @@ def update_indexed(root):
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> its old plugin setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
 SOURCE_API = "https://stashnet-faces.stashnet.workers.dev"
+# sent as X-StashNet-Tag when set: the download server leaves the maintainer's own installs out of its usage stats
+USAGE_TAG = os.environ.get("FACE_USAGE_TAG", "")
 # sources turned on before they were managed in Tools → StashNet, moved into sources.json once
 LEGACY_SOURCES = [s for s in LIST_SPLIT.split(os.environ.get("FACE_SOURCES", "")) if s in SOURCES]
 
@@ -1520,7 +1522,8 @@ def add_source(conn, site):
 def source_get(name, version=None):
     """A file from the download server. `version` (the sha256 from index.json) makes each version its own cache entry."""
     url = f"{SOURCE_API}/{urllib.parse.quote(name)}" + (f"?v={version}" if version else "")
-    req = urllib.request.Request(url, headers={"User-Agent": f"StashNet/{VERSION}"})
+    headers = {"User-Agent": f"StashNet/{VERSION}"} | ({"X-StashNet-Tag": USAGE_TAG} if USAGE_TAG else {})
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=300) as r:
         return r.read()
 
