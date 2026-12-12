@@ -103,20 +103,31 @@ def thresholds():
 # 5. Performance: one chart per update, where a GPU matters; identify and search times stay in the table
 def performance():
     hw = ["4 CPU cores", "8 CPU cores", "GPU"]
-    for key, unit, vals, note in [("faces", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU"),
-                                  ("search", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU")]:
+    for key, unit, vals, note, slow, fmt in [
+            ("faces", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU", None, "{:g}"),
+            ("search", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU", None, "{:g}"),
+            ("identify", "seconds from Stash, typical; the tick is the slowest run", [1.8, 1.5, 0.6], "lower is better", [2.3, 1.8, 0.8], "{:g} s"),
+            ("search-time", "seconds from Stash, on 158,000 pictures", [0.69, 0.38, 0.35], "lower is better", None, "{:g} s")]:
         W, L, top = 760, 110, 30
         b = [f'<text x="20" y="{top+20}" class="m s">{unit} · {note}</text>']
-        bw = W - L - 70
+        bw = W - L - (190 if slow else 70)
         for i, v in enumerate(vals):
             y = top + 36 + i * 30
             gpu = i == 2
             b.append(f'<text x="{L-10}" y="{y+14}" text-anchor="end" class="s{" b" if gpu else " m"}">{hw[i]}</text>')
-            w = max(bw * v / max(vals), 4)
+            top_v = max(slow or vals)
+            w = max(bw * v / top_v, 4)
             b.append(f'<path d="M{L} {y} H{L+w-4} a4 4 0 0 1 4 4 V{y+16} a4 4 0 0 1 -4 4 H{L} Z" fill="{S1 if gpu else DIM}"/>')
-            b.append(f'<text x="{L+w+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{v:g}</text>')
-        what = "Face gallery update" if key == "faces" else "Search index update"
-        svg(f"performance-{key}.svg", W, top + 36 + 3 * 30 + 14, f"{what}, {unit}: 4 CPU cores {vals[0]:g}, 8 CPU cores {vals[1]:g}, GPU {vals[2]:g}, {note.replace('×', ' times')}.", b)
+            end = w
+            if slow:
+                sx = L + bw * slow[i] / top_v
+                b.append(f'<line x1="{sx}" y1="{y-2}" x2="{sx}" y2="{y+22}" stroke="{MUTED}" stroke-width="2"/>')
+                end = bw * slow[i] / top_v
+            extra = f" (slowest {slow[i]:g} s)" if slow else ""
+            b.append(f'<text x="{L+end+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{fmt.format(v)}{extra}</text>')
+        what = {"faces": "Face gallery update", "search": "Search index update", "identify": "Identify", "search-time": "Search"}[key]
+        values = ", ".join(f"{h} {fmt.format(v)}" + (f" (slowest {slow[i]:g} s)" if slow else "") for i, (h, v) in enumerate(zip(hw, vals)))
+        svg(f"performance-{key}.svg", W, top + 36 + 3 * 30 + 14, f"{what}, {unit}: {values}; {note.replace('×', ' times')}.", b)
 
 def times(f):
     """1.5x, 21x, ~150x: two significant figures, and ~ where the before or after was itself approximate."""

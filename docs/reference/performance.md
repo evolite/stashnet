@@ -10,11 +10,15 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 
 ![Search index update, pictures per second: 4 CPU cores 1.9, 8 CPU cores 3, GPU 90, ~45 times faster on a GPU.](../performance-search.svg)
 
-| Immich ML v3.4 | Ryzen 7 3700X, 4 cores | Ryzen 7 3700X, 8 cores | Radeon RX 9070 XT |
-|---|---|---|---|
-| **Identify**, from Stash, typical (slowest run) | 1.8 s (2.3 s) | 1.5 s (1.8 s) | 0.6 s (0.8 s) |
-| **Search**, from Stash, on 158,000 pictures | 0.69 s | 0.38 s | 0.35 s |
+**Identify**
 
+![Identify, seconds from Stash, typical; the tick is the slowest run: 4 CPU cores 1.8 s (slowest 2.3 s), 8 CPU cores 1.5 s (slowest 1.8 s), GPU 0.6 s (slowest 0.8 s); lower is better.](../performance-identify.svg)
+
+**Search**
+
+![Search, seconds from Stash, on 158,000 pictures: 4 CPU cores 0.69 s, 8 CPU cores 0.38 s, GPU 0.35 s; lower is better.](../performance-search-time.svg)
+
+- **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
 - **Identify and search** are timed end to end, from Stash to Immich ML.
 - **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
 - **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers.
