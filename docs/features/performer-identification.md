@@ -9,9 +9,9 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
+    - Name performers in scenes stash-box doesn't know: Stash's Identify needs a fingerprint match, so amateur and re-encoded files get nothing, but faces still match.
+    - Tag performers on images and galleries, which have no fingerprints at all.
     - Flag likely mistakes: performers on a scene whose face StashNet never matches there.
-    - Spot co-stars missing from a scene: identify it with `exclude_ids` set to the performers already on it.
-    - Offer to create a performer from a StashDB or FansDB match. StashGifs does this.
 
 ## How it works
 

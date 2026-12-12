@@ -9,8 +9,9 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
-    - Saved searches as smart playlists: "beach", "red dress".
+    - Markers from a phrase: search "kissing" across scenes and offer markers at each result's `at`.
     - Bulk tagging: search for a tag's name and offer to add the tag to the top results.
+    - Tag audit: search for a tag's name and flag items with that tag that score low.
 
 ## How it works
 

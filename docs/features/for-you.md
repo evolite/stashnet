@@ -9,8 +9,8 @@ A feed of markers, images and scene moments that look like what you like. StashG
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
-    - A "For you" row on Stash's home page.
-    - A daily mix: the same `seed` all day, a new one tomorrow.
+    - Suggest ratings for unrated scenes from the rated scenes they look most like.
+    - Smart playlists: saved searches such as "beach" or "red dress", next to the For you feed.
 
 ## How it works
 

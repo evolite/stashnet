@@ -9,9 +9,9 @@ Finds markers, images and scene moments that look like the one you're watching: 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
+    - Fill in tags library-wide: give untagged images the tags of their closest look-alikes.
+    - Group loose images into sets, such as one photoshoot, by how alike they look.
     - Suggest tags for the frame on screen: those of the items that look most like it. StashGifs does this.
-    - An "up next" row after a scene ends.
-    - Related markers and images on a scene's page.
 
 ## How it works
 

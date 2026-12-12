@@ -8,12 +8,6 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 **Run it:** **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task). The first run can take hours on a large library; later runs only read what's new or changed, and [Auto-update every N hours](face-learning.md#auto-update) runs them for you.
 
-!!! tip "Build on it"
-    StashNet doesn't do these by itself, but a plugin you write could:
-
-    - Start `update_search` after a scan, so new content is searchable right away.
-    - Show `search.pictures` and the last update time on your own status page.
-
 ## How it works
 
 1. **Pictures are collected:** a scene's 81 sprite tiles, a marker's screenshot plus a frame every 4 seconds, frames across a clip, an image's thumbnail ([details](../getting-started/stash-library.md#how-each-item-is-read)).

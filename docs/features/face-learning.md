@@ -10,7 +10,7 @@ StashNet learns each performer's face from their profile picture and the scenes 
     StashNet doesn't do these by itself, but a plugin you write could:
 
     - Pick a profile picture for performers without one: the frame of their scenes where their face is largest and matches best.
-    - Fill the drop folder from your own photo collection, to teach StashNet people it can't learn from scenes.
+    - Performer chapters: identify a scene at moments across it and add a marker where each performer appears.
 
 ## How it works
 
