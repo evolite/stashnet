@@ -12,6 +12,8 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 
 Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
 
+RAM is for the ML server running on the CPU, with its models loaded. With an AMD GPU (ROCm), Immich ML needs more: ~2.4 GB with the face models, ~6 GB with both, measured on an RX 9070 XT. After 5 idle minutes it unloads the models and drops to under 1 GB; see [Memory when idle](../reference/performance.md#memory-when-idle).
+
 ??? note "Breakdown by part"
 
     | | Faces | Visual search | Both |
@@ -27,7 +29,7 @@ Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pi
 A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU, 80,000 pictures take ~12 hours on 4 cores, so a large library can take a day or more. Visual search benefits most.
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
-- **Windows:** NVIDIA only. See [Installation (Windows)](installation-windows.md).
+- **Windows:** NVIDIA with Immich ML in Docker; AMD and Intel with [stashnet-ml](installation-no-docker.md) (DirectML). See [Installation (Windows)](installation-windows.md).
 - **Mac:** Apple silicon GPU and Neural Engine with [stashnet-ml](installation-no-docker.md); Immich ML in Docker uses the CPU. See [Installation (Mac)](installation-mac.md).
 
 GPU images are much bigger. `release-rocm` is ~23 GB and needs 35 GB free to pull.
