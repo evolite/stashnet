@@ -2,29 +2,27 @@
 
 <h1 align="center">StashNet</h1>
 
-<p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that knows who's on screen and what's happening. On your own GPU or CPU.</p>
+<p align="center">A <a href="https://stashapp.cc">Stash</a> plugin that knows who's on screen, what's happening and what's written on it. On your own GPU or CPU.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
 <img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library and answers: who's that, where's the red dress, what else looks like this, and do I have this twice" width="100%">
 
+## Why StashNet
+
+- **It learns from your library.** It learns each performer's face from your own scenes, and each of your tags from the items you tagged, instead of a fixed list of tags or someone else's photos.
+- **Everything stays on your computer.** Nothing is uploaded, no account, no subscription. Your library is never changed: StashNet suggests, you decide.
+- **One plugin, one ML server, for everything.** Immich ML (which you may already run for photos) or [stashnet-ml](https://github.com/evolite/stashnet-ml) without Docker. A CPU is enough; NVIDIA, AMD, Intel and Apple GPUs make it faster.
+- **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
+- **Other plugins build on it** through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does.
+
 ## What it does
 
-StashNet answers questions and delivers information about your library, like:
+1. **Faces: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
+2. **Visual search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
+3. **Text reading: "Which studio made this, and whose OnlyFans is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
 
-- **"Who's that?"**
-- **"Who else is in this scene?"**
-- **"Show me more like this scene."**
-    - **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
-    - **"Show me scenes where performers wear a cap and glasses."** No tags needed.
-- **"What should I watch next?"**
-- **"Do I have a longer version of this clip?"**
-- **"Which scene is this clip cut from?"**
-- **"Which studio made this, and whose OnlyFans is that?"** From the text on screen.
-
-Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
-
-Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library.
+From the same index: **similar** scenes and moments, a feed **for you** from what you rate, and **duplicates** at any resolution, quality or length. Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 
 ## Quick start
 
@@ -43,4 +41,4 @@ Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet
 
 ## Licence
 
-StashNet is [MIT](LICENSE) licensed. The `buffalo_l` face model it uses is licensed separately, for non-commercial use only. The PP-OCRv5 text model used for text reading is Apache-2.0.
+StashNet is [MIT](LICENSE) licensed. The `buffalo_l` face model it uses is licensed separately, for non-commercial use only. The PP-OCRv5 text model is Apache-2.0.
