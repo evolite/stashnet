@@ -64,8 +64,11 @@
     return h("span", { className: `badge badge-${variant}` }, label);
   }
 
-  const Title = ({ text, docs }) => h("div", { className: "stashnet-title" }, h("h3", null, text),
-    h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs"));
+  // the page's name, a link to the other StashNet page, and its docs
+  const Title = ({ text, docs, to, toLabel }) => h("div", { className: "stashnet-title" }, h("h3", null, text),
+    h("div", { className: "stashnet-links" },
+      h(Link, { to }, toLabel),
+      h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
 
   function Row({ state, name, sub, value, docs, children }) {
     return h("div", { className: "stashnet-row" },
@@ -404,7 +407,7 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/` }), body);
+    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground" }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
@@ -806,7 +809,7 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
-      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/` }), top,
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet" }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,

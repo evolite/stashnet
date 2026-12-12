@@ -3,6 +3,7 @@
 .stashnet-help { margin-left: 0.4rem; font-size: 0.85em; opacity: 0.7; }
 .stashnet-help:hover { opacity: 1; }
 .stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+.stashnet-links { display: flex; gap: 1rem; }
 .stashnet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin-bottom: 0.5rem; }
 .stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
