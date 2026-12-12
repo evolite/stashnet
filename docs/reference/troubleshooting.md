@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with [the setup page](../using/stashnet-page.md): it shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
+Start with [Tools → StashNet](../using/stashnet-page.md): it shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
 
 ## Immich ML isn't reachable
 
@@ -14,7 +14,7 @@ Start with [the setup page](../using/stashnet-page.md): it shows what's wrong an
 
 `faces_model` or `search_model`
 
-- The setup page says which model and why; `docker logs immich-ml` has more.
+- [Tools → StashNet](../using/stashnet-page.md) says which model and why; `docker logs immich-ml` has more.
 - The first use downloads the models: it needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
 
@@ -50,4 +50,4 @@ The log has a `source <site>: ...` line after each update:
 
 ## Still stuck?
 
-[Open an issue](https://github.com/evolite/stashnet/issues) with a screenshot of the setup page and the log lines.
+[Open an issue](https://github.com/evolite/stashnet/issues) with a screenshot of **Tools → StashNet** and the log lines.
