@@ -9,8 +9,8 @@ A feed of markers, images and scene moments that look like what you like. StashG
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
-    - Suggest ratings for unrated scenes from the rated scenes they look most like.
-    - Smart playlists: saved searches such as "beach" or "red dress", next to the For you feed.
+    - **Suggest ratings.** Offer each unrated scene the rating of the rated scenes it looks most like ([`similar`](../developers/plugin-api.md#similar)).
+    - **Smart playlists.** Saved [`search`](../developers/plugin-api.md#search) phrases such as "beach" or "red dress", next to the For you feed.
 
 ## How it works
 

@@ -9,9 +9,9 @@ Finds videos that are in your library more than once: the same clip at another r
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
-    - Find where a clip comes from: a cut's `at` is where it starts in `keep`, so add a marker there and link the two.
-    - Merge before deleting: copy tags, performers, rating and O-count from the copies onto `keep`.
-    - Warn on a scene's page when it has a better copy.
+    - **Find where a clip comes from.** A cut's `at` from [`duplicates`](../developers/plugin-api.md#duplicates) is where it starts in `keep`: add a marker there and link the two.
+    - **Merge before deleting.** Copy tags, performers, rating and O-count from the copies onto `keep`, then delete the copies.
+    - **Warn about a better copy** on a scene's page.
 
 ## How it works
 
