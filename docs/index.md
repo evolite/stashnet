@@ -1,6 +1,6 @@
 # StashNet
 
-**Your Stash knows who's in it and what's happening in it.**
+**Your Stash knows who's in it and what's happening in it, the way you tag it.**
 
 A [Stash](https://stashapp.cc) plugin that runs on your own computer. Nothing leaves it, and your library is never changed.
 
@@ -13,6 +13,8 @@ Names the performer on screen, right **83 %** of the time, and learns each face 
 ## Find a moment by describing it
 
 Type "red dress" and find it, down to the moment in a scene. No tags needed. [Learn more](features/visual-search.md)
+
+It also learns your own tags. Search "Amateur" or any tag you use, and it finds what your tagged items look like, untagged ones too: over twice as well as searching the tag's name ([Your tags](features/visual-search.md#your-tags)).
 
 Or find [similar](features/similar.md) markers, images and moments, and get a feed [for you](features/for-you.md) from what you rate.
 
