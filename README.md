@@ -13,9 +13,10 @@
 StashNet answers questions and delivers information about your library, like:
 
 - **"Who's that?"**
-- **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
-- **"Find the moments where they eat a banana, so I can add a marker there."**
+- **"Who else is in this scene?"**
 - **"Show me more like this scene."**
+    - **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
+    - **"Show me scenes where performers wear a cap and glasses."** No tags needed.
 - **"What should I watch next?"**
 - **"Do I have a longer version of this clip?"**
 - **"Which scene is this clip cut from?"**
