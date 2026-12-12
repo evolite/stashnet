@@ -1,6 +1,6 @@
 # System requirements
 
-Estimates from a library of about 800 scenes, 12,800 images and 2,800 markers. Faces and visual search are separate features, and you can use either or both.
+Estimates from a library of ~800 scenes, 12,800 images and 2,800 markers. Faces and visual search are separate features, and you can use either or both.
 
 Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more cores.
 
@@ -10,7 +10,7 @@ Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more
 | **Disk** | 1.5 GB | 2.5 GB | 3.5 GB |
 | **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB |
 
-Visual search grows with your library: about 1.7 KB of disk per picture, so 80,000 pictures take about 131 MB. The totals include Immich ML, its models and StashNet's data.
+Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
 
 ??? note "Breakdown by part"
 
@@ -24,16 +24,16 @@ Visual search grows with your library: about 1.7 KB of disk per picture, so 80,0
 
 ## GPU
 
-A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU, 80,000 pictures take about 12 hours on 4 cores, so a large library can take a day or more. Visual search benefits most.
+A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU, 80,000 pictures take ~12 hours on 4 cores, so a large library can take a day or more. Visual search benefits most.
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
 - **Windows:** NVIDIA only. See [Installation (Windows)](installation-windows.md).
 - **Mac:** the CPU. See [Installation (Mac)](installation-mac.md).
 
-GPU images are much bigger. `release-rocm` is about 23 GB and needs 35 GB free to pull.
+GPU images are much bigger. `release-rocm` is ~23 GB and needs 35 GB free to pull.
 
 ## Speed
 
-A search reads the index a chunk at a time, so its RAM stays at about 200 MB however many pictures it holds. A search takes about 1 second per million pictures on 4 cores, and runs faster when free RAM can cache the index. Later updates only read what's new. See [Performance](../reference/performance.md).
+A search reads the index a chunk at a time, so its RAM stays at ~200 MB however many pictures it holds. A search takes ~1 second per million pictures on 4 cores, and runs faster when free RAM can cache the index. Later updates only read what's new. See [Performance](../reference/performance.md).
 
 Immich's own pages cover the container in more detail: [requirements](https://docs.immich.app/install/requirements/#hardware) and [GPU acceleration](https://docs.immich.app/features/ml-hardware-acceleration/).

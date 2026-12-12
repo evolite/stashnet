@@ -7,7 +7,7 @@ StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the fac
 
 This guide is for Stash installed as a normal Windows app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
 
-**You'll need:** Windows 10 (version 22H2) or Windows 11, 64-bit, and about 2.5 GB of free disk space (more for NVIDIA). See [System requirements](requirements.md).
+**You'll need:** Windows 10 (version 22H2) or Windows 11, 64-bit, and ~2.5 GB of free disk space (more for NVIDIA). See [System requirements](requirements.md).
 
 !!! note "New to containers?"
     - **Docker Desktop** runs containers on Windows. Keep it running while you use StashNet.
@@ -159,7 +159,7 @@ The port line `127.0.0.1:3003:3003` lets only this PC reach Immich ML. Immich ML
 
     The first run downloads the image, so it can take a few minutes.
 
-3. Check it's running. After about a minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
+3. Check it's running. After ~1 minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
 4. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
 
 Immich ML runs only while Docker Desktop is running. Docker Desktop starts when you sign in by default. To stop Immich ML, run `docker compose stop` in `C:\StashNet`; to start it again, run `docker compose up -d`.

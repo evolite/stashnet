@@ -663,7 +663,7 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
 
 def extract_frame(path, seconds, scale=FACE_SCALE):
     """JPEG of one frame (or a still image), scaled by `scale` (by default 1280 px wide at most). Videos give the
-    keyframe nearest to `seconds` (no decoding forward from it, about 5x less CPU than an exact seek), on one
+    keyframe nearest to `seconds` (no decoding forward from it, ~5x less CPU than an exact seek), on one
     thread."""
     def grab(seek):
         cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,

@@ -35,8 +35,8 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 
 | Source | Performers | Download |
 |---|---|---|
-| StashDB (female) | about 55,000 | about 82 MB |
-| FansDB (female) | about 9,400 | about 11 MB |
+| StashDB (female) | ~55,000 | ~82 MB |
+| FansDB (female) | ~9,400 | ~11 MB |
 
 Each update downloads a database only when it has changed; **Auto-update every N hours** keeps them current.
 

@@ -39,7 +39,7 @@ settings:
     type: STRING
   matchThreshold:
     displayName: Match threshold
-    description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to about 0.4 for fewer, surer suggestions.
+    description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to ~0.4 for fewer, surer suggestions.
     type: NUMBER
   suggestGenders:
     displayName: Suggest genders

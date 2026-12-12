@@ -7,7 +7,7 @@ StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the fac
 
 This guide is for Stash installed as a normal Mac app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
 
-**You'll need:** a Mac with macOS 12 or later (Apple silicon or Intel) and about 2.5 GB of free disk space. See [System requirements](requirements.md).
+**You'll need:** a Mac with macOS 12 or later (Apple silicon or Intel) and ~2.5 GB of free disk space. See [System requirements](requirements.md).
 
 ## Choose a path
 
@@ -76,7 +76,7 @@ The `release` image works on both Apple silicon and Intel Macs. The port line `1
 
     The first run downloads the image, so it can take a few minutes.
 
-3. After about a minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
+3. After ~1 minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
 4. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
 
 Immich ML runs only while Docker Desktop is running. To stop it, run `docker compose stop` in `~/StashNet`; to start it again, run `docker compose up -d`.
