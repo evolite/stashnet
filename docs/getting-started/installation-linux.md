@@ -495,4 +495,4 @@ The first run takes a while on a large library. Later runs only read what's new,
 For [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. Run it again after adding content.
 
 !!! success "Check it works"
-    Open **Settings → Tools → StashNet**. It shows what's done and what's left, with buttons for the rest: see [Set up and check](setup-check.md).
+    Open [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with buttons for the rest: see [Troubleshooting](../reference/troubleshooting.md#the-stashnet-page).

@@ -25,7 +25,7 @@ Everything else: leave the defaults. See [Configuration](configuration.md).
 
 ## 4. Open the StashNet page (Stash → Settings → Tools → StashNet)
 
-Work down it until no row you care about says **Fix** or **Run**. It checks Immich ML, has buttons to generate the pictures Stash needs to make, and starts both StashNet tasks. [Set up and check](setup-check.md) explains every row.
+Open [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (use your own Stash address if it differs). Work down the page until no row you care about says **Fix** or **Run**. It checks Immich ML, has buttons to generate the pictures Stash needs to make, and starts both StashNet tasks. [Troubleshooting](../reference/troubleshooting.md#the-stashnet-page) explains every row.
 
 The first **Update faces** takes minutes on a GPU and hours on a CPU. The first **Update index** can take hours on a large library. Later runs only read what's new or changed.
 
@@ -35,4 +35,4 @@ In [StashGifs](https://github.com/evolite/stashgifs) settings, under **ML**, tur
 
 ## If something's wrong
 
-Open the [StashNet page](setup-check.md) first. Then see [Troubleshooting](../reference/troubleshooting.md).
+See [Troubleshooting](../reference/troubleshooting.md).

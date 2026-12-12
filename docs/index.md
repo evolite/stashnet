@@ -28,7 +28,7 @@ Finds clips you have twice, even at a different quality and length, and tells yo
 
 Install StashNet from Stash's plugin list in a few clicks, start the Immich ML container (the part that runs the AI) from a ready-made file, then press a few buttons. A normal computer is enough; a graphics card just makes it faster.
 
-Then StashNet's own page in Stash checks your setup and shows what's left to do. [See how](getting-started/setup-check.md)
+Then StashNet's own page in Stash checks your setup and shows what's left to do. [See how](reference/troubleshooting.md#the-stashnet-page)
 
 [Start here: five easy steps](getting-started/tldr.md)
 

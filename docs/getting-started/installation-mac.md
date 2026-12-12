@@ -162,7 +162,7 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 2. Run **Settings → Tasks → StashNet: Update search index** for [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md). On a CPU, the first run can take hours on a large library, so start it when you won't need the Mac for a while.
 
 !!! success "Check it works"
-    Open **Settings → Tools → StashNet**. It shows what's done and what's left, with buttons for the rest: see [Set up and check](setup-check.md).
+    Open [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet) (or **Settings → Tools → StashNet**; use your own Stash address if it differs). It shows what's done and what's left, with buttons for the rest: see [Troubleshooting](../reference/troubleshooting.md#the-stashnet-page).
 
 ---
 
