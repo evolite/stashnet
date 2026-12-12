@@ -1,7 +1,7 @@
 name: StashNet
 description: Enables machine learning features for Stash. Set it up, add face databases and try it out in Settings → Tools → StashNet.
 url: https://github.com/evolite/stashnet
-version: 0.15.1
+version: 0.16.0
 exec:
   - python3
   - "{pluginDir}/stashnet.py"
