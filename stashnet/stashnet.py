@@ -18,7 +18,8 @@ Modes (args.mode):
   (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
             when the last update is that old (health does too)
   health    {checks?} -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
-            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}, checks?}
+            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}, features: {faces,
+            search}, checks?}
   index     builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one)
@@ -34,9 +35,9 @@ Modes (args.mode):
             {item: {type, id} or a Stash link, against?} -> {copies, cut_of, cuts, markers}: how other items
                   relate to that one
 
-problem is null when everything works, else the first broken link: "ml_unreachable", "gallery_empty" or
-"needs_numpy" (numpy couldn't be installed); search, similar and for_you say "index_empty" before the first index
-build; for_you says "nothing_liked" when no rated or O-counted scene or image is in the index yet.
+health's problem is null when faces work, else "needs_numpy" (numpy couldn't be installed), "ml_unreachable",
+"faces_model" (the model doesn't run) or "gallery_empty"; its features says the same for faces and for search
+("index_empty", "search_model"). search, similar and for_you say "index_empty" before the first index build; for_you says "nothing_liked" when no rated or O-counted scene or image is in the index yet.
 Matching runs against one database of people (see people.py): your performers plus everyone in the
 external databases (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
 disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
@@ -76,7 +77,7 @@ VERSION = "0.13.0"
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
-                "for_you", "duplicates.against", "duplicates.item", "health.checks"]
+                "for_you", "duplicates.against", "duplicates.item", "health.checks", "health.features"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -1411,6 +1412,12 @@ def relink(stash, match):
     return match
 
 
+def ml_problem(error, model):
+    """The problem an HTTP error from Immich ML stands for: it answers 500 when a model can't run, 422 for one it
+    doesn't have."""
+    return f"{model}_model" if error.code in (422, 500) else "ml_unreachable"
+
+
 def identify(conn, args):
     """Suggests who each face on screen is. With an item (`{type: scene|image, id, start, end, at}`) that is a
     video, frames around the moment are added: each face on screen is followed through them (the most alike face
@@ -1427,7 +1434,7 @@ def identify(conn, args):
     try:
         read = identify_frames(stash, args, item)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Immich ML failed: HTTP {e.code}") from e
+        return {"problem": ml_problem(e, "faces"), "faces": []}
     except (urllib.error.URLError, TimeoutError, ConnectionError):
         read = None
     if read is None:
@@ -2189,6 +2196,8 @@ def search_text(conn, args):
         return {"problem": "index_empty", "results": []}
     try:
         query = ml_text_vector(text)
+    except urllib.error.HTTPError as e:
+        return {"problem": ml_problem(e, "search"), "results": []}
     except (urllib.error.URLError, TimeoutError, ConnectionError):
         return {"problem": "ml_unreachable", "results": []}
     return {"problem": None, "results": index.rank(query, search_types(args), int(args.get("limit") or 500))}
@@ -2262,6 +2271,8 @@ def similar(conn, args):
         try:
             picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
             query = ml_image_vector(picture)
+        except urllib.error.HTTPError as e:
+            return {"problem": ml_problem(e, "search"), "results": []}
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             return {"problem": "ml_unreachable", "results": []}
     exclude = same_scene(stash, kind, item_id)
@@ -2603,7 +2614,8 @@ def health_checks(conn, gallery):
 def health(conn, args=None):
     if np is None:
         return {"problem": "needs_numpy", "ml_url": ML_URL, "performers": 0, "faces": 0, "built_at": None,
-                "external": [], "people": 0, "version": VERSION, "capabilities": CAPABILITIES}
+                "external": [], "people": 0, "version": VERSION, "capabilities": CAPABILITIES,
+                "features": {"faces": "needs_numpy", "search": "needs_numpy"}}
     gallery = Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
     performers = len({row["id"] for row in with_face if not is_folder_person(row["id"])})
@@ -2615,7 +2627,7 @@ def health(conn, args=None):
     problem = None
     if not ml_reachable():
         problem = "ml_unreachable"
-    elif not performers:
+    elif not index and not performers:  # external sources alone are enough to suggest from
         problem = "gallery_empty"
     if not problem:
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
@@ -2627,8 +2639,15 @@ def health(conn, args=None):
               "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
               "people": index.manifest["people"] if index else performers, "version": VERSION,
               "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto}
+    unsearchable = None if result["search"]["items"] else "index_empty"
+    features = {"faces": problem, "search": "ml_unreachable" if problem == "ml_unreachable" else unsearchable}
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
         result["checks"] = health_checks(conn, gallery)
+        # only the checks try the models, so only they can say one doesn't run
+        for check in result["checks"]:
+            for model in check["items"] if check["id"] == "ml_models" else []:
+                features[model["id"]] = f"{model['id']}_model"
+    result.update(problem=features["faces"], features=features)
     return result
 
 

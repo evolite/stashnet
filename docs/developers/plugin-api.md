@@ -170,13 +170,18 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link, in this order:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}, features: {faces, search}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `features` says what's broken for each feature, `null` when it works. `problem` is the same as `features.faces`, so check `features.search` before offering visual search.
 
-| problem | Meaning |
-|---|---|
-| `needs_numpy` | numpy couldn't be installed for the plugin. The result then has no `search`, `auto_update` or `checks`; its counts are 0, `built_at` is `null` and `external` is empty. |
-| `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
-| `gallery_empty` | No faces learned yet; run *Update face gallery*. |
+| Value | In | Meaning |
+|---|---|---|
+| `needs_numpy` | `faces`, `search` | numpy couldn't be installed for the plugin. The result then has no `search`, `auto_update` or `checks`; its counts are 0, `built_at` is `null` and `external` is empty. |
+| `ml_unreachable` | `faces`, `search` | Immich ML isn't reachable at `ml_url`. `for_you`, `duplicates` and `similar` for an item already in the index still work. |
+| `faces_model` | `faces` | Immich ML can't run the face model. |
+| `search_model` | `search` | Immich ML can't run the search model. |
+| `gallery_empty` | `faces` | Nobody to match against: no faces learned and no external database. Run *Update face gallery*. |
+| `index_empty` | `search` | Nothing is indexed yet. Run *Update search index*. |
+
+Only the checks try the models, so `faces_model` and `search_model` show up in `health` with `checks: true`. `identify`, `search` and `similar` also answer them as their `problem` when the model fails during the call. `features` needs the `health.features` capability.
 
 ### Checks
 
@@ -227,6 +232,7 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 | `duplicates.against` | `duplicates` takes `of` and `against` and compares scenes and markers. |
 | `duplicates.item` | `duplicates` takes `item`. |
 | `health.checks` | `health` takes `checks` and returns them. |
+| `health.features` | `health` returns `features`. |
 
 A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 

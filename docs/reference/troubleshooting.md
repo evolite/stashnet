@@ -88,6 +88,16 @@ Check the plugin's log: **Settings → Logs**, filtered to StashNet. A plugin ca
 - Stash must reach it by the address in **Immich ML address**. In Docker, both need to be on the same network; the default `http://immich-ml:3003` uses the container name.
 - Open `<address>/ping` from the Stash container; it answers `pong`.
 
+## A model doesn't load
+
+`features.faces: "faces_model"` or `features.search: "search_model"`
+
+The **Immich ML** row on the StashNet page says which model failed and why.
+
+- Check the container's log: `docker logs immich-ml`.
+- A new model is downloaded on first use: that needs internet access and about 2.4 GB of free space for both.
+- On a GPU image, try the CPU image (`release`) to see whether the GPU setup is the cause.
+
 ## No faces learned
 
 `problem: "gallery_empty"`

@@ -61,6 +61,15 @@ tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 # rebuild (profile pictures only), health, identify
 SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
 check(sn.health(conn)["problem"] == "gallery_empty", "health: empty gallery reported")
+only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one external database
+source = os.path.join(sn.data_dir(only), "external", "my-db"); os.makedirs(source)
+numpy.asarray(BASE["ann"], "<f2").tofile(f"{source}/vectors.f16")
+open(f"{source}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gus", "offset": 0, "count": 1}) + "\n")
+json.dump({"format": 1, "model": sn.MODEL, "dim": D, "site": "my-db", "performers": 1, "faces": 1,
+           "updated_at": 0}, open(f"{source}/manifest.json", "w"))
+state = sn.health(only)
+check(state["problem"] is None and state["features"] == {"faces": None, "search": "index_empty"},
+      f"external databases alone are enough for faces ({state['problem']}, {state['features']})")
 r = sn.refresh(conn)
 check(r["performers"] == 2 and r["new"] == 0, f"rebuild learned 2 profile faces, no scene mining ({r})")
 h = sn.health(conn)
@@ -198,6 +207,16 @@ check(again["faces_failed"]["items"] == [{"type": "scene", "id": "9", "error": "
       "why the last updates couldn't read something is reported")
 check(again["ml_models"]["items"] == [{"type": "model", "id": "search", "error": "model missing"}],
       "a model that doesn't load is named, though Immich ML answers")
+state = sn.health(conn, {"checks": True})
+check((state["features"]["search"], state["problem"] == state["features"]["faces"]) == ("search_model", True),
+      f"a search model that doesn't run is a problem for search, not faces ({state['features']})")
+_working, sn.ml_faces = sn.ml_faces, lambda b, min_score=0.7: _broken(b)
+state = sn.health(conn, {"checks": True})
+check((state["problem"], state["features"]["faces"]) == ("faces_model", "faces_model"), "a face model too")
+sn.ml_faces = _working
+import urllib.error
+check([sn.ml_problem(urllib.error.HTTPError("u", code, "m", None, None), "search") for code in (422, 500, 503)]
+      == ["search_model", "search_model", "ml_unreachable"], "a model error is told from Immich ML being away")
 check(sn.missing_file(("s", ("clip", None, None, "/no/such.mp4", 1, 0, 5))) == "/no/such.mp4"
       and sn.missing_file(("s", ("sprite", None, None, __file__, 5))) is None
       and sn.missing_file(("s", ("url", "http://x"))) is None, "a file gone from disk is told from one that is there")
