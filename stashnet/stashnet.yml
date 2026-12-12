@@ -22,7 +22,7 @@ tasks:
       mode: update_search
 hooks:
   - name: Auto-update
-    description: With "Auto-update every N hours" set, starts Update face gallery, and Update search index once you've built it, when the last update is that old. Stash runs plugins only when something happens, so the check runs on Stash edits and scans, and whenever StashGifs opens.
+    description: Runs the updates when "Auto-update every N hours" says they're due. Checked on edits and scans.
     triggeredBy:
       - Performer.Create.Post
       - Performer.Update.Post
@@ -51,5 +51,5 @@ settings:
     type: NUMBER
   autoUpdateHours:
     displayName: Auto-update every N hours
-    description: Update the face gallery (and download new versions of the external sources) and, once you've built it, the search index, by itself every N hours. Empty or 0 is off.
+    description: Update faces, face databases and the search index every N hours. Empty or 0 is off.
     type: NUMBER
