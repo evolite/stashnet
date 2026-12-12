@@ -4,17 +4,14 @@ Estimates from a library of ~800 scenes, 12,800 images and 2,800 markers. Faces 
 
 Stash needs Python 3 available to plugins. The CPU must be 64-bit with 4 or more cores.
 
-| | Faces | Visual search | Both |
-|---|---|---|---|
-| **RAM** | 1–2 GB | 1–2 GB | 2–4 GB |
-| **Disk** | 1.5 GB | 2.5 GB | 3.5 GB |
-| **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB |
-
-![Model download size by feature, GB from 0 to 2: faces, buffalo_l, 0.6 GB; visual search, ViT-B-16-SigLIP-384__webli, 1.8 GB; text reading, PP-OCRv5_mobile, 21 MB.](../requirements-models.svg)
+| | Faces | Visual search | Both | [Text reading](../features/text-reading.md) (optional) |
+|---|---|---|---|---|
+| **Model** | `buffalo_l`, 0.6 GB | `ViT-B-16-SigLIP-384__webli`, 1.8 GB | 2.4 GB | `PP-OCRv5_mobile`, 21 MB |
+| **RAM** | 1–2 GB | 1–2 GB | 2–4 GB | – |
+| **Disk** | 1.5 GB | 2.5 GB | 3.5 GB | +21 MB |
+| **GPU memory** (optional) | ~1 GB | ~1.1 GB | ~2.1 GB | +5.6 GB (AMD, ROCm) |
 
 Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pictures take ~131 MB. The totals include Immich ML, its models and StashNet's data.
-
-Text reading (OCR) is optional and adds a third model of about 21 MB of files. On an AMD GPU (ROCm) its model takes about 5.6 GB of GPU memory while loaded, and unloads with the idle timeout. See [Text reading](../features/text-reading.md).
 
 RAM is for the ML server running on the CPU, with its models loaded. With an AMD GPU (ROCm), Immich ML needs more, as measured below. After 5 idle minutes it unloads the models and drops back down; see [Memory when idle](../reference/performance.md#memory-when-idle).
 
