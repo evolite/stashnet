@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
 
 ---
 
@@ -306,6 +306,50 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 - A watermark is sure. Without one, the look is sure when its `share` is over 0.5; below that, decide yourself how low a share you trust.
 - `share` is the look's even when the watermark is the guess, so you see when the two agree. Hosts never are the look but count in its share.
 - A marker as `item`, or an unknown value in `types` or `which`, is a GraphQL error.
+
+## text
+
+The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Studios](../features/studios.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
+
+```js
+await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item
+await ask({ mode: 'text', query: 'onlyfans.com/ann_rose' });            // items whose text contains this
+await ask({ mode: 'text', names: ['studio', 'performer'] });            // items that name a studio or performer
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | optional | One scene or image, as `{type, id}` or a Stash link. |
+| `query` | optional | Only items whose text contains this. Case, spaces and punctuation are ignored, so `Vixen . com` finds `VIXEN.COM`. |
+| `names` | optional | Any of `studio` and `performer`: fill in `found`. Without `item` or `query`, only items that name one are returned. |
+| `types` | optional | Any of `scene` and `image`. Default both. |
+| `hosts` | optional | As in [`studio`](#studio). |
+| `limit` | optional | Most items to return. Default all. |
+
+With none of `item`, `query` and `names`, every item read is returned.
+
+**Response**
+
+```js
+{
+  problem,            // null, needs_numpy, ocr_off, nothing_read; with item: not_read
+  read,               // items whose text is stored
+  items: [
+    {
+      type, id,
+      text,           // what was read, as OCR returned it
+      found,          // with names: [{ kind: 'studio' | 'performer', id, name, key }], likeliest first per kind
+      handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
+    },
+  ],
+}
+```
+
+- A name counts when its name, alias or website (studios) or account handle (performers: the end of a link on their page) is in the text, at least 5 letters or digits long. A host's name never counts.
+- `key` is what was matched, lowercased without spaces or punctuation.
+- A marker as `item`, an empty `query`, or an unknown value in `names` or `types` is a GraphQL error.
 
 ---
 

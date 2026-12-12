@@ -7,7 +7,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 ## Use it
 
 1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [Tools → StashNet](stashnet.md).
-2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you** or **Studio**.
+2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **Studio** or **Text**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.
 
@@ -21,6 +21,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 | **Duplicates** | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |
 | **For you** | Your ratings and O-counts | |
 | **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, and the text read. Needs **Read text in frames** ([Studios](../features/studios.md)). |
+| **Text** | Your newest scene | A scene or image: the text read in it, and the studios and performers it names. Needs **Read text in frames**. |
 
 Duplicates can take a while, especially the first time.
 

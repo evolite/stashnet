@@ -425,6 +425,7 @@
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/for-you/" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/studios/" },
+    Text: { mode: "text", types: ["scene", "image"], docs: "features/studios/" },
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
@@ -527,7 +528,7 @@
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }) } };
+    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
   }
 
   // what a picker and a result need of an item
@@ -589,6 +590,14 @@
   function Preview({ result, found }) {
     const nothing = (text) => h("p", { className: "text-muted" }, text);
     if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
+    if (result.items && result.items[0]?.found) { // text
+      const entry = result.items[0];
+      const named = entry.found.map((found) => `${found.kind} ${found.name}`)
+        .concat(entry.handles.map((found) => `${found.host || "@"} ${found.handle}${found.performer ? ` (${found.performer.name})` : ""}`));
+      return h("div", null,
+        h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
+        named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
+    }
     if (result.items) {
       const entry = result.items[0];
       if (!entry) return nothing("Nothing read from this item");

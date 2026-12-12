@@ -41,6 +41,15 @@ check(hs == [{"host": "onlyfans", "handle": "ann_rose"}, {"host": None, "handle"
       f"handles after a host or @, never a host's own name: {hs}")
 check(text.handles(["REDGIFS"], HOSTS) == [], "a host's name alone is no handle")
 
+PERFORMERS = [{"id": 7, "name": "Ann Rose", "alias_list": ["Annie R"], "urls": ["https://onlyfans.com/ann_rose_x/"]},
+              {"id": 8, "name": "Bea", "alias_list": [], "urls": ["https://onlyfans.com/onlyfans"]}]
+pk = text.performer_keys(PERFORMERS, HOSTS)
+check(sorted(pk) == ["annier", "annrose", "annrosex"], f"performers by name, alias and link; short names and hosts left out ({sorted(pk)})")
+check(text.names_in(["follow OnlyFans.com/ann_rose_x"], pk) == [("7", "annrosex")], "a performer's handle in text names them")
+many = text.Keys({f"studio{n:05d}": [str(n)] for n in range(5000)})
+check(text.names_in(["xx STUDIO04242 yy", "studio00007"], many) == [("7", "studio00007"), ("4242", "studio04242")],
+      "thousands of keys: each found, by its start")
+
 ph = text.performer_handles([{"id": 7, "name": "Ann Rose", "alias_list": [], "urls": ["https://onlyfans.com/ann_rose/"]},
                              {"id": 8, "name": "Bea", "alias_list": ["Bea Star"], "urls": []}])
 check(ph["annrose"] == "7" and ph["beastar"] == "8", "performers by name, alias and the last part of their URLs")

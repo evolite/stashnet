@@ -4,7 +4,7 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 
 ## `problem` values
 
-`identify`, `search`, `similar`, `for_you`, `duplicates` and `studio` return `problem`, which is `null` when there is an answer. `health` returns it per feature, in `faces.problem` and `search.problem`.
+`identify`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, which is `null` when there is an answer. `health` returns it per feature, in `faces.problem` and `search.problem`.
 
 | Value | From | Meaning |
 |---|---|---|
@@ -18,9 +18,9 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | `nothing_liked` | `for_you` | No rated or O-counted scene or image is in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read from the item: it doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates` with `item` | The item was added since the last index update. |
-| `ocr_off` | `studio` | **Read text in frames** is off (Stash → Settings → Plugins → StashNet). |
-| `nothing_read` | `studio` | No text read yet. Run *Update search index*. |
-| `not_read` | `studio` with `item` | The item was added or changed since the last index update. |
+| `ocr_off` | `studio`, `text` | **Read text in frames** is off (Stash → Settings → Plugins → StashNet). |
+| `nothing_read` | `studio`, `text` | No text read yet. Run *Update search index*. |
+| `not_read` | `studio`, `text` with `item` | The item was added or changed since the last index update. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
 | `database_unreachable` | `add_database` | The link couldn't be downloaded. |
 | `not_a_database` | `add_database` | The file isn't a face database: it must be a `.zip` with one `manifest.json`. |
@@ -34,4 +34,4 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 
 ## GraphQL errors
 
-A GraphQL error means the request was wrong (an unknown mode, an unknown value in `types`, `of`, `against` or `which`, `studio` with a marker, `identify` with neither `image` nor `item`, an unknown gender, `add_database` without a known `source` or an http(s) `url`, `remove_database` with a `site` or `index` that isn't listed) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.
+A GraphQL error means the request was wrong (an unknown mode, an unknown value in `types`, `of`, `against` or `which`, `studio` or `text` with a marker, `text` with an empty `query` or a `names` value other than `studio` and `performer`, `identify` with neither `image` nor `item`, an unknown gender, `add_database` without a known `source` or an http(s) `url`, `remove_database` with a `site` or `index` that isn't listed) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.

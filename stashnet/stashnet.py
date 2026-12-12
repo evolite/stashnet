@@ -93,7 +93,7 @@ API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "sources", "add_database", "remove_database", "studio"]
+                "sources", "add_database", "remove_database", "studio", "text"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -3160,6 +3160,70 @@ def studio(conn, args):
     return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
 
 
+TEXT_NAMES = ("studio", "performer")
+
+
+def text_mode(conn, args):
+    """{item?, query?, names?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, text, found, handles}]}:
+    the text read in scenes and images (Read text in frames), one item's, those whose text contains `query`
+    (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
+    stored text is used, so it answers in about a second for a whole library."""
+    item = parse_item(args.get("item")) if args.get("item") is not None else None
+    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
+        raise ValueError("text's item is a scene or an image: {type: scene|image, id} or its Stash link")
+    query = None
+    if args.get("query") is not None:
+        query = text.normalise(args["query"])
+        if not query:
+            raise ValueError("text's query needs letters or digits")
+    names = args.get("names") or []
+    names = names if isinstance(names, (list, tuple)) else [names]
+    if any(n not in TEXT_NAMES for n in names):
+        raise ValueError(f"names takes studio and performer, not {[n for n in names if n not in TEXT_NAMES][0]!r}")
+    types = args.get("types") or STUDIO_TYPES
+    types = types if isinstance(types, (list, tuple)) else [types]
+    if any(t not in STUDIO_TYPES for t in types):
+        raise ValueError(f"text's types are scene and image, not {[t for t in types if t not in STUDIO_TYPES][0]!r}")
+    limit = int(args["limit"]) if args.get("limit") else None
+    if not READ_TEXT:
+        return {"problem": "ocr_off", "read": 0, "items": []}
+    read = read_text_file(os.path.join(data_dir(conn), "search"))
+    if not read:
+        return {"problem": "nothing_read", "read": 0, "items": []}
+    code = f"{item['type']}:{item['id']}" if item else None
+    if code and code not in read:
+        return {"problem": "not_read", "read": len(read), "items": []}
+    codes = [code] if code else [c for c in read if c.split(":")[0] in types and (
+        query is None or query in text.normalise(" ".join(read[c].get("text") or [])))]
+    stash = Stash(conn)
+    hosts = text.host_set(args.get("hosts"))
+    handles = {c: text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()}) for c in codes}
+    finders = {}
+    if "studio" in names:
+        studios = {str(s["id"]): s for s in stash.studios()}
+        keys, _ = text.studio_keys(studios.values(), hosts)
+        sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
+        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()})
+    people_found = stash.performer_urls() if "performer" in names or any(handles.values()) else []
+    performer_names = {str(p["id"]): p["name"] for p in people_found}
+    if "performer" in names:
+        sizes = {}
+        finders["performer"] = (text.performer_keys(people_found, hosts), sizes, performer_names)
+    by_handle = text.performer_handles(people_found)
+    out = []
+    for c in codes:
+        texts = read[c].get("text") or []
+        found = [{"kind": kind, "id": found_id, "name": label.get(found_id, ""), "key": key}
+                 for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
+        if names and not code and not query and not found:
+            continue  # asked only for names: the items that name something
+        kind, item_id = c.split(":", 1)
+        out.append({"type": kind, "id": item_id, "text": texts, "found": found,
+                    "handles": [{**h, "performer": performer_entry(by_handle.get(text.normalise(h["handle"])),
+                                                                   performer_names)} for h in handles[c]]})
+    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
 def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
     """{item code: (studio id, share)} of the look of each item in `codes`: the studios of the k items of its type
     whose average picture is most like its own (the item itself left out)."""
@@ -3694,11 +3758,11 @@ def without_numpy(mode, args):
     """What a mode answers when numpy couldn't be installed; a task fails, so that Stash says why."""
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
-             "studio": ("items",)}
+             "studio": ("items",), "text": ("items",)}
     if mode not in empty:
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
     frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else \
-        {"read": 0} if mode == "studio" else {}
+        {"read": 0} if mode in ("studio", "text") else {}
     return {"problem": "needs_numpy", **{key: [] for key in empty[mode]}, **frames}
 
 
@@ -3739,6 +3803,7 @@ def main():
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),
                     "studio": lambda: studio(conn, args),
+                    "text": lambda: text_mode(conn, args),
                     "sources": lambda: list_sources(conn),
                     "add_database": lambda: add_database(conn, args),
                     "remove_database": lambda: remove_database(conn, args)}

@@ -168,6 +168,36 @@ try:
     check(sn.without_numpy("studio", {}) == {"problem": "needs_numpy", "items": [], "read": 0}, "without numpy")
     check("studio" in sn.CAPABILITIES, "studio is a capability")
 
+    # the text mode: the same stored text, more ways in
+    one = sn.text_mode(conn, {"item": "http://localhost:9999/images/21"})
+    check(one["items"] == [{"type": "image", "id": "21", "text": ["OnlyFans.com/ann_rose"], "found": [],
+                            "handles": [{"host": "onlyfans", "handle": "ann_rose",
+                                         "performer": {"id": "7", "name": "Ann Rose"}}]}],
+          "text of one item, with its handles")
+    hits = sn.text_mode(conn, {"query": "Vixen . com"})["items"]
+    check([(e["type"], e["id"]) for e in hits] == [("image", "20")], "query: case, spaces and punctuation ignored")
+    check(sn.text_mode(conn, {"query": "vixen", "types": ["scene"]})["items"][0]["id"] == "2", "query within types")
+    named = {f"{e['type']}:{e['id']}": e["found"] for e in sn.text_mode(conn, {"names": ["studio", "performer"]})["items"]}
+    check(set(named) == {"scene:1", "scene:2", "scene:4", "image:20", "image:21"},
+          f"names: only the items that name someone ({sorted(named)})")
+    check(named["scene:4"][0] == {"kind": "studio", "id": "4", "name": "Brazzers Exxtra", "key": "brazzersexxtra"}
+          and {f["id"] for f in named["scene:4"]} == {"4", "1"}, "a studio inside a longer name is found too, longest first")
+    check(named["image:21"] == [{"kind": "performer", "id": "7", "name": "Ann Rose", "key": "annrose"}],
+          "a performer named by their handle")
+    check(len(sn.text_mode(conn, {"limit": 2})["items"]) == 2 and sn.text_mode(conn, {})["read"] == 6,
+          "every item read, capped by limit")
+    check(sn.text_mode(conn, {"item": {"type": "scene", "id": "40"}})["problem"] == "not_read", "not_read")
+    for bad in ({"names": ["tag"]}, {"query": " . "}, {"item": {"type": "marker", "id": "1"}}):
+        try:
+            sn.text_mode(conn, bad)
+            check(False, f"{bad} is refused")
+        except ValueError:
+            check(True, f"{bad} is a GraphQL error")
+    check("text" in sn.CAPABILITIES and sn.without_numpy("text", {})["read"] == 0, "text: capability, without numpy")
+    sn.READ_TEXT = False
+    check(sn.text_mode(conn, {})["problem"] == "ocr_off", "text with Read text off: ocr_off")
+    sn.READ_TEXT = True
+
     checks = sn.text_checks(FakeStash(), conn)
     by_id = {c["id"]: c for c in checks}
     check(by_id["text_pending"]["ok"] == 7 and by_id["text_failed"]["items"][0]["id"] == "9",

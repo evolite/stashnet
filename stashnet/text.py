@@ -4,7 +4,8 @@ Update search index reads the text of each scene and clip once (OCR, from one pi
 frames) and of each still image, and stores it raw in <data>/search/text.json. Matching happens when `studio` is
 called, so a renamed studio or a new alias needs no new read.
 
-A watermark is a studio's name, alias or website (its domain's first label) found in the text, lowercased with
+The same matching finds performers: their name, aliases, or the last part of a link (an account handle). A
+watermark is a studio's name, alias or website (its domain's first label) found in the text, lowercased with
 everything but a-z0-9 removed; keys under MIN_KEY characters count for nothing. Hosts (OnlyFans, RedGifs...) put
 other people's work online: their name is never a watermark, a studio that is one is marked as a host, and the word
 after one is read as an account handle. "The look" is the studio most common among an item's nearest neighbours in
@@ -48,36 +49,66 @@ def studio_names(studio):
     return [n for n in (normalise(n) for n in names) if n]
 
 
-def studio_keys(studios, hosts):
-    """({key: [studio ids]}, {ids of studios that are hosts}) for `studios` [{id, name, aliases, url?, urls}].
-    `hosts` is a set of normalised host names, or of studio ids to treat as hosts."""
-    keys, host_ids = {}, set()
-    for studio in studios:
-        names = studio_names(studio)
-        sid = str(studio["id"])
-        if sid in hosts or any(n in hosts for n in names):
-            host_ids.add(sid)
-            continue
-        for key in set(names):
+def performer_names(performer):
+    """Every name a performer goes by in text: name, aliases, and the last part of each link, normalised."""
+    names = [performer.get("name"), *(performer.get("alias_list") or [])]
+    names += [str(u).rstrip("/").rsplit("/", 1)[-1] for u in performer.get("urls") or [] if "/" in str(u).rstrip("/")]
+    return [n for n in (normalise(n) for n in names) if n]
+
+
+class Keys(dict):
+    """{key: [ids]}, the names to look for in text, with an index by their first MIN_KEY characters: finding them
+    reads each text once instead of trying every key on it (thousands of studios times a whole library)."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.by_start = {}
+        for key, ids in self.items():
+            self.by_start.setdefault(key[:MIN_KEY], []).append((key, ids))
+
+
+def name_keys(rows, names_of, hosts):
+    """Keys for `rows` (studios or performers, each with an id): every name names_of(row) gives of MIN_KEY or more
+    characters, but never a host's name."""
+    keys = {}
+    for row in rows:
+        for key in set(names_of(row)):
             if len(key) >= MIN_KEY and key not in hosts:
-                keys.setdefault(key, []).append(sid)
-    return keys, host_ids
+                keys.setdefault(key, []).append(str(row["id"]))
+    return Keys(keys)
 
 
-def watermarks(texts, keys, sizes=None):
-    """[(studio id, key)] of every studio whose key is in `texts`, the likeliest first: the longest key, then the
-    studio with most scenes (`sizes`: {id: count}), then the lowest id."""
+def studio_keys(studios, hosts):
+    """(Keys, {ids of studios that are hosts}) for `studios` [{id, name, aliases, url?, urls}]. `hosts` is a set of
+    normalised host names, or of studio ids to treat as hosts."""
+    host_ids = {str(s["id"]) for s in studios if str(s["id"]) in hosts or any(n in hosts for n in studio_names(s))}
+    return name_keys([s for s in studios if str(s["id"]) not in host_ids], studio_names, hosts), host_ids
+
+
+def performer_keys(performers, hosts):
+    return name_keys(performers, performer_names, hosts)
+
+
+def names_in(texts, keys, sizes=None):
+    """[(id, key)] of everything whose key is in `texts`, the likeliest first: the longest key, then the one with
+    most items (`sizes`: {id: count}), then the lowest id. A key inside a longer one counts too (Brazzers in
+    Brazzers Exxtra)."""
     joined = normalise(" ".join(texts or []))
-    if not joined:
+    if len(joined) < MIN_KEY:
         return []
+    keys = keys if isinstance(keys, Keys) else Keys(keys)
     best = {}
-    for key, ids in keys.items():
-        if key in joined:
-            for sid in ids:
-                if len(key) > len(best.get(sid, "")):
-                    best[sid] = key
+    for start in range(len(joined) - MIN_KEY + 1):
+        for key, ids in keys.by_start.get(joined[start:start + MIN_KEY], ()):
+            if joined.startswith(key, start):
+                for sid in ids:
+                    if len(key) > len(best.get(sid, "")):
+                        best[sid] = key
     sizes = sizes or {}
     return sorted(best.items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+
+
+watermarks = names_in  # studios found in text
 
 
 def _id_order(sid):
@@ -109,10 +140,7 @@ def performer_handles(performers):
     """{normalised handle or name: performer id}: names, aliases, and the last path part of each URL."""
     out = {}
     for p in performers:
-        names = [p.get("name"), *(p.get("alias_list") or [])]
-        names += [str(u).rstrip("/").rsplit("/", 1)[-1] for u in p.get("urls") or [] if "/" in str(u).rstrip("/")]
-        for name in names:
-            key = normalise(name)
+        for key in performer_names(p):
             if len(key) >= 3:
                 out.setdefault(key, str(p["id"]))
     return out
