@@ -6,6 +6,8 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Search**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**. API: [`search`](../developers/plugin-api.md#search).
 
+![How the search index is built and used. Build: every scene, marker, clip and image; about one still every 4 seconds; SigLIP turns each into a 768-d vector, saved as float16 in the search index; how new clips start is noted for duplicates. Search: words or a frame become the same kind of vector, are compared with every still, and each item is ranked by its best still, closest first](../search-flow.svg)
+
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
@@ -22,7 +24,5 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 3. **The closest come first,** each item once, at its best-matching moment.
 
 Short descriptive phrases work best. Choose which of markers, images and scenes to search.
-
-![Every still in the library is a dot, and alike pictures land close together, such as beach, pool or kitchen shots. The words "red dress on a beach" land as a dot among the beach stills, and the 5 nearest stills are the answer](../search-map.svg)
 
 A search uses ~200 MB of memory and up to 4 **Workers** cores: ~1 second per million pictures ([Performance](../reference/performance.md)).

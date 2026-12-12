@@ -35,7 +35,7 @@ The comparison runs on up to 4 CPU cores with ~200 MB of memory: ~1 second per m
 
 ## Memory when idle
 
-The ML server unloads a model after 5 minutes without a call, and loads it again on the next one. That keeps its RAM low between updates, at the cost of a wait for the first face suggestion or search after a pause: on an AMD GPU, ~1–2 seconds for the face models and ~8 seconds for a search (the search model's text part).
+The ML server unloads a model after 5 minutes without a call, and loads it again on the next one. That keeps its RAM low between updates (Immich ML on an AMD GPU: ~0.7 GB idle, ~2.4 GB with the face models, ~6 GB with the search model too), at the cost of a wait for the first face suggestion or search after a pause: on an AMD GPU, ~1–2 seconds for the face models and ~8 seconds for a search (the search model's text part).
 
 | Server | Setting | Default |
 |---|---|---|
@@ -43,7 +43,6 @@ The ML server unloads a model after 5 minutes without a call, and loads it again
 | stashnet-ml | `--model-ttl` or `STASHNET_ML_MODEL_TTL` (Immich ML's name works too) | 300 |
 
 - **Raise it** (for example to 600) if you often pause a few minutes between suggestions or searches.
-- **Immich ML never unloads a model it preloads** (`MACHINE_LEARNING_PRELOAD__…`), whatever the setting. Preload only the face models if you want face suggestions instant and the search model unloaded when idle.
 - **`0` keeps the models loaded** for good: instant answers, but the server keeps its most RAM all the time, and on a GPU it can grow over days as it holds on to buffers from big updates.
 
 On a GPU, the first load after an update of the server can take minutes instead of seconds while it prepares the models again; later loads come from its cache.
