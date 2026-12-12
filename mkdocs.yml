@@ -57,6 +57,7 @@ nav:
       - Accuracy: reference/accuracy.md
       - Performance: reference/performance.md
       - Speed Improvements: reference/speed.md
+      - stashnet-ml: reference/stashnet-ml.md
       - Troubleshooting: reference/troubleshooting.md
 
 extra_css:

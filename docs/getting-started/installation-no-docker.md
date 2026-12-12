@@ -1,6 +1,6 @@
 # Installation without Docker (stashnet-ml)
 
-[stashnet-ml](https://github.com/evolite/stashnet-ml) runs the same models as Immich ML and answers the same API, but straight on Windows, macOS or Linux, without Docker. StashNet can't tell the two apart: your face gallery, face databases and search index stay valid, and you can switch between them at any time.
+[stashnet-ml](https://github.com/evolite/stashnet-ml) runs the same models as Immich ML and answers the same API, but straight on Windows, macOS or Linux, without Docker. StashNet can't tell the two apart: your face gallery, face databases and search index stay valid, and you can switch between them at any time. Why it exists and how closely it matches Immich ML: [stashnet-ml](../reference/stashnet-ml.md).
 
 ![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the face and search models on a GPU or the CPU and sends numbers back](parts.svg)
 
@@ -15,8 +15,6 @@ Use it when:
 | Windows | DirectML: AMD, Intel and NVIDIA GPUs, else CPU |
 | macOS | CoreML, else CPU |
 | Linux | CPU; NVIDIA with `onnxruntime-gpu`. AMD GPUs on Linux: use Immich ML's ROCm image ([Installation (Linux)](installation-linux.md)) |
-
-Its vectors match Immich ML's (face vectors to a cosine of 0.99999, picture and text vectors exactly), the same as Immich ML's own CPU and GPU builds match each other.
 
 ---
 
