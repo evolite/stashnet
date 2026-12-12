@@ -12,7 +12,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 2. **Every picture in the index is compared** with it.
 3. **The closest come first,** leaving out the item and the rest of its scene.
 
-## Ideas
+## Use cases
 
 - Suggest tags for the frame on screen: those of the items that look most like it. StashGifs does this.
 - An "up next" row after a scene ends.
