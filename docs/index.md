@@ -8,7 +8,7 @@ A [Stash](https://stashapp.cc) plugin that runs on your own computer. Nothing le
 
 Names the performer on screen, right **83 %** of the time, and learns from the performers you've already added. [Learn more](features/performer-identification.md)
 
-![Your library teaches StashNet who's who; each scene or frame is compared with that to suggest a performer](overview.svg)
+![How a face is learned and matched: StashNet learns each performer's face from your library, then compares the faces in a frame and the frames around it with them, and suggests the closest](identify.svg)
 
 ## Find a moment by describing it
 
@@ -16,7 +16,7 @@ Type "red dress" and find it, down to the moment in a scene. No tags needed. [Le
 
 Or find [similar](features/similar.md) markers, images and moments, and get a feed [for you](features/for-you.md) from what you rate.
 
-![StashNet reads your library once to build a search index, then answers searches from it](search.svg)
+![How the search index is built and used: StashNet reads stills from your library once and turns each into numbers; words or a frame are turned into the same kind of numbers and compared with every still, closest first](search-flow.svg)
 
 ## Clear out duplicates
 
