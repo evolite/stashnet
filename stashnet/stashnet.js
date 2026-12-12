@@ -129,7 +129,7 @@
       count > check.items.length && h(Row, { name: `${number(count - check.items.length)} more` }));
   }
 
-  const SOURCE_NAMES = { "stashdb.org": "StashDB", "fansdb.cc": "FansDB" };
+  const SOURCE_NAMES = { "stashdb.org": "StashDB (female)", "fansdb.cc": "FansDB (female)" };
   const ADD_PROBLEMS = {
     database_unreachable: "Couldn't download it. Check the link.",
     not_a_database: "That file isn't a face database.",

@@ -16,7 +16,7 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 | Setting | Set it to |
 |---|---|
-| Fetch external sources: StashDB / FansDB | On, for suggestions of people who aren't in your Stash. Needs that site under **Metadata Providers**. |
+| Fetch external sources: StashDB / FansDB (female) | On, for suggestions of female performers who aren't in your Stash. Needs that site under **Metadata Providers**. |
 | Auto-update every N hours | `24`, to keep faces, external sources and the search index up to date. |
 
 Leave the rest at their defaults ([Configuration](configuration.md)).

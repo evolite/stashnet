@@ -1,6 +1,6 @@
 # Performer Identification
 
-Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, StashDB and FansDB performers who aren't in your Stash yet.
+Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, female StashDB and FansDB performers who aren't in your Stash yet.
 
 **Needs:** Immich ML and a face gallery (**Tasks → StashNet: Update face gallery**).
 
@@ -26,7 +26,7 @@ Set **Suggest genders** to only see the genders you want; it uses the gender on 
 
 ## External sources
 
-Face databases of StashDB and FansDB performers, updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
+Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
 
 1. Add the site under **Settings → Metadata Providers**, with your API key.
 2. In **Settings → Plugins → StashNet**, turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.

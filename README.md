@@ -10,7 +10,7 @@
 
 - **Performer identification:** the performers in a frame or scene.
 - **Learns your performers** from the scenes and images you've added them to.
-- **External sources:** StashDB and FansDB performers who aren't in your Stash yet.
+- **External sources:** female StashDB and FansDB performers who aren't in your Stash yet.
 
 ## Find things by how they look
 
