@@ -12,7 +12,7 @@ These are measurements on a real library, used to choose StashNet's model and de
 - **Faces per performer:** accuracy rises from 81% with 1 face to 89% with 8, then stays flat. StashNet learns from the scenes your performers are in, up to 16 faces each.
 - **No gain:** mirrored faces, matching against a performer's best single face instead of their average face, extra posed photos, and using a performer's StashDB faces as a guide when picking their faces from your scenes. (StashDB faces still name performers who aren't in your Stash: [external sources](../features/performer-identification.md#external-sources).)
 - **More people:** a bigger database raises the chance of a wrong guess: from 4.8% to 8.1% going from 1,100 to 4,600 people.
-- **Search queries learned from your tags** (average precision on held-out tagged items, 20 most used tags): a classifier per tag scores 0.43 against 0.26 for the tag's name as text. A tag's average picture (0.24), text mixed into the classifier (0.41), a neural net (+0.01–0.02) and nearest neighbours (worse on markers) gave no gain over it. Search uses the text today.
+- **Search queries learned from your tags** (average precision on held-out tagged items, 20 most used tags): a classifier per tag scores 0.43 against 0.26 for the tag's name as text. A tag's average picture (0.24), text mixed into the classifier (0.41), a neural net (+0.01–0.02) and nearest neighbours (worse on markers) gave no gain over it. Search uses the classifier, with the CLIP vectors whitened first: [Search by your tags](#search-by-your-tags).
 
 ## Why faces from scenes
 
@@ -22,6 +22,24 @@ A profile picture is one posed, well-lit, front-on shot. The frames you ask abou
 - **Scenes with several performers count too.** Most scenes have more than one person, so StashNet learns from those as well: each face goes to the performer on the scene it clearly looks most like.
 - **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
 - **Varied, not repeated.** Near-copies of a face it already has are skipped, so a performer's faces cover different scenes, angles and looks.
+
+---
+
+## Search by your tags
+
+What searching for a tag finds when StashNet has learned it ([Your tags](../features/visual-search.md#your-tags)), against searching its name as words. 16,272 tagged items, a quarter held out by scene and gallery, held-out near-copies of training items left out; 135 tags with 5+ held-out items. Average precision: 1.0 is every tagged item first.
+
+| Tagged items in training | Tags | Tag's name | Learned | Learned worse |
+|---|---|---|---|---|
+| 30–59 | 26 | 0.07 | 0.21 | 3 |
+| 60–119 | 34 | 0.06 | 0.16 | 4 |
+| 120–249 | 23 | 0.07 | 0.20 | 1 |
+| 250–499 | 31 | 0.09 | 0.31 | 0 |
+| 500–999 | 8 | 0.14 | 0.38 | 0 |
+| 1,000+ | 13 | 0.31 | 0.57 | 0 |
+| **All** | **135** | **0.10** | **0.26** | **8** |
+
+Whitening the CLIP vectors before learning (so every direction counts the same) made the most difference: 0.43 → 0.50 on the 20 most used tags. The scores are low partly because many items show a tag without carrying it, and those count as wrong. Measure your own library with `tests/tag_eval.py`.
 
 ---
 

@@ -149,6 +149,16 @@ class Segment:
 
     def group_best(self, score, ok):
         """Each group's best score (-inf where ok, a mask over the groups, is False)."""
+        return self.group_scores(score, ok, self.np.maximum)
+
+    def group_mean(self, score, ok):
+        """Each group's average score (-inf where ok is False): for a linear score, the score of its average
+        frame (not made unit length), at the cost of group_best."""
+        sums = self.group_scores(score, ok, self.np.add)
+        return sums / (self.ends - self.starts)
+
+    def group_scores(self, score, ok, ufunc):
+        """ufunc (maximum or add) over each group's scores; -inf where ok is False."""
         np = self.np
         top = np.full(len(self.starts), -np.inf, np.float32)
         threads = max(1, min(THREADS, MAX_THREADS))
@@ -156,7 +166,7 @@ class Segment:
         def scan(span):
             g0, g1 = span
             a, b = int(self.starts[g0]), int(self.ends[g1 - 1])
-            top[g0:g1] = np.maximum.reduceat(score(self.floats(a, b)), self.starts[g0:g1] - a)
+            top[g0:g1] = ufunc.reduceat(score(self.floats(a, b)), self.starts[g0:g1] - a)
 
         spans = [(g0, g1) for g0, g1 in self.chunks(CHUNK // threads) if ok[g0:g1].any()]
         if threads > 1 and len(spans) > 1:
@@ -358,8 +368,10 @@ class Index:
         return [{**seg.best_frame(g, score), "score": round(value, 4)} for value, seg, g in best[:limit]]
 
     def rank_average(self, query, bias=0.0, types=TYPES, limit=500):
-        """Like rank, scoring each item by its average frame (unit length) instead of its best: sigmoid(average @
-        query + bias), how a learned tag query (learned.py) scores. `at` is still the best-matching frame."""
+        """Like rank, scoring each item by its average frame instead of its best: sigmoid(average @ query + bias),
+        how a learned tag query (learned.py) scores. The average isn't made unit length, so it costs no more than
+        rank (offline that ranked as well as a unit one, average precision 0.500 against 0.504). `at` is still
+        the best-matching frame."""
         np = self.np
         query = np.asarray(query, np.float32)
         kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
@@ -369,8 +381,7 @@ class Index:
             if not ok.any():
                 continue
             groups = np.flatnonzero(ok)
-            sums = seg.group_sums(ok)
-            top = (sums @ query) / np.maximum(np.linalg.norm(sums, axis=1), 1e-12)
+            top = seg.group_mean(lambda vectors: vectors @ query, ok)[groups]
             if len(groups) > limit:
                 keep = np.argpartition(-top, limit - 1)[:limit]
                 groups, top = groups[keep], top[keep]

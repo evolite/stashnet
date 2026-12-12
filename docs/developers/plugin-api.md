@@ -101,7 +101,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
 
 ## search
 
-Markers, images and scene moments that look like a description ([Visual Search](../features/visual-search.md)).
+Markers, images and scene moments that look like a description ([Visual Search](../features/visual-search.md)). A text that names one of your tags (or an alias) that StashNet has learned finds what that tag's items look like ([Your tags](../features/visual-search.md#your-tags)).
 
 ```js
 await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene'], limit: 500 });
@@ -114,12 +114,14 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 | `text` | required | The description. |
 | `types` | optional | Any of `marker`, `image` and `scene`. Default all. |
 | `limit` | optional | Most results to return, default 500. |
+| `learned` | optional | `false` searches by the words even when they name a learned tag. |
 
 **Response**
 
 ```js
 {
   problem,            // null, or see Troubleshooting
+  tag,                // the learned tag searched for, or null when the words were
   results: [          // closest first, each item once
     {
       type,           // "marker", "image" or "scene"
@@ -153,7 +155,7 @@ Compares `image` when given, else the item (a scene at `at`, or whole). Leaves o
 
 **Response**
 
-The same shape as [`search`](#search).
+The same shape as [`search`](#search), without `tag`.
 
 ## update_search
 
@@ -177,6 +179,7 @@ No arguments.
   image,
   scene,
   duplicate_groups,  // groups of duplicate clips, null if they couldn't be prepared
+  learned_tags,      // tags learned for search, null if they couldn't be (search keeps the ones before)
 }
 ```
 
@@ -303,6 +306,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     image,
     scene,
     built_at,
+    learned_tags, // tags learned for search
     task_error,
   },
   checks,         // only with checks: true

@@ -99,7 +99,8 @@ def main(config_dir, seed=0, shown=20):
 
     text = np.stack([sn.ml_text_vector(names[j]) for j in scored]).T.astype(np.float32)
     by_text = np.maximum.reduceat(F @ text, starts, axis=0)[held]  # best frame, as search ranks a text
-    by_tag = (M[held] @ Q[scored].T) + bias[scored]  # average frame, as search ranks a learned tag
+    by_tag = (np.add.reduceat(F @ Q[scored].T, starts, axis=0) / np.diff([*starts, len(F)])[:, None])[held] \
+        + bias[scored]  # average frame score, as search ranks a learned tag
     rows = []
     for c, j in enumerate(scored):
         right = truth[:, j]
