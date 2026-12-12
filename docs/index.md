@@ -32,6 +32,17 @@ StashNet reads watermarks, website addresses and handles in your scenes and clip
 
 ![How StashNet reads what's on screen: five frames of a video differ, but its watermark is in the same place in each; averaged into one picture, the picture blurs and the watermark stays sharp, so OCR reads it in one go. Only the text is kept. From it StashNet finds scenes by their words, names the studios and performers they mention, and suggests a studio.](ocr-home.svg)
 
+## Better together
+
+Each feature answers one question. Put together, they answer the questions you actually have:
+
+- **"Who's in this, for sure?"** A face that matches *and* the performer's name or handle on screen is a sure answer.
+- **"Which studio made this?"** The watermark on screen, checked against the studio of the scenes that look most like it. StashNet already does this one for you.
+- **"Find her on a beach."** Search "beach", and keep the moments where her face is on screen.
+- **"Fill in what's missing."** Scenes without performers or a studio get suggestions from all three at once, ready for you to accept.
+
+StashNet gives the answers; a plugin such as [StashGifs](https://github.com/evolite/stashgifs), or one you write, puts them together. Recipes: [Combining calls](developers/plugin-api.md#combining-calls).
+
 ## And from the same index
 
 - **[Similar](features/similar.md):** more scenes, clips and moments like this one.
