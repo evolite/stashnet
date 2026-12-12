@@ -48,6 +48,7 @@ nav:
   - Tools:
       - StashNet: tools/stashnet.md
       - StashNet Playground: tools/playground.md
+      - Why use an AI app: tools/ai-apps-why.md
       - AI apps (MCP): tools/mcp.md
   - Developers:
       - Plugin API: developers/plugin-api.md

@@ -2,6 +2,8 @@
 
 AI apps such as Claude Desktop, Claude Code, or a local model's app can use StashNet through [MCP](https://modelcontextprotocol.io): ask in your own words, and the model searches your library, finds similar items and duplicates, and says who's on screen. It only reads; it never changes your library.
 
+What that's good for, and how to let an AI app make changes too: [Why use an AI app](ai-apps-why.md).
+
 The server is `mcp.py` in StashNet's plugin folder. Your AI app starts it, on the Python Stash already uses. There's nothing else to install.
 
 !!! warning "What leaves your computer"
