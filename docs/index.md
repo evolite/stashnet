@@ -6,7 +6,7 @@ A [Stash](https://stashapp.cc) plugin that runs on your own computer. Nothing le
 
 ## Who is that?
 
-Names the performer on screen, right **83 %** of the time, and learns from the performers you've already added. [Learn more](features/performer-identification.md)
+Names the performer on screen, right **83 %** of the time, and learns each face from your own scenes, the way it looks on screen, not just from profile pictures. [Learn more](features/performer-identification.md)
 
 ![How a face is learned and matched: StashNet learns each performer's face from your library, then compares the faces in a frame and the frames around it with them, and suggests the closest](identify.svg)
 
