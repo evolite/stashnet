@@ -158,7 +158,8 @@ check('marker:7 · "Kiss" · in scene:123 "Beach day" at 3:20' in lines[2] and l
 check('image:45 · "clip45.mp4" · at 0:03' in lines[3] and "length 0:12" in lines[3] and lines[3].endswith("/images/45"),
       "an untitled clip reads as its file name")
 text, failed = call("search_library", text="red", types=["marker"], limit=500)
-check(CALLS[-1] == {"mode": "search", "text": "red", "limit": 100, "types": ["marker"]}, "types pass, limit capped")
+check(CALLS[-1] == {"mode": "search", "text": "red", "limit": 500, "types": ["marker"]}, "types pass, the limit too")
+check(all("maximum" not in json.dumps(t["inputSchema"]) for t, _ in mcp.TOOLS), "no tool caps how many it returns")
 check(call("search_library", text="nothing") == ('Looks like "nothing": nothing found.', False), "no results")
 text, failed = call("search_library", text="broken")
 check(failed and "ML server" in text, "a problem becomes a sentence, as a tool error")

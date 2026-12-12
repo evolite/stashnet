@@ -90,6 +90,8 @@ Use an SSH key, so the AI app isn't asked for a password.
 
 Items can be given as a Stash link (`http://localhost:9999/scenes/123?t=312`) or as `scene:123@312`, `image:45` or `marker:7`. Answers name items the same way, each with its title, date, studio, performers, tags and a link to the right second, so the model can pass them on to the next tool.
 
+Each tool returns 20 results unless the AI app asks for more; there's no upper limit, so it can go through the whole library when a task needs it. Each result is a line the model has to read, so very large answers cost time and, with a cloud model, money.
+
 The tools appear only when this StashNet has the mode behind them. Problems come back as a sentence the model can tell you, the same ones as in [Problems and errors](../developers/plugin-api-troubleshooting.md).
 
 ## Phone and web apps

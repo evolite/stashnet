@@ -28,7 +28,7 @@ PLUGIN_ID = "stashnet"
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # newest first; all of them work alike here
 TYPES = ("scene", "image", "marker")
-DEFAULT_LIMIT, MAX_LIMIT = 20, 100
+DEFAULT_LIMIT = 20  # the model chooses more when the task needs it; there is no cap
 TAGS_SHOWN = 8
 
 OFF = ("StashNet's access for AI apps is off. Turn on \"Allow AI apps (MCP)\" in Stash → Settings → Plugins → "
@@ -52,8 +52,10 @@ PROBLEMS = {
 TYPES_SCHEMA = {"type": "array", "items": {"type": "string", "enum": list(TYPES)},
                 "description": "Kinds of result: scene (a moment in a scene), image (a picture or a short clip), "
                                "marker. Default: all."}
-LIMIT_SCHEMA = {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "default": DEFAULT_LIMIT,
-                "description": "Most results to return."}
+LIMIT_SCHEMA = {"type": "integer", "minimum": 1, "default": DEFAULT_LIMIT,
+                "description": "Most results to return, best first; no upper limit. Ask for as many as the task "
+                               "needs (thousands to go through a whole library), knowing each result is a line "
+                               "of text the model has to read."}
 ITEM_SCHEMA = {"type": "string",
                "description": "A Stash link such as http://localhost:9999/scenes/123?t=312, or scene:123, image:45 "
                               "or marker:7, optionally with @seconds (scene:123@312). Results show items this way."}
@@ -78,7 +80,7 @@ TOOLS = [  # (MCP tool, StashNet mode it needs)
                      "are marked.",
       "inputSchema": {"type": "object", "required": ["item"], "properties": {
           "item": ITEM_SCHEMA,
-          "limit": {"type": "integer", "minimum": 1, "maximum": 10, "default": 3,
+          "limit": {"type": "integer", "minimum": 1, "default": 3,
                     "description": "Most suggestions per face."}}}}, "identify"),
     ({"name": "recommend", "title": "Recommend",
       "description": "Scenes, images, clips and markers that look like what the user has rated or O-counted, "
@@ -97,8 +99,8 @@ TOOLS = [  # (MCP tool, StashNet mode it needs)
                                                 "image, i.e. clips)."},
           "against": {**TYPES_SCHEMA, "description": "Kinds to compare with (default: the same as `of`, or the "
                                                      "item's own kind)."},
-          "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIMIT, "default": 10,
-                    "description": "Without an item: most groups to return."}}}}, "duplicates"),
+          "limit": {"type": "integer", "minimum": 1, "default": 10,
+                    "description": "Without an item: most groups to return; no upper limit."}}}}, "duplicates"),
     ({"name": "status", "title": "StashNet status",
       "description": "Whether StashNet works and what it knows: the ML server, how many faces it has learned, "
                      "what's in the search index, and what's wrong if something isn't working.",
@@ -322,7 +324,7 @@ def problem_text(problem):
 
 def limit_of(args, default=DEFAULT_LIMIT):
     try:
-        return max(1, min(MAX_LIMIT, int(args.get("limit") or default)))
+        return max(1, int(args.get("limit") or default))
     except (TypeError, ValueError):
         return default
 
@@ -381,7 +383,7 @@ def tool_who(stash, args):
     item = parse_item(args.get("item"))
     if item["type"] == "marker":
         raise ToolError("Give the marker's scene with the second instead, as scene:<id>@<seconds>.")
-    per_face = max(1, min(10, int(args.get("limit") or 3)))
+    per_face = limit_of(args, 3)
     answer = stash.ask({"mode": "identify", "item": item, "limit": per_face})
     if answer.get("problem"):
         raise ToolError(problem_text(answer["problem"]))
