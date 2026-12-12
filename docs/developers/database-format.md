@@ -1,28 +1,61 @@
 # Database Format
 
-Your own gallery, the external sources and premade databases all share one folder format. StashNet reads every folder in `<stash config>/stashnet/external/` that has a `manifest.json` made with `buffalo_l`.
+A face database is a folder of face vectors and the people they belong to. Your own gallery, the [external sources](../features/performer-identification.md#external-sources) and premade databases all use this format, and [Performer Identification](../features/performer-identification.md) matches against all of them at once.
 
-## Folder layout
+## Add a database
 
+- **From a link:** paste the `.zip` link under **Face databases** in [Tools → StashNet](../tools/stashnet.md), press **Add database**, then **Update faces**. The link is saved in the **Premade databases** setting, and each update downloads the database again when the server says it changed (ETag or Last-Modified).
+- **By hand:** unzip it into `<stash config>/stashnet/external/<name>/`.
+
+StashNet uses every folder there whose manifest says `buffalo_l`.
+
+## Make a database
+
+One folder with these files:
+
+| File | Holds |
+|---|---|
+| `manifest.json` | What's in the folder. Write it last. |
+| `centroids.jsonl` | One line per person. |
+| `vectors.f16` | Every face vector, person by person. |
+| `aliases.json` | Optional: `{"<stash_id>": ["alias", ...]}`. |
+
+### manifest.json
+
+```json
+{"format": 1, "model": "buffalo_l", "dim": 512, "site": "my-site",
+ "performers": 1200, "faces": 2900, "updated_at": 1765522800,
+ "endpoint": "https://stashdb.org/graphql"}
 ```
-external/<name>/
-  manifest.json     {"format": 1, "model": "buffalo_l", "dim": 512, "site": "<name>",
-                     "performers": N, "faces": F, "updated_at": <unix time>,
-                     "endpoint": "https://stashdb.org/graphql"?}
-  centroids.jsonl   one line per performer: {"name", "offset", "count",
-                     "stash_id"? or "id"?, "disambiguation"?, "image_url"?, "aliases"?}
-  vectors.f16       F × dim little-endian float16 face vectors from Immich ML (same model),
-                     each performer's faces at rows offset … offset+count-1
-  aliases.json      optional: {"<stash_id>": ["alias", ...]}
+
+| Field | Meaning |
+|---|---|
+| `format` | `1`. |
+| `model` | `buffalo_l`, the face model from Immich ML. |
+| `dim` | Numbers per vector: `512`. |
+| `site` | The database's name. |
+| `performers`, `faces` | How many lines of `centroids.jsonl` and vectors of `vectors.f16` count. More may follow, so files can be appended to. |
+| `updated_at` | Unix time. |
+| `endpoint` | Optional: the stash-box GraphQL address, for people with a `stash_id`. |
+
+### centroids.jsonl
+
+```json
+{"name": "Ann", "offset": 0, "count": 3, "stash_id": "<id>", "disambiguation": "", "image_url": "https://...", "aliases": ["Annie"]}
 ```
 
-- Only the first `performers` lines and `faces` vectors count, so files can be appended to safely. **Write the manifest last.**
-- With an `endpoint` and `stash_id`s (a stash-box site), people link to your performers by Stash ID. Otherwise they're joined by name and face.
+| Field | Meaning |
+|---|---|
+| `name` | The person's name. |
+| `offset`, `count` | Their faces: rows `offset` to `offset + count - 1` of `vectors.f16`. |
+| `stash_id` | Optional: their stash-box ID. With `endpoint`, they link to your performers by Stash ID; otherwise by name and face. |
+| `id` | Optional: your own ID, when there's no `stash_id`. |
+| `disambiguation`, `image_url`, `aliases` | Optional. Shown with a suggestion; aliases also help link people by name. |
 
----
+### vectors.f16
 
-## Sharing a database
+`faces × dim` little-endian float16 numbers: the face embeddings Immich ML returns for `buffalo_l`, one row per face.
 
-Zip one folder (the zip must hold exactly one `manifest.json`) and add its link: paste it under **Face databases** in [Tools → StashNet](../tools/stashnet.md) and press **Add database**, then **Update faces**. The link is saved in the **Premade databases** setting. Each update downloads it again only when the server says it changed (ETag or Last-Modified). Or unzip it into `external/` yourself.
+## Share it
 
-A database made with another face model is refused.
+Zip the folder, with exactly one `manifest.json` in the zip, and put it where a link reaches it, such as a GitHub release. Others add it from that link.
