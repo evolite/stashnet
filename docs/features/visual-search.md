@@ -47,4 +47,6 @@ A tag counts as its parent tags in Stash too, when the parent is a tag you put o
 
 How much it helps depends on your tree: on a real library it raised the tags it changed, Ass the most, and left the rest as they were ([Accuracy](../reference/accuracy.md#your-tag-tree)).
 
+Changed your tags or tree? Nothing is read again: the next **Update index** (or auto-update) learns them anew in seconds.
+
 A search uses ~200 MB of memory and up to 4 **Workers** cores: ~1 second per million pictures ([Performance](../reference/performance.md)).
