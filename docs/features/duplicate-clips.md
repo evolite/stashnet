@@ -4,7 +4,7 @@ Finds videos that are in your library more than once: the same clip at another r
 
 **Needs:** a search index (**Tasks → StashNet: Update search index**).
 
-**Try it:** [Playground](../using/playground.md) → **Duplicates**.
+**Try it:** [StashNet Playground](../tools/playground.md) → **Duplicates**.
 
 ## How it works
 

@@ -201,7 +201,7 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 2. Run **Settings → Tasks → StashNet: Update search index** for [visual search](../features/visual-search.md) and [duplicate clips](../features/duplicate-clips.md). The first run can take hours on a large library, so start it when you won't need the PC for a while.
 
 !!! success "Check it works"
-    Open [Settings → Tools → StashNet](../using/stashnet-page.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../using/playground.md).
+    Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).
 
 ---
 

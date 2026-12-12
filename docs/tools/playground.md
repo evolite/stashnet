@@ -1,10 +1,10 @@
-# Playground
+# StashNet Playground
 
-The playground runs every StashNet feature on your own library and shows the answer as pictures, as JSON and as code for your own plugin. Open it from **Settings → Tools → StashNet playground**.
+The playground runs every StashNet feature on your own library and shows the answer as pictures, as JSON and as code for your own plugin. Open it from **Settings → Tools → StashNet Playground**.
 
 ## Use it
 
-1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [Tools → StashNet](stashnet-page.md).
+1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [Tools → StashNet](stashnet.md).
 2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates** or **For you**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.

@@ -10,7 +10,7 @@ StashNet reads the pictures Stash has already made, and decodes video only for t
 | **Markers** (previews) | Visual search and duplicates read a marker's start from them. | Slower. |
 | **Marker screenshots** | A marker's first picture, also used by face learning. | A marker of a scene without a video file can't be read. |
 
-[Tools → StashNet](../using/stashnet-page.md) shows what's missing and generates it.
+[Tools → StashNet](../tools/stashnet.md) shows what's missing and generates it.
 
 ## How each item is read
 

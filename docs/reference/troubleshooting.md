@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with [Tools → StashNet](../using/stashnet-page.md): it shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
+Start with [Tools → StashNet](../tools/stashnet.md): it shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
 
 ## Immich ML isn't reachable
 
@@ -14,7 +14,7 @@ Start with [Tools → StashNet](../using/stashnet-page.md): it shows what's wron
 
 `faces_model` or `search_model`
 
-- [Tools → StashNet](../using/stashnet-page.md) says which model and why; `docker logs immich-ml` has more.
+- [Tools → StashNet](../tools/stashnet.md) says which model and why; `docker logs immich-ml` has more.
 - The first use downloads the models: it needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
 

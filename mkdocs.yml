@@ -36,14 +36,14 @@ nav:
       - Installation (Windows): getting-started/installation-windows.md
       - Installation (Mac): getting-started/installation-mac.md
       - Configuration: getting-started/configuration.md
-  - Using StashNet:
-      - Tools → StashNet: using/stashnet-page.md
-      - Playground: using/playground.md
   - Features:
       - Performer Identification: features/performer-identification.md
       - Face Learning: features/face-learning.md
       - Visual Search: features/visual-search.md
       - Duplicates: features/duplicate-clips.md
+  - Tools:
+      - StashNet: tools/stashnet.md
+      - StashNet Playground: tools/playground.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Problems and errors: developers/plugin-api-troubleshooting.md

@@ -21,7 +21,7 @@
 
 ## Set up
 
-Install, then open [Settings → Tools → StashNet](https://evolite.github.io/stashnet/using/stashnet-page/) in Stash: it checks StashNet's health and has a button for each step left. **StashNet playground**, next to it, runs every feature on your library.
+Install, then open [Settings → Tools → StashNet](https://evolite.github.io/stashnet/tools/stashnet/) in Stash: it checks StashNet's health and has a button for each step left. **StashNet Playground**, next to it, runs every feature on your library.
 
 Local and read-only: StashNet never changes your library and uploads nothing. Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does.
 

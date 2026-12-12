@@ -6,7 +6,7 @@ Finds markers, images and moments in scenes by how they look. Describe it ("red 
 
 **Needs:** Immich ML, a search index (**Tasks → StashNet: Update search index**), and scrubber sprites, image thumbnails and markers generated in Stash ([Your Stash library](../getting-started/stash-library.md)).
 
-**Try it:** [Playground](../using/playground.md) → **Search**, **Similar** or **For you**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**.
+**Try it:** [StashNet Playground](../tools/playground.md) → **Search**, **Similar** or **For you**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Visual search**.
 
 ## The model
 

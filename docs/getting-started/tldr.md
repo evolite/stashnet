@@ -23,11 +23,11 @@ Leave the rest at their defaults ([Configuration](configuration.md)).
 
 ## 4. Check health (Stash → Settings → Tools → StashNet)
 
-Work down [Tools → StashNet](../using/stashnet-page.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
+Work down [Tools → StashNet](../tools/stashnet.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 
-## 5. Try it in the Playground (Stash → Settings → Tools → StashNet playground)
+## 5. Try it in the Playground (Stash → Settings → Tools → StashNet Playground)
 
-Choose a test and press **Run**. See [Playground](../using/playground.md).
+Choose a test and press **Run**. See [Playground](../tools/playground.md).
 
 ## 6. Use it from StashGifs
 

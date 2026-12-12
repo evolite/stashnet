@@ -4,7 +4,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 
 **Needs:** Immich ML and a face gallery (**Tasks → StashNet: Update face gallery**).
 
-**Try it:** [Playground](../using/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
+**Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
 ## How it works
 

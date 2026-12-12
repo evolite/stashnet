@@ -1,6 +1,6 @@
 # Plugin API
 
-**API 1**, StashNet 0.15.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](../using/playground.md) first: it shows the answer and the code.
+**API 1**, StashNet 0.15.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](../tools/playground.md) first: it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
@@ -308,7 +308,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 **Checks**
 { #checks }
 
-What updates and Stash's **Generate** still have to do, as in [Tools → StashNet](../using/stashnet-page.md). Slow (it reads the whole library), so don't ask on every start.
+What updates and Stash's **Generate** still have to do, as in [Tools → StashNet](../tools/stashnet.md). Slow (it reads the whole library), so don't ask on every start.
 
 ```json
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
