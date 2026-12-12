@@ -492,7 +492,7 @@ The first run takes a while on a large library. Later runs only read what's new,
 
 ## 5. Build the search index
 
-To [index your content](../features/content-indexing.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. Run it again after adding content.
+To [index your content](../features/content-indexing.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. After that, [Auto-update every N hours](../features/face-learning.md#auto-update) keeps it current, or run it again after adding content.
 
 !!! success "Check it works"
     Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).

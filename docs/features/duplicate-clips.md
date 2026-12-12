@@ -18,7 +18,7 @@ Finds videos that are in your library more than once: the same clip at another r
 
 ## Speed
 
-**Update search index** prepares new clips, about a quarter of an hour for 4,000 the first time. A `duplicates` call then answers in seconds. Scenes and markers are prepared the first time a plugin compares them. Figures: [Performance](../reference/performance.md#duplicate-clips).
+**Update search index**, run by hand or by [auto-update](face-learning.md#auto-update), prepares new clips, about a quarter of an hour for 4,000 the first time. A `duplicates` call then answers in seconds. Scenes and markers are prepared the first time a plugin compares them. Figures: [Performance](../reference/performance.md#duplicate-clips).
 
 What it saves, in `<stash config>/stashnet/search/`: `frames.json` (fingerprints, safe to delete) and `duplicates.json` (the types plugins compare).
 
