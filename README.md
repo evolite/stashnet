@@ -10,22 +10,17 @@
 
 ## What it does
 
-StashNet answers questions about your library, like:
+StashNet answers questions and delivers information about your library, like:
 
 - **"Who's that?"**
 - **"Who else is in this scene?"**
-- **"Where's the one with the red dress?"**
-- **"What else looks like this?"**
+- **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
+- **"Show me more like this scene."**
 - **"What should I watch next?"**
-- **"Do I have this twice?"**
+- **"Do I have a longer version of this clip?"**
 - **"Which scene is this clip cut from?"**
 
-Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)):
-
-- **"Is that really her?"**
-- **"Where did this GIF come from?"**
-- **"Which studio made this?"**
-- **"Is this tag right?"**
+Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 
 Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library.
 
