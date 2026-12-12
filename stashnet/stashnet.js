@@ -290,7 +290,7 @@
     Identify: { mode: "identify", types: ["scene", "image", "performer"] },
     Search: { mode: "search" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"] },
-    Duplicates: { mode: "duplicates", types: ["scene", "image"] },
+    Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"] },
     "For you": { mode: "for_you" },
   };
   const PROBLEMS = {
@@ -306,10 +306,6 @@
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
   };
   const explain = (problem) => PROBLEMS[problem] || problem;
-
-  const newestScene = () => gql(`{ findScenes(filter: { per_page: 1, sort: "created_at", direction: DESC })
-    { scenes { ${FIELDS.scene} } } }`)
-    .then((data) => data.findScenes.scenes[0] && named("scene", data.findScenes.scenes[0]));
 
   // {type, id, title, picture} of a library item, as the pickers return it
   function named(type, item) {
@@ -337,6 +333,21 @@
     const data = await gql(`query($q: String) { ${query}(filter: { q: $q, per_page: 8 }) { ${list} { ${FIELDS[type]} } } }`,
       { q });
     return data[query][list].map((item) => named(type, item));
+  }
+
+  const ALL = "all clips"; // duplicates of everything rather than of one item
+
+  // what a test starts with: the newest item of a type. A clip is an image that's a video, which duplicates needs
+  async function newest(type) {
+    const [query, list] = FIND[type === "clip" ? "image" : type];
+    const only = {
+      performer: ', performer_filter: { NOT: { is_missing: "image" } }',
+      clip: ', image_filter: { path: { value: "(?i)\\\\.(mp4|webm|m4v|mov)$", modifier: MATCHES_REGEX } }',
+    }[type] || "";
+    const data = await gql(`{ ${query}(filter: { per_page: 1, sort: "created_at", direction: DESC }${only})
+      { ${list} { ${FIELDS[type === "clip" ? "image" : type]} } } }`);
+    const item = data[query][list][0];
+    return item ? named(type === "clip" ? "image" : type, item) : null;
   }
 
   // a pasted Stash link: {type, id, at}
@@ -368,19 +379,17 @@
       } };
     }
     if (mode === "for_you") return { call: { mode, limit: 12 } };
+    if (picked === ALL) return { call: { mode } };
+    if (!picked) throw new Error("Choose an item to test with");
     if (mode === "duplicates") {
-      if (!picked) return { call: { mode } };
-      const item = { type: picked.type, id: picked.id };
-      return { input: picked, call: { mode, item, against: ["image", "scene", "marker"] } };
+      return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
-    const input = picked || await newestScene();
-    if (!input) throw new Error("There are no scenes to test with");
-    if (input.type === "performer") {
-      if (!input.picture || input.picture.includes("default=true")) throw new Error("This performer has no picture");
-      return { input, call: { mode, image: await pictureData(input.picture) } };
+    if (picked.type === "performer") {
+      if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
+      return { call: { mode, image: await pictureData(picked.picture) } };
     }
-    const item = { type: input.type, id: input.id, ...(input.at !== undefined && { at: input.at }) };
-    return { input, call: { mode, item, ...(mode === "similar" && { limit: 12 }) } };
+    const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
+    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }) } };
   }
 
   // what a picker and a result need of an item
@@ -490,11 +499,8 @@
       h("pre", { className: "stashnet-code" }, text));
   }
 
-  const PLACEHOLDER = { scene: "Newest scene", duplicates: "All clips" };
-
-  // search the library or paste a link; empty leaves the choice to the page
-  function Picker({ types, picked, onPick, placeholder }) {
-    const [type, setType] = React.useState(picked ? picked.type : types[0]);
+  // choose a type, then search the library or paste a link
+  function Picker({ types, type, onType, onPick }) {
     const [text, setText] = React.useState("");
     const [matches, setMatches] = React.useState([]);
     const [note, setNote] = React.useState(null);
@@ -502,7 +508,7 @@
       let stale = false;
       const link = parseLink(text);
       setNote(null);
-      if (!text.trim()) return setMatches([]);
+      if (!text.trim() || type === ALL) return setMatches([]);
       const timer = setTimeout(() => {
         const usable = link && types.includes(link.type);
         if (link && !usable) return setNote(`This test doesn't take a ${link.type}`);
@@ -510,7 +516,6 @@
           if (stale) return;
           if (usable && items.length) {
             setText("");
-            setType(link.type);
             return onPick({ ...items[0], at: link.at });
           }
           setMatches(items);
@@ -525,11 +530,11 @@
       h("div", { className: "stashnet-field" },
         types.length > 1 && h("select", {
           className: "form-control form-control-sm", value: type, "aria-label": "Type",
-          onChange: (event) => setType(event.target.value),
+          onChange: (event) => { setText(""); onType(event.target.value); },
         }, types.map((name) => h("option", { key: name, value: name }, name))),
-        h("input", {
+        type !== ALL && h("input", {
           className: "form-control form-control-sm", value: text, "aria-label": "Search or paste a link",
-          placeholder: placeholder || "Search or paste a link", onChange: (event) => setText(event.target.value),
+          placeholder: "Search or paste a link", onChange: (event) => setText(event.target.value),
         })),
       matches.map((item) => h("button", {
         key: item.id, type: "button", className: "stashnet-match", onClick: () => choose(item),
@@ -557,6 +562,8 @@
     const [state, setState] = React.useState(null); // health
     const [name, setName] = React.useState("Search");
     const [picked, setPicked] = React.useState({}); // per test
+    const [kinds, setKinds] = React.useState({}); // the type chosen, per test
+    const [starts, setStarts] = React.useState({}); // per type, what to test until something is chosen
     const [text, setText] = React.useState("outdoors");
     const [within, setWithin] = React.useState(SEARCHED.map(([type]) => type)); // what Search looks in
     const [run, setRun] = React.useState(null);
@@ -571,12 +578,12 @@
       const show = (result) => { if (latest.current === id) setRun(result); };
       show({ busy: true });
       try {
-        const { call, input } = await prepare(TESTS[name].mode, picked[name], text, within);
+        const { call } = await prepare(mode, kind === ALL ? ALL : item, text, within);
         const started = performance.now();
         const result = await ask(call);
         const seconds = (performance.now() - started) / 1000;
         const found = await lookUp(refs(result)).catch(() => ({})); // without pictures the answer still shows
-        show({ call, input, result, found, seconds });
+        show({ call, result, found, seconds });
       } catch (error) {
         show({ error: error.message });
       }
@@ -590,6 +597,11 @@
     const pick = (item) => {
       reset();
       setPicked((all) => ({ ...all, [name]: item }));
+      if (item) setKinds((all) => ({ ...all, [name]: item.type }));
+    };
+    const choose = (type) => {
+      pick(undefined);
+      setKinds((all) => ({ ...all, [name]: type }));
     };
 
     let top = h("p", { className: "text-muted" }, "Checking StashNet…");
@@ -599,6 +611,17 @@
         : h(Health, { data: state });
     }
     const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
+
+    const { mode, types } = TESTS[name];
+    const kind = types && (kinds[name] || types[0]);
+    const start = mode === "duplicates" && kind === "image" ? "clip" : kind !== ALL && kind;
+    const item = start ? picked[name] || starts[start] : undefined;
+    const loading = Boolean(start) && !picked[name] && starts[start] === undefined;
+
+    React.useEffect(() => {
+      if (unusable || !start || starts[start] !== undefined) return;
+      newest(start).catch(() => null).then((found) => setStarts((all) => ({ ...all, [start]: found })));
+    }, [unusable, start]);
 
     let output = h("p", { className: "text-muted" }, "Press Run to test it");
     if (run) {
@@ -611,10 +634,8 @@
       }
     }
 
-    const { mode, types } = TESTS[name];
-    const item = types && (picked[name] || (run && run.input));
     const missing = mode === "search" && !within.length;
-    const blocked = unusable || missing || Boolean(run && run.busy);
+    const blocked = unusable || missing || loading || Boolean(run && run.busy);
 
     let input = h("div", { className: "stashnet-query" }, "Your ratings");
     if (mode === "search") {
@@ -635,9 +656,7 @@
           }), ` ${label}`))));
     } else if (types) {
       input = h(React.Fragment, null,
-        !unusable && h(Picker, {
-          key: name, types, picked: picked[name], onPick: pick, placeholder: PLACEHOLDER[mode],
-        }),
+        !unusable && h(Picker, { key: name, types, type: kind, onType: choose, onPick: pick }),
         item && h("div", { className: "stashnet-picked" },
           h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
           PATHS[item.type]
@@ -658,6 +677,8 @@
       }, each))),
       h("div", { className: "stashnet-panels" },
         h("section", { className: "card" }, h("h6", { className: "text-muted" }, "Input"), input,
+          mode === "duplicates" && h("div", { className: "alert alert-warning mt-3 mb-0" },
+            "Duplicates can take a while, especially the first time."),
           h("button", { type: "button", className: "btn btn-primary mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },
