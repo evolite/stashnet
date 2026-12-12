@@ -28,7 +28,7 @@ A GPU is optional. How long the first update takes depends on your library size.
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
 - **Windows:** NVIDIA only. See [Installation (Windows)](installation-windows.md).
-- **Mac:** the CPU. See [Installation (Mac)](installation-mac.md).
+- **Mac:** Apple silicon GPU and Neural Engine with [stashnet-ml](installation-no-docker.md); Immich ML in Docker uses the CPU. See [Installation (Mac)](installation-mac.md).
 
 GPU images are much bigger. `release-rocm` is ~23 GB and needs 35 GB free to pull.
 
