@@ -23,7 +23,7 @@ StashNet answers questions and delivers information about your library, like:
 
 Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 
-Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library.
+Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does. It runs on your own computer, uploads nothing and never changes your library. If you turn it on, AI apps such as Claude Desktop can use it too, [through MCP](https://evolite.github.io/stashnet/tools/mcp/); a cloud model then sees what StashNet finds for it.
 
 ## Quick start
 
@@ -38,6 +38,7 @@ Other plugins use it through the [Plugin API](https://evolite.github.io/stashnet
 - Install on [Linux](https://evolite.github.io/stashnet/getting-started/installation-linux/), [Windows](https://evolite.github.io/stashnet/getting-started/installation-windows/), [Mac](https://evolite.github.io/stashnet/getting-started/installation-mac/) or [without Docker](https://evolite.github.io/stashnet/getting-started/installation-no-docker/)
 - [Features](https://evolite.github.io/stashnet/features/performer-identification/): how each one works
 - [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/): for plugin authors
+- [AI apps (MCP)](https://evolite.github.io/stashnet/tools/mcp/): Claude Desktop, Claude Code or a local model
 - [Accuracy](https://evolite.github.io/stashnet/reference/accuracy/) and [troubleshooting](https://evolite.github.io/stashnet/reference/troubleshooting/)
 
 ## Licence

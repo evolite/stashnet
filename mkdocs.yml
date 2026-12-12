@@ -48,6 +48,7 @@ nav:
   - Tools:
       - StashNet: tools/stashnet.md
       - StashNet Playground: tools/playground.md
+      - AI apps (MCP): tools/mcp.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Endless Possibilities: developers/ideas.md

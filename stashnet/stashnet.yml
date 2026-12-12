@@ -53,3 +53,7 @@ settings:
     displayName: Auto-update every N hours
     description: Update faces, face databases and the search index every N hours. Empty or 0 is off.
     type: NUMBER
+  mcp:
+    displayName: Allow AI apps (MCP)
+    description: Lets AI apps such as Claude Desktop search your library, find similar and duplicate items, and say who's on screen, through mcp.py in this plugin's folder. They only read. With a cloud model, titles, names and tags leave this computer. Off by default.
+    type: BOOLEAN

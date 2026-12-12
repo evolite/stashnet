@@ -34,6 +34,7 @@ jobs:
           python tests/test_search.py
           python tests/test_duplicates.py
           python tests/test_for_you.py
+          python tests/test_mcp.py
 
       - name: Bump version
         run: |
