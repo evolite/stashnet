@@ -13,6 +13,10 @@ Open it from **Settings → Tools → StashNet**, and work down it until no row 
 
 Open it once you've [installed StashNet](../getting-started/tldr.md) and Stash has scanned your content. The first time, Immich ML downloads its models (about 2.4 GB), so **Checking your library…** can stay up for a few minutes.
 
+### Playground
+
+**Settings → Tools → StashNet playground** tries Identify, Search, Similar, Duplicates and For you with one button each. It runs `health` first and lists what's wrong. It starts with an input of its own (your newest scene, or a fixed phrase). To test something else, type to search your library or paste a Stash link: a scene, image or performer for Identify, a scene, image or marker for Similar, a scene or image for Duplicates, and your own words for Search. It shows the answer as pictures, as JSON and as code for [your own plugin](../developers/plugin-api.md).
+
 ### What the badges mean
 
 | Badge | Meaning |

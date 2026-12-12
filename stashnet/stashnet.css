@@ -1,5 +1,6 @@
 /* Layout only: colours, fonts and borders come from Stash and the user's theme. */
 .stashnet-page { max-width: 1180px; padding-bottom: 2rem; }
+.stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
 .stashnet-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1rem; align-items: start; }
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin-bottom: 0.5rem; }
 .stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
@@ -10,4 +11,26 @@
 .stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; }
 .stashnet-list summary { cursor: pointer; list-style: none; }
 .stashnet-list summary::-webkit-details-marker { display: none; }
-@media (max-width: 900px) { .stashnet-columns { grid-template-columns: minmax(0, 1fr); } }
+.stashnet-tests, .stashnet-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.stashnet-tests { margin-top: 0.75rem; }
+.stashnet-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.stashnet-panels > .card { display: block; padding: 0.9rem; margin: 0; }
+.stashnet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.stashnet-thumb { position: relative; aspect-ratio: 16 / 9; background: rgba(128, 128, 128, 0.15); }
+.stashnet-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.stashnet-thumb .badge { position: absolute; right: 0.3rem; bottom: 0.3rem; }
+.stashnet-name { margin-top: 0.3rem; overflow-wrap: anywhere; }
+.stashnet-score { height: 4px; margin-top: 0.3rem; background: rgba(128, 128, 128, 0.25); }
+.stashnet-score i { display: block; height: 100%; background: currentColor; }
+.stashnet-query { text-align: center; font-size: 1.1rem; padding: 1.5rem 0; }
+.stashnet-field { display: flex; gap: 0.4rem; }
+.stashnet-field select { width: auto; }
+.stashnet-match { display: flex; gap: 0.5rem; align-items: center; width: 100%; padding: 0.3rem 0; background: none;
+  border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.stashnet-match img { width: 3rem; height: 2rem; object-fit: contain; }
+.stashnet-picked { margin-top: 0.75rem; }
+.stashnet-picked .btn { display: block; margin-top: 0.5rem; }
+.stashnet-code { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; margin: 0; }
+@media (max-width: 900px) {
+  .stashnet-columns, .stashnet-panels { grid-template-columns: minmax(0, 1fr); }
+}
