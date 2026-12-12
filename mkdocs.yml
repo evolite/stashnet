@@ -44,6 +44,7 @@ nav:
       - Duplicates: features/duplicate-clips.md
   - Developers:
       - Plugin API: developers/plugin-api.md
+      - Plugin API Troubleshooting: developers/plugin-api-troubleshooting.md
       - Database Format: developers/database-format.md
   - Reference:
       - Accuracy: reference/accuracy.md

@@ -2,6 +2,8 @@
 
 Other plugins use StashNet through Stash's `runPluginOperation`. There's nothing to install on their side: each mode is one GraphQL call. StashNet never changes the library; what to do with its answers is up to the calling plugin.
 
+When a call reports a `problem` or fails, look it up in [Plugin API Troubleshooting](plugin-api-troubleshooting.md).
+
 ## Calling StashNet
 
 ```js
@@ -101,14 +103,6 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 - One entry per face on screen, biggest first. Without an `image`, or with no face in it, the faces of the whole clip are pooled into one entry with `box: []`.
 - `local: false` means the person isn't in Stash yet. Use `stash_ids`, `name` and `image_url` to offer creating them.
 
-**Problems**
-
-| `problem` | Meaning |
-|---|---|
-| `gallery_empty` | Nobody to match against. Run *Update face gallery*. |
-| `ml_unreachable` | Immich ML isn't reachable. |
-| `faces_model` | Immich ML can't run the face model. |
-
 ---
 
 ## search
@@ -131,7 +125,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 
 ```js
 {
-  problem,            // null when it worked, see Problems
+  problem,            // null when it worked, see Troubleshooting
   results: [          // closest first, each item once
     {
       type,           // "marker", "image" or "scene"
@@ -142,14 +136,6 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
   ],
 }
 ```
-
-**Problems**
-
-| `problem` | Meaning |
-|---|---|
-| `index_empty` | Nothing is indexed yet. Run *Update search index*. |
-| `ml_unreachable` | Immich ML isn't reachable. |
-| `search_model` | Immich ML can't run the search model. |
 
 ## similar
 
@@ -174,14 +160,6 @@ With `image`, that picture is compared: use it for what's on screen right now. W
 **Response**
 
 The same shape as [`search`](#search).
-
-**Problems**
-
-| `problem` | Meaning |
-|---|---|
-| `index_empty` | Nothing is indexed yet. Run *Update search index*. |
-| `ml_unreachable` | Immich ML isn't reachable. |
-| `search_model` | Immich ML can't run the search model. |
 
 ## index
 
@@ -209,10 +187,6 @@ No arguments.
 ```
 
 `health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
-
-**Problems**
-
-The call fails when Immich ML isn't reachable.
 
 ## duplicates
 
@@ -276,15 +250,6 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
       markers: [{ type: 'marker', id: '7' }] }
     ```
 
-**Problems**
-
-There's no `problem` field. A call with `item` can answer with `error` instead:
-
-| `error` | Meaning |
-|---|---|
-| `not in the search index` | The item was added since the last index update. |
-| `not a video: ...` | A still image, or a scene without a file. |
-
 **Matching**
 
 Needs the search index. *Update search index* reads what this mode needs, for clips against clips and for each `of`/`against` a caller has asked for before, so a call only compares what's saved and answers in seconds. The first call for new types reads what it needs itself, and takes longer. Items added since the last index update aren't in the result yet. A cut is found only when it starts within the first 10 seconds of the longer item, so a short scene cut from the middle of a long one isn't found yet. How it decides: [Duplicates](../features/duplicate-clips.md).
@@ -311,13 +276,6 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 **Response**
 
 The same shape as [`search`](#search), best first.
-
-**Problems**
-
-| `problem` | Meaning |
-|---|---|
-| `index_empty` | Nothing is indexed yet. Run *Update search index*. |
-| `nothing_liked` | No rated or O-counted scene or image is in the search index yet. |
 
 ---
 
@@ -361,21 +319,6 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   task_errors,   // { refresh?, index? }: why that task's last run failed, until a run succeeds
 }
 ```
-
-**Problems**
-
-The values of `features.faces` and `features.search`. `problem` is only about faces, so check `features.search` before offering visual search. `features` needs the `health.features` capability.
-
-| Value | In | Meaning |
-|---|---|---|
-| `needs_numpy` | `faces`, `search` | numpy couldn't be installed for the plugin. The result then has no `search`, `auto_update` or `checks`; its counts are 0, `built_at` is `null` and `external` is empty. |
-| `ml_unreachable` | `faces`, `search` | Immich ML isn't reachable at `ml_url`. `for_you`, `duplicates` and `similar` for an item already in the index still work. |
-| `faces_model` | `faces` | Immich ML can't run the face model. |
-| `search_model` | `search` | Immich ML can't run the search model. |
-| `gallery_empty` | `faces` | Nobody to match against: no faces learned and no external database. Run *Update face gallery*. |
-| `index_empty` | `search` | Nothing is indexed yet. Run *Update search index*. |
-
-Only the checks try the models, so `faces_model` and `search_model` show up in `health` with `checks: true`. `identify`, `search` and `similar` also answer them as their `problem` when the model fails during the call.
 
 **Checks**
 { #checks }
@@ -457,7 +400,3 @@ No arguments.
   failed,      // to be retried next update
 }
 ```
-
-**Problems**
-
-The call fails when Immich ML isn't reachable.
