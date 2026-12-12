@@ -15,7 +15,7 @@ Open it once you've [installed StashNet](../getting-started/tldr.md) and Stash h
 
 ### Playground
 
-**Settings → Tools → StashNet playground** tries Identify, Search, Similar, Duplicates and For you with one button each. It runs `health` first and lists what's wrong. It starts with an input of its own (your newest scene, or a fixed phrase). To test something else, type to search your library or paste a Stash link: a scene, image or performer for Identify, a scene, image or marker for Similar, a scene or image for Duplicates, and your own words for Search. It shows the answer as pictures, as JSON and as code for [your own plugin](../developers/plugin-api.md).
+**Settings → Tools → StashNet playground** tries Identify, Search, Similar, Duplicates and For you: choose one and press **Run**. It runs `health` when it opens and lists what's wrong. Each test has an input of its own (your newest scene, all clips, or a fixed phrase). To test something else, type to search your library or paste a Stash link: a scene, image or performer for Identify, a scene, image or marker for Similar, a scene or image for Duplicates. Search takes your own words, or an image or scene, which it looks up with `similar`. The answer shows as pictures, as JSON and as code for [your own plugin](../developers/plugin-api.md).
 
 ### What the badges mean
 

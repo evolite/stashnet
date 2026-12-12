@@ -283,12 +283,13 @@
     return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: DOCS }), body);
   }
 
-  // The playground: one button per capability. Each runs on an input the page picks itself until you choose one.
+  // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
   const PLAYGROUND = `${PATH}-playground`; // not under PATH: Stash would show both pages
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"] },
-    Search: { mode: "search" },
+    // the API searches by words only: by a picked image or scene it's `similar`
+    Search: { mode: "search", types: ["image", "scene"] },
     Similar: { mode: "similar", types: ["scene", "image", "marker"] },
     Duplicates: { mode: "duplicates", types: ["scene", "image"] },
     "For you": { mode: "for_you" },
@@ -357,7 +358,11 @@
 
   // the call a button makes with what was picked; `input` is what it runs on
   async function prepare(mode, picked, text) {
-    if (mode === "search") return { call: { mode, text: text.trim() || "outdoors", limit: 12 } };
+    if (mode === "search") {
+      if (!picked) return { call: { mode, text: text.trim() || "outdoors", limit: 12 } };
+      const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
+      return { input: picked, call: { mode: "similar", item, limit: 12 } };
+    }
     if (mode === "for_you") return { call: { mode, limit: 12 } };
     if (mode === "duplicates") {
       if (!picked) return { call: { mode } };
@@ -547,17 +552,21 @@
     const [name, setName] = React.useState("Search");
     const [picked, setPicked] = React.useState({}); // per test
     const [text, setText] = React.useState("outdoors");
+    const [by, setBy] = React.useState("words"); // what Search searches by
     const [run, setRun] = React.useState(null);
     const [tab, setTab] = React.useState("Preview");
     const latest = React.useRef(0);
 
-    async function test(next, item = picked[next]) {
+    // a new test or input: the old answer isn't about it
+    const reset = () => { latest.current += 1; setRun(null); };
+
+    async function test() {
       const id = ++latest.current;
       const show = (result) => { if (latest.current === id) setRun(result); };
-      setName(next);
       show({ busy: true });
       try {
-        const { call, input } = await prepare(TESTS[next].mode, item, text);
+        const item = name === "Search" && by === "words" ? undefined : picked[name];
+        const { call, input } = await prepare(TESTS[name].mode, item, text);
         const started = performance.now();
         const result = await ask(call);
         const seconds = (performance.now() - started) / 1000;
@@ -569,16 +578,13 @@
     }
 
     React.useEffect(() => {
-      ask({ mode: "health" }).then((data) => {
-        setState(data);
-        if (!data.features.search) test("Search");
-      }, (error) => setState({ failed: error.message }));
+      ask({ mode: "health" }).then(setState, (error) => setState({ failed: error.message }));
       return () => { latest.current += 1; };
     }, []);
 
     const pick = (item) => {
+      reset();
       setPicked((all) => ({ ...all, [name]: item }));
-      test(name, item);
     };
 
     let top = h("p", { className: "text-muted" }, "Checking StashNet…");
@@ -589,7 +595,7 @@
     }
     const unusable = !state || state.failed || state.problem === "needs_numpy";
 
-    let output = h("p", { className: "text-muted" }, "Press a button to test it");
+    let output = h("p", { className: "text-muted" }, "Press Run to test it");
     if (run) {
       if (run.busy) output = h("p", { className: "text-muted" }, "Running…");
       if (run.error) output = h("div", { className: "alert alert-danger" }, run.error);
@@ -601,18 +607,28 @@
     }
 
     const { mode, types } = TESTS[name];
-    const item = picked[name] || (run && run.input);
+    const words = mode === "search" && by === "words";
+    const item = !words && (picked[name] || (run && run.input));
+    const missing = mode === "search" && !words && !picked[name];
+    const blocked = unusable || missing || Boolean(run && run.busy);
+
     let input = h("div", { className: "stashnet-query" }, "Your ratings");
-    if (mode === "search") {
-      input = h("form", { className: "stashnet-field", onSubmit: (event) => { event.preventDefault(); test(name); } },
-        h("input", {
-          className: "form-control form-control-sm", value: text, "aria-label": "Search words",
-          onChange: (event) => setText(event.target.value),
-        }),
-        h("button", { type: "submit", className: "btn btn-sm btn-primary", disabled: unusable }, "Run"));
-    } else if (types) {
+    if (types) {
       input = h(React.Fragment, null,
-        !unusable && h(Picker, { key: name, types, picked: picked[name], onPick: pick, placeholder: PLACEHOLDER[mode] }),
+        mode === "search" && h("select", {
+          className: "form-control form-control-sm mb-2", value: by, "aria-label": "Search by",
+          onChange: (event) => { reset(); setBy(event.target.value); setPicked((all) => ({ ...all, Search: undefined })); },
+        }, ["words", ...types].map((each) => h("option", { key: each, value: each }, each))),
+        words
+          ? h("form", { onSubmit: (event) => { event.preventDefault(); if (!blocked) test(); } },
+            h("input", {
+              className: "form-control form-control-sm", value: text, "aria-label": "Search words",
+              onChange: (event) => { reset(); setText(event.target.value); },
+            }))
+          : !unusable && h(Picker, {
+            key: `${name}${by}`, types: mode === "search" ? [by] : types, picked: picked[name], onPick: pick,
+            placeholder: PLACEHOLDER[mode],
+          }),
         item && h("div", { className: "stashnet-picked" },
           h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
           PATHS[item.type]
@@ -629,10 +645,11 @@
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
-        "aria-pressed": name === each, onClick: () => test(each),
+        "aria-pressed": name === each, onClick: () => { if (name !== each) { reset(); setName(each); } },
       }, each))),
       h("div", { className: "stashnet-panels" },
-        h("section", { className: "card" }, h("h6", { className: "text-muted" }, "Input"), input),
+        h("section", { className: "card" }, h("h6", { className: "text-muted" }, "Input"), input,
+          h("button", { type: "button", className: "btn btn-primary mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },
             ["Preview", "JSON", "Code"].map((each) => h("button", {
