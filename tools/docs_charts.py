@@ -107,7 +107,8 @@ def performance():
             ("faces", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU", None, "{:g}"),
             ("search", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU", None, "{:g}"),
             ("identify", "seconds from Stash, typical; the tick is the slowest run", [1.8, 1.5, 0.6], "lower is better", [2.3, 1.8, 0.8], "{:g} s"),
-            ("search-time", "seconds from Stash, on 158,000 pictures", [0.69, 0.38, 0.35], "lower is better", None, "{:g} s")]:
+            ("search-time", "seconds from Stash, on 158,000 pictures", [0.69, 0.38, 0.35], "lower is better", None, "{:g} s"),
+            ("text-reading", "seconds per item, one at a time, 30 items; OCR call median 0.27, 0.24, 0.06 s", [2.0, 1.96, 1.51], "lower is better", None, "{:g} s")]:
         W, L, top = 760, 110, 30
         b = [f'<text x="20" y="{top+20}" class="m s">{unit} · {note}</text>']
         bw = W - L - (190 if slow else 70)
@@ -125,7 +126,7 @@ def performance():
                 end = bw * slow[i] / top_v
             extra = f" (slowest {slow[i]:g} s)" if slow else ""
             b.append(f'<text x="{L+end+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{fmt.format(v)}{extra}</text>')
-        what = {"faces": "Face gallery update", "search": "Search index update", "identify": "Identify", "search-time": "Search"}[key]
+        what = {"faces": "Face gallery update", "search": "Search index update", "identify": "Identify", "search-time": "Search", "text-reading": "Text reading"}[key]
         values = ", ".join(f"{h} {fmt.format(v)}" + (f" (slowest {slow[i]:g} s)" if slow else "") for i, (h, v) in enumerate(zip(hw, vals)))
         svg(f"performance-{key}.svg", W, top + 36 + 3 * 30 + 14, f"{what}, {unit}: {values}; {note.replace('×', ' times')}.", b)
 

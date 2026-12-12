@@ -58,4 +58,4 @@ PaddleOCR's `PP-OCRv5_mobile`, which Immich ML downloads by default and stashnet
 
 ## Size and speed
 
-The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1 s per video, mostly ffmpeg getting the frames, and 0.07 s per OCR call on a GPU; *Update search index* reads several videos at once. Items that fail are retried on the next update; unreadable files wait in `text-failed.json` until they change. Asking reads nothing: `text` answers in about a second for a whole library, `studio` in a few seconds (mostly comparing each item with its look-alikes).
+The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1.5 s per item on a GPU and 2 s on a CPU, mostly ffmpeg getting the frames; *Update search index* reads several at once ([Performance](../reference/performance.md#text-reading)). Items that fail are retried on the next update; unreadable files wait in `text-failed.json` until they change. Asking reads nothing: `text` answers in about a second for a whole library, `studio` in a few seconds (mostly comparing each item with its look-alikes).

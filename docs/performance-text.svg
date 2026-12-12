@@ -1,34 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 336" width="760" height="336" role="img" aria-label="Text reading, one video, about 1 second: ffmpeg gets 5 keyframes, about 0.7 s; averaging them into one picture (numpy), about 0.05 s; OCR on the averaged picture, about 0.07 s; the rest, up to about 1 s, is other steps and one-by-one reading when the average names no studio. OCR call spread: median 0.05 to 0.07 s, slowest 10% 0.27 to 0.45 s.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 232" width="760" height="232" role="img" aria-label="Text reading, seconds per item, one at a time, Immich ML on the GPU, average of 30 items: ffmpeg gets 5 keyframes 0.70 s; averaged into one picture 0.07 s; OCR on it 0.26 s; frames one by one, for the 19 of 30 where the average named no studio, 0.48 s; 1.51 s in all.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
-<rect y="30" width="760" height="336" rx="10" fill="#110F1A"/>
-<text x="20" y="60" class="b">Reading one video, ~1 s</text>
-<rect x="40.0" y="100" width="476.0" height="40" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<rect x="516.0" y="100" width="34.0" height="40" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<rect x="550.0" y="100" width="47.60000000000002" height="40" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<rect x="597.6" y="100" width="122.39999999999998" height="40" fill="#4A4363" stroke="#110F1A" stroke-width="2"/>
-<text x="550.0" y="88" text-anchor="end">Average them into one picture (numpy), <tspan class="b">~0.05 s</tspan></text>
-<text x="40" y="160">ffmpeg gets 5 keyframes, <tspan class="b">~0.7 s</tspan></text>
-<text x="597.6" y="160" text-anchor="end">OCR on the averaged picture, <tspan class="b">~0.07 s</tspan></text>
-<line x1="658.8" y1="140" x2="658.8" y2="170" stroke="#A39CBD" stroke-width="1"/>
-<text x="720.0" y="184" text-anchor="end" class="m">rest, incl. one-by-one reading when needed</text>
-<text x="40" y="222" class="m s">Median OCR call</text>
-<rect x="74.0" y="228" width="13.599999999999994" height="14" rx="4" fill="#9887ef"/>
-<text x="99.6" y="240" class="b s">0.05–0.07 s</text>
-<text x="40" y="266" class="m s">Slowest 10% of OCR calls</text>
-<rect x="223.60000000000002" y="272" width="122.39999999999998" height="14" rx="4" fill="#9887ef"/>
-<text x="358.0" y="284" class="b s">0.27–0.45 s</text>
-<line x1="40" y1="312" x2="720" y2="312" stroke="#322C4A"/>
-<line x1="40" y1="312" x2="40" y2="317" stroke="#322C4A"/>
-<text x="40" y="332" class="m s" text-anchor="middle">0 s</text>
-<line x1="176.0" y1="312" x2="176.0" y2="317" stroke="#322C4A"/>
-<text x="176.0" y="332" class="m s" text-anchor="middle">0.2 s</text>
-<line x1="312.0" y1="312" x2="312.0" y2="317" stroke="#322C4A"/>
-<text x="312.0" y="332" class="m s" text-anchor="middle">0.4 s</text>
-<line x1="448.0" y1="312" x2="448.0" y2="317" stroke="#322C4A"/>
-<text x="448.0" y="332" class="m s" text-anchor="middle">0.6 s</text>
-<line x1="584.0" y1="312" x2="584.0" y2="317" stroke="#322C4A"/>
-<text x="584.0" y="332" class="m s" text-anchor="middle">0.8 s</text>
-<line x1="720.0" y1="312" x2="720.0" y2="317" stroke="#322C4A"/>
-<text x="720.0" y="332" class="m s" text-anchor="middle">1 s</text>
-<text x="720" y="356" class="m s" text-anchor="end">seconds, measured on 30 items</text>
+<rect y="30" width="760" height="232" rx="10" fill="#110F1A"/>
+<rect x="40.0" y="70" width="297.49999999999994" height="40" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<rect x="337.49999999999994" y="70" width="29.750000000000057" height="40" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<rect x="367.25" y="70" width="110.49999999999994" height="40" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<rect x="477.74999999999994" y="70" width="203.99999999999994" height="40" fill="#4A4363" stroke="#110F1A" stroke-width="2"/>
+<text x="689.7499999999999" y="96" class="b">1.51 s</text>
+<rect x="40" y="129" width="12" height="12" rx="3" fill="#9887ef"/><text x="60" y="140" class="s">ffmpeg gets 5 keyframes, <tspan class="b">0.70 s</tspan></text>
+<rect x="40" y="153" width="12" height="12" rx="3" fill="#00a888"/><text x="60" y="164" class="s">averaged into one picture, <tspan class="b">0.07 s</tspan></text>
+<rect x="40" y="177" width="12" height="12" rx="3" fill="#e76624"/><text x="60" y="188" class="s">OCR on it, <tspan class="b">0.26 s</tspan></text>
+<rect x="40" y="201" width="12" height="12" rx="3" fill="#4A4363"/><text x="60" y="212" class="s">frames one by one, for the 19 of 30 where the average named no studio, <tspan class="b">0.48 s</tspan></text>
+<text x="720" y="250" class="m s" text-anchor="end">seconds per item, one at a time, Immich ML on the GPU, average of 30 items</text>
 </svg>

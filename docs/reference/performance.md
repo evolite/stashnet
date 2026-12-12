@@ -18,6 +18,10 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 
 ![Search, seconds from Stash, on 158,000 pictures: 4 CPU cores 0.69 s, 8 CPU cores 0.38 s, GPU 0.35 s; lower is better.](../performance-search-time.svg)
 
+**Text reading**
+
+![Text reading, seconds per item, one at a time, 30 items; OCR call median 0.27, 0.24, 0.06 s: 4 CPU cores 2 s, 8 CPU cores 1.96 s, GPU 1.51 s; lower is better.](../performance-text-reading.svg)
+
 - **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
 - **Identify and search** are timed end to end, from Stash to Immich ML.
 - **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
@@ -49,11 +53,12 @@ The comparison runs on up to 4 CPU cores with ~200 MB of memory: ~1 second per m
 
 ## Text reading
 
-Measured on 30 items of a real library, Immich ML on an AMD Radeon RX 9070 XT:
+Where the time goes, per item on the GPU:
 
-![Text reading, one video, about 1 second: ffmpeg gets 5 keyframes, about 0.7 s; averaging them into one picture (numpy), about 0.05 s; OCR on the averaged picture, about 0.07 s; the rest, up to about 1 s, is other steps and one-by-one reading when the average names no studio. OCR call spread: median 0.05 to 0.07 s, slowest 10% 0.27 to 0.45 s.](../performance-text.svg)
+![Text reading, seconds per item, one at a time, Immich ML on the GPU, average of 30 items: ffmpeg gets 5 keyframes 0.70 s; averaged into one picture 0.07 s; OCR on it 0.26 s; frames one by one, for the 19 of 30 where the average named no studio, 0.48 s; 1.51 s in all.](../performance-text.svg)
 
-- **Reading** takes about 1 s per video, mostly ffmpeg getting the five frames. Each OCR call takes about 0.07 s (median 0.05–0.07 s, p90 0.27–0.45 s).
+- **Reading** takes about 1.5 s per item on a GPU and 2 s on a CPU, one at a time; *Update search index* reads several at once. Getting the frames with ffmpeg takes ~0.7 s either way, so a GPU helps less than for faces or search, and 8 CPU cores are no faster than 4.
+- **An OCR call** takes 0.06 s on the GPU and ~0.25 s on a CPU (medians). On ROCm the first pictures of a new size take longer while the model is prepared for them.
 - **Text search** answers in about a second for a whole library; **studio** suggestions in a few seconds.
 - **Memory:** on Immich ML with ROCm, the OCR model takes about 5.6 GB of GPU memory while loaded, and unloads after the idle timeout ([Memory when idle](#memory-when-idle)). The first use takes a few minutes to prepare on ROCm, again for each new picture size.
 
