@@ -130,7 +130,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 
 ## similar
 
-"More like this": `search` from an item instead of words.
+"More like this": `search` from an item instead of words ([More Like This](../features/more-like-this.md)).
 
 ```js
 await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   // or type 'marker' / 'image'
@@ -250,7 +250,7 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 | `limit` | optional | As in `search`. |
 | `seed` | optional | An integer. The same one gives the same order again. |
 
-A new sample of liked items each call, so results change ([For you](../features/visual-search.md#for-you)).
+A new sample of liked items each call, so results change ([For You](../features/for-you.md)).
 
 **Response**
 

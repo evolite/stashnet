@@ -37,9 +37,12 @@ nav:
       - Installation (Mac): getting-started/installation-mac.md
       - Configuration: getting-started/configuration.md
   - Features:
-      - Performer Identification: features/performer-identification.md
       - Face Learning: features/face-learning.md
+      - Content Indexing: features/content-indexing.md
+      - Performer Identification: features/performer-identification.md
       - Visual Search: features/visual-search.md
+      - More Like This: features/more-like-this.md
+      - For You: features/for-you.md
       - Duplicates: features/duplicate-clips.md
   - Tools:
       - StashNet: tools/stashnet.md
