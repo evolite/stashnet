@@ -68,7 +68,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
     await ask({ mode: 'identify', item: { type: 'image', id: '88' } });
     ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
@@ -77,7 +77,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 | `exclude_ids` | optional | Your performer IDs to leave out. |
 | `top_k` | optional | Suggestions per face, default 3. |
 
-### Response
+**Response**
 
 ```json
 {
@@ -100,7 +100,7 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 - One entry per face on screen, biggest first. Without an `image`, or with no face in it, the faces of the whole clip are pooled into one entry with `box: []`.
 - `local: false` means the person isn't in Stash yet. Use `stash_ids`, `name` and `image_url` to offer creating them.
 
-### Problems
+**Problems**
 
 | `problem` | Meaning |
 |---|---|
@@ -118,7 +118,7 @@ Finds markers, images and scene moments that look like a description. Needs the 
 await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene'], limit: 500 });
 ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
@@ -126,7 +126,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 | `types` | optional | Any of `marker`, `image` and `scene`. Default all. |
 | `limit` | optional | Most results to return, default 500. |
 
-### Response
+**Response**
 
 ```js
 {
@@ -142,7 +142,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 }
 ```
 
-### Problems
+**Problems**
 
 | `problem` | Meaning |
 |---|---|
@@ -159,7 +159,7 @@ await ask({ mode: 'similar', item: { type: 'scene', id: '123', at: 312 } });   /
 await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase64 });  // the frame on screen
 ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
@@ -170,11 +170,11 @@ await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase
 
 With `image`, that picture is compared: use it for what's on screen right now. Without it, the item's saved entry is used, or, for an item not in the index yet, its screenshot, thumbnail or the scene's frame at `at`. For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself, and for a marker or scene everything from the same scene, is left out of the results.
 
-### Response
+**Response**
 
 The same shape as [`search`](#search).
 
-### Problems
+**Problems**
 
 | `problem` | Meaning |
 |---|---|
@@ -192,7 +192,7 @@ await ask({ mode: 'index' });
 
 No arguments.
 
-### Response
+**Response**
 
 ```js
 {
@@ -209,7 +209,7 @@ No arguments.
 
 `health` reports the index as `search: {model, items, built_at, marker, image, scene}`.
 
-### Problems
+**Problems**
 
 The call fails when Immich ML isn't reachable.
 
@@ -235,14 +235,14 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
     await ask({ mode: 'duplicates', item: { type: 'image', id: '12' }, against: ['scene', 'marker'] });
     ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
 | `of`, `against` | optional | What to compare: `image` (clips), `scene` and `marker`. Only pairs with one side in `of` and the other in `against` are compared, so nothing else is read. Give one and the other is the same list. With neither, clips are compared with clips. |
 | `item` | optional | `{type, id}` or a Stash link: how other items relate to this one. `against` defaults to the item's own type, and `of` is ignored. |
 
-### Response
+**Response**
 
 === "Clips"
 
@@ -275,7 +275,7 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
       markers: [{ type: 'marker', id: '7' }] }
     ```
 
-### Problems
+**Problems**
 
 There's no `problem` field. A call with `item` can answer with `error` instead:
 
@@ -284,7 +284,7 @@ There's no `problem` field. A call with `item` can answer with `error` instead:
 | `not in the search index` | The item was added since the last index update. |
 | `not a video: ...` | A still image, or a scene without a file. |
 
-### Matching
+**Matching**
 
 Needs the search index. *Update search index* reads what this mode needs, for clips against clips and for each `of`/`against` a caller has asked for before, so a call only compares what's saved and answers in seconds. The first call for new types reads what it needs itself, and takes longer. Items added since the last index update aren't in the result yet. A cut is found only when it starts within the first 10 seconds of the longer item, so a short scene cut from the middle of a long one isn't found yet. How it decides: [Duplicates](../features/duplicate-clips.md).
 
@@ -297,7 +297,7 @@ await ask({ mode: 'for_you' });
 await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 });
 ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
@@ -307,11 +307,11 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 
 Each call takes a random sample of up to 100 of the scenes and images rated above 60 or with an O-count, a better liked one more often. Every picture in the index scores its similarity to the closest one in that sample, so the order changes from call to call. The liked items themselves, and the markers of liked scenes, are left out. Immich ML isn't needed. How it picks: [Visual search](../features/visual-search.md#for-you).
 
-### Response
+**Response**
 
 The same shape as [`search`](#search), best first.
 
-### Problems
+**Problems**
 
 | `problem` | Meaning |
 |---|---|
@@ -329,13 +329,13 @@ await ask({ mode: 'health' });
 await ask({ mode: 'health', checks: true });  // slower, see Checks
 ```
 
-### Arguments
+**Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
 | `checks` | optional | `true` adds [`checks`](#checks) to the response. |
 
-### Response
+**Response**
 
 ```js
 {
@@ -360,7 +360,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 }
 ```
 
-### Problems
+**Problems**
 
 The values of `features.faces` and `features.search`. `problem` is only about faces, so check `features.search` before offering visual search. `features` needs the `health.features` capability.
 
@@ -375,7 +375,8 @@ The values of `features.faces` and `features.search`. `problem` is only about fa
 
 Only the checks try the models, so `faces_model` and `search_model` show up in `health` with `checks: true`. `identify`, `search` and `similar` also answer them as their `problem` when the model fails during the call.
 
-### Checks
+**Checks**
+{ #checks }
 
 `{mode: 'health', checks: true}` adds `checks`, which says what an update or Stash's **Generate** still has to do. It reads the whole library, so ask for it when someone is looking, not on every start. It also asks Immich ML to run both models, so the first call after they're new waits for them to download, which can take minutes. StashNet's own page in Stash is built on it: see [the StashNet page](../reference/troubleshooting.md#the-stashnet-page).
 
@@ -385,7 +386,7 @@ Only the checks try the models, so `faces_model` and `search_model` show up in `
 
 Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag, and `""` with neither).
 
-#### Stash files
+**Stash files**
 
 | id | `ok` counts | `items` lists |
 |---|---|---|
@@ -398,20 +399,20 @@ Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (som
 
 The sprite, screenshot and thumbnail checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
 
-#### Immich ML
+**Immich ML**
 
 | id | `ok` counts | `items` lists |
 |---|---|---|
 | `ml_models` | The two models Immich ML can run. | `{type: "model", id}` of those that fail (`search` or `faces`), with `error`. `unknown` when Immich ML isn't reachable. |
 
-#### Face gallery
+**Face gallery**
 
 | id | `ok` counts | `items` lists |
 |---|---|---|
 | `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read: performers with a new picture, scenes and images. |
 | `faces_failed` | Those the last update could read. | Those it couldn't, with `error`. |
 
-#### Search index
+**Search index**
 
 | id | `ok` counts | `items` lists |
 |---|---|---|
@@ -419,7 +420,7 @@ The sprite, screenshot and thumbnail checks look for the files in Stash's genera
 | `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
 | `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. In this and `search_failed`, a file gone from disk gives `File is missing: <path>`. |
 
-#### Library
+**Library**
 
 | id | `ok` counts | `items` lists |
 |---|---|---|
@@ -428,7 +429,7 @@ The sprite, screenshot and thumbnail checks look for the files in Stash's genera
 | `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
 | `images_with_performers` | Images with at least one performer. | None, counts only. |
 
-### Auto-update
+**Auto-update**
 
 A `health` call can start an update: when **Auto-update every N hours** is on the last update is that old and `features.faces` would be `null` without the model checks. `auto_update.next_at` is when the next one is due (Unix time).
 
@@ -444,7 +445,7 @@ await ask({ mode: 'refresh' });
 
 No arguments.
 
-### Response
+**Response**
 
 ```js
 {
@@ -455,6 +456,6 @@ No arguments.
 }
 ```
 
-### Problems
+**Problems**
 
 The call fails when Immich ML isn't reachable.
