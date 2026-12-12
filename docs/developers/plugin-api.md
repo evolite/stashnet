@@ -193,6 +193,9 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `scrubber_sprites` | Scenes whose sprite and `.vtt` files exist. | Scenes without them. |
 | `marker_screenshots` | Markers whose screenshot file exists. | `{type, id, scene}` of those without. |
 | `markers_past_end` | Markers that start before their video ends. | `{type, id, scene}` of those that don't. |
+| `scene_covers` | Scenes with a cover. | Scenes without. |
+| `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
+| `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. `unknown` until Scan options are saved. |
 | `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
 | `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. |
 | `performer_faces` | Performers with a learned face. | Performers without, with `name`. |
@@ -200,7 +203,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
 | `images_with_performers` | Images with at least one performer. | None, counts only. |
 
-The two Generate checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
+The sprite, screenshot and thumbnail checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
 
 ### Capabilities
 

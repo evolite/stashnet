@@ -2371,6 +2371,47 @@ def generated_checks(stash):
             check_result("markers_past_end", timed, past)]
 
 
+THUMBNAIL = 640  # Stash makes an image thumbnail when a side is longer than this
+SCAN_OPTIONS = ("scanGenerateCovers", "scanGenerateSprites", "scanGenerateThumbnails")
+
+
+def cover_checks(stash):
+    """Scenes without a cover, which Stash can list itself."""
+    missing = stash.query('{ all: findScenes(filter: {per_page: 0}) { count } missing: findScenes(filter: '
+                          '{per_page: -1}, scene_filter: {is_missing: "cover"}) { scenes { id } } }')
+    return [check_result("scene_covers", missing["all"]["count"],
+                         [{"type": "scene", "id": str(s["id"])} for s in missing["missing"]["scenes"]])]
+
+
+def thumbnail_checks(stash):
+    """Still images large enough to get a thumbnail, looked up as files."""
+    root = stash.query("{ configuration { general { generatedPath } } }")["configuration"]["general"]["generatedPath"]
+    folder = os.path.join(root or "", "thumbnails")
+    if not os.path.isdir(folder):
+        return [unknown_check("image_thumbnails")]
+    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { "
+                         "... on ImageFile { width height fingerprints { type value } } } } } }")
+    total, missing = 0, []
+    for image in images["findImages"]["images"]:
+        f = (image.get("visual_files") or [None])[0] or {}
+        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+        if md5 and max(f.get("width") or 0, f.get("height") or 0) > THUMBNAIL:
+            total += 1
+            if not os.path.isfile(os.path.join(folder, md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.jpg")):
+                missing.append({"type": "image", "id": str(image["id"])})
+    return [check_result("image_thumbnails", total, missing, "info")]
+
+
+def scan_option_checks(stash):
+    """Whether Stash's saved Scan options make the pictures StashNet reads for new files."""
+    ui = stash.query("{ configuration { ui } }")["configuration"].get("ui") or {}
+    scan = (ui.get("taskDefaults") or {}).get("scan")
+    if not scan:
+        return [unknown_check("scan_options")]
+    return [check_result("scan_options", len(SCAN_OPTIONS),
+                         [{"type": "option", "id": name} for name in SCAN_OPTIONS if not scan.get(name)])]
+
+
 def search_index_checks(stash, conn):
     """What the next "Update search index" would read, and what it skips as unreadable."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
@@ -2416,6 +2457,9 @@ def health_checks(conn, gallery):
     out = []
     for names, run in (
             (("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
+            (("scene_covers",), lambda: cover_checks(stash)),
+            (("image_thumbnails",), lambda: thumbnail_checks(stash)),
+            (("scan_options",), lambda: scan_option_checks(stash)),
             (("search_pending", "search_unreadable"), lambda: search_index_checks(stash, conn)),
             (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
              lambda: performer_checks(stash, gallery))):

@@ -142,6 +142,16 @@ class CheckStash(FakeStash):
                 {"id": i, "seconds": s, "scene": {"id": "1", "files": [video]}} for i, s in (("5", 10.5), ("6", 20), ("7", 150))]}}
         if "taggedScenes" in q:
             return {"scenes": {"count": 2}, "taggedScenes": {"count": 2}, "images": {"count": 4}, "taggedImages": {"count": 1}}
+        if "is_missing" in q:
+            return {"all": {"count": 2}, "missing": {"scenes": [{"id": "2"}]}}
+        if "findImages" in q:
+            still = lambda i, side, md5: {"id": i, "visual_files": [
+                {"width": side, "height": 100, "fingerprints": [{"type": "md5", "value": md5}]}]}
+            return {"findImages": {"images": [still("1", 900, "abcd1"), still("2", 900, "abcd2"), still("3", 300, "abcd3"),
+                                              {"id": "4", "visual_files": [{}]}]}}
+        if "configuration { ui }" in q:
+            return {"configuration": {"ui": {"taskDefaults": {"scan": {"scanGenerateCovers": True,
+                                                                       "scanGenerateSprites": True}}}}}
         if "findScenes" in q:
             other = {"duration": 100, "fingerprints": [{"type": "oshash", "value": "bb"}]}
             return {"findScenes": {"scenes": [{"id": "1", "files": [video]}, {"id": "2", "files": [other]}]}}
@@ -154,7 +164,7 @@ sn.Stash = CheckStash
 check("checks" not in sn.health(conn), "health: no checks unless asked, as StashGifs calls it")
 got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
 check(got["scrubber_sprites"]["status"] == "unknown", "no vtt folder: sprites can't be checked, not missing")
-for folder, names in (("vtt", ["aa_sprite.jpg", "aa_thumbs.vtt"]), ("markers/aa", ["10.jpg"])):
+for folder, names in (("vtt", ["aa_sprite.jpg", "aa_thumbs.vtt"]), ("markers/aa", ["10.jpg"]), ("thumbnails/ab/cd", ["abcd1_640.jpg"])):
     os.makedirs(os.path.join(CheckStash.root, folder))
     for name in names:
         open(os.path.join(CheckStash.root, folder, name), "wb").close()
@@ -166,6 +176,10 @@ ids = lambda name: [i["id"] for i in got[name]["items"]]
 check(ids("scrubber_sprites") == ["2"] and got["scrubber_sprites"]["ok"] == 1, "a scene without its sprite is named")
 check(ids("marker_screenshots") == ["6"] and got["marker_screenshots"]["total"] == 2, "a missing marker screenshot is named")
 check(ids("markers_past_end") == ["7"], "a marker starting after its video ends is named")
+check(ids("scene_covers") == ["2"], "a scene without a cover is named")
+check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2,
+      "only large still images need a thumbnail")
+check(ids("scan_options") == ["scanGenerateThumbnails"], "a Scan option that is off is named")
 check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone"}],
       "not yet indexed and unreadable items are told apart")
 check(ids("performer_faces") == ["3"] and ids("performer_pictures") == ["3"], "a placeholder is no picture")
