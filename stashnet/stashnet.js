@@ -67,19 +67,33 @@
   const Title = ({ text, docs }) => h("div", { className: "stashnet-title" }, h("h3", null, text),
     h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs"));
 
-  function Row({ state, name, sub, value, children }) {
+  function Row({ state, name, sub, value, docs, children }) {
     return h("div", { className: "stashnet-row" },
       h("div", null, state && h(Badge, { state })),
-      h("div", null, name, sub && h("div", { className: "small text-muted" }, sub)),
+      h("div", null, name, docs && h(Help, { docs, about: name }), sub && h("div", { className: "small text-muted" }, sub)),
       h("div", { className: "stashnet-value" }, value),
       h("div", { className: "stashnet-actions" }, children));
   }
 
-  function Card({ title, children }) {
+  // A "?" that opens the docs about what's next to it, with Stash's own question-mark icon.
+  const Icon = (api.components && api.components.Icon) ||
+    (api.libraries && api.libraries.ReactFontAwesome && api.libraries.ReactFontAwesome.FontAwesomeIcon);
+  const { faCircleQuestion, faQuestionCircle } = (api.libraries && api.libraries.FontAwesomeSolid) || {};
+  const QUESTION = faCircleQuestion || faQuestionCircle;
+  function Help({ docs, about }) {
+    if (!docs) return null;
+    return h("a", {
+      className: "stashnet-help", href: `${DOCS}${docs}`, target: "_blank", rel: "noopener",
+      title: `Docs: ${about}`, "aria-label": `Docs: ${about}`,
+    }, Icon && QUESTION ? h(Icon, { icon: QUESTION }) : "?");
+  }
+  const Heading = ({ text, docs, className }) => h("h5", { className }, text, h(Help, { docs, about: text }));
+
+  function Card({ title, docs, children }) {
     const rows = React.Children.toArray(children);
     if (!rows.length) return null;
     return h(React.Fragment, null,
-      title && h("h6", { className: "text-muted mt-3" }, title),
+      title && h("h6", { className: "text-muted mt-3" }, title, h(Help, { docs, about: title })),
       h("div", { className: "card stashnet-card" }, rows));
   }
 
@@ -232,7 +246,7 @@
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => (indexes.find((index) => index.url === url) || {}).name || url;
-    return h(Card, { title: "Face databases" },
+    return h(Card, { title: "Face databases", docs: "developers/database-format/#add-a-database" },
       rows.map((db) => h(Row, {
         key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site, sub: versionLine(db),
         value: `${number(db.performers)} performers`,
@@ -315,13 +329,13 @@
     let immich = h(Row, { state: "ok", name: "Immich ML", value: models ? "Both models load" : "Reachable" });
     if (data.faces.problem === "ml_unreachable") {
       immich = h(Row, {
-        state: "warn", name: "Immich ML", value: "Not reachable",
+        state: "warn", name: "Immich ML", value: "Not reachable", docs: "reference/troubleshooting/#immich-ml-isnt-reachable",
         sub: h(React.Fragment, null, `${data.ml_url} · the container that runs the models · `,
           h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide")),
       });
     } else if (models && missing(models)) {
       immich = h(Row, {
-        state: "warn", name: "Immich ML", value: "A model doesn't load",
+        state: "warn", name: "Immich ML", value: "A model doesn't load", docs: "reference/troubleshooting/#a-model-doesnt-load",
         sub: models.items.map((item) => `${item.id}: ${item.error}`).join(" · "),
       });
     }
@@ -330,14 +344,15 @@
     const search = data.search;
 
     return h(React.Fragment, null,
-      h("h5", { className: "mt-3" }, "Requirements"),
+      h(Heading, { className: "mt-3", text: "Requirements", docs: "getting-started/requirements/" }),
       h(Card, null, immich,
-        h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed" })),
+        h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
+          docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" })),
       !noNumpy && h("div", { className: "stashnet-columns" },
         h("section", null,
-          h("h5", { className: "mt-4" }, "Faces"),
+          h(Heading, { className: "mt-4", text: "Faces", docs: "features/face-learning/" }),
           h(Databases, { data, reload }),
-          h(Card, { title: "Steps" },
+          h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
@@ -348,11 +363,12 @@
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
               count("images_with_performers", "Images with performers"),
-            h(Row, { state: "info", name: "Auto-update", value: hours > 0 ? `Every ${hours} h` : "Off" })),
-          h(Card, { title: "Items to fix" }, problems("faces_failed", "Items the face gallery couldn't read"))),
+            h(Row, { state: "info", name: "Auto-update", value: hours > 0 ? `Every ${hours} h` : "Off",
+              docs: "features/face-learning/#auto-update" })),
+          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),
         h("section", null,
-          h("h5", { className: "mt-4" }, "Visual search"),
-          h(Card, { title: "Steps" },
+          h(Heading, { className: "mt-4", text: "Visual search", docs: "features/content-indexing/" }),
+          h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
             generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
@@ -361,7 +377,7 @@
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
             h(Row, { state: "info", name: "Indexed images", value: number(search.image) })),
-          h(Card, { title: "Items to fix" },
+          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
             problems("search_failed", "Items that failed to index")))));
