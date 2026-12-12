@@ -6,7 +6,7 @@
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
-<img src="docs/readme.svg" alt="StashNet reads your Stash library and finds who is on screen, finds pictures by how they look, and finds duplicate videos" width="100%">
+<img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library, then names who is on screen, finds the moment in a scene that matches a description, and finds videos you have twice" width="100%">
 
 ## What it does
 
@@ -34,6 +34,7 @@ Other plugins can ask it too, through the [Plugin API](https://evolite.github.io
 1. Run an ML server next to Stash: [Immich ML](https://github.com/immich-app/immich/tree/main/machine-learning) with Docker ([setup](https://evolite.github.io/stashnet/getting-started/installation-linux/)), or [stashnet-ml](https://github.com/evolite/stashnet-ml) without ([setup](https://evolite.github.io/stashnet/getting-started/installation-no-docker/)).
 2. Stash → **Settings → Plugins → Available Plugins** → add `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
 3. Open **Settings → Tools → StashNet** and press the button on each row left to do.
+4. Try it in **Settings → Tools → StashNet Playground**: who's on screen, search, similar, duplicates and For you, on your own library.
 
 ## Documentation
 
