@@ -50,11 +50,19 @@ class FakeStash:
     def performer_urls(self):
         return [{"id": "7", "name": "Ann Rose", "alias_list": [], "urls": ["https://onlyfans.com/ann_rose"]}]
 
-def fake_mean(path, duration, times=sn.TEXT_FRAMES):
-    reads.append(("mean", path))
+def fake_frames(path, duration, times=sn.TEXT_FRAMES):
+    reads.append(("frames", path))
     if FILES[path] is None:
         raise sn.Unreadable("moov atom not found")
-    return f"mean|{path}".encode()
+    return [path] * len(times)
+
+def fake_mean(frames):
+    reads.append(("mean", frames[0]))
+    return f"mean|{frames[0]}".encode()
+
+def fake_png(frame):
+    reads.append(("frame", frame))
+    return f"frame|{frame}".encode()
 
 def fake_extract(path, seconds, scale=None):
     reads.append(("frame", path))
@@ -68,8 +76,19 @@ def fake_ocr(picture):
     said = mean if kind in ("mean", "still") else single
     return [said] if said else []
 
+# the real picture helpers, before they're faked below
+a = np.arange(2 * 3 * 3, dtype=np.uint8).reshape(2, 3, 3)
+check(np.array_equal(sn.ppm_array(b"P6\n3 2\n255\n" + a.tobytes()), a), "a PPM from ffmpeg becomes an RGB array")
+picture = sn.png(sn.ppm_array(b"P6\n3 2\n255\n" + a.tobytes()))
+import struct, zlib
+idat = picture[33 + 8:33 + 8 + struct.unpack(">I", picture[33:37])[0]]
+rows = np.frombuffer(zlib.decompress(idat), np.uint8).reshape(2, 1 + 9)
+check(picture.startswith(b"\x89PNG") and np.array_equal(rows[:, 1:].reshape(2, 3, 3), a), "a PNG holds the pixels as they are")
+mean = sn.mean_png([np.zeros((2, 3, 3), np.uint8), np.full((2, 3, 3), 200, np.uint8)])
+check(zlib.decompress(mean[41:41 + struct.unpack(">I", mean[33:37])[0]])[1] == 100, "the average of frames, pixel by pixel")
+
 sn.Stash = FakeStash
-sn.mean_frame, sn.extract_frame, sn.ml_text = fake_mean, fake_extract, fake_ocr
+sn.text_frames, sn.mean_png, sn.png, sn.extract_frame, sn.ml_text = fake_frames, fake_mean, fake_png, fake_extract, fake_ocr
 
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 folder = os.path.join(tmp, "stashnet", "search")

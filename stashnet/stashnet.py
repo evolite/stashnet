@@ -753,13 +753,17 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
     return out
 
 
-def extract_frame(path, seconds, scale=FACE_SCALE):
+JPEG = ("-c:v", "mjpeg", "-q:v", "3")
+PPM = ("-c:v", "ppm", "-pix_fmt", "rgb24")  # raw RGB with a short header, to average frames (text_frames)
+
+
+def extract_frame(path, seconds, scale=FACE_SCALE, encode=JPEG):
     """JPEG of one frame (or a still image), scaled by `scale` (by default 1280 px wide at most). Videos give the
     keyframe nearest to `seconds` (no decoding forward from it, ~5x less CPU than an exact seek), on one
-    thread."""
+    thread. `encode=PPM` gives raw RGB instead."""
     def grab(seek):
         cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,
-               "-vf", scale, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
+               "-vf", scale, "-f", "image2pipe", *encode, "-"]
         return subprocess.run(cmd, capture_output=True, timeout=60)
     if seconds is None:
         out = grab([])
@@ -774,24 +778,42 @@ def extract_frame(path, seconds, scale=FACE_SCALE):
     return out.stdout
 
 
-def mean_frame(path, duration, times=TEXT_FRAMES):
-    """JPEG of the average of the keyframes at `times` (shares of `duration`), each scaled as extract_frame does. A
-    watermark stays sharp while the picture blurs, so one OCR call reads it (#29: right in 39 of 60 scenes, vs 32
-    from the middle frame alone)."""
-    def grab(skip):
-        cmd = ["ffmpeg", "-v", "error", "-threads", "1"]
-        for share in times:
-            cmd += [*skip, "-ss", f"{duration * share:.2f}", "-i", path]
-        scaled = ";".join(f"[{n}:v:0]{FACE_SCALE},format=rgb24,setsar=1[f{n}]" for n in range(len(times)))
-        mix = "".join(f"[f{n}]" for n in range(len(times))) + f"mix=inputs={len(times)}"
-        cmd += ["-filter_complex", f"{scaled};{mix}", *ONE_FRAME, "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "3", "-"]
-        return subprocess.run(cmd, capture_output=True, timeout=120)
-    out = grab(["-skip_frame", "nokey"])
-    if out.returncode != 0 or not out.stdout:  # as in extract_frame: no keyframe after a time; decode exactly
-        out = grab([])
-    if out.returncode != 0 or not out.stdout:
-        raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
-    return out.stdout
+def text_frames(path, duration, times=TEXT_FRAMES):
+    """The keyframes at `times` (shares of `duration`) as RGB arrays [height, width, 3], scaled as extract_frame does;
+    a frame of another size than the first (a file that changes resolution) is left out. Five single extractions
+    take ~0.6 s where ffmpeg's mix filter over five inputs took ~1.5 s, and they're needed anyway when the average
+    names no studio."""
+    frames = [ppm_array(extract_frame(path, round(duration * share, 1), encode=PPM)) for share in times]
+    return [f for f in frames if f.shape == frames[0].shape]
+
+
+def ppm_array(data):
+    """An RGB array from a binary PPM (P6, 8 bits) as ffmpeg writes it."""
+    m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+    if not m:
+        raise Unreadable("ffmpeg gave no picture")
+    width, height = int(m.group(1)), int(m.group(2))
+    return np.frombuffer(data, np.uint8, width * height * 3, m.end()).reshape(height, width, 3)
+
+
+def mean_png(frames):
+    """PNG of the average of `frames`: a watermark stays sharp while the picture blurs, so one OCR call reads it
+    (#29: right in 39 of 60 scenes, vs 32 from the middle frame alone)."""
+    total = np.zeros(frames[0].shape, np.uint16)  # integer sums: ~5x faster than a float mean
+    for frame in frames:
+        total += frame
+    return png(((total + len(frames) // 2) // len(frames)).astype(np.uint8))
+
+
+def png(frame):
+    """PNG of an RGB array, lightly compressed: it goes to the ML server and no further."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    height, width = frame.shape[:2]
+    rows = np.concatenate([np.zeros((height, 1), np.uint8), frame.reshape(height, width * 3)], axis=1)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
 
 
 def upscale_small(image_bytes):
@@ -2225,13 +2247,13 @@ def read_item_text(source, keys):
         picture = extract_frame(path, None)
         with ML_SEARCH_SLOTS:
             return {"text": ml_text(picture), "frames": "image"}
-    picture = mean_frame(path, duration)
+    frames = text_frames(path, duration)
     with ML_SEARCH_SLOTS:
-        texts = ml_text(picture)
+        texts = ml_text(mean_png(frames))
     if text.watermarks(texts, keys):
         return {"text": texts, "frames": "mean"}
-    for share in TEXT_FRAMES:
-        picture = extract_frame(path, round(duration * share, 1))
+    for frame in frames:
+        picture = png(frame)
         with ML_SEARCH_SLOTS:
             texts += ml_text(picture)
     return {"text": list(dict.fromkeys(texts)), "frames": "single"}
