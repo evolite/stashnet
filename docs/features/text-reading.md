@@ -1,6 +1,6 @@
 # Text Reading (OCR)
 
-StashNet reads the text in every scene, clip and image once (watermarks, website addresses, account handles, title cards and captions) and keeps it. [Studios](studios.md) and the [`text`](../developers/plugin-api.md#text) mode work from it.
+StashNet reads the text in every scene, clip and image once (watermarks, website addresses, account handles, title cards and captions) and keeps it. The [`text`](../developers/plugin-api.md#text) mode finds items by it, and the [`studio`](../developers/plugin-api.md#studio) mode suggests [studios](#studios) from it.
 
 ![How text in frames is read and used. During Update search index, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode finds items by their text and the studios and performers it names, by name, alias, website or handle, never a host's. The studio mode adds the look, the studios of the 25 most alike items: a watermark wins and is sure, else the look, sure when over half the neighbours share it.](../text-flow.svg)
 
@@ -8,7 +8,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 **Run it:** part of **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task); its **Text read** row says how many items are read. Later runs only read what's new or changed.
 
-**Try it:** [StashNet Playground](../tools/playground.md) → **Text**. API: [`text`](../developers/plugin-api.md#text): one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each names.
+**Try it:** [StashNet Playground](../tools/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text): one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each names.
 
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
@@ -16,6 +16,8 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
     - **Search what's on screen.** A search box for words in title cards and captions, next to StashGifs' visual search ([`text`](../developers/plugin-api.md#text) with `query`).
     - **Find more of a performer.** Search for their account handle to find clips that show it but don't have them added yet.
     - **Suggest performers.** Offer the performers whose name or handle is on screen (`names: ['performer']`), next to the faces [`identify`](../developers/plugin-api.md#identify) suggests.
+    - **Fill in missing studios.** Apply the sure guesses of [`studio`](../developers/plugin-api.md#studio), and show the rest for a click.
+    - **Check new scrapes.** When a scraper sets a studio, compare it with the one on screen.
 
 ## How it works
 
@@ -32,10 +34,30 @@ Matching happens when you ask, so a new studio or alias needs no new read.
 - **Hosts:** OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok put other people's work online, so their names never count. The word after one, or after `@`, is read as an account handle.
 - **Tags aren't matched:** tag names are rarely on screen (in 2 of 60 scenes tested), and short ones would match words that aren't about the tag.
 
+## Studios
+
+[`studio`](../developers/plugin-api.md#studio) suggests which studio made a scene or clip, from two signals:
+
+1. **The watermark:** a studio named in the text (see above).
+2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Read text in frames** off too.
+3. **The guess:** a watermark wins and is sure. Without one, the look's studio is sure when more than half the neighbours share it; below that, its share says how much to trust it.
+
+`which: 'missing'` lists the items without a studio (or with a host as studio) that have a guess, and `which: 'differs'` the items whose watermark names another studio than the one in Stash, its parent and children aside.
+
+Measured on a real library (60 scenes with a known studio, at most 2 per studio; [issue #29](https://github.com/evolite/stashnet/issues/29)):
+
+| From | Right | Wrong | Nothing |
+|---|---|---|---|
+| The middle frame | 32 | 0 | 28 |
+| **Five frames averaged** | **39** | **0** | **21** |
+| Five frames, one by one | 41 | 0 | 19 |
+
+Adding the look where no watermark was read: **50 of 60 right**. The look alone was right in 30 of 60, but in 9 of 9 where over half the neighbours shared a studio, so without text, trust only the sure guesses. Most misses are watermarks that don't match a studio's name: words split in two, short names, a network's logo, or only an OnlyFans handle.
+
 ## The model
 
 PaddleOCR's `PP-OCRv5_mobile`, which Immich ML downloads by default and stashnet-ml serves too. Text is found with `maxResolution` 736 and kept with a recognition score of 0.8 or more. On Immich ML with ROCm it takes about 5.6 GB, and the first use takes a few minutes to prepare, again for each new picture size.
 
 ## Size and speed
 
-The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1 s per video, mostly ffmpeg getting the frames, and 0.07 s per OCR call on a GPU; *Update search index* reads several videos at once. Items that fail are retried on the next update; unreadable files wait in `text-failed.json` until they change.
+The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1 s per video, mostly ffmpeg getting the frames, and 0.07 s per OCR call on a GPU; *Update search index* reads several videos at once. Items that fail are retried on the next update; unreadable files wait in `text-failed.json` until they change. Asking reads nothing: `text` answers in about a second for a whole library, `studio` in a few seconds (mostly comparing each item with its look-alikes).

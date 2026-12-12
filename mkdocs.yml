@@ -46,7 +46,6 @@ nav:
       - Similar: features/similar.md
       - For You: features/for-you.md
       - Duplicates: features/duplicate-clips.md
-      - Studios: features/studios.md
   - Tools:
       - StashNet: tools/stashnet.md
       - StashNet Playground: tools/playground.md

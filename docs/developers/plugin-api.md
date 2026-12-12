@@ -304,7 +304,7 @@ The same shape as [`search`](#search), best first.
 
 ## studio
 
-Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/studios.md)). With **Read text in frames** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
+Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/text-reading.md#studios)). With **Read text in frames** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'studio', item: 'http://localhost:9999/scenes/123' });   // one scene or image

@@ -28,7 +28,7 @@ Finds videos you have twice, at any resolution, file size, quality or length, an
 
 Reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, and see which studios and performers they name. [Learn more](features/text-reading.md)
 
-It also suggests a [studio](features/studios.md) for scenes without one: the studio the watermark names, else the one the scenes that look like it share.
+It also suggests a [studio](features/text-reading.md#studios) for scenes without one: the studio the watermark names, else the one the scenes that look like it share.
 
 ![How text in frames is read and used: five frames of each video are averaged into one picture, where a watermark stays sharp; OCR reads it once, and only the text is kept. Asking finds items by their text and the studios and performers it names; studio suggestions add the studios of the most alike items](text-flow.svg)
 

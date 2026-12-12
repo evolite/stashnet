@@ -424,7 +424,7 @@
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/for-you/" },
-    Studio: { mode: "studio", types: ["scene", "image"], docs: "features/studios/" },
+    Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
   };
   const PROBLEMS = {
