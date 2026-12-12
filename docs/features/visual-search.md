@@ -23,4 +23,6 @@ Finds markers, images and moments in scenes by describing them: "red dress", "be
 
 Short descriptive phrases work best. Choose which of markers, images and scenes to search.
 
+![Every still in the library is a dot, and alike pictures land close together, such as beach, pool or kitchen shots. The words "red dress on a beach" land as a dot among the beach stills, and the 5 nearest stills are the answer](../search-map.svg)
+
 A search uses ~200 MB of memory and up to 4 **Workers** cores: ~1 second per million pictures ([Performance](../reference/performance.md)).

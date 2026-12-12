@@ -6,6 +6,8 @@ Finds markers, images and scene moments that look like the one you're watching: 
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
 
+![How the search index is built and used. Build: every scene, marker, clip and image; about one still every 4 seconds; SigLIP turns each into a 768-d vector, saved as float16 in the search index; how new clips start is noted for duplicates. Search: words or a frame become the same kind of vector, are compared with every still, and each item is ranked by its best still, closest first](../search-flow.svg)
+
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 

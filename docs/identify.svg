@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 480" width="1160" height="480" role="img" aria-label="How StashNet recognises faces. In the background it learns each performer's face from their profile picture and the scenes they are tagged in, keeps up to 16 faces each, and adds faces from StashDB and FansDB, giving one average face per person. When you pause on a face, it grabs 7 more frames from the 12 seconds around it, follows that face through all 8, compares it with every known person, averages the result with your frame counting double, and returns its 3 best guesses.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .v{font-size:13px;font-weight:700;fill:#f5f8fa}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#48aff0}
+  </style>
+  <defs><marker id="m48aff0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#48aff0"/></marker></defs>
+  <rect x="1" y="1" width="1158" height="478" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="h" x="24" y="44">How a face is learned and matched</text>
+  <g transform="translate(0 30)">
+
+<text x="20" y="50" class="k" fill="#48aff0">BUILD · Update face gallery</text>
+<text x="20" y="303" class="k" fill="#48aff0">MATCH · identify</text>
+<rect x="20" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="91" r="11" fill="#48aff0"/>
+<text x="45" y="96" text-anchor="middle" class="n">1</text>
+<text x="64" y="96" class="t">Your library</text>
+<text x="34" y="122" class="m">profile pictures +</text>
+<text x="34" y="141" class="m">scenes they're in</text>
+<rect x="220" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="245" cy="91" r="11" fill="#48aff0"/>
+<text x="245" y="96" text-anchor="middle" class="n">2</text>
+<text x="264" y="96" class="t">Grab stills</text>
+<text x="234" y="122" class="v">4 per scene</text>
+<text x="234" y="141" class="c">ffmpeg, 15–85 %</text>
+<rect x="640" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="665" cy="91" r="11" fill="#48aff0"/>
+<text x="665" y="96" text-anchor="middle" class="n">4</text>
+<text x="684" y="96" class="t">Check it</text>
+<text x="654" y="122" class="m">only a face of a</text>
+<text x="654" y="141" class="m">performer on it</text>
+<text x="654" y="160" class="c">cos ≥ 0.25, lead 0.05</text>
+<rect x="840" y="70" width="160" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="865" cy="91" r="11" fill="#48aff0"/>
+<text x="865" y="96" text-anchor="middle" class="n">5</text>
+<text x="884" y="96" class="t">Face album</text>
+<text x="854" y="122" class="v">up to 16 faces</text>
+<text x="854" y="141" class="c">dedupe at ≥ 0.92</text>
+<rect x="20" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="336" r="11" fill="#48aff0"/>
+<text x="45" y="341" text-anchor="middle" class="n">1</text>
+<text x="64" y="341" class="t">A frame</text>
+<text x="34" y="367" class="m">from StashGifs</text>
+<text x="34" y="386" class="m">or another plugin</text>
+<rect x="220" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="245" cy="336" r="11" fill="#48aff0"/>
+<text x="245" y="341" text-anchor="middle" class="n">2</text>
+<text x="264" y="341" class="t">Grab 7 more</text>
+<text x="234" y="367" class="v">from 12 s around it</text>
+<text x="234" y="386" class="c">ffmpeg, video file</text>
+<rect x="640" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="665" cy="336" r="11" fill="#48aff0"/>
+<text x="665" y="341" text-anchor="middle" class="n">4</text>
+<text x="684" y="341" class="t">Follow it</text>
+<text x="654" y="367" class="m">same face in</text>
+<text x="654" y="386" class="m">every frame</text>
+<text x="654" y="405" class="c">track: cos ≥ 0.4</text>
+<rect x="840" y="315" width="160" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="865" cy="336" r="11" fill="#48aff0"/>
+<text x="865" y="341" text-anchor="middle" class="n">5</text>
+<text x="884" y="341" class="t">Average</text>
+<text x="854" y="367" class="v">8 frames, yours ×2</text>
+<text x="854" y="386" class="c">weighted mean</text>
+<rect x="1020" y="315" width="120" height="105" rx="10" fill="#30404d" stroke="#48aff0" stroke-width="2"/>
+<circle cx="1045" cy="336" r="11" fill="#48aff0"/>
+<text x="1045" y="341" text-anchor="middle" class="n">6</text>
+<text x="1064" y="341" class="t">Answer</text>
+<text x="1034" y="367" class="v">top 3 guesses</text>
+<text x="1034" y="386" class="c">cos ≥ 0.25</text>
+<rect x="420" y="70" width="180" height="350" rx="10" fill="#30404d" stroke="#48aff0" stroke-width="2"/>
+<circle cx="445" cy="91" r="11" fill="#48aff0"/>
+<text x="445" y="96" text-anchor="middle" class="n">3</text>
+<text x="464" y="96" class="t">Face ML</text>
+<text x="434" y="122" class="v">InsightFace buffalo_l</text>
+<text x="434" y="141" class="c">runs locally</text>
+<text x="434" y="160" class="m"></text>
+<text x="434" y="179" class="m">finds faces, turns</text>
+<text x="434" y="198" class="m">each into a fingerprint</text>
+<text x="434" y="217" class="c">512-d vector</text>
+<text x="434" y="236" class="m"></text>
+<text x="434" y="255" class="m">same person =</text>
+<text x="434" y="274" class="m">similar fingerprint</text>
+<rect x="840" y="200" width="160" height="90" rx="10" fill="#30404d" stroke="#48aff0" stroke-width="2"/>
+<text x="854" y="226" class="t">People list</text>
+<text x="854" y="252" class="v">1 average face</text>
+<text x="854" y="271" class="c">centroid, float32</text>
+<rect x="1020" y="200" width="120" height="90" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<text x="1034" y="226" class="t">Online</text>
+<text x="1034" y="252" class="m">StashDB, FansDB</text>
+<path d="M190 122H218" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M390 122H418" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M600 122H638" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M190 367H218" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M390 367H418" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M600 367H638" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M810 122H838" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M920 175V198" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M920 290V313" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M1020 245H1002" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M810 367H838" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+<path d="M1000 367H1018" fill="none" stroke="#48aff0" stroke-width="2" marker-end="url(#m48aff0)"/>
+
+  </g>
+</svg>
