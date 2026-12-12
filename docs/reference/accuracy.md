@@ -2,7 +2,7 @@
 
 These are measurements on a real library, used to choose StashNet's model and defaults.
 
-![buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, matching the best single face instead of the average, and posed photos gave no gain, and more people raised wrong guesses](../experiments.svg)
+![How the face defaults were chosen: buffalo_l 92.6% right against 77–81% for FaceNet512 and ArcFace; accuracy rises from 81% with 1 face per performer to 89% with 8, then flat; mirroring, matching the best single face instead of the average, and posed photos gave no gain, and more people raised wrong guesses](../experiments.svg)
 
 ## Findings
 
