@@ -5,6 +5,9 @@ StashNet has two parts. The plugin runs inside Stash. **Immich ML** does the fac
 !!! success "A GPU isn't required"
     Immich ML runs fine on the CPU. A graphics card only speeds up the first update. Stash doesn't need a GPU either. See [Performance](../reference/performance.md).
 
+!!! tip "No Docker, or an AMD or Intel GPU?"
+    [stashnet-ml](installation-no-docker.md) replaces Immich ML and Docker with one `.exe`, and uses AMD, Intel and NVIDIA GPUs through DirectML.
+
 This guide is for Stash installed as a normal Windows app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
 
 **You'll need:** Windows 10 (version 22H2) or Windows 11, 64-bit, and ~2.5 GB of free disk space (more for NVIDIA). See [System requirements](requirements.md).

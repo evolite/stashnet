@@ -4,6 +4,8 @@
 
 Copy the Docker Compose file or Podman Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation (Linux), step 1](installation-linux.md#1-run-immich-ml). On Windows or a Mac, follow [Installation (Windows)](installation-windows.md) or [Installation (Mac)](installation-mac.md).
 
+No Docker? Use [stashnet-ml](installation-no-docker.md) instead.
+
 A CPU is enough; a GPU is faster. An existing Immich ML container works too. See [System requirements](requirements.md).
 
 ## 2. Install the plugin

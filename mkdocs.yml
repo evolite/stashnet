@@ -35,6 +35,7 @@ nav:
       - Installation (Linux): getting-started/installation-linux.md
       - Installation (Windows): getting-started/installation-windows.md
       - Installation (Mac): getting-started/installation-mac.md
+      - Installation without Docker: getting-started/installation-no-docker.md
       - Configuration: getting-started/configuration.md
   - Features:
       - Face Learning: features/face-learning.md
