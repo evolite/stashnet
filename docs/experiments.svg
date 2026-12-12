@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 760" width="1160" height="760" role="img" aria-label="What was measured to choose StashNet's defaults, on a real library. 1, face model: buffalo_l puts the right performer on top 92.6% of the time, FaceNet512 + ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%, buffalo_l with both 90.2%. 2, faces per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, then flat; StashNet keeps up to 16. 3, no gain for faces: mirroring 91.1 to 91.1%, best single face instead of the average 91.1 to 91.1%, posed photos 89.4 to 89.1%, faces from crawled StashDB pictures no measurable gain, and more people (1.1k to 4.6k) raised wrong guesses from 4.8 to 8.1%. No gain for search, average precision on held-out tagged items: a tag's average picture 0.256 to 0.244 against its name as text, text mixed into a tag classifier 0.425 to 0.413, a neural net instead of the classifier only 0.01 to 0.02 better, nearest neighbours worse on markers, 0.392 to 0.263.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 760" width="1160" height="760" role="img" aria-label="What was measured to choose StashNet's defaults, on a real library. 1, face model: buffalo_l puts the right performer on top 92.6% of the time, FaceNet512 + ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%, buffalo_l with both 90.2%. 2, faces per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, then flat; StashNet keeps up to 16. 3, no gain for faces: mirroring 91.1 to 91.1%, best single face instead of the average 91.1 to 90.1–91.1%, posed photos 89.4 to 89.1%, faces from crawled StashDB pictures no measurable gain, and more people (1.1k to 4.6k) raised wrong guesses from 4.8 to 8.1%. No gain for search, average precision on held-out tagged items: a tag's average picture 0.256 to 0.244 against its name as text, text mixed into a tag classifier 0.425 to 0.413, a neural net instead of the classifier only 0.01 to 0.02 better, nearest neighbours worse on markers, 0.392 to 0.263.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .h{font-size:22px;font-weight:800;fill:#f5f8fa}
@@ -65,7 +65,7 @@
   <text x="48" y="570" class="v">Mirrored faces</text>
   <text x="548" y="570" class="v" text-anchor="end">91.1 → 91.1%</text>
   <text x="48" y="600" class="v">Best single face, not the average</text>
-  <text x="548" y="600" class="v" text-anchor="end">91.1 → 91.1%</text>
+  <text x="548" y="600" class="v" text-anchor="end">91.1 → 90.1–91.1%</text>
   <text x="48" y="630" class="v">Extra posed photos</text>
   <text x="548" y="630" class="v" text-anchor="end">89.4 → 89.1%</text>
   <text x="48" y="660" class="v">Faces from crawled StashDB pictures</text>

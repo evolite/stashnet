@@ -357,6 +357,28 @@ class Index:
         best.sort(key=lambda b: -b[0])
         return [{**seg.best_frame(g, score), "score": round(value, 4)} for value, seg, g in best[:limit]]
 
+    def rank_average(self, query, bias=0.0, types=TYPES, limit=500):
+        """Like rank, scoring each item by its average frame (unit length) instead of its best: sigmoid(average @
+        query + bias), how a learned tag query (learned.py) scores. `at` is still the best-matching frame."""
+        np = self.np
+        query = np.asarray(query, np.float32)
+        kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
+        best = []
+        for seg in self.segments:
+            ok = seg.alive & np.isin(seg.gcodes >> ID_BITS, kinds)
+            if not ok.any():
+                continue
+            groups = np.flatnonzero(ok)
+            sums = seg.group_sums(ok)
+            top = (sums @ query) / np.maximum(np.linalg.norm(sums, axis=1), 1e-12)
+            if len(groups) > limit:
+                keep = np.argpartition(-top, limit - 1)[:limit]
+                groups, top = groups[keep], top[keep]
+            best.extend((float(t), seg, int(g)) for t, g in zip(top, groups))
+        best.sort(key=lambda b: -b[0])
+        return [{**seg.best_frame(g, lambda vectors: vectors @ query), "score": round(1 / (1 + math.exp(-(t + bias))), 4)}
+                for t, seg, g in best[:limit]]
+
     # updating
 
     def sources(self):

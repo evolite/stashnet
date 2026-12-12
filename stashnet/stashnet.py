@@ -27,7 +27,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
   health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
             built_at, auto_update: {hours, next_at}, task_error}, search: {problem, model, pictures, marker, image,
-            scene, built_at, task_error}, checks?: [{id, feature, status, ok, total, items}]}
+            scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
@@ -77,6 +77,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Sibling modules: one file lock on Linux, macOS and Windows; the unified people index; the visual search index.
 import filelock  # noqa: E402
+import learned  # noqa: E402
 import people  # noqa: E402
 import search  # noqa: E402
 
@@ -355,6 +356,24 @@ class Stash:
                     frames = [(f["path"], None)]
                 items.append((f"image:{i['id']}", [p["id"] for p in i["performers"]], frames))
         return items
+
+    def item_tags(self):
+        """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}). A
+        marker's tags include its primary tag."""
+        data = self.query(
+            "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
+            "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
+            "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
+            "findTags(filter: {per_page: -1}) { tags { name aliases } } }")
+        items = {}
+        for kind, field, rows in (("scene", "findScenes", "scenes"), ("image", "findImages", "images"),
+                                  ("marker", "findSceneMarkers", "scene_markers")):
+            for row in data[field][rows]:
+                names = {t["name"] for t in row.get("tags") or []} | (
+                    {row["primary_tag"]["name"]} if row.get("primary_tag") else set())
+                if names:
+                    items[f"{kind}:{row['id']}"] = names
+        return items, {t["name"]: t.get("aliases") or [] for t in data["findTags"]["tags"]}
 
     def search_sources(self):
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
@@ -2006,7 +2025,26 @@ def update_search(conn):
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
     return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
-            "duplicate_groups": prepare_duplicates(conn)}
+            "duplicate_groups": prepare_duplicates(conn), "learned_tags": learn_tags(stash, index)}
+
+
+def learn_tags(stash, index):
+    """Learns a search query for each tag on enough indexed items (learned.py), so searching for a tag's name or
+    alias finds what your tagged items look like. Part of Update search index; a failure doesn't fail the update,
+    as search then uses the queries learned before. Returns the number of tags, None after a failure."""
+    started = time.time()
+    try:
+        tags, aliases = stash.item_tags()
+        found, X = index.item_vectors()
+        keep = [n for n, (kind, item_id) in enumerate(found) if f"{kind}:{item_id}" in tags]
+        names, Q, bias, counts = learned.fit(np, X[keep], [tags["%s:%s" % found[n]] for n in keep])
+        learned.save(np, index.dir, CLIP_MODEL, names, Q, bias, counts, aliases)
+    except Exception as e:
+        log("w", f"learned tags: not updated ({e}); search uses the ones learned before")
+        return None
+    log("i", f"learned tags: {len(names)} tags on {learned.MIN_ITEMS}+ of {len(keep)} tagged items, "
+             f"in {time.time() - started:.0f} s")
+    return len(names)
 
 
 def prepare_duplicates(conn):
@@ -2666,20 +2704,27 @@ def search_types(args):
 
 
 def search_text(conn, args):
-    """{text, types?, limit?} -> {problem, results: [{type, id, score, at?}]}, best match first."""
+    """{text, types?, limit?, learned?} -> {problem, tag, results: [{type, id, score, at?}]}, best match first. A
+    text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false;
+    tag says which, else null."""
     text = str(args.get("text") or "").strip()
     if not text:
         raise ValueError("search needs a text")
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
-        return {"problem": "index_empty", "results": []}
+        return {"problem": "index_empty", "tag": None, "results": []}
+    types, limit = search_types(args), int(args.get("limit") or 500)
+    tag = learned.Learned(np, index.dir, CLIP_MODEL).find(text) if args.get("learned", True) is not False else None
+    if tag:
+        name, query, bias = tag
+        return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, limit)}
     try:
         query = ml_text_vector(text)
     except urllib.error.HTTPError as e:
-        return {"problem": ml_problem(e, "search"), "results": []}
+        return {"problem": ml_problem(e, "search"), "tag": None, "results": []}
     except (urllib.error.URLError, TimeoutError, ConnectionError):
-        return {"problem": "ml_unreachable", "results": []}
-    return {"problem": None, "results": index.rank(query, search_types(args), int(args.get("limit") or 500))}
+        return {"problem": "ml_unreachable", "tag": None, "results": []}
+    return {"problem": None, "tag": None, "results": index.rank(query, types, limit)}
 
 
 def item_picture(stash, item):
@@ -2767,7 +2812,8 @@ def picture_vector(stash, item, args):
 
 def search_health(conn):
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts()}
+    return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts(),
+            "learned_tags": len(learned.Learned(np, index.dir, CLIP_MODEL))}
 
 
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
