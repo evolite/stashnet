@@ -41,6 +41,10 @@ settings:
     displayName: Match threshold
     description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to about 0.4 for fewer, surer suggestions.
     type: NUMBER
+  suggestGenders:
+    displayName: Suggest genders
+    description: Only suggest performers of these genders, comma-separated, e.g. FEMALE, TRANSGENDER_FEMALE. Others are FEMALE, MALE, TRANSGENDER_MALE, INTERSEX, NON_BINARY. People whose gender isn't known are always suggested. Empty suggests everyone.
+    type: STRING
   workers:
     displayName: Workers
     description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores.

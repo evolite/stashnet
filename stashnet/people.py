@@ -7,7 +7,7 @@ Each person appears once. Joins:
      or entries of two sources join. A person never holds two IDs from the same source.
 
 Index, in <data>/index/ (written files first, manifest last):
-  people.jsonl   one line per person: {local_id, name, disambiguation, image_url, ids: {site: stash_id},
+  people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
                  endpoints: {site: graphql url}, faces}
   centroids.f32  each person's unit-length average face over all their faces, same order
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
@@ -25,7 +25,7 @@ import sysconfig
 import time
 import unicodedata
 
-FORMAT = 1
+FORMAT = 2
 STALE_AFTER = 3600
 
 
@@ -84,12 +84,13 @@ def summary(db_dir, model):
 
 class Node:
     """One source entry: a local performer or one site's performer, with the sum of their face embeddings."""
-    __slots__ = ("site", "key", "name", "aliases", "disambiguation", "image_url", "endpoint", "total", "faces")
+    __slots__ = ("site", "key", "name", "aliases", "disambiguation", "image_url", "endpoint", "total", "faces",
+                 "gender")
 
-    def __init__(self, site, key, name, aliases, disambiguation, image_url, endpoint, total, faces):
+    def __init__(self, site, key, name, aliases, disambiguation, image_url, endpoint, total, faces, gender=None):
         self.site, self.key, self.name, self.aliases = site, key, name, aliases
         self.disambiguation, self.image_url, self.endpoint = disambiguation, image_url, endpoint
-        self.total, self.faces = total, faces
+        self.total, self.faces, self.gender = total, faces, gender
 
 
 def load_site(np, path, manifest):
@@ -110,7 +111,7 @@ def load_site(np, path, manifest):
     keys = [str(r.get("stash_id") or r.get("id") or r["name"]) for r in rows]
     return [Node(site, keys[i], r["name"], aliases.get(keys[i]) or r.get("aliases") or [],
                  r.get("disambiguation") or "", r.get("image_url"), endpoint if r.get("stash_id") else None,
-                 sums[i], r["count"])
+                 sums[i], r["count"], r.get("gender") or None)
             for i, r in enumerate(rows)]
 
 
@@ -156,6 +157,7 @@ def gallery_nodes(np, db_dir, model, local_performers):
         elif n.key in by_id:
             p = by_id[n.key]
             n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
+            n.gender = p.get("gender") or None
         else:
             continue  # a performer deleted since the last update
         nodes.append(n)
@@ -164,7 +166,7 @@ def gallery_nodes(np, db_dir, model, local_performers):
     for p in local_performers:
         if p["id"] not in have and p.get("stash_ids") and dim:
             nodes.append(Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
-                              None, None, np.zeros(dim, np.float32), 0))
+                              None, None, np.zeros(dim, np.float32), 0, p.get("gender") or None))
     return nodes
 
 
@@ -259,6 +261,7 @@ def make_person(nodes, members):
     return {"local_id": local_node.key if local_node else None, "name": lead.name,
             "disambiguation": lead.disambiguation,
             "image_url": next((n.image_url for n in site_nodes if n.image_url), None),
+            "gender": next((nodes[i].gender for i in members if nodes[i].gender), None),
             "ids": {n.site: n.key for n in site_nodes}, "endpoints": {n.site: n.endpoint for n in site_nodes},
             "faces": sum(nodes[i].faces for i in members)}
 
@@ -316,19 +319,20 @@ class Index:
         best = np.maximum.reduceat(self.centroids @ embs.T, starts, axis=1)
         return best @ (np.asarray(weights, np.float32) / sum(weights))
 
-    def top(self, scores, exclude, threshold, top_k):
+    def top(self, scores, exclude, threshold, top_k, genders=None):
+        """The best people at or above the threshold. With genders, people of another gender are left out; people
+        whose gender isn't known stay in."""
         np = self.np
         scores = scores.copy()
         for row, local_id in self.local.items():
             if local_id in exclude:
                 scores[row] = -1.0
-        k = min(top_k, len(scores))
-        if not k:
-            return []
-        rows = np.argpartition(-scores, k - 1)[:k]
         out = []
-        for row in sorted(rows, key=lambda r: -scores[r]):
-            if scores[row] < threshold:
+        for row in np.argsort(-scores):
+            if len(out) >= top_k or scores[row] < threshold:
+                break
+            person = json.loads(self.lines[row])
+            if genders and person.get("gender") and person["gender"] not in genders:
                 continue
-            out.append((float(scores[row]), json.loads(self.lines[row])))
+            out.append((float(scores[row]), person))
         return out

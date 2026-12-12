@@ -8,6 +8,7 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 |---|---|---|
 | Immich ML address | `http://immich-ml:3003` | Address of the Immich machine-learning container. |
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
+| Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
 | Workers | `0` (half the CPU cores) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Auto-update every N hours | off | Runs Update face gallery (with new external sources) and, once you've built it, Update search index every N hours. See [Face Learning](../features/face-learning.md#auto-update). |
 | Fetch external sources: StashDB (female) | off | Adds the StashDB performer database. About 25 MB, growing to about 110 MB. Needs StashDB under Metadata Providers. |
@@ -33,6 +34,7 @@ Set in Stash's environment; a setting in Stash wins.
 |---|---|
 | `FACE_ML_URL` | Immich ML address |
 | `FACE_MATCH_THRESHOLD` | Match threshold |
+| `FACE_SUGGEST_GENDERS` | Suggest genders |
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE_HOURS` | Auto-update every N hours |
 | `FACE_SOURCES` | External sources, comma-separated: `stashdb.org,fansdb.cc` |

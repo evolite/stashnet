@@ -26,7 +26,7 @@ class FakeStash:
         assert sn.PLUGIN_ID in q
         return {"configuration": {"plugins": {sn.PLUGIN_ID: SETTINGS}}}
     def performers(self):
-        return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a"},
+        return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a", "gender": "FEMALE"},
                 {"id": "2", "name": "Bea", "image_path": "http://s/performer/2/image?t=b"}]
     def tagged_items(self): raise AssertionError("scene learning must be skipped when skipSceneLearning is set")
 
@@ -83,6 +83,22 @@ m = sn.identify(conn, {"image": img("ann"), "exclude_ids": ["1"]})["faces"][0]["
 check(all(x["id"] != "1" for x in m), "performers already on the post are excluded")
 m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
 check(m == [], "a stranger matches nobody")
+m = sn.identify(conn, {"image": img("ann"), "genders": ["male"]})["faces"][0]["matches"]
+check(all(x["id"] != "1" for x in m), "genders: Ann (FEMALE) isn't suggested when only MALE is asked for")
+m = sn.identify(conn, {"image": img("ann"), "genders": "female, Non Binary"})["faces"][0]["matches"]
+check(m and m[0]["id"] == "1", "genders: any case and spacing, and Ann is suggested when FEMALE is asked for")
+m = sn.identify(conn, {"image": img("bea"), "genders": ["MALE"]})["faces"][0]["matches"]
+check(m and m[0]["id"] == "2", "genders: Bea has no gender set, so she's always suggested")
+SETTINGS["suggestGenders"] = "MALE"; sn.configure(FakeStash({}))
+m = sn.identify(conn, {"image": img("ann")})["faces"][0]["matches"]
+check(all(x["id"] != "1" for x in m), "the Suggest genders setting filters too")
+m = sn.identify(conn, {"image": img("ann"), "genders": ["FEMALE"]})["faces"][0]["matches"]
+check(m and m[0]["id"] == "1", "a caller's genders override the setting")
+del SETTINGS["suggestGenders"]; sn.SUGGEST_GENDERS = set()
+try:
+    sn.identify(conn, {"image": img("ann"), "genders": ["robot"]}); check(False, "an unknown gender is refused")
+except ValueError:
+    check(True, "an unknown gender is refused")
 check(os.path.exists(os.path.join(d, "index", "manifest.json")), "rebuild also built the people database")
 _idx = json.load(open(os.path.join(d, "index", "manifest.json")))
 check(_idx["local"] == 2, f"the people database built during a rebuild holds the new gallery's performers ({_idx['local']})")

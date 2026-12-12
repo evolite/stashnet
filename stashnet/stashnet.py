@@ -11,7 +11,8 @@ The gallery is built in two phases (task "Update face gallery", incremental):
 
 Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a Stash link), `limit` caps results, and
 `problem` is null or why there is no answer; a failed call means a bad request or a bug.
-  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, limit?: per face};
+  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, genders?,
+            limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
@@ -186,12 +187,26 @@ def unit(v):
 
 
 DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
+GENDERS = {"FEMALE", "MALE", "TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "INTERSEX", "NON_BINARY"}
+
+
+def parse_genders(value):
+    """Stash genders from a list or a comma-separated text, any case, spaces or underscores; empty: everyone."""
+    items = value if isinstance(value, list) else re.split(r"[,;]+", str(value or ""))
+    chosen = {re.sub(r"[\s-]+", "_", str(g).strip()).upper() for g in items if str(g).strip()}
+    unknown = chosen - GENDERS
+    if unknown:
+        raise ValueError(f"unknown gender {', '.join(sorted(unknown))}: use {', '.join(sorted(GENDERS))}")
+    return chosen
+
+
+SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED, \
-        AUTO_UPDATE_HOURS
+        AUTO_UPDATE_HOURS, SUGGEST_GENDERS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -211,6 +226,11 @@ def configure(stash):
         LEARN_FROM_SCENES = False
     if str(settings.get("databaseUrls") or "").strip():
         DATABASE_URLS = [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
+    if str(settings.get("suggestGenders") or "").strip():
+        try:
+            SUGGEST_GENDERS = parse_genders(settings["suggestGenders"])
+        except ValueError as e:
+            log("w", f"Suggest genders: {e}")
     if any(setting in settings for setting in SOURCES.values()):
         SUBSCRIBED = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
 
@@ -251,7 +271,7 @@ class Stash:
 
     def performers(self):
         return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name disambiguation "
-                          "alias_list image_path stash_ids { endpoint stash_id } } } }")[
+                          "alias_list image_path gender stash_ids { endpoint stash_id } } } }")[
             "findPerformers"
         ]["performers"]
 
@@ -1436,6 +1456,7 @@ def identify(conn, args):
     gallery = Gallery(conn)
     exclude = {str(i) for i in args.get("exclude_ids") or []}
     limit = int(args.get("limit") or 3)
+    genders = parse_genders(args["genders"]) if args.get("genders") else SUGGEST_GENDERS
     stash = Stash(conn)
     item = parse_item(args.get("item"))
     if not args.get("image") and not item:
@@ -1462,7 +1483,7 @@ def identify(conn, args):
         return answer(None)
     # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
     tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
-    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit)}
+    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit, genders)}
              for box, track in tracks]
     return answer(None, faces, sum(1 for f in frames if f))
 
@@ -1487,10 +1508,10 @@ def identify_frames(stash, args, item):
     return [], frames, [1.0] * len(frames)
 
 
-def suggest_for_track(stash, index, track, weights, exclude, limit):
+def suggest_for_track(stash, index, track, weights, exclude, limit, genders=None):
     """The best matches for one face followed through the frames; a longer track gets the clip threshold."""
     threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
-    found = index.top(index.score(track, weights), exclude, threshold, limit)
+    found = index.top(index.score(track, weights), exclude, threshold, limit, genders)
     matches = [match_entry(score, person) for score, person in found]
     matches = [m if m["local"] else relink(stash, m) for m in matches]
     return [m for m in matches if not (m["local"] and m["id"] in exclude)]

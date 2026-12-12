@@ -69,6 +69,7 @@ Who the faces in a frame, image or scene are. Send `image`, `item` or both.
 | `image` | optional | The frame on screen, base64 JPEG. Counts double. |
 | `item` | optional | <code>{type: scene&#124;image, id, start?, end?, at?}</code> or a Stash link. `at` (seconds) reads the 12 seconds around it; `start`/`end` limit the range. |
 | `exclude_ids` | optional | Your performer IDs to leave out. |
+| `genders` | optional | Only suggest these Stash genders, e.g. `['FEMALE']`. People whose gender isn't known are always suggested. Default: the **Suggest genders** setting. |
 | `limit` | optional | Most suggestions per face, default 3. |
 
 **Response**

@@ -51,6 +51,7 @@ One folder with these files:
 | `stash_id` | Optional: their stash-box ID. With `endpoint`, they link to your performers by Stash ID; otherwise by name and face. |
 | `id` | Optional: your own ID, when there's no `stash_id`. |
 | `disambiguation`, `image_url`, `aliases` | Optional. Shown with a suggestion; aliases also help link people by name. |
+| `gender` | Optional. A Stash gender such as `FEMALE`, for **Suggest genders**. |
 
 ### vectors.f16
 

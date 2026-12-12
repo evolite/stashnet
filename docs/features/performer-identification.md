@@ -22,7 +22,7 @@ Send the frame on screen with its scene for the best results.
 - **Score:** 0 to 1. Above 0.40 is a strong match.
 - Each person appears once. `exclude_ids` leaves out performers already on the item.
 
-Raise **Match threshold** for fewer, surer suggestions ([Configuration](../getting-started/configuration.md)). With 8 frames, the right performer is found 83 % of the time ([Accuracy](../reference/accuracy.md)), in under a second on a GPU.
+Set **Suggest genders** to only see the genders you want; it uses the gender on each performer in Stash. Raise **Match threshold** for fewer, surer suggestions ([Configuration](../getting-started/configuration.md)). With 8 frames, the right performer is found 83 % of the time ([Accuracy](../reference/accuracy.md)), in under a second on a GPU.
 
 ## External sources
 
