@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 380" width="1000" height="380" role="img" aria-label="How long the first update takes, worked out from the measured rates. Face gallery, at about 45 frames per performer: 1,000 performers take about 1.8 hours on 4 CPU cores, 1.1 hours on 8 and 10 minutes on a GPU. Search index: 100,000 pictures take about 15 hours on 4 CPU cores, 9 hours on 8 and 19 minutes on a GPU.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect width="1000" height="380" rx="10" fill="#110F1A"/>
+<text x="20" y="26" class="t">How long the first update takes</text>
+<text x="980" y="26" class="m s" text-anchor="end">worked out from the measured rates; sprites and your files change it</text>
+<line x1="20" y1="46" x2="40" y2="46" stroke="#00a888" stroke-width="3"/><text x="46" y="50" class="s">4 CPU cores</text>
+<line x1="190" y1="46" x2="210" y2="46" stroke="#e76624" stroke-width="3"/><text x="216" y="50" class="s">8 CPU cores</text>
+<line x1="360" y1="46" x2="380" y2="46" stroke="#9887ef" stroke-width="3"/><text x="386" y="50" class="s">GPU (RX 9070 XT)</text>
+<text x="20" y="72" class="b">Face gallery</text>
+<line x1="76" y1="334.0" x2="475" y2="334.0" stroke="#322C4A"/><text x="68" y="338.0" class="m s" text-anchor="end">1 min</text>
+<line x1="76" y1="272.71319146649137" x2="475" y2="272.71319146649137" stroke="#322C4A"/><text x="68" y="276.71319146649137" class="m s" text-anchor="end">10 min</text>
+<line x1="76" y1="225.02278477411863" x2="475" y2="225.02278477411863" stroke="#322C4A"/><text x="68" y="229.02278477411863" class="m s" text-anchor="end">1 h</text>
+<line x1="76" y1="163.73597624061" x2="475" y2="163.73597624061" stroke="#322C4A"/><text x="68" y="167.73597624061" class="m s" text-anchor="end">10 h</text>
+<line x1="76" y1="102.44916770710135" x2="475" y2="102.44916770710135" stroke="#322C4A"/><text x="68" y="106.44916770710135" class="m s" text-anchor="end">100 h</text>
+<text x="76.0" y="352" class="m s" text-anchor="middle">100</text>
+<text x="275.5" y="352" class="m s" text-anchor="middle">1,000</text>
+<text x="475.0" y="352" class="m s" text-anchor="middle">10,000</text>
+<text x="475" y="370" class="m s" text-anchor="end">performers, log scale</text>
+<line x1="76.0" y1="271.25438679241074" x2="475.0" y2="148.68076972539347" stroke="#00a888" stroke-width="2"/>
+<circle cx="275.5" cy="209.9675782589021" r="5" fill="#00a888" stroke="#110F1A" stroke-width="2"/><text x="265.5" y="201.9675782589021" class="s" text-anchor="end">1.8 h</text>
+<line x1="76.0" y1="283.386703427208" x2="475.0" y2="160.8130863601907" stroke="#e76624" stroke-width="2"/>
+<circle cx="275.5" cy="222.09989489369937" r="5" fill="#e76624" stroke="#110F1A" stroke-width="2"/><text x="285.5" y="240.09989489369937" class="s" text-anchor="start">1.1 h</text>
+<line x1="76.0" y1="333.6427258738275" x2="475.0" y2="211.06910880681022" stroke="#9887ef" stroke-width="2"/>
+<circle cx="275.5" cy="272.35591734031885" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="285.5" y="290.35591734031885" class="s" text-anchor="start">10 min</text>
+<text x="515" y="72" class="b">Search index</text>
+<line x1="571" y1="334.0" x2="970" y2="334.0" stroke="#322C4A"/><text x="563" y="338.0" class="m s" text-anchor="end">1 min</text>
+<line x1="571" y1="272.71319146649137" x2="970" y2="272.71319146649137" stroke="#322C4A"/><text x="563" y="276.71319146649137" class="m s" text-anchor="end">10 min</text>
+<line x1="571" y1="225.02278477411863" x2="970" y2="225.02278477411863" stroke="#322C4A"/><text x="563" y="229.02278477411863" class="m s" text-anchor="end">1 h</text>
+<line x1="571" y1="163.73597624061" x2="970" y2="163.73597624061" stroke="#322C4A"/><text x="563" y="167.73597624061" class="m s" text-anchor="end">10 h</text>
+<line x1="571" y1="102.44916770710135" x2="970" y2="102.44916770710135" stroke="#322C4A"/><text x="563" y="106.44916770710135" class="m s" text-anchor="end">100 h</text>
+<text x="571.0" y="352" class="m s" text-anchor="middle">10,000</text>
+<text x="770.5" y="352" class="m s" text-anchor="middle">100,000</text>
+<text x="970.0" y="352" class="m s" text-anchor="middle">1,000,000</text>
+<text x="970" y="370" class="m s" text-anchor="end">pictures, log scale</text>
+<line x1="571.0" y1="214.91389966146886" x2="970.0" y2="92.3402825944516" stroke="#00a888" stroke-width="2"/>
+<circle cx="770.5" cy="153.62709112796023" r="5" fill="#00a888" stroke="#110F1A" stroke-width="2"/><text x="760.5" y="145.62709112796023" class="s" text-anchor="end">14.6 h</text>
+<line x1="571.0" y1="227.07122007711814" x2="970.0" y2="104.49760301010086" stroke="#e76624" stroke-width="2"/>
+<circle cx="770.5" cy="165.7844115436095" r="5" fill="#e76624" stroke="#110F1A" stroke-width="2"/><text x="780.5" y="183.7844115436095" class="s" text-anchor="start">9.3 h</text>
+<line x1="571.0" y1="317.59926759589814" x2="970.0" y2="195.02565052888085" stroke="#9887ef" stroke-width="2"/>
+<circle cx="770.5" cy="256.3124590623895" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="780.5" y="274.3124590623895" class="s" text-anchor="start">19 min</text>
+</svg>

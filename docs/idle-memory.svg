@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 300" width="1000" height="300" role="img" aria-label="The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:13px} .m{fill:#A39CBD} .s{font-size:12px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect width="1000" height="300" rx="10" fill="#110F1A"/>
+<text x="20" y="26" class="t">ML server memory, unloading after 5 idle minutes</text>
+<line x1="60" y1="254.0" x2="970" y2="254.0" stroke="#322C4A"/><text x="50" y="258.0" class="m s" text-anchor="end">0 GB</text>
+<line x1="60" y1="195.71428571428572" x2="970" y2="195.71428571428572" stroke="#322C4A"/><text x="50" y="199.71428571428572" class="m s" text-anchor="end">2 GB</text>
+<line x1="60" y1="137.42857142857144" x2="970" y2="137.42857142857144" stroke="#322C4A"/><text x="50" y="141.42857142857144" class="m s" text-anchor="end">4 GB</text>
+<line x1="60" y1="79.14285714285714" x2="970" y2="79.14285714285714" stroke="#322C4A"/><text x="50" y="83.14285714285714" class="m s" text-anchor="end">6 GB</text>
+<text x="60.0" y="272" class="m s" text-anchor="middle">0 min</text>
+<text x="266.8181818181818" y="272" class="m s" text-anchor="middle">5 min</text>
+<text x="473.6363636363636" y="272" class="m s" text-anchor="middle">10 min</text>
+<text x="680.4545454545455" y="272" class="m s" text-anchor="middle">15 min</text>
+<text x="887.2727272727273" y="272" class="m s" text-anchor="middle">20 min</text>
+<path d="M60.0 184.05714285714285 H184.0909090909091 V73.31428571428572 H390.90909090909093 V233.6 H639.0909090909091 V184.05714285714285 H845.9090909090909 V233.6 H970.0 V233.6" fill="none" stroke="#9887ef" stroke-width="2"/>
+<path d="M60.0 184.05714285714285 H184.0909090909091 V73.31428571428572 H390.90909090909093 V233.6 H639.0909090909091 V184.05714285714285 H845.9090909090909 V233.6 H970.0 V233.6 V254.0 H60.0 Z" fill="#9887ef" fill-opacity=".10"/>
+<circle cx="60.0" cy="184.05714285714285" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="68.0" y="174.05714285714285" class="s">start: face models loaded, 2.4 GB</text>
+<circle cx="184.0909090909091" cy="73.31428571428572" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="192.0909090909091" y="63.31428571428572" class="s">a search loads the search model (first search waits ~5–8 s): ~6 GB</text>
+<circle cx="390.90909090909093" cy="233.6" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="398.90909090909093" y="223.6" class="s">5 idle minutes: both unloaded, 0.7 GB</text>
+<circle cx="639.0909090909091" cy="184.05714285714285" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="647.0909090909091" y="174.05714285714285" class="s">a face suggestion loads the face models (~1–2 s)</text>
+<text x="970" y="292" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>
+</svg>
