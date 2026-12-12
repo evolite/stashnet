@@ -9,7 +9,7 @@ Names the people in a frame, an image or a whole scene: your performers and, wit
 !!! tip "Build on it"
     StashNet doesn't do these by itself, but a plugin you write could:
 
-    - **Name performers stash-box can't.** Stash's Identify only matches files stash-box has a fingerprint for, and doesn't cover images. Run [`identify`](../developers/plugin-api.md#identify) on the rest and offer the people it finds.
+    - **Review your whole library.** Run [`identify`](../developers/plugin-api.md#identify) on every scene and image without performers, and show the matches one at a time to accept or skip. Stash's Identify only matches files stash-box has a fingerprint for and doesn't cover images; faces need neither.
     - **Review only the performers you care about.** Leave out suggestions for anyone who isn't a favourite or is in fewer than, say, 5 of your scenes, so a large library leaves a short list to review.
     - **Catch wrong performers.** A performer on a scene whose face `identify` never finds there was probably added by mistake: list those scenes for a second look.
     - **Tag the right performer.** For a tag about a person, such as "tattoos", [`search`](../developers/plugin-api.md#search) the scene for it, `identify` who's on screen at each hit, and tag only them, not their co-stars.
