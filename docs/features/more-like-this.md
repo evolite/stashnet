@@ -4,7 +4,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 
 **Needs:** the [content index](content-indexing.md). Immich ML only for the frame on screen.
 
-**Try it:** [StashNet Playground](../tools/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
+**Try it:** [StashNet Playground](../tools/playground.md) → **More like this**. API: [`similar`](../developers/plugin-api.md#similar).
 
 ## How it works
 

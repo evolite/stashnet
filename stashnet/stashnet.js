@@ -289,7 +289,7 @@
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"] },
     Search: { mode: "search" },
-    Similar: { mode: "similar", types: ["scene", "image", "marker"] },
+    "More like this": { mode: "similar", types: ["scene", "image", "marker"] },
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"] },
     "For you": { mode: "for_you" },
   };
