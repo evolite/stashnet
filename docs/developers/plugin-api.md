@@ -1,8 +1,6 @@
 # Plugin API
 
-Other plugins use StashNet through Stash's `runPluginOperation`. There's nothing to install on their side: each mode is one GraphQL call. StashNet never changes the library; what to do with its answers is up to the calling plugin.
-
-When a call reports a `problem` or fails, look it up in [Plugin API Troubleshooting](plugin-api-troubleshooting.md).
+Other plugins call StashNet through Stash's `runPluginOperation`, with nothing to install. StashNet never changes the library. For a `problem` or a failed call, see [Troubleshooting](plugin-api-troubleshooting.md).
 
 ## Calling StashNet
 
@@ -21,7 +19,7 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`capabilities` lists what this StashNet can do, by name. Check for a name before using what it stands for, and when it's missing, tell your users to update StashNet instead of failing quietly. Treat a missing list as empty.
+`health` returns `capabilities`, the names of what this StashNet can do. Check a name before relying on it, and if it's missing, tell your users to update StashNet. Treat a missing list as empty.
 
 ```js
 const health = await ask({ mode: 'health' });
@@ -39,8 +37,6 @@ if (!can('similar.image')) showHint('Update StashNet to search from the frame on
 | `health.checks` | `health` takes `checks` and returns them. |
 | `health.features` | `health` returns `features`. |
 | `health.task_errors` | `health` returns `task_errors`. |
-
-A name is added whenever a mode, argument or result field is added that callers may rely on. Names are never reused, and one is only removed with its mode.
 
 ---
 
@@ -100,8 +96,8 @@ Suggests who the faces in an image, frame or scene are. Send `image`, `item` or 
 }
 ```
 
-- One entry per face on screen, biggest first. Without an `image`, or with no face in it, the faces of the whole clip are pooled into one entry with `box: []`.
-- `local: false` means the person isn't in Stash yet. Use `stash_ids`, `name` and `image_url` to offer creating them.
+- One entry per face on screen, biggest first. With no face on screen (or no `image`), the whole clip's faces are one entry with `box: []`.
+- `local: false`: not in Stash yet. `stash_ids`, `name` and `image_url` let you offer to create them.
 
 ---
 
@@ -155,7 +151,7 @@ await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase
 | `types` | optional | As in `search`. |
 | `limit` | optional | As in `search`. |
 
-With `image`, that picture is compared: use it for what's on screen right now. Without it, the item's saved entry is used, or, for an item not in the index yet, its screenshot, thumbnail or the scene's frame at `at`. For a scene, `at` picks the moment; without it the scene as a whole is used. The item itself, and for a marker or scene everything from the same scene, is left out of the results.
+With `image`, that picture is compared. Without it, the item itself is (for a scene, the moment `at`, else the whole scene). Results leave out the item, and for a marker or scene everything from the same scene.
 
 **Response**
 
@@ -163,7 +159,7 @@ The same shape as [`search`](#search).
 
 ## index
 
-Updates the search index, as the *Update search index* task does, then reads what [`duplicates`](#duplicates) needs from new and changed clips. Only new and changed items are read, and only one update runs at a time. An item that fails is tried again next update, unless its file can't be read as it is (a broken or missing video, not a picture): that one is skipped until it changes or StashNet is updated, and listed with the reason in `<stash config>/stashnet/search/failed.json`. Prefer starting the task, since an update can take hours.
+Runs the *Update search index* task. Prefer starting the task, since it can take hours. Failed and skipped items: [Visual search](../features/visual-search.md#size).
 
 ```js
 await ask({ mode: 'index' });
@@ -190,7 +186,7 @@ No arguments.
 
 ## duplicates
 
-Videos that are in the library more than once: clips (videos Stash lists as images), scenes and markers. What to do with the copies (tag, hide, delete) is up to your plugin.
+Finds videos that are in the library more than once: clips (videos Stash lists as images), scenes and markers. Needs the search index. How it decides, and its limits: [Duplicates](../features/duplicate-clips.md).
 
 === "Clips"
 
@@ -214,7 +210,7 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `of`, `against` | optional | What to compare: `image` (clips), `scene` and `marker`. Only pairs with one side in `of` and the other in `against` are compared, so nothing else is read. Give one and the other is the same list. With neither, clips are compared with clips. |
+| `of`, `against` | optional | Lists of `image` (clips), `scene` and `marker`. `of` is compared with `against`. Give one and the other matches it. Default clips with clips. |
 | `item` | optional | `{type, id}` or a Stash link: how other items relate to this one. `against` defaults to the item's own type, and `of` is ignored. |
 
 **Response**
@@ -225,7 +221,7 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
     { groups: [{ keep: '12', others: ['34', '56'] }] }
     ```
 
-    A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the longest clip, then the best copy: highest resolution, then bitrate, file size and length.
+    A group is copies of one clip, or a clip and shorter cuts of it. `keep` is the best one.
 
 === "Other types"
 
@@ -236,10 +232,8 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
                  markers: [{ type: 'marker', id: '7' }] }] }
     ```
 
-    - `keep` is chosen as above; between a scene and a clip that are otherwise equal, the scene.
     - `copies` are within 10 % of the length of `keep`. `cuts` are shorter and start `at` seconds into `keep`.
-    - `markers` show the same moment. A marker is never kept, a copy or a cut: it's part of its scene. A group of only markers has `keep: null`.
-    - A marker is never compared with its own scene or with other markers of that scene.
+    - `markers` show the same moment. A marker is never kept, a copy or a cut, so a group of only markers has `keep: null`.
 
 === "One item"
 
@@ -250,9 +244,7 @@ Videos that are in the library more than once: clips (videos Stash lists as imag
       markers: [{ type: 'marker', id: '7' }] }
     ```
 
-**Matching**
-
-Needs the search index. *Update search index* reads what this mode needs, for clips against clips and for each `of`/`against` a caller has asked for before, so a call only compares what's saved and answers in seconds. The first call for new types reads what it needs itself, and takes longer. Items added since the last index update aren't in the result yet. A cut is found only when it starts within the first 10 seconds of the longer item, so a short scene cut from the middle of a long one isn't found yet. How it decides: [Duplicates](../features/duplicate-clips.md).
+The first call for new types can take a while; later ones answer in seconds. Items added since the last index update are missing.
 
 ## for_you
 
@@ -271,7 +263,7 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 | `limit` | optional | As in `search`. |
 | `seed` | optional | An integer. The same one gives the same order again. |
 
-Each call takes a random sample of up to 100 of the scenes and images rated above 60 or with an O-count, a better liked one more often. Every picture in the index scores its similarity to the closest one in that sample, so the order changes from call to call. The liked items themselves, and the markers of liked scenes, are left out. Immich ML isn't needed. How it picks: [Visual search](../features/visual-search.md#for-you).
+Built from a random sample of what's rated above 60 or has an O-count, so results change between calls. Liked items are left out. Immich ML isn't needed. How it picks: [Visual search](../features/visual-search.md#for-you).
 
 **Response**
 
@@ -323,66 +315,44 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 **Checks**
 { #checks }
 
-`{mode: 'health', checks: true}` adds `checks`, which says what an update or Stash's **Generate** still has to do. It reads the whole library, so ask for it when someone is looking, not on every start. It also asks Immich ML to run both models, so the first call after they're new waits for them to download, which can take minutes. StashNet's own page in Stash is built on it: see [the StashNet page](../reference/troubleshooting.md#the-stashnet-page).
+`checks` says what an update or Stash's **Generate** still has to do, as on [the StashNet page](../reference/troubleshooting.md#the-stashnet-page). It reads the whole library and runs both models (minutes the first time), so don't ask on every start.
 
 ```json
 {"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag, and `""` with neither).
+Find a check by `id`, not by order. `status` is `ok`, `warn`, `info` or `unknown` (couldn't be checked). `items` lists up to 50 that don't pass. Markers in it also have `scene` and `name`.
 
-**Stash files**
+`items` lists what doesn't pass, unless noted.
 
-| id | `ok` counts | `items` lists |
-|---|---|---|
-| `scrubber_sprites` | Scenes whose sprite and `.vtt` files exist. | Scenes without them. |
-| `marker_screenshots` | Markers whose screenshot file exists. | `{type, id, scene}` of those without. |
-| `markers_past_end` | Markers that start before their video ends. | `{type, id, scene}` of those that don't. |
-| `scene_covers` | Scenes with a cover. | Scenes without. |
-| `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
-| `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. All off until Scan options are saved. |
-
-The sprite, screenshot and thumbnail checks look for the files in Stash's generated folder, because Stash answers the URL of a missing screenshot with a placeholder.
-
-**Immich ML**
-
-| id | `ok` counts | `items` lists |
-|---|---|---|
-| `ml_models` | The two models Immich ML can run. | `{type: "model", id}` of those that fail (`search` or `faces`), with `error`. `unknown` when Immich ML isn't reachable. |
-
-**Face gallery**
-
-| id | `ok` counts | `items` lists |
-|---|---|---|
-| `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read: performers with a new picture, scenes and images. |
-| `faces_failed` | Those the last update could read. | Those it couldn't, with `error`. |
-
-**Search index**
-
-| id | `ok` counts | `items` lists |
-|---|---|---|
-| `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
-| `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
-| `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. In this and `search_failed`, a file gone from disk gives `File is missing: <path>`. |
-
-**Library**
-
-| id | `ok` counts | `items` lists |
-|---|---|---|
-| `performer_faces` | Performers with a learned face. | Performers without, with `name`. |
-| `performer_pictures` | Performers with a profile picture. | Performers without, with `name`. |
-| `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
-| `images_with_performers` | Images with at least one performer. | None, counts only. |
+| id | Passes (`ok` counts) |
+|---|---|
+| `scrubber_sprites` | Scenes with sprite and `.vtt` files. |
+| `marker_screenshots` | Markers with a screenshot file. Items: `{type, id, scene}`. |
+| `markers_past_end` | Markers that start before their video ends. Items: `{type, id, scene}`. |
+| `scene_covers` | Scenes with a cover. |
+| `image_thumbnails` | Still images over 640 px with a thumbnail file. |
+| `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
+| `ml_models` | The two models Immich ML can run. Items: `{type: "model", id, error}`, `id` being `search` or `faces`. `unknown` when Immich ML isn't reachable. |
+| `faces_pending` | Pictures and items the face gallery has read. |
+| `faces_failed` | Those the last gallery update could read. Items have `error`. |
+| `search_pending` | Items the search index is up to date with. |
+| `search_failed` | Items the last index update could read. Items have `error`. |
+| `search_unreadable` | Items not set aside as unreadable. Items have `error`; a file gone from disk gives `File is missing: <path>`, also in `search_failed`. |
+| `performer_faces` | Performers with a learned face. Items have `name`. |
+| `performer_pictures` | Performers with a profile picture. Items have `name`. |
+| `scenes_with_performers` | Scenes with a performer. Counts only. |
+| `images_with_performers` | Images with a performer. Counts only. |
 
 **Auto-update**
 
-A `health` call can start an update: when **Auto-update every N hours** is on the last update is that old and `features.faces` would be `null` without the model checks. `auto_update.next_at` is when the next one is due (Unix time).
+A `health` call can start the [auto-update](../features/face-learning.md#auto-update) when it's due. `auto_update.next_at` is when that is (Unix time).
 
 ---
 
 ## refresh
 
-Updates the face gallery, like the task. Prefer starting the task, since an update can take a while.
+Runs the *Update face gallery* task. Prefer starting the task, since it can take a while.
 
 ```js
 await ask({ mode: 'refresh' });
