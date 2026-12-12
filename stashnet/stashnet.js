@@ -41,7 +41,7 @@
 
   async function turnOnScanOption(option) {
     const { configuration } = await gql("{ configuration { ui } }");
-    const defaults = (configuration.ui || {}).taskDefaults || {};
+    const defaults = configuration.ui?.taskDefaults || {};
     await gql("mutation($v: Any) { configureUISetting(key: \"taskDefaults\", value: $v) }", {
       v: { ...defaults, scan: { ...defaults.scan, [option]: true } },
     });
@@ -76,9 +76,8 @@
   }
 
   // A "?" that opens the docs about what's next to it, with Stash's own question-mark icon.
-  const Icon = (api.components && api.components.Icon) ||
-    (api.libraries && api.libraries.ReactFontAwesome && api.libraries.ReactFontAwesome.FontAwesomeIcon);
-  const { faCircleQuestion, faQuestionCircle } = (api.libraries && api.libraries.FontAwesomeSolid) || {};
+  const Icon = api.components?.Icon || api.libraries?.ReactFontAwesome?.FontAwesomeIcon;
+  const { faCircleQuestion, faQuestionCircle } = api.libraries?.FontAwesomeSolid || {};
   const QUESTION = faCircleQuestion || faQuestionCircle;
   function Help({ docs, about }) {
     if (!docs) return null;
@@ -174,7 +173,7 @@
 
   function ConfirmRemove({ db, onCancel, onConfirm }) {
     const [title, text] = removeMessage(db);
-    const { Modal, Button } = (api.libraries && api.libraries.Bootstrap) || {};
+    const { Modal, Button } = api.libraries?.Bootstrap || {};
     React.useEffect(() => {
       if (Modal) return;
       if (window.confirm(`${title}\n\n${text}`)) onConfirm(); else onCancel();
@@ -245,7 +244,7 @@
       ...data.faces.external];
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
-    const indexName = (url) => (indexes.find((index) => index.url === url) || {}).name || url;
+    const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
     return h(Card, { title: "Face databases", docs: "developers/database-format/#add-a-database" },
       rows.map((db) => h(Row, {
         key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site, sub: versionLine(db),
@@ -308,8 +307,12 @@
         h(TaskButton, { label: "Generate", run: () => generate(input), done: reload }));
     }
 
+    const countState = (check) => {
+      if (!check.total) return "warn";
+      return missing(check) ? "info" : "ok";
+    };
     const count = (id, name, none) => checks[id] && h(Row, {
-      state: checks[id].total && !missing(checks[id]) ? "ok" : checks[id].total ? "info" : "warn", name,
+      state: countState(checks[id]), name,
       sub: !checks[id].total && none,
       value: `${number(checks[id].ok)} / ${number(checks[id].total)}`,
     });
@@ -319,8 +322,11 @@
     function update(id, name, task, feature, label, value, empty) {
       const pending = checks[id] ? missing(checks[id]) : 0;
       const failed = !jobs[task] && data[feature].task_error;
+      let state = "ok";
+      if (failed) state = "warn";
+      else if (pending || empty) state = "run";
       return h(Row, {
-        state: failed ? "warn" : pending || empty ? "run" : "ok", name, value,
+        state, name, value,
         sub: failed ? `Last run failed: ${failed}` : pending > 0 && `${number(pending)} to read`,
       }, h(TaskButton, { label, primary: pending > 0, job: jobs[task], run: () => runTask(task), done: reload }));
     }
@@ -428,7 +434,7 @@
   // {type, id, title, picture} of a library item, as the pickers return it
   function named(type, item) {
     const file = (item.files || item.visual_files || [])[0] || {};
-    const title = item.title || item.name || file.basename || (item.primary_tag || {}).name;
+    const title = item.title || item.name || file.basename || item.primary_tag?.name;
     const paths = item.paths || {};
     return {
       type, id: item.id, title: title || `${type[0].toUpperCase()}${type.slice(1)} ${item.id}`,
@@ -460,12 +466,13 @@
     const [query, list] = FIND[type === "clip" ? "image" : type];
     const only = {
       performer: ', performer_filter: { NOT: { is_missing: "image" } }',
-      clip: ', image_filter: { path: { value: "(?i)\\\\.(mp4|webm|m4v|mov)$", modifier: MATCHES_REGEX } }',
+      clip: String.raw`, image_filter: { path: { value: "(?i)\\.(mp4|webm|m4v|mov)$", modifier: MATCHES_REGEX } }`,
     }[type] || "";
     const data = await gql(`{ ${query}(filter: { per_page: 1, sort: "created_at", direction: DESC }${only})
       { ${list} { ${FIELDS[type === "clip" ? "image" : type]} } } }`);
     const item = data[query][list][0];
-    return item ? named(type === "clip" ? "image" : type, item) : null;
+    if (!item) return null;
+    return named(type === "clip" ? "image" : type, item);
   }
 
   // a pasted Stash link: {type, id, at}
@@ -520,13 +527,14 @@
   const one = (type, id) => type === "marker"
     ? `findSceneMarkers(ids: [${id}]) { scene_markers { ${FIELDS.marker} } }`
     : `find${type[0].toUpperCase()}${type.slice(1)}(id: ${id}) { ${FIELDS[type]} }`;
-  const first = (type, data) => (type === "marker" ? data && data.scene_markers[0] : data);
+  const first = (type, data) => (type === "marker" ? data?.scene_markers[0] : data);
 
   // {"scene:1": {title, picture, to}} for what the results name, in one query
   async function lookUp(refs) {
     const wanted = refs.filter((ref) => FIELDS[ref.type] && /^\d+$/.test(ref.id));
     if (!wanted.length) return {};
-    const data = await gql(`{ ${wanted.map((ref, i) => `r${i}: ${one(ref.type, ref.id)}`).join(" ")} }`);
+    const fields = wanted.map((ref, i) => `r${i}: ${one(ref.type, ref.id)}`).join(" ");
+    const data = await gql(`{ ${fields} }`);
     return Object.fromEntries(wanted.flatMap((ref, i) => {
       const item = first(ref.type, data[`r${i}`]);
       if (!item) return [];
@@ -552,12 +560,12 @@
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
   function Tile({ type, id, found, at, note, score, of }) {
-    const name = (found && found.title) || `${type[0].toUpperCase()}${type.slice(1)} ${id}`;
+    const name = found?.title || `${type[0].toUpperCase()}${type.slice(1)} ${id}`;
     const picture = h("div", { className: "stashnet-thumb" },
-      found && found.picture && h("img", { src: found.picture, alt: "", loading: "lazy" }),
+      found?.picture && h("img", { src: found.picture, alt: "", loading: "lazy" }),
       at !== undefined && h("span", { className: "badge badge-secondary" }, clock(at)));
     return h("div", null,
-      found && found.to
+      found?.to
         ? h(Link, { to: found.to }, picture, h("div", { className: "stashnet-name" }, name))
         : h(React.Fragment, null, picture, h("div", { className: "stashnet-name" }, name)),
       score !== undefined && h("div", { className: "stashnet-score" },
@@ -585,7 +593,7 @@
       if (!result.groups.length) return nothing("No duplicate clips");
       return result.groups.slice(0, 10).map((group, n) => h("div", { key: n, className: "stashnet-grid" },
         [["keep", "Keep"], ["copies", "Copy"], ["cuts", "Cut"], ["markers", "Marker"]]
-          .flatMap(([key, note]) => [].concat(group[key] || []).map((ref) => ({ ...ref, note })))
+          .flatMap(([key, note]) => [group[key] || []].flat().map((ref) => ({ ...ref, note })))
           .map((ref) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`] }))));
     }
     const faces = (result.faces || []).filter((face) => face.matches.length);
@@ -594,7 +602,7 @@
       const local = match.local && found[`performer:${match.id}`];
       return h(Tile, {
         key: match.id, type: "performer", id: match.id, score: match.score, of: 1,
-        found: { title: match.name, to: local && local.to, picture: local ? local.picture : match.image_url },
+        found: { title: match.name, to: local?.to, picture: local ? local.picture : match.image_url },
       });
     })));
   }
@@ -676,6 +684,47 @@
         : h(Row, { state: "ok", name: "Health", value: "No issues" }));
   }
 
+  function playgroundTop(state) {
+    if (!state) return h("p", { className: "text-muted" }, "Checking StashNet…");
+    if (state.failed) return h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: state.failed }));
+    return h(Health, { data: state });
+  }
+
+  function runOutput(run, tab) {
+    if (run?.busy) return h("p", { className: "text-muted" }, "Running…");
+    if (run?.error) return h("div", { className: "alert alert-danger" }, run.error);
+    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found });
+    if (run?.result && tab === "JSON") {
+      return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
+    }
+    if (run?.result && tab === "Code") return h(Code, { key: run.call.mode, text: snippet(run.call) });
+    return h("p", { className: "text-muted" }, "Press Run to test it");
+  }
+
+  function searchInput(text, within, submit, typed, toggle) {
+    const box = (type) => h("input", {
+      type: "checkbox", checked: within.includes(type), onChange: () => toggle(type),
+    });
+    return h(React.Fragment, null,
+      h("form", { onSubmit: (event) => { event.preventDefault(); submit(); } },
+        h("input", {
+          className: "form-control form-control-sm", value: text, "aria-label": "Search words",
+          onChange: (event) => typed(event.target.value),
+        })),
+      h("div", { className: "stashnet-within" },
+        SEARCHED.map(([type, label]) => h("label", { key: type }, box(type), ` ${label}`))));
+  }
+
+  function pickedItem(item, clearable, clear) {
+    const title = PATHS[item.type]
+      ? h(Link, { to: `/${PATHS[item.type]}/${item.id}`, className: "stashnet-name" }, item.title)
+      : h("div", { className: "stashnet-name" }, item.title);
+    return h("div", { className: "stashnet-picked" },
+      h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
+      title,
+      clearable && h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: clear }, "Clear"));
+  }
+
   function Playground() {
     const [state, setState] = React.useState(null); // health
     const [name, setName] = React.useState("Search");
@@ -722,12 +771,7 @@
       setKinds((all) => ({ ...all, [name]: type }));
     };
 
-    let top = h("p", { className: "text-muted" }, "Checking StashNet…");
-    if (state) {
-      top = state.failed
-        ? h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: state.failed }))
-        : h(Health, { data: state });
-    }
+    const top = playgroundTop(state);
     const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
 
     const { mode, types, docs } = TESTS[name];
@@ -741,49 +785,24 @@
       newest(start).catch(() => null).then((found) => setStarts((all) => ({ ...all, [start]: found })));
     }, [unusable, start]);
 
-    let output = h("p", { className: "text-muted" }, "Press Run to test it");
-    if (run) {
-      if (run.busy) output = h("p", { className: "text-muted" }, "Running…");
-      if (run.error) output = h("div", { className: "alert alert-danger" }, run.error);
-      if (run.result) {
-        if (tab === "Preview") output = h(Preview, { result: run.result, found: run.found });
-        if (tab === "JSON") output = h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
-        if (tab === "Code") output = h(Code, { key: run.call.mode, text: snippet(run.call) });
-      }
-    }
+    const output = runOutput(run, tab);
 
     const missing = mode === "search" && !within.length;
-    const blocked = unusable || missing || loading || Boolean(run && run.busy);
+    const blocked = unusable || missing || loading || Boolean(run?.busy);
 
     let input = h("div", { className: "stashnet-query" }, "Your ratings");
     if (mode === "search") {
-      input = h(React.Fragment, null,
-        h("form", { onSubmit: (event) => { event.preventDefault(); if (!blocked) test(); } },
-          h("input", {
-            className: "form-control form-control-sm", value: text, "aria-label": "Search words",
-            onChange: (event) => { reset(); setText(event.target.value); },
-          })),
-        h("div", { className: "stashnet-within" }, SEARCHED.map(([type, label]) => h("label", { key: type },
-          h("input", {
-            type: "checkbox", checked: within.includes(type),
-            onChange: () => {
-              reset();
-              setWithin((all) => SEARCHED.map(([each]) => each)
-                .filter((each) => (each === type) !== all.includes(each)));
-            },
-          }), ` ${label}`))));
+      const toggle = (type) => {
+        reset();
+        setWithin((all) => SEARCHED.map(([each]) => each).filter((each) => (each === type) !== all.includes(each)));
+      };
+      const submit = () => { if (!blocked) test(); };
+      const typed = (value) => { reset(); setText(value); };
+      input = searchInput(text, within, submit, typed, toggle);
     } else if (types) {
       input = h(React.Fragment, null,
         !unusable && h(Picker, { key: name, types, type: kind, onType: choose, onPick: pick }),
-        item && h("div", { className: "stashnet-picked" },
-          h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
-          PATHS[item.type]
-            ? h(Link, { to: `/${PATHS[item.type]}/${item.id}`, className: "stashnet-name" }, item.title)
-            : h("div", { className: "stashnet-name" }, item.title),
-          picked[name] && h("button", {
-            type: "button", className: "btn btn-sm btn-secondary",
-            onClick: () => pick(undefined),
-          }, "Clear")));
+        item && pickedItem(item, Boolean(picked[name]), () => pick(undefined)));
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
@@ -806,7 +825,7 @@
               className: `btn btn-sm ${tab === each ? "btn-primary" : "btn-secondary"}`, onClick: () => setTab(each),
             }, each)),
             h("span", { className: "small text-muted ml-auto" },
-              run && run.seconds !== undefined && `${run.seconds.toFixed(1)} s`,
+              run?.seconds !== undefined && `${run.seconds.toFixed(1)} s`,
               h(Help, { docs: `developers/plugin-api/#${mode}`, about: `the ${mode} mode in the Plugin API` }))),
           output)));
   }
