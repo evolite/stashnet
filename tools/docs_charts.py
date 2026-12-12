@@ -54,7 +54,7 @@ def faces():
     for n, v in pts:
         b.append(f'<circle cx="{X(n)}" cy="{Y(v)}" r="5" fill="{S1}" stroke="{BG}" stroke-width="2"/>')
     for n, v in ((1, 81), (8, 89), (16, 89.3)):
-        b.append(f'<text x="{X(n)}" y="{Y(v)+(22 if n == 1 else -12)}" class="b s" text-anchor="middle">{v:g}%</text>')
+        b.append(f'<text x="{X(n)}" y="{Y(v)+(5 if n == 1 else -12)}" class="b s" text-anchor="{"start" if n == 1 else "middle"}"{' dx="12"' if n == 1 else ""}>{v:g}%</text>')
     svg("accuracy-faces.svg", W, H, "Right performer on top, by faces learned per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, 89% with 12, 89.3% with 16. Flat after 8; StashNet keeps up to 16.", b)
 
 # 3. Search by your tags: dumbbells, tag name (orange) to learned (violet), per tag-size group
@@ -92,11 +92,11 @@ def thresholds():
         b.append(f'<line x1="{L}" y1="{Y(v)}" x2="{W-R}" y2="{Y(v)}" stroke="{GRID}"/><text x="{L-10}" y="{Y(v)+4}" class="m s" text-anchor="end">{v}%</text>')
     for v in (0, 4, 8, 12, 16):
         b.append(f'<text x="{X(v)}" y="{H-B+20}" class="m s" text-anchor="middle">{v}%</text>')
-    b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">wrong performer on top →  (lower is better)</text>')
-    b.append(f'<text x="{L+6}" y="{T+14}" class="m s">↑ right performer found</text>')
+    b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">wrong performer on top (lower is better)</text>')
+    b.append(f'<text x="{L+6}" y="{T+14}" class="m s">right performer found (higher is better)</text>')
     for name, x, y, d, (dx, dy) in pts:
         b.append(f'<circle cx="{X(x)}" cy="{Y(y)}" r="{7 if d else 6}" fill="{S1 if d else MUTED}" stroke="{BG}" stroke-width="2"/>')
-        b.append(f'<text x="{X(x)+dx}" y="{Y(y)+dy}" class="{"b " if d else ""}s" text-anchor="{"end" if dx < 0 else "start"}">{name}: {y}% · {x:g}%</text>')
+        b.append(f'<text x="{X(x)+dx}" y="{Y(y)+dy}" class="{"b " if d else ""}s" text-anchor="{"end" if dx < 0 else "start"}">{name}: found {y}%, wrong {x:g}%</text>')
     svg("accuracy-thresholds.svg", W, H, "Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.", b)
 
 
@@ -203,10 +203,15 @@ def idle_memory():
     for m, g, text in [(0, 2.4, "start: face models loaded, 2.4 GB"),
                        (3, 6.2, "a search loads the search model: ~6 GB, first search waits ~5–8 s"),
                        (8, 0.7, "5 idle minutes: both unloaded, 0.7 GB"),
-                       (14, 2.4, "a face suggestion loads them again (~1–2 s)")]:
-        right = X(m) > W / 2
-        below = m == 0
-        b.append(f'<circle cx="{X(m)}" cy="{Y(g)}" r="5" fill="{S1}" stroke="{BG}" stroke-width="2"/><text x="{X(m)+(-8 if right else 8)}" y="{Y(g)+(22 if below else -10)}" class="s" text-anchor="{"end" if right else "start"}">{text}</text>')
+                       (14, 2.4, "a face suggestion loads|the face models again (~1–2 s)")]:
+        right, below, lift = False, m == 0, 0
+        if "|" in text:
+            one, two = text.split("|")
+            text = f'{one}<tspan x="{X(m)+8}" dy="16">{two}</tspan>'
+            lift = 0.55
+        else:
+            lift = 0
+        b.append(f'<circle cx="{X(m)}" cy="{Y(g)}" r="5" fill="{S1}" stroke="{BG}" stroke-width="2"/><text x="{X(m)+(-8 if right else 8)}" y="{Y(g + lift)+(22 if below else -10)}" class="s" text-anchor="{"end" if right else "start"}">{text}</text>')
     b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>')
     svg("idle-memory.svg", W, H, "The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.", b)
 

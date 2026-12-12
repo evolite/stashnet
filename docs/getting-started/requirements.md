@@ -14,7 +14,9 @@ Visual search grows with your library: ~1.7 KB of disk per picture, so 80,000 pi
 
 RAM is for the ML server running on the CPU, with its models loaded. With an AMD GPU (ROCm), Immich ML needs more, as measured below. After 5 idle minutes it unloads the models and drops back down; see [Memory when idle](../reference/performance.md#memory-when-idle).
 
-![The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds](../idle-memory.svg)
+**Memory when idle, AMD GPU**
+
+![The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.](../idle-memory.svg)
 
 ??? note "Breakdown by part"
 

@@ -22,7 +22,7 @@
 <circle cx="368.0" cy="111.8" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
 <circle cx="544.0" cy="111.8" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
 <circle cx="720.0" cy="108.71000000000002" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="60.0" y="216.2" class="b s" text-anchor="middle">81%</text>
+<text x="60.0" y="199.2" class="b s" text-anchor="start" dx="12">81%</text>
 <text x="368.0" y="99.8" class="b s" text-anchor="middle">89%</text>
 <text x="720.0" y="96.71000000000002" class="b s" text-anchor="middle">89.3%</text>
 </svg>

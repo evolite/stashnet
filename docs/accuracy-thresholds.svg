@@ -10,14 +10,14 @@
 <text x="390.0" y="294" class="m s" text-anchor="middle">8%</text>
 <text x="555.0" y="294" class="m s" text-anchor="middle">12%</text>
 <text x="720.0" y="294" class="m s" text-anchor="middle">16%</text>
-<text x="720" y="312" class="m s" text-anchor="end">wrong performer on top →  (lower is better)</text>
-<text x="66" y="64" class="m s">↑ right performer found</text>
+<text x="720" y="312" class="m s" text-anchor="end">wrong performer on top (lower is better)</text>
+<text x="66" y="64" class="m s">right performer found (higher is better)</text>
 <circle cx="390.0" cy="102.26666666666667" r="7" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
-<text x="402.0" y="92.26666666666667" class="b s" text-anchor="start">0.25 · 8 frames (default): 83% · 8%</text>
+<text x="402.0" y="92.26666666666667" class="b s" text-anchor="start">0.25 · 8 frames (default): found 83%, wrong 8%</text>
 <circle cx="637.5" cy="132.13333333333333" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
-<text x="625.5" y="152.13333333333333" class="s" text-anchor="end">0.25 · 1 frame: 79% · 14%</text>
+<text x="625.5" y="152.13333333333333" class="s" text-anchor="end">0.25 · 1 frame: found 79%, wrong 14%</text>
 <circle cx="204.375" cy="176.93333333333334" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
-<text x="216.375" y="180.93333333333334" class="s" text-anchor="start">0.35 · 8 frames: 73% · 3.5%</text>
+<text x="216.375" y="180.93333333333334" class="s" text-anchor="start">0.35 · 8 frames: found 73%, wrong 3.5%</text>
 <circle cx="266.25" cy="221.73333333333332" r="6" fill="#A39CBD" stroke="#110F1A" stroke-width="2"/>
-<text x="278.25" y="225.73333333333332" class="s" text-anchor="start">0.40 · 1 frame: 67% · 5%</text>
+<text x="278.25" y="225.73333333333332" class="s" text-anchor="start">0.40 · 1 frame: found 67%, wrong 5%</text>
 </svg>

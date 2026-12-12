@@ -15,6 +15,6 @@
 <circle cx="60.0" cy="204.05714285714285" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="68.0" y="226.05714285714285" class="s" text-anchor="start">start: face models loaded, 2.4 GB</text>
 <circle cx="151.36363636363637" cy="93.31428571428572" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="159.36363636363637" y="83.31428571428572" class="s" text-anchor="start">a search loads the search model: ~6 GB, first search waits ~5–8 s</text>
 <circle cx="303.6363636363636" cy="253.6" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="311.6363636363636" y="243.6" class="s" text-anchor="start">5 idle minutes: both unloaded, 0.7 GB</text>
-<circle cx="486.3636363636364" cy="204.05714285714285" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="478.3636363636364" y="194.05714285714285" class="s" text-anchor="end">a face suggestion loads them again (~1–2 s)</text>
+<circle cx="486.3636363636364" cy="204.05714285714285" r="5" fill="#9887ef" stroke="#110F1A" stroke-width="2"/><text x="494.3636363636364" y="178.0285714285714" class="s" text-anchor="start">a face suggestion loads<tspan x="494.3636363636364" dy="16">the face models again (~1–2 s)</tspan></text>
 <text x="730" y="312" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>
 </svg>
