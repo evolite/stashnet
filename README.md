@@ -13,7 +13,7 @@
 StashNet answers questions and delivers information about your library, like:
 
 - **"Who's that?"**
-- **"Who is she? She's not in my Stash yet."**
+- **"Name everyone in this scene, even the ones I've never heard of."**
 - **"Show me all scenes and images with high heels, on a beach, or snowboarding."**
 - **"Show me more like this scene."**
 - **"What should I watch next?"**
