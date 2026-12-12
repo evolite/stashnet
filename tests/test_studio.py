@@ -69,7 +69,7 @@ def fake_extract(path, seconds, scale=None):
     return f"{'still' if seconds is None else 'frame'}|{path}".encode()
 
 def fake_ocr(picture):
-    if b"|" not in picture:  # the blank picture that checks the model runs
+    if picture == sn.blank_picture():  # the picture that checks the model runs (its bytes can hold a "|")
         return []
     kind, path = picture.decode().split("|")
     mean, single = FILES[path]
