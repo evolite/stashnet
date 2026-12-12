@@ -76,7 +76,7 @@ tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 try:
     check(sn.search_text(conn, {"text": "beach"})["problem"] == "index_empty", "search before a build: index_empty")
     r = sn.build_search(conn)
-    check(r["items"] == 12 and r["new"] == 12 and (r["marker"], r["image"], r["scene"]) == (2, 3, 2),
+    check(r["pictures"] == 12 and r["new"] == 12 and (r["marker"], r["image"], r["scene"]) == (2, 3, 2),
           f"build reads 2 markers, 3 thumbnails, 3 decoded frames and 4 sprite tiles ({r})")
     check(sorted(k for k in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).keys() if k.startswith("scene:8@"))
           == ["scene:8@15.0", "scene:8@25.0", "scene:8@35.0", "scene:8@5.0"], "sprite tiles keyed at their cue's middle")
@@ -98,6 +98,16 @@ try:
     check({x["type"] for x in only} == {"image"} and only[0]["id"] == "3", "types limits what is returned")
 
     like = sn.similar(conn, {"item": {"type": "marker", "id": "2"}})["results"]
+    real_picture, sn.item_picture = sn.item_picture, lambda stash, item: None
+    check(sn.similar(conn, {"item": {"type": "image", "id": "404"}}) == {"problem": "unreadable", "results": []},
+          "an item with no picture says so")
+    sn.item_picture = real_picture
+    try:
+        sn.search_text(conn, {"text": "beach", "types": ["scenes"]})
+        check(False, "an unknown type is refused")
+    except ValueError:
+        check(True, "an unknown type is refused")
+    check(len(sn.search_text(conn, {"text": "beach", "limit": 2})["results"]) == 2, "limit caps the results")
     check(("marker", "2") not in [(x["type"], x["id"]) for x in like], "similar leaves the item itself out")
     check(like[0] == {**like[0], "type": "image", "id": "3"}, "similar to a snow marker: the snow image first")
     check(("scene", "8") not in [(x["type"], x["id"]) for x in like], "similar leaves out the marker's own scene")
@@ -127,10 +137,10 @@ try:
     reads.clear()
     r = sn.build_search(conn)
     FakeStash.query = old
-    check([u for u in reads if not u.endswith("/vtt/thumbs")] == ["http://s/image/t3?t=2"] and r["image"] == 2 and r["items"] == 11,
+    check([u for u in reads if not u.endswith("/vtt/thumbs")] == ["http://s/image/t3?t=2"] and r["image"] == 2 and r["pictures"] == 11,
           f"only the changed thumbnail is read; the removed image is dropped ({reads}, {r})")
     health = sn.search_health(conn)
-    check(health["items"] == 11 and health["model"] == sn.CLIP_MODEL and health["built_at"], "health reports the index")
+    check(health["pictures"] == 11 and health["model"] == sn.CLIP_MODEL and health["built_at"], "health reports the index")
 
     # a broken sprite falls back to decoded frames
     def broken(sprite, cues): raise RuntimeError("bad sprite")

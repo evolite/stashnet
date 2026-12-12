@@ -9,6 +9,15 @@ import search
 import stashnet as sn
 sn.np = np
 
+def clips(conn):
+    return sn.duplicates(conn, {})["groups"]
+
+
+def ids(groups):
+    """[[kept, *others]] of groups of clips."""
+    return [[g["keep"]["id"], *(r["id"] for r in g["copies"] + g["cuts"])] for g in groups]
+
+
 def check(c, m): print(("PASS " if c else "FAIL ") + m); assert c, m
 
 rng = np.random.default_rng(2)
@@ -110,8 +119,8 @@ try:
           "inside black bars, a clip with another picture doesn't match, though the whole frames do")
     BARS.clear()
     reads.clear(); middles.clear()
-    groups = sn.find_duplicates(conn)
-    check(groups == [{"keep": "2", "others": ["1", "4"]}, {"keep": "7", "others": ["8"]}],
+    groups = clips(conn)
+    check(ids(groups) == [["2", "1", "4"], ["7", "8"]],
           f"1, 2 and 4 are one clip, the 1080p copy kept; 8 is a cut of 7 starting 1 s in, and the longer 7 is "
           f"kept though 8 is sharper; 3 (other moments), 5 (unreadable), 10 (too short to tell), 11 (diverges) "
           f"and 12 (only the opening is the same) aren't ({groups})")
@@ -120,10 +129,10 @@ try:
     check(set(middles) == {f"/c/{i}.mp4" for i in ("1", "2", "4", "7", "8", "12")},
           f"only pairs that open alike are read further in ({sorted(set(middles))})")
     reads.clear(); middles.clear()
-    check(sn.find_duplicates(conn) == groups and not reads and not middles,
+    check(clips(conn) == groups and not reads and not middles,
           "a second run reads nothing: hashes and pair verdicts are cached")
     CLIPS["4"]["mod_time"] = "t2"
-    sn.find_duplicates(conn)
+    clips(conn)
     check(reads == ["/c/4.mp4"] and set(middles) == {"/c/1.mp4", "/c/2.mp4", "/c/4.mp4"},
           f"a changed file is read again, and its pairs checked again ({sorted(set(middles))})")
     reads.clear()
@@ -133,7 +142,7 @@ try:
     cache[sn.clip_cache_key(CLIPS["1"])] = [1, 2, 3, 4]  # the format before start frames
     with open(frames, "w") as f:
         json.dump(cache, f)
-    sn.find_duplicates(conn)
+    clips(conn)
     check(reads == ["/c/1.mp4"], "a hash cached in the old format is read again")
     with open(frames) as f:
         cache = json.load(f)
@@ -143,17 +152,17 @@ try:
     with open(frames, "w") as f:
         json.dump(cache, f)
     middles.clear()
-    check(sn.find_duplicates(conn) == groups and middles, "verdicts of an older check are checked again")
+    check(clips(conn) == groups and middles, "verdicts of an older check are checked again")
     CLIPS["2"]["mod_time"] = "t3"
     reads.clear(); middles.clear()
     check(sn.prepare_duplicates(conn) == 2 and reads == ["/c/2.mp4"] and middles,
           "the search index update reads a changed clip and checks its pairs")
     reads.clear(); middles.clear()
-    check(sn.find_duplicates(conn) == groups and not reads and not middles,
+    check(clips(conn) == groups and not reads and not middles,
           "after that, the duplicates call only compares what's saved")
-    real_find, sn.find_duplicates = sn.find_duplicates, lambda conn: 1 / 0
+    real_typed, sn.typed_duplicates = sn.typed_duplicates, lambda conn, of, against: 1 / 0
     check(sn.prepare_duplicates(conn) is None, "a failure there doesn't fail the search index update")
-    sn.find_duplicates = real_find
+    sn.typed_duplicates = real_typed
     check("tag_duplicates" not in sn.CAPABILITIES and not hasattr(sn, "tag_duplicates"),
           "there's no tagging mode: what to do with the copies is up to the caller")
 finally:
@@ -179,9 +188,9 @@ try:
                   for k in ("scene:20", "scene:21", "scene:22", "marker:30", "marker:31")])
     QUERIES.clear()
     legacy = sn.duplicates(conn, {})
-    check(legacy == {"groups": [{"keep": "2", "others": ["1", "4"]}, {"keep": "7", "others": ["8"]}]}
+    check(legacy["problem"] is None and ids(legacy["groups"]) == [["2", "1", "4"], ["7", "8"]]
           and not any("findScenes" in q or "findSceneMarkers" in q for q in QUERIES),
-          "without of/against/item: the same answer as before, and scenes and markers aren't even asked for")
+          "without of/against/item: clips against clips, and scenes and markers aren't even asked for")
     items = sn.duplicate_items(FakeStash(None), {"image", "scene", "marker"})
     check(items["marker:30"]["offset"] == 30 and items["marker:30"]["duration"] == 17
           and items["marker:31"]["duration"] == sn.MARKER_LENGTH and "image:9" not in items,
@@ -205,7 +214,7 @@ try:
         f"markers of 7's moment listed, never kept ({groups})")
     check("/c/s21.mp4" in reads or "/c/s21.mp4" in middles, "a marker is read from its scene's file at its start")
     reads.clear(); middles.clear()
-    check(sn.duplicates(conn, {"of": ["scene"]}) == {"groups": []} and not middles,
+    check(sn.duplicates(conn, {"of": ["scene"]}) == {"problem": None, "groups": []} and not middles,
           "scenes against scenes: scene 20 and 22 aren't the same, and nothing else is compared")
     with open(os.path.join(sn.data_dir(conn), "search", "frames.json")) as f:
         before = json.load(f)
@@ -220,21 +229,21 @@ try:
     check(sn.prepare_duplicates(conn) == 2 and not reads and not middles,
           "Update search index prepares them too, reading only what changed")
     check(sn.duplicates(conn, {"item": {"type": "image", "id": "7"}, "against": ["image", "marker"]})
-          == {"copies": [], "cut_of": [], "cuts": [{"type": "image", "id": "8", "at": 1.0}],
+          == {"problem": None, "copies": [], "cut_of": [], "cuts": [{"type": "image", "id": "8", "at": 1.0}],
               "markers": [{"type": "marker", "id": "30"}, {"type": "marker", "id": "31"}]},
           "one item: what's a cut of it, and the markers showing it")
     check(sn.duplicates(conn, {"item": {"type": "image", "id": "8"}})
-          == {"copies": [], "cut_of": [{"type": "image", "id": "7", "at": 1.0}], "cuts": [], "markers": []},
+          == {"problem": None, "copies": [], "cut_of": [{"type": "image", "id": "7", "at": 1.0}], "cuts": [], "markers": []},
           "one item, against its own type by default: what it's a cut of, and where")
     check(sn.duplicates(conn, {"item": {"type": "marker", "id": "30"}, "against": ["image", "scene"]})
-          == {"copies": [{"type": "image", "id": "7"}], "cut_of": [],
+          == {"problem": None, "copies": [{"type": "image", "id": "7"}], "cut_of": [],
               "cuts": [{"type": "image", "id": "8", "at": 1.0}], "markers": []},
           "a marker as the item: clip 7 is a copy of it, 8 a cut, its own scene isn't listed")
-    check(sn.duplicates(conn, {"item": {"type": "image", "id": "9"}})["error"].startswith("not a video")
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "9"}})["problem"] == "not_video"
           and sn.duplicates(conn, {"item": "http://stash/images/1", "against": "scene"})["copies"]
           == [{"type": "scene", "id": "20"}], "a still image is no item; a Stash link is")
     CLIPS["13"] = dict(CLIPS["1"])
-    check(sn.duplicates(conn, {"item": {"type": "image", "id": "13"}}) == {"error": "not in the search index"},
+    check(sn.duplicates(conn, {"item": {"type": "image", "id": "13"}})["problem"] == "not_indexed",
           "a clip added since the last index update says so")
     del CLIPS["13"]
     moved = dict(items["marker:30"], offset=31)

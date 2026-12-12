@@ -60,7 +60,7 @@ tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 
 # rebuild (profile pictures only), health, identify
 SETTINGS.clear(); SETTINGS.update(skipSceneLearning=True); reset(); sn.configure(FakeStash({}))
-check(sn.health(conn)["problem"] == "gallery_empty", "health: empty gallery reported")
+check(sn.health(conn)["faces"]["problem"] == "gallery_empty", "health: empty gallery reported")
 only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one external database
 source = os.path.join(sn.data_dir(only), "external", "my-db"); os.makedirs(source)
 numpy.asarray(BASE["ann"], "<f2").tofile(f"{source}/vectors.f16")
@@ -68,13 +68,14 @@ open(f"{source}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gu
 json.dump({"format": 1, "model": sn.MODEL, "dim": D, "site": "my-db", "performers": 1, "faces": 1,
            "updated_at": 0}, open(f"{source}/manifest.json", "w"))
 state = sn.health(only)
-check(state["problem"] is None and state["features"] == {"faces": None, "search": "index_empty"},
-      f"external databases alone are enough for faces ({state['problem']}, {state['features']})")
+check((state["faces"]["problem"], state["search"]["problem"]) == (None, "index_empty"),
+      f"external databases alone are enough for faces ({state['faces']['problem']}, {state['search']['problem']})")
 r = sn.refresh(conn)
 check(r["performers"] == 2 and r["new"] == 0, f"rebuild learned 2 profile faces, no scene mining ({r})")
 h = sn.health(conn)
-check(h["problem"] is None and h["performers"] == 2 and h["version"] == sn.VERSION, "health: ready, with version")
-check("similar.image" in h["capabilities"], "health: lists what callers can rely on")
+check(h["faces"]["problem"] is None and h["faces"]["performers"] == 2 and (h["api"], h["version"]) == (1, sn.VERSION),
+      "health: ready, with version")
+check("update_faces" in h["capabilities"], "health: lists what callers can rely on")
 img = lambda n: base64.b64encode(n.encode()).decode()
 m = sn.identify(conn, {"image": img("ann"), "exclude_ids": []})["faces"][0]["matches"]
 check(m and m[0]["name"] == "Ann" and m[0]["local"] is True, f"identify finds Ann ({m[:1]})")
@@ -97,7 +98,7 @@ rows = [json.loads(l) for l in open(os.path.join(d, "gallery", "entries.jsonl"))
 check(sum(1 for r in rows if r["id"] == "1") == 2 and any(r["source"] == "folder" and r["id"] == "1" for r in rows),
       "a faces/ folder named after a performer (case ignored) adds to her faces")
 check(sorted(_reads) == [b"ann", b"zed"], f"only the two photos were read, not notes.txt ({_reads})")
-check(sn.health(conn)["performers"] == 2, "folder people aren't counted as your performers")
+check(sn.health(conn)["faces"]["performers"] == 2, "folder people aren't counted as your performers")
 m = sn.identify(conn, {"image": img("zed"), "exclude_ids": []})["faces"][0]["matches"]
 check(m and m[0]["name"] == "Zed Person" and m[0]["local"] is False and m[0]["stash_ids"] == []
       and m[0]["id"] == "person:folder:Zed Person", f"a folder with a new name is suggested as a new person ({m[:1]})")
@@ -208,11 +209,13 @@ check(again["faces_failed"]["items"] == [{"type": "scene", "id": "9", "error": "
 check(again["ml_models"]["items"] == [{"type": "model", "id": "search", "error": "model missing"}],
       "a model that doesn't load is named, though Immich ML answers")
 state = sn.health(conn, {"checks": True})
-check((state["features"]["search"], state["problem"] == state["features"]["faces"]) == ("search_model", True),
-      f"a search model that doesn't run is a problem for search, not faces ({state['features']})")
+check((state["search"]["problem"], state["faces"]["problem"] == "search_model") == ("search_model", False),
+      f"a search model that doesn't run is a problem for search, not faces ({state['faces']}, {state['search']})")
 _working, sn.ml_faces = sn.ml_faces, lambda b, min_score=0.7: _broken(b)
 state = sn.health(conn, {"checks": True})
-check((state["problem"], state["features"]["faces"]) == ("faces_model", "faces_model"), "a face model too")
+check(state["faces"]["problem"] == "faces_model", "a face model too")
+check({c["id"]: c["feature"] for c in state["checks"]}["search_pending"] == "search"
+      and {c["feature"] for c in state["checks"]} == {"faces", "search", None}, "each check says which feature it is about")
 sn.ml_faces = _working
 import urllib.error
 check([sn.ml_problem(urllib.error.HTTPError("u", code, "m", None, None), "search") for code in (422, 500, 503)]
@@ -257,7 +260,11 @@ shutil.rmtree(CheckStash.root, ignore_errors=True)
 
 # without numpy, health names the problem
 sn.np = None
-check(sn.health(conn)["problem"] == "needs_numpy", "no numpy: needs_numpy reported")
+h = sn.health(conn)
+check((h["faces"]["problem"], h["search"]["problem"]) == ("needs_numpy", "needs_numpy"), "no numpy: needs_numpy reported")
+check(sn.without_numpy("search", {}) == {"problem": "needs_numpy", "results": []}
+      and sn.without_numpy("identify", {}) == {"problem": "needs_numpy", "faces": [], "frames": 0},
+      "no numpy: the other modes answer in their own shape")
 check(sn.health(conn)["capabilities"] == sn.CAPABILITIES, "no numpy: capabilities still reported")
 sn.np = numpy
 shutil.rmtree(tmp, ignore_errors=True)
@@ -341,6 +348,8 @@ try:
     sn.identify(conn, {}); check(False, "identify without image or item fails")
 except ValueError:
     check(True, "identify without image or item fails")
+check(sn.identify(conn, {"item": {"type": "scene", "id": "x"}}) == {"problem": "unreadable", "faces": [], "frames": 0},
+      "an item nothing can be read from says so")
 sn.Stash, sn.extract_frame = FakeStash, _orig_extract
 
 # identify: each face on screen is scored on its own track, so someone else filling the other frames can't win

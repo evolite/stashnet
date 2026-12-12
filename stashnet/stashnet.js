@@ -153,7 +153,7 @@
         setNote(error.message);
       }
     }
-    const rows = [{ site: "Your library", performers: data.performers }, ...(data.external || [])];
+    const rows = [{ site: "Your library", performers: data.faces.performers }, ...data.faces.external];
     return h(Card, { title: "Face databases" },
       rows.map((db) => h(Row, {
         key: db.site, state: db.performers ? "ok" : "run", name: db.site,
@@ -200,9 +200,9 @@
     const problems = (id, name) => checks[id] && missing(checks[id]) > 0 &&
       h(ItemList, { state: "warn", name, check: checks[id] });
 
-    function update(id, name, task, mode, label, value, empty) {
+    function update(id, name, task, feature, label, value, empty) {
       const pending = checks[id] ? missing(checks[id]) : 0;
-      const failed = !jobs[task] && (data.task_errors || {})[mode];
+      const failed = !jobs[task] && data[feature].task_error;
       return h(Row, {
         state: failed ? "warn" : pending || empty ? "run" : "ok", name, value,
         sub: failed ? `Last run failed: ${failed}` : pending > 0 && `${number(pending)} to read`,
@@ -211,7 +211,7 @@
 
     const models = checks.ml_models;
     let immich = h(Row, { state: "ok", name: "Immich ML", value: models ? "Both models load" : "Reachable" });
-    if (data.problem === "ml_unreachable") {
+    if (data.faces.problem === "ml_unreachable") {
       immich = h(Row, {
         state: "warn", name: "Immich ML", value: "Not reachable",
         sub: h(React.Fragment, null, `${data.ml_url} · the container that runs the models · `,
@@ -223,9 +223,9 @@
         sub: models.items.map((item) => `${item.id}: ${item.error}`).join(" · "),
       });
     }
-    const noNumpy = data.problem === "needs_numpy";
-    const hours = (data.auto_update || {}).hours;
-    const search = data.search || {};
+    const noNumpy = data.faces.problem === "needs_numpy";
+    const hours = data.faces.auto_update.hours;
+    const search = data.search;
 
     return h(React.Fragment, null,
       h("h5", { className: "mt-3" }, "Requirements"),
@@ -239,8 +239,8 @@
             generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
-            update("faces_pending", "Face gallery", "Update face gallery", "refresh", "Update faces",
-              `${number(data.performers)} performers`, !data.performers)),
+            update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
+              `${number(data.faces.performers)} performers`, !data.faces.performers)),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
@@ -254,7 +254,7 @@
             generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
             generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
-            update("search_pending", "Search index", "Update search index", "index", "Update index")),
+            update("search_pending", "Search index", "Update search index", "search", "Update index")),
           h(Card, { title: "Info" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
@@ -300,6 +300,9 @@
     search_model: "Immich ML can't run the search model",
     gallery_empty: "No faces learned yet: run Update face gallery",
     index_empty: "Nothing is indexed yet: run Update search index",
+    unreadable: "No picture can be read from this item",
+    not_indexed: "Added since the last index update: run Update search index",
+    not_video: "Not a video: a still image, or a scene without a file",
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
   };
   const explain = (problem) => PROBLEMS[problem] || problem;
@@ -409,9 +412,10 @@
   // what a result names, to look up
   function refs(result) {
     const own = (result.results || []).slice();
-    (result.groups || []).forEach((group) =>
-      [group.keep, ...group.others].forEach((id) => own.push({ type: "image", id })));
-    ["copies", "cut_of", "cuts", "markers"].forEach((key) => own.push(...(result[key] || [])));
+    [result, ...(result.groups || [])].forEach((group) => {
+      if (group.keep) own.push(group.keep);
+      ["copies", "cut_of", "cuts", "markers"].forEach((key) => own.push(...(group[key] || [])));
+    });
     (result.faces || []).forEach((face) => face.matches.forEach((match) => {
       if (match.local) own.push({ type: "performer", id: match.id });
     }));
@@ -437,7 +441,6 @@
   function Preview({ result, found }) {
     const nothing = (text) => h("p", { className: "text-muted" }, text);
     if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
-    if (result.error) return h("div", { className: "alert alert-warning" }, result.error);
     if (result.copies) {
       const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
         .flatMap(([key, note]) => result[key].map((ref) => ({ ...ref, note })));
@@ -453,9 +456,10 @@
     }
     if (result.groups) {
       if (!result.groups.length) return nothing("No duplicate clips");
-      return result.groups.slice(0, 10).map((group) => h("div", { key: group.keep, className: "stashnet-grid" },
-        [group.keep, ...group.others].map((id, i) =>
-          h(Tile, { key: id, type: "image", id, found: found[`image:${id}`], note: i ? "Copy" : "Keep" }))));
+      return result.groups.slice(0, 10).map((group, n) => h("div", { key: n, className: "stashnet-grid" },
+        [["keep", "Keep"], ["copies", "Copy"], ["cuts", "Cut"], ["markers", "Marker"]]
+          .flatMap(([key, note]) => [].concat(group[key] || []).map((ref) => ({ ...ref, note })))
+          .map((ref) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`] }))));
     }
     const faces = (result.faces || []).filter((face) => face.matches.length);
     if (!faces.length) return nothing("No one recognised");
@@ -536,11 +540,12 @@
   // what's wrong according to health, so a failing test isn't a surprise
   function Health({ data }) {
     const issues = [];
-    Object.entries(data.features || {}).forEach(([feature, problem]) => {
-      if (problem) issues.push([feature === "faces" ? "Faces" : "Visual search", explain(problem)]);
-    });
-    Object.entries(data.task_errors || {}).forEach(([mode, error]) =>
-      issues.push([mode === "index" ? "Update search index" : "Update face gallery", `Last run failed: ${error}`]));
+    [["faces", "Faces", "Update face gallery"], ["search", "Visual search", "Update search index"]]
+      .forEach(([feature, name, task]) => {
+        const { problem, task_error: error } = data[feature];
+        if (problem) issues.push([name, explain(problem)]);
+        if (error) issues.push([task, `Last run failed: ${error}`]);
+      });
     return h(Card, null,
       issues.length
         ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub },
@@ -593,7 +598,7 @@
         ? h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: state.failed }))
         : h(Health, { data: state });
     }
-    const unusable = !state || state.failed || state.problem === "needs_numpy";
+    const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
 
     let output = h("p", { className: "text-muted" }, "Press Run to test it");
     if (run) {

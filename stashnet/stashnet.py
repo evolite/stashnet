@@ -9,38 +9,33 @@ The gallery is built in two phases (task "Update face gallery", incremental):
   2. mining: frames from scenes and images the performer is tagged in. A face is only learned when it matches the
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
 
-Modes (args.mode):
-  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?} or a Stash link
-            (".../scenes/123?t=312"), exclude_ids, top_k}; needs image, item or both
-            -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry: scores span all frames;
-            box is [] without an image)
-  refresh   updates the face gallery
-  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
-            when the last update is that old (health does too)
-  health    {checks?} -> {problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version,
-            search: {model, items, built_at, marker, image, scene}, auto_update: {hours, next_at}, features: {faces,
-            search}, checks?}
-  index     builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
-            screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
-            scene's scrubber sprite (decoded frames for a scene without one)
+Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a Stash link), `limit` caps results, and
+`problem` is null or why there is no answer; a failed call means a bad request or a bug.
+  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, limit?: per face};
+            needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
+            without an image: scores span all frames, box is [])
   search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
             first; `at` is the second of the item's best-matching frame (in the scene's time for a marker)
-  similar   {item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search
+  similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search
   for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
             images, leaving those out; a random sample of them each call, so the order changes
-  duplicates      -> {groups: [{keep, others}]}: clips in the library more than once, best copy first; what to
-                  do with the others is up to the caller
-            {of?, against?: [image|scene|marker]} -> {groups: [{keep, copies, cuts: [{type, id, at}], markers}]}:
-                  the same for items of `of` against items of `against` (each defaults to the other)
-            {item: {type, id} or a Stash link, against?} -> {copies, cut_of, cuts, markers}: how other items
-                  relate to that one
+  duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],
+                  markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
+                  other, both to clips), best copy first; what to do with the others is up to the caller
+            {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
+  health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people, external,
+            built_at, auto_update: {hours, next_at}, task_error}, search: {problem, model, pictures, marker, image,
+            scene, built_at, task_error}, checks?: [{id, feature, status, ok, total, items}]}
+  update_faces   updates the face gallery -> {performers, learned, new, failed}
+  update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
+            screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
+            scene's scrubber sprite (decoded frames for a scene without one)
+  (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
+            when the last update is that old (health does too)
 
-health's problem is null when faces work, else "needs_numpy" (numpy couldn't be installed), "ml_unreachable",
-"faces_model" (the model doesn't run) or "gallery_empty"; its features says the same for faces and for search
-("index_empty", "search_model"). search, similar and for_you say "index_empty" before the first index build; for_you says "nothing_liked" when no rated or O-counted scene or image is in the index yet.
-Matching runs against one database of people (see people.py): your performers plus everyone in the
-external databases (external/), each person once. A match is {id, name, score, local, stash_ids, image_url,
-disambiguation}; local is false for people not in this Stash yet (id is then "person:<site>:<stash id>").
+Problems: needs_numpy (numpy couldn't be installed), ml_unreachable, faces_model and search_model (the model doesn't
+run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+not_video (duplicates of an item).
 """
 
 import base64
@@ -74,10 +69,10 @@ import search  # noqa: E402  (sibling module: the visual search index)
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.14.0"
+API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "similar.image", "index", "duplicates", "refresh",
-                "for_you", "duplicates.against", "duplicates.item", "health.checks", "health.features", "health.task_errors"]
+CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -1299,7 +1294,7 @@ def update_gallery(conn):
     retry = f", {failed} failed and will be retried next update" if failed else ""
     log("i", f"face gallery: {performers_with_face} performers · {faces} faces "
              f"({len(new_rows)} new from scenes/images{retry})")
-    return {"performers": performers_with_face, "faces": faces, "new": len(new_rows), "failed": failed}
+    return {"performers": performers_with_face, "learned": faces, "new": len(new_rows), "failed": failed}
 
 
 def parse_item(item):
@@ -1425,32 +1420,41 @@ def identify(conn, args):
     ignores other people in the clip. One threshold for everyone."""
     gallery = Gallery(conn)
     exclude = {str(i) for i in args.get("exclude_ids") or []}
-    top_k = int(args.get("top_k") or 3)
+    limit = int(args.get("limit") or 3)
     stash = Stash(conn)
+    item = parse_item(args.get("item"))
+    if not args.get("image") and not item:
+        raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+
+    def answer(problem, faces=(), frames=0):
+        return {"problem": problem, "faces": list(faces), "frames": frames}
+
     index = load_index(stash, gallery)
     if index is None:
-        return {"problem": "gallery_empty", "faces": []}
-    item = parse_item(args.get("item"))
+        return answer("gallery_empty")
     try:
         read = identify_frames(stash, args, item)
     except urllib.error.HTTPError as e:
-        return {"problem": ml_problem(e, "faces"), "faces": []}
+        return answer(ml_problem(e, "faces"))
     except (urllib.error.URLError, TimeoutError, ConnectionError):
         read = None
     if read is None:
-        return {"problem": "ml_unreachable", "faces": []}
+        return answer("ml_unreachable")
     current, frames, weights = read
+    if frames is None:
+        return answer("unreadable")
     if not any(frames):
-        return {"problem": None, "faces": []}
+        return answer(None)
     # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
     tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
-    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, top_k)}
+    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit)}
              for box, track in tracks]
-    return {"problem": None, "faces": faces, "frames": sum(1 for f in frames if f)}
+    return answer(None, faces, sum(1 for f in frames if f))
 
 
 def identify_frames(stash, args, item):
-    """(faces on screen, faces per frame, weights) for identify, or None when Immich ML isn't reachable. The frame
+    """(faces on screen, faces per frame, weights) for identify, None when Immich ML isn't reachable, with faces per
+    frame None when nothing of the item can be read. The frame
     from the caller counts most; without one, all frames are read from the item's file (no faces on screen then,
     since the caller has no image to put boxes on)."""
     if args.get("image"):
@@ -1459,19 +1463,19 @@ def identify_frames(stash, args, item):
         return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
     targets = item_frames(stash, item)
     if not targets:
-        raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+        return [], None, []  # no such item, or no file to read
     if not ml_reachable():
         return None
     frames = clip_faces(targets)
     if not frames:
-        raise RuntimeError("couldn't read any frame of the item's file")
+        return [], None, []
     return [], frames, [1.0] * len(frames)
 
 
-def suggest_for_track(stash, index, track, weights, exclude, top_k):
+def suggest_for_track(stash, index, track, weights, exclude, limit):
     """The best matches for one face followed through the frames; a longer track gets the clip threshold."""
     threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
-    found = index.top(index.score(track, weights), exclude, threshold, top_k)
+    found = index.top(index.score(track, weights), exclude, threshold, limit)
     matches = [match_entry(score, person) for score, person in found]
     matches = [m if m["local"] else relink(stash, m) for m in matches]
     return [m for m in matches if not (m["local"] and m["id"] in exclude)]
@@ -1547,7 +1551,7 @@ def update_search(conn):
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
-    return {"items": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
+    return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
             "duplicate_groups": prepare_duplicates(conn)}
 
 
@@ -1559,7 +1563,7 @@ def prepare_duplicates(conn):
     itself. Returns the number of groups, None after a failure."""
     started = time.time()
     try:
-        groups = find_duplicates(conn)
+        groups = typed_duplicates(conn, ("image",), ("image",))
     except Exception as e:
         log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
         return None
@@ -1781,14 +1785,6 @@ DUPLICATE_RANK = {"image": 0, "scene": 1}  # which file is kept when two are oth
 VIDEO_FIELDS = "path duration width height bit_rate size mod_time"
 
 
-def find_duplicates(conn):
-    """Clips (videos Stash lists as images) that are in the library more than once: [{keep, others}], the answer
-    of a duplicates call without `of`, `against` or `item`. See duplicate_groups()."""
-    items, groups = duplicate_groups(conn, ("image",), ("image",))
-    out = [{"keep": items[files[0]]["id"], "others": [items[c]["id"] for c in files[1:]]} for files, _, _ in groups]
-    return sorted(out, key=lambda g: int(g["keep"]))
-
-
 def typed_duplicates(conn, of, against):
     """[{keep, copies, cuts: [{type, id, at}], markers}] of the items of the types `of` that are also in the library
     as items of the types `against`. A copy is within DUPLICATE_LENGTH of the length of `keep`, a cut is shorter and
@@ -1835,16 +1831,16 @@ def duplicates_of(conn, item, against):
     if kind not in DUPLICATE_TYPES or not item_id.isdigit():
         raise ValueError("duplicates needs an item: {type: image|scene|marker, id}")
     remember_duplicates(conn, [kind], against)
+    out = {"problem": None, "copies": [], "cut_of": [], "cuts": [], "markers": []}
     stash = Stash(conn)
     types = {kind} | set(against)
     items = duplicate_items(stash, types)
     key = f"{kind}:{item_id}"
     if key not in items:
-        return {"error": "not a video: a clip, a scene with a file or a marker"}
+        return {**out, "problem": "not_video"}
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not index.item_vectors(kind, [(kind, item_id)])[0]:
-        return {"error": "not in the search index"}
-    out = {"copies": [], "cut_of": [], "cuts": [], "markers": []}
+        return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
     for short, long, at in same_items(stash, index, items, {key},
                                       {k for k, v in items.items() if v["type"] in against}, types):
         other = long if short == key else short
@@ -1854,7 +1850,7 @@ def duplicates_of(conn, item, against):
             out["copies"].append(_ref(items, other))
         else:
             out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
-    for refs in out.values():
+    for refs in list(out.values())[1:]:
         refs.sort(key=lambda r: _order(r["type"], r["id"]))
     return out
 
@@ -1906,23 +1902,24 @@ def same_items(stash, index, items, of, against, types):
 
 
 def duplicates(conn, args):
-    """The duplicates mode: {item, against?}, {of?, against?} or neither (clips against clips, the old answer)."""
+    """The duplicates mode: {item, against?}, or {of?, against?} with clips against clips when neither is given."""
     of, against = _duplicate_types(args.get("of"), "of"), _duplicate_types(args.get("against"), "against")
     if args.get("item") is not None:
         item = parse_item(args["item"])
         return duplicates_of(conn, item, against or [item.get("type")])
-    if of is None and against is None:
-        return {"groups": find_duplicates(conn)}
-    of, against = of or against, against or of
+    of, against = of or against or ["image"], against or of or ["image"]
+    if not len(search.Index(np, data_dir(conn), CLIP_MODEL)):
+        return {"problem": "index_empty", "groups": []}
     remember_duplicates(conn, of, against)
-    return {"groups": typed_duplicates(conn, of, against)}
+    return {"problem": None, "groups": typed_duplicates(conn, of, against)}
 
 
 def _duplicate_types(value, name):
     if value is None:
         return None
-    types = [t for t in DUPLICATE_TYPES if t in (value if isinstance(value, list) else [value])]
-    if not types:
+    given = value if isinstance(value, list) else [value]
+    types = [t for t in DUPLICATE_TYPES if t in given]
+    if not types or any(t not in DUPLICATE_TYPES for t in given):
         raise ValueError(f"duplicates: {name} takes image, scene and marker")
     return types
 
@@ -2182,8 +2179,12 @@ def clip_quality(clip_id, f):
 
 
 def search_types(args):
-    types = [t for t in args.get("types") or search.TYPES if t in search.TYPES]
-    return tuple(types) or search.TYPES
+    types = args.get("types") or search.TYPES
+    types = types if isinstance(types, (list, tuple)) else [types]
+    unknown = [t for t in types if t not in search.TYPES]
+    if unknown:
+        raise ValueError(f"types takes marker, image and scene, not {unknown[0]!r}")
+    return tuple(types)
 
 
 def search_text(conn, args):
@@ -2205,15 +2206,12 @@ def search_text(conn, args):
 
 def item_picture(stash, item):
     """A picture of an item that isn't in the index yet: the marker's screenshot, the image's thumbnail, or the
-    scene's frame at `at` (else its middle)."""
+    scene's frame at `at` (else its middle). None when it has none."""
     kind, item_id = item.get("type"), str(item.get("id") or "")
     if not item_id.isdigit():
         raise ValueError(f"unknown item {item}")
     read = {"marker": marker_picture, "image": image_picture, "scene": scene_picture}.get(kind)
-    picture = read(stash, item_id, item) if read else None
-    if picture is None:
-        raise ValueError(f"no picture of {kind} {item_id}")
-    return picture
+    return read(stash, item_id, item) if read else None
 
 
 def marker_picture(stash, item_id, _item):
@@ -2270,6 +2268,8 @@ def similar(conn, args):
     if query is None:
         try:
             picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
+            if picture is None:
+                return {"problem": "unreadable", "results": []}
             query = ml_image_vector(picture)
         except urllib.error.HTTPError as e:
             return {"problem": ml_problem(e, "search"), "results": []}
@@ -2282,7 +2282,7 @@ def similar(conn, args):
 
 def search_health(conn):
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    return {"model": CLIP_MODEL, "items": len(index), "built_at": index.updated_at or None, **index.counts()}
+    return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts()}
 
 
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
@@ -2585,6 +2585,15 @@ def name_markers(stash, checks):
             item["scene"] = str((marker.get("scene") or {}).get("id") or "")
 
 
+# which feature a check is about; the rest are about both
+CHECK_FEATURES = {
+    **dict.fromkeys(("faces_pending", "faces_failed", "scene_covers", "performer_faces", "performer_pictures",
+                     "scenes_with_performers", "images_with_performers"), "faces"),
+    **dict.fromkeys(("scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
+                     "search_pending", "search_failed", "search_unreadable"), "search"),
+}
+
+
 def health_checks(conn, gallery):
     """health's `checks`, one entry per check. A group that fails reports "unknown" instead of failing health."""
     stash = Stash(conn)
@@ -2608,14 +2617,20 @@ def health_checks(conn, gallery):
         name_markers(stash, out)
     except Exception as e:
         log("w", f"health checks: marker names: {e}")
+    for check in out:
+        check["feature"] = CHECK_FEATURES.get(check["id"])
     return out
 
 
 def health(conn, args=None):
+    faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
+             "auto_update": {"hours": AUTO_UPDATE_HOURS, "next_at": None}, "task_error": None}
+    searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
+                 **dict.fromkeys(search.TYPES, 0), "task_error": None}
+    result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
+              "search": searching}
     if np is None:
-        return {"problem": "needs_numpy", "ml_url": ML_URL, "performers": 0, "faces": 0, "built_at": None,
-                "external": [], "people": 0, "version": VERSION, "capabilities": CAPABILITIES,
-                "features": {"faces": "needs_numpy", "search": "needs_numpy"}}
+        return result
     gallery = Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
     performers = len({row["id"] for row in with_face if not is_folder_person(row["id"])})
@@ -2633,27 +2648,36 @@ def health(conn, args=None):
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
         last = max(state.get("started_at") or 0, state.get("finished_at") or 0)
-        task_errors = state.get("errors") or {}
-        auto = {"hours": AUTO_UPDATE_HOURS,
-                "next_at": (last + AUTO_UPDATE_HOURS * 3600) if AUTO_UPDATE_HOURS > 0 else None}
-    result = {"problem": problem, "ml_url": ML_URL, "performers": performers, "faces": len(with_face),
-              "built_at": gallery.updated_at or None, "external": people.summary(gallery.root, MODEL),
-              "people": index.manifest["people"] if index else performers, "version": VERSION,
-              "capabilities": CAPABILITIES, "search": search_health(conn), "auto_update": auto,
-              "task_errors": task_errors}
-    unsearchable = None if result["search"]["items"] else "index_empty"
-    features = {"faces": problem, "search": "ml_unreachable" if problem == "ml_unreachable" else unsearchable}
+        errors = state.get("errors") or {}
+    faces.update(problem=problem, performers=performers, learned=len(with_face),
+                 people=index.manifest["people"] if index else performers,
+                 external=people.summary(gallery.root, MODEL), built_at=gallery.updated_at or None,
+                 task_error=errors.get("update_faces"))
+    if AUTO_UPDATE_HOURS > 0:
+        faces["auto_update"]["next_at"] = last + AUTO_UPDATE_HOURS * 3600
+    searching.update(search_health(conn), task_error=errors.get("update_search"))
+    unsearchable = None if searching["pictures"] else "index_empty"
+    searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
         result["checks"] = health_checks(conn, gallery)
         # only the checks try the models, so only they can say one doesn't run
         for check in result["checks"]:
             for model in check["items"] if check["id"] == "ml_models" else []:
-                features[model["id"]] = f"{model['id']}_model"
-    result.update(problem=features["faces"], features=features)
+                result[model["id"]]["problem"] = f"{model['id']}_model"
     return result
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def without_numpy(mode, args):
+    """What a mode answers when numpy couldn't be installed; a task fails, so that Stash says why."""
+    empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
+             "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",)}
+    if mode not in empty:
+        raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
+    frames = {"frames": 0} if mode == "identify" else {}
+    return {"problem": "needs_numpy", **{key: [] for key in empty[mode]}, **frames}
 
 
 def run_task(conn, mode, run):
@@ -2683,15 +2707,17 @@ def main():
         for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
             os.environ.setdefault(name, str(WORKERS))
         np = people.ensure_numpy(data_dir(conn))
-        if np is None and mode != "health":
-            raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-        handlers = {"identify": lambda: identify(conn, args), "refresh": lambda: run_task(conn, mode, refresh),
-                    "health": lambda: health(conn, args), "index": lambda: run_task(conn, mode, build_search),
+        handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
+                    "health": lambda: health(conn, args),
+                    "update_search": lambda: run_task(conn, mode, build_search),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
+        if np is None and mode != "health":
+            print(json.dumps({"output": without_numpy(mode, args)}))
+            return
         print(json.dumps({"output": handlers[mode]()}))
     except Exception as e:
         print(json.dumps({"error": f"StashNet: {e}"}))

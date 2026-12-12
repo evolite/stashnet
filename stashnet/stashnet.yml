@@ -15,11 +15,11 @@ tasks:
   - name: Update face gallery
     description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions. Only new items are read again. Needs Immich machine learning.
     defaultArgs:
-      mode: refresh
+      mode: update_faces
   - name: Update search index
     description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs Immich machine learning.
     defaultArgs:
-      mode: index
+      mode: update_search
 hooks:
   - name: Auto-update face gallery
     description: With "Auto-update every N hours" set, starts Update face gallery when the last update is that old. Stash runs plugins only when something happens, so the check runs on Stash edits and scans, and whenever StashGifs opens.
