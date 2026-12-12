@@ -39,9 +39,9 @@ The model is unchanged: only how a search for a tag reads the index is learned. 
 
 A tag counts as its parent tags in Stash too, when the parent is a tag you put on items yourself: an item tagged **Sloppy Blowjob** under **Blowjob** also counts as Blowjob, so searching "Blowjob" finds it, and Blowjob learns from more items. A parent that only sorts tags, like **Acts** or **Hair Color**, is never on an item, so it's left out.
 
-So it helps to:
+[StashDB's tag tree](https://stashdb.org/tags), which many libraries use, is mostly categories: Deepthroat sits next to Blowjob under Acts, not under it. Only a few tags, like Sloppy Blowjob, have the tag they're a kind of as a parent. So it helps to:
 
-- **Put a kind of a tag under that tag.** Keep it in its category and add the tag as a second parent, as Stash allows: Deepthroat under Acts *and* Blowjob, Cum in Mouth under Finishers *and* Cumshot. Search for Blowjob then finds deepthroats too, as Stash's "include sub-tags" filter does.
+- **Put a kind of a tag under that tag.** Keep it in its category and add the tag as a second parent, as Stash allows: Deepthroat under Acts *and* Blowjob, Cum in Mouth under Finishers *and* Cumshot. Search for Blowjob then finds deepthroats too, as Stash's "include sub-tags" filter does. These are changes to your own Stash: a tool that copies StashDB's tree again would undo them.
 - **Merge tags that mean the same** (Latin and Latina, Fake Tits and Fake Boobs), with the other name as an alias. Each half learns from fewer items, and a search finds only one of them.
 - **Leave categories as they are.** Sorting tags into categories doesn't change what's learned.
 
