@@ -170,23 +170,23 @@ Each call takes a random sample of up to 100 of the scenes and images rated abov
 await ask({ mode: 'health' });
 ```
 
-Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link:
+Returns `{problem, ml_url, performers, faces, built_at, external: [{site, performers}], people, version, capabilities, search, auto_update: {hours, next_at}}`, and `checks` when asked for. When **Auto-update every N hours** is on and the last update is that old, `health` also starts one; `next_at` is when the next is due (Unix time). `problem` is `null` when faces work, otherwise the first broken link, in this order:
 
 | problem | Meaning |
 |---|---|
+| `needs_numpy` | numpy couldn't be installed for the plugin. The result then has no `search`, `auto_update` or `checks`; its counts are 0, `built_at` is `null` and `external` is empty. |
 | `ml_unreachable` | Immich ML isn't reachable at `ml_url`. |
 | `gallery_empty` | No faces learned yet; run *Update face gallery*. |
-| `needs_numpy` | numpy couldn't be installed for the plugin. |
 
 ### Checks
 
-`{mode: 'health', checks: true}` adds `checks`, which says what an update or Stash's **Generate** still has to do. It reads the whole library, so ask for it when someone is looking, not on every start. Without numpy there are no checks.
+`{mode: 'health', checks: true}` adds `checks`, which says what an update or Stash's **Generate** still has to do. It reads the whole library, so ask for it when someone is looking, not on every start. It also asks Immich ML to run both models, so the first call after they're new waits for them to download, which can take minutes. StashNet's own page in Stash is built on it: see [the StashNet page](../reference/troubleshooting.md#the-stashnet-page).
 
 ```json
 {"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-`status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag).
+Find a check by its `id`; don't rely on the order. `status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag, and `""` with neither).
 
 | id | Counts | Items |
 |---|---|---|
@@ -196,12 +196,12 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 | `scene_covers` | Scenes with a cover. | Scenes without. |
 | `image_thumbnails` | Still images over 640 px whose thumbnail file exists. | Images without. |
 | `scan_options` | Stash's saved **Scan** options for covers, sprites and thumbnails that are on. | `{type: "option", id}` of those off. All off until Scan options are saved. |
-| `ml_models` | The two models Immich ML can run. | Those that fail, with `error`. |
-| `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read. |
+| `ml_models` | The two models Immich ML can run. | `{type: "model", id}` of those that fail (`search` or `faces`), with `error`. `unknown` when Immich ML isn't reachable. |
+| `faces_pending` | Pictures and items the face gallery has read. | Those *Update face gallery* would read: performers with a new picture, scenes and images. |
 | `faces_failed` | Those the last update could read. | Those it couldn't, with `error`. |
 | `search_failed` | Items the last index update could read. | Those it couldn't, with `error`. |
 | `search_pending` | Items the search index is up to date with. | Those *Update search index* would read. |
-| `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. |
+| `search_unreadable` | Items not set aside as unreadable. | Those that are, with `error`. In this and `search_failed`, a file gone from disk gives `File is missing: <path>`. |
 | `performer_faces` | Performers with a learned face. | Performers without, with `name`. |
 | `performer_pictures` | Performers with a profile picture. | Performers without, with `name`. |
 | `scenes_with_performers` | Scenes with at least one performer. | None, counts only. |
