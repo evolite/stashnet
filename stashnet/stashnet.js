@@ -111,7 +111,10 @@
   const PATHS = { scene: "scenes", image: "images", performer: "performers" };
 
   function itemLink(item) {
-    if (item.type === "marker" && item.scene) return h(Link, { to: `/scenes/${item.scene}` }, `Marker ${item.id}`);
+    if (item.type === "marker") {
+      const marker = item.name ? `Marker ${item.id}: ${item.name}` : `Marker ${item.id}`;
+      return item.scene ? h(Link, { to: `/scenes/${item.scene}` }, marker) : marker;
+    }
     const label = item.name || `${item.type[0].toUpperCase()}${item.type.slice(1)} ${item.id}`;
     return PATHS[item.type] ? h(Link, { to: `/${PATHS[item.type]}/${item.id}` }, label) : label;
   }

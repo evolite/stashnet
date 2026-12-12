@@ -186,7 +186,7 @@ Returns `{problem, ml_url, performers, faces, built_at, external: [{site, perfor
 {"id": "scrubber_sprites", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-`status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all.
+`status` is `ok`, `warn` (something to fix, or no performers yet), `info` (worth knowing, not a fault) or `unknown` (the check couldn't be made). `items` lists up to 50 of the things that don't pass; `ok` and `total` count them all. A marker in `items` also has its `scene` and `name` (its title, else its primary tag).
 
 | id | Counts | Items |
 |---|---|---|

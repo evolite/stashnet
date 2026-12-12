@@ -2546,6 +2546,22 @@ def performer_checks(stash, gallery):
             count_check("images_with_performers", counts["taggedImages"]["count"], counts["images"]["count"])]
 
 
+def name_markers(stash, checks):
+    """A marker's number says little: the markers listed also get their `name` (title, else primary tag) and scene."""
+    listed = [item for check in checks for item in check["items"] if item["type"] == "marker"]
+    if not listed:
+        return
+    ids = ", ".join(sorted({item["id"] for item in listed}))
+    found = stash.query(f"{{ findSceneMarkers(ids: [{ids}]) {{ scene_markers {{ id title primary_tag {{ name }} "
+                        "scene { id } } } }")
+    markers = {str(m["id"]): m for m in found["findSceneMarkers"]["scene_markers"]}
+    for item in listed:
+        marker = markers.get(item["id"])
+        if marker:
+            item["name"] = marker.get("title") or (marker.get("primary_tag") or {}).get("name") or ""
+            item["scene"] = str((marker.get("scene") or {}).get("id") or "")
+
+
 def health_checks(conn, gallery):
     """health's `checks`, one entry per check. A group that fails reports "unknown" instead of failing health."""
     stash = Stash(conn)
@@ -2565,6 +2581,10 @@ def health_checks(conn, gallery):
         except Exception as e:
             log("w", f"health checks {', '.join(names)}: {e}")
             out += [unknown_check(name) for name in names]
+    try:
+        name_markers(stash, out)
+    except Exception as e:
+        log("w", f"health checks: marker names: {e}")
     return out
 
 

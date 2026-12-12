@@ -137,6 +137,11 @@ class CheckStash(FakeStash):
         video = {"duration": 100, "fingerprints": [{"type": "oshash", "value": "aa"}]}
         if "generatedPath" in q:
             return {"configuration": {"general": {"generatedPath": self.root, "videoFileNamingAlgorithm": "OSHASH"}}}
+        if "primary_tag" in q:
+            return {"findSceneMarkers": {"scene_markers": [
+                {"id": "5", "title": "", "primary_tag": {"name": "Kiss"}, "scene": {"id": "1"}},
+                {"id": "6", "title": "Intro", "primary_tag": {"name": "Kiss"}, "scene": {"id": "1"}},
+                {"id": "7", "title": "", "primary_tag": {"name": "Outro"}, "scene": {"id": "1"}}]}}
         if "findSceneMarkers" in q:
             return {"findSceneMarkers": {"scene_markers": [
                 {"id": i, "seconds": s, "scene": {"id": "1", "files": [video]}} for i, s in (("5", 10.5), ("6", 20), ("7", 150))]}}
@@ -179,6 +184,8 @@ ids = lambda name: [i["id"] for i in got[name]["items"]]
 check(ids("scrubber_sprites") == ["2"] and got["scrubber_sprites"]["ok"] == 1, "a scene without its sprite is named")
 check(ids("marker_screenshots") == ["6"] and got["marker_screenshots"]["total"] == 2, "a missing marker screenshot is named")
 check(ids("markers_past_end") == ["7"], "a marker starting after its video ends is named")
+check([got[c]["items"][0]["name"] for c in ("markers_past_end", "marker_screenshots")] == ["Outro", "Intro"],
+      "a marker is listed with its title, else its tag")
 check(got["ml_models"]["status"] == "ok", "both models answer")
 check(ids("faces_pending") == ["9"], f"a scene the face gallery hasn't read is named ({ids('faces_pending')})")
 json.dump({"scene:9": "no frame"}, open(os.path.join(d, "gallery", "retry.json"), "w"))
@@ -195,7 +202,7 @@ check(ids("scene_covers") == ["2"], "a scene without a cover is named")
 check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2,
       "only large still images need a thumbnail")
 check(ids("scan_options") == ["scanGenerateThumbnails"], "a Scan option that is off is named")
-check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone"}],
+check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone", "name": "Kiss", "scene": "1"}],
       "not yet indexed and unreadable items are told apart")
 check(ids("performer_faces") == ["3"] and ids("performer_pictures") == ["3"], "a placeholder is no picture")
 check((got["images_with_performers"]["ok"], got["images_with_performers"]["status"]) == (1, "info"),
