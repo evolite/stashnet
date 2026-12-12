@@ -1,19 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 470" width="1110" height="470" role="img" aria-label="Analytics. Right performer on top: buffalo_l 92.6%, FaceNet512 + ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%, buffalo_l + both 90.2%. Faces per performer: 1 face 81%, 2 faces 86%, 4 faces 88%, 8 faces 89%, flat after 8. No gain: mirroring, per-face matching, posed photos; more people raise wrong guesses from 4.8% to 8.1%.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 450" width="1110" height="450" role="img" aria-label="Analytics. Right performer on top: buffalo_l 92.6%, FaceNet512 + ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%, buffalo_l + both 90.2%. Faces per performer: 1 face 81%, 2 faces 86%, 4 faces 88%, 8 faces 89%, flat after 8. No gain: mirroring, per-face matching, posed photos; more people raise wrong guesses from 4.8% to 8.1%.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .h{font-size:22px;font-weight:800;fill:#f5f8fa}
     .n{font-size:16px;font-weight:800;fill:#f5f8fa}
     .s{font-size:13px;fill:#a7b6c2}
     .v{font-size:14px;font-weight:800;fill:#f5f8fa}
-    .k{font-size:12px;font-weight:800}
     .card{fill:#30404d}
     .track{fill:#202b33}
   </style>
-  <rect x="1" y="1" width="1108" height="468" rx="14" fill="#202b33" stroke="#394b59"/>
+  <rect x="1" y="1" width="1108" height="448" rx="14" fill="#202b33" stroke="#394b59"/>
   <text class="h" x="30" y="46">Analytics</text>
 
   <!-- 1. Model -->
-  <rect class="card" x="30" y="70" width="330" height="370" rx="12"/>
+  <rect class="card" x="30" y="70" width="330" height="350" rx="12"/>
   <text class="n" x="50" y="102">Model</text>
   <g transform="translate(50,140)">
     <text class="s" x="0" y="0">buffalo_l</text>
@@ -32,10 +31,9 @@
     <rect class="track" x="0" y="234" width="230" height="22" rx="4"/><rect x="0" y="234" width="207.5" height="22" rx="4" fill="#48aff0"/>
     <text class="v" x="290" y="251" text-anchor="end">90.2%</text>
   </g>
-  <text class="k" x="50" y="420" fill="#3dcc91">KEPT  buffalo_l</text>
 
   <!-- 2. Faces per performer: y = 360 - (pct - 81) * 20 -->
-  <rect class="card" x="390" y="70" width="330" height="370" rx="12"/>
+  <rect class="card" x="390" y="70" width="330" height="350" rx="12"/>
   <text class="n" x="410" y="102">Faces per performer</text>
   <line x1="430" y1="380" x2="700" y2="380" stroke="#394b59"/>
   <line x1="432" y1="180" x2="700" y2="180" stroke="#394b59" stroke-dasharray="3 5"/>
@@ -56,10 +54,9 @@
     <text x="440" y="400">1</text><text x="492" y="400">2</text><text x="544" y="400">4</text>
     <text x="596" y="400">8</text><text x="648" y="400">12</text><text x="690" y="400">16</text>
   </g>
-  <text class="k" x="410" y="420" fill="#3dcc91">KEPT  up to 16 faces each</text>
 
   <!-- 3. No gain -->
-  <rect class="card" x="750" y="70" width="330" height="370" rx="12"/>
+  <rect class="card" x="750" y="70" width="330" height="350" rx="12"/>
   <text class="n" x="770" y="102">No gain</text>
   <g transform="translate(770,150)">
     <text class="n" x="0" y="0">Mirroring</text>
@@ -71,5 +68,4 @@
     <text class="n" x="0" y="192">More people</text>
     <text class="v" x="290" y="192" text-anchor="end" style="fill:#ff7373">wrong 4.8 → 8.1%</text>
   </g>
-  <text class="k" x="770" y="420" fill="#a7b6c2">DROPPED</text>
 </svg>
