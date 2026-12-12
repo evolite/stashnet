@@ -28,4 +28,4 @@ StashNet answers questions: who is this, what looks like this, what's in the lib
 
 - **Weekly digest.** What's new since last week that looks most like your favourites, from [`for_you`](plugin-api.md#for_you).
 
-Built one? [Open an issue](https://github.com/evolite/stashnet/issues) and it can be linked here.
+**Built one?** Let us know, on the [StashNet thread on the Stash forum](https://discourse.stashapp.cc/t/stashnet/23089) or in a [GitHub issue](https://github.com/evolite/stashnet/issues), and it will be linked here.
