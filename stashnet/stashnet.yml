@@ -6,6 +6,11 @@ exec:
   - python3
   - "{pluginDir}/stashnet.py"
 interface: raw
+ui:
+  javascript:
+    - stashnet.js
+  css:
+    - stashnet.css
 tasks:
   - name: Update face gallery
     description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions. Only new items are read again. Needs Immich machine learning.
