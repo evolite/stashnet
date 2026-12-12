@@ -47,16 +47,6 @@
     });
   }
 
-  async function addDatabase(url) {
-    const { configuration } = await gql("{ configuration { plugins } }");
-    const settings = (configuration.plugins || {})[PLUGIN] || {};
-    const urls = String(settings.databaseUrls || "").split(/\s+/).filter(Boolean);
-    if (!urls.includes(url)) urls.push(url);
-    await gql("mutation($i: Map!) { configurePlugin(plugin_id: \"stashnet\", input: $i) }", {
-      i: { ...settings, databaseUrls: urls.join("\n") },
-    });
-  }
-
   async function waitForJob(id, alive) {
     while (alive.current) {
       await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -139,15 +129,68 @@
       count > check.items.length && h(Row, { name: `${number(count - check.items.length)} more` }));
   }
 
+  const SOURCE_NAMES = { "stashdb.org": "StashDB", "fansdb.cc": "FansDB" };
+  const ADD_PROBLEMS = {
+    database_unreachable: "Couldn't download it. Check the link.",
+    not_a_database: "That file isn't a face database.",
+    wrong_model: "That database was made with another face model, so StashNet can't use it.",
+  };
+
+  // What removing a database does, said before it happens.
+  function removeMessage(db) {
+    const people = `${number(db.performers)} people`;
+    if (db.source === "stashnet") {
+      const name = SOURCE_NAMES[db.site] || db.site;
+      return [`Remove ${name}?`, `Its ${people} are deleted and "Fetch external sources: ${name}" is turned off. ` +
+        "Turn it on again in Settings → Plugins → StashNet to get it back."];
+    }
+    return [`Remove ${db.site}?`, `Its ${people} are deleted. Add the link again to get them back.`];
+  }
+
+  function ConfirmRemove({ db, onCancel, onConfirm }) {
+    const [title, text] = removeMessage(db);
+    const { Modal, Button } = (api.libraries && api.libraries.Bootstrap) || {};
+    React.useEffect(() => {
+      if (Modal) return;
+      if (window.confirm(`${title}\n\n${text}`)) onConfirm(); else onCancel();
+    }, []);
+    if (!Modal) return null;
+    return h(Modal, { show: true, onHide: onCancel },
+      h(Modal.Header, { closeButton: true }, h(Modal.Title, null, title)),
+      h(Modal.Body, null, text),
+      h(Modal.Footer, null,
+        h(Button, { variant: "secondary", onClick: onCancel }, "Cancel"),
+        h(Button, { variant: "danger", onClick: onConfirm }, "Remove")));
+  }
+
   function Databases({ data, reload }) {
     const [url, setUrl] = React.useState("");
     const [note, setNote] = React.useState(null);
+    const [busy, setBusy] = React.useState(false);
+    const [removing, setRemoving] = React.useState(null);
     async function add(event) {
       event.preventDefault();
+      setBusy(true);
+      setNote("Downloading…");
       try {
-        await addDatabase(url.trim());
-        setUrl("");
-        setNote("Added. Update faces downloads it.");
+        const result = await ask({ mode: "add_database", url: url.trim() });
+        if (result.problem) {
+          setNote(ADD_PROBLEMS[result.problem] || result.problem);
+        } else {
+          setUrl("");
+          setNote(`Added ${result.site}: ${number(result.performers)} people.`);
+          await reload();
+        }
+      } catch (error) {
+        setNote(error.message);
+      }
+      setBusy(false);
+    }
+    async function remove(db) {
+      setRemoving(null);
+      try {
+        const result = await ask({ mode: "remove_database", site: db.site });
+        setNote(result.problem ? `${db.site} can't be removed here.` : `Removed ${db.site}.`);
         await reload();
       } catch (error) {
         setNote(error.message);
@@ -156,17 +199,22 @@
     const rows = [{ site: "Your library", performers: data.faces.performers }, ...data.faces.external];
     return h(Card, { title: "Face databases" },
       rows.map((db) => h(Row, {
-        key: db.site, state: db.performers ? "ok" : "run", name: db.site,
+        key: db.site, state: db.performers ? "ok" : "run", name: SOURCE_NAMES[db.site] || db.site,
         value: `${number(db.performers)} performers`,
-      })),
+      }, (db.source === "stashnet" || db.source === "link") && h("button", {
+        className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
+      }, "Remove"))),
       h("form", { className: "stashnet-add", onSubmit: add },
         h("input", {
           className: "form-control form-control-sm", type: "url", required: true, value: url,
           "aria-label": "Database link", placeholder: "Link to a database .zip",
           onChange: (event) => setUrl(event.target.value),
         }),
-        h("button", { className: "btn btn-sm btn-secondary", type: "submit" }, "Add database")),
-      note && h("div", { className: "small text-muted pb-2" }, note));
+        h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy }, "Add database")),
+      note && h("div", { className: "small text-muted pb-2" }, note),
+      removing && h(ConfirmRemove, {
+        db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
+      }));
   }
 
   function Page({ data, jobs, reload }) {

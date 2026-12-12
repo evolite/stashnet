@@ -61,10 +61,6 @@ settings:
     displayName: "Fetch external sources: FansDB (female)"
     description: FansDB female performer database, updated weekly. About 11 MB. Needs FansDB set up under Metadata Providers.
     type: BOOLEAN
-  databaseUrls:
-    displayName: Premade databases
-    description: Links to premade face databases (.zip), one per line. Each update downloads new versions into external/. Only databases made with the same face model are used.
-    type: STRING
   skipSceneLearning:
     displayName: Profile pictures only
     description: Learn faces from profile pictures only, not from frames of the scenes and images they're added to.

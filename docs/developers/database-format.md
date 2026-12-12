@@ -4,8 +4,8 @@ A face database is a folder of face vectors and the people they belong to. Your 
 
 ## Add a database
 
-- **From a link:** paste the `.zip` link under **Face databases** in [Tools → StashNet](../tools/stashnet.md), press **Add database**, then **Update faces**. The link is saved in the **Premade databases** setting, and each update downloads the database again when the server says it changed (ETag or Last-Modified).
-- **By hand:** unzip it into `<stash config>/stashnet/external/<name>/`.
+- **From a link:** paste the `.zip` link under **Face databases** in [Tools → StashNet](../tools/stashnet.md) and press **Add database**. It's downloaded right away, and each update downloads it again when the server says it changed (ETag or Last-Modified). **Remove** next to it deletes it.
+- **By hand:** unzip it into `<stash config>/stashnet/external/<name>/`. Remove the folder to remove it.
 
 StashNet uses every folder there whose manifest says `buffalo_l`.
 

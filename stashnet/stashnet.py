@@ -24,19 +24,24 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
-  health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people, external,
+  health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
+            external: [{site, performers, source: stashnet|link|folder}],
             built_at, auto_update: {hours, next_at}, task_error}, search: {problem, model, pictures, marker, image,
             scene, built_at, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one)
+  add_database     {url} -> {problem, site, performers}: adds a premade database by link and downloads it now
+  remove_database  {site} -> {problem}: removes a database added by link, or an external source (its setting is
+            turned off), with its files; faces.external says which can be removed (source "link" or "stashnet")
   (hook)    args.hookContext from Stash: with the autoUpdateHours setting, any edit queues "Update face gallery"
-            when the last update is that old (health does too)
+            (and "Update search index" once built) when the last update is that old (health does too)
 
 Problems: needs_numpy (numpy couldn't be installed), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
-not_video (duplicates of an item).
+not_video (duplicates of an item), database_unreachable, not_a_database and wrong_model (add_database),
+not_removable (remove_database).
 """
 
 import base64
@@ -73,7 +78,8 @@ VERSION = "0.15.1"
 API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search"]
+CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
+                "add_database", "remove_database"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -186,7 +192,9 @@ def unit(v):
     return v / n if n else v
 
 
-DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
+# links from before databases were managed in Tools → StashNet, moved into databases.json once
+LEGACY_DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
+PLUGIN_SETTINGS = {}
 GENDERS = {"FEMALE", "MALE", "TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "INTERSEX", "NON_BINARY"}
 
 
@@ -205,8 +213,8 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
-    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, DATABASE_URLS, SUBSCRIBED, \
-        AUTO_UPDATE_HOURS, SUGGEST_GENDERS
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEARN_FROM_SCENES, LEGACY_DATABASE_URLS, SUBSCRIBED, \
+        AUTO_UPDATE_HOURS, SUGGEST_GENDERS, PLUGIN_SETTINGS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -224,8 +232,9 @@ def configure(stash):
         AUTO_UPDATE_HOURS = max(0.0, float(settings["autoUpdateHours"]))
     if settings.get("skipSceneLearning") is True:
         LEARN_FROM_SCENES = False
+    PLUGIN_SETTINGS = dict(settings)
     if str(settings.get("databaseUrls") or "").strip():
-        DATABASE_URLS = [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
+        LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if str(settings.get("suggestGenders") or "").strip():
         try:
             SUGGEST_GENDERS = parse_genders(settings["suggestGenders"])
@@ -1031,6 +1040,10 @@ class Learned:
                                "source": "mined"}, emb))
 
 
+class WrongModel(ValueError):
+    pass
+
+
 def install_database(root, data, fallback_name):
     """Unpacks a premade database (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
     Raises ValueError when the zip isn't one database made with our model."""
@@ -1041,7 +1054,7 @@ def install_database(root, data, fallback_name):
         prefix = manifests[0][: -len(MANIFEST)]
         manifest = json.loads(z.read(manifests[0]))
         if manifest.get("model") != MODEL:
-            raise ValueError(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
+            raise WrongModel(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
         site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or fallback_name))
         target = os.path.join(root, "external", site)
         tmp = target + ".download"
@@ -1060,39 +1073,141 @@ def install_database(root, data, fallback_name):
     return site, manifest
 
 
+def database_name(url):
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", url.split("://", 1)[-1]).strip("-")[:80]
+
+
+def download_state_path(root, url):
+    return os.path.join(root, "external", f".{database_name(url)}.download.json")
+
+
+def download_database(root, url, force=False):
+    """Fetches one premade database (a .zip of one external/ folder) into external/<site>/, unless the server says
+    it hasn't changed (ETag / Last-Modified; `force` asks anyway). Returns (problem, site, manifest): manifest is None
+    when nothing new was installed."""
+    state_path = download_state_path(root, url)
+    state = {} if force else read_json_file(state_path, {})
+    request = urllib.request.Request(url, headers={k: v for k, v in (("If-None-Match", state.get("etag")),
+                                                                      ("If-Modified-Since", state.get("modified")))
+                                                   if v})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as r:
+            data, etag, modified = r.read(), r.headers.get("ETag"), r.headers.get("Last-Modified")
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return None, state.get("site"), None
+        log("w", f"database {url}: {e}")
+        return "database_unreachable", None, None
+    except Exception as e:
+        log("w", f"database {url}: {e}")
+        return "database_unreachable", None, None
+    try:
+        site, manifest = install_database(root, data, database_name(url))
+    except WrongModel as e:
+        log("w", f"database {url}: {e}")
+        return "wrong_model", None, None
+    except Exception as e:
+        log("w", f"database {url}: {e}")
+        return "not_a_database", None, None
+    write_json_file(state_path, {"url": url, "site": site, "etag": etag, "modified": modified})
+    log("i", f"database {site}: {manifest.get('performers', '?')} people from {url}")
+    return None, site, manifest
+
+
 def download_databases(root, urls):
-    """Fetch each premade database (a .zip of one external/ folder) into external/<site>/. A database is only
-    downloaded again when the server says it changed (ETag / Last-Modified). Returns how many were updated."""
-    updated = 0
-    for url in urls:
-        name = re.sub(r"[^A-Za-z0-9._-]+", "-", url.split("://", 1)[-1]).strip("-")[:80]
-        state_path = os.path.join(root, "external", f".{name}.download.json")
-        try:
-            state = json.load(open(state_path))
-        except (OSError, ValueError):
-            state = {}
-        request = urllib.request.Request(url, headers={k: v for k, v in (("If-None-Match", state.get("etag")),
-                                                                          ("If-Modified-Since", state.get("modified")))
-                                                       if v})
-        try:
-            with urllib.request.urlopen(request, timeout=120) as r:
-                data, etag, modified = r.read(), r.headers.get("ETag"), r.headers.get("Last-Modified")
-        except urllib.error.HTTPError as e:
-            if e.code != 304:
-                log("w", f"database {url}: {e}")
-            continue
-        except Exception as e:
-            log("w", f"database {url}: {e}")
-            continue
-        try:
-            site, manifest = install_database(root, data, name)
-        except Exception as e:
-            log("w", f"database {url}: {e}")
-            continue
-        json.dump({"url": url, "site": site, "etag": etag, "modified": modified}, open(state_path, "w"))
-        log("i", f"database {site}: {manifest.get('performers', '?')} people from {url}")
-        updated += 1
-    return updated
+    """Fetches each premade database that changed. Returns how many were updated."""
+    return sum(1 for url in urls if download_database(root, url)[2] is not None)
+
+
+def read_json_file(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json_file(path, value):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(value, f)
+    os.replace(path + ".tmp", path)
+
+
+def databases_path(root):
+    return os.path.join(root, "external", "databases.json")
+
+
+def linked_databases(root):
+    """The premade databases added by link in Tools → StashNet: [{url, site}]. The first time, the links of the old
+    Premade databases setting (and FACE_DATABASE_URLS) are moved in; after that only this list counts."""
+    path = databases_path(root)
+    entries = read_json_file(path, None)
+    if entries is None:
+        entries = [{"url": url, "site": read_json_file(download_state_path(root, url), {}).get("site")}
+                   for url in dict.fromkeys(LEGACY_DATABASE_URLS)]
+        write_json_file(path, entries)
+    return entries
+
+
+def add_database(conn, args):
+    """Adds a premade database by link and downloads it now, so a bad link is reported at once."""
+    url = str(args.get("url") or "").strip()
+    if not re.match(r"https?://", url):
+        raise ValueError("add_database needs a url (http or https)")
+    root = data_dir(conn)
+    problem, site, manifest = download_database(root, url, force=True)
+    if problem:
+        return {"problem": problem, "site": None, "performers": 0}
+    entries = [e for e in linked_databases(root) if e["url"] != url] + [{"url": url, "site": site}]
+    write_json_file(databases_path(root), entries)
+    return {"problem": None, "site": site, "performers": manifest.get("performers", 0)}
+
+
+def database_source(root, site):
+    """Where an external/ folder came from: "stashnet" (an external source StashNet keeps), "link" (added by link)
+    or "folder" (put there by hand or another tool; StashNet leaves it alone)."""
+    if os.path.exists(os.path.join(root, "external", site, "state.json")):
+        return "folder"
+    if site in SOURCES:
+        return "stashnet"
+    if any(e.get("site") == site for e in linked_databases(root)):
+        return "link"
+    return "folder"
+
+
+def remove_database(conn, args):
+    """Removes a database added by link, or an external source (and turns its setting off), with its files."""
+    root = data_dir(conn)
+    folders = {db["site"]: db["folder"] for db in people.summary(root, MODEL)}
+    if args.get("site") not in folders:
+        raise ValueError("remove_database needs the site of a database, as health lists it in faces.external")
+    site = folders[args["site"]]
+    source = database_source(root, site)
+    if source == "folder":
+        return {"problem": "not_removable"}
+    if source == "stashnet":
+        global SUBSCRIBED
+        settings = {**{k: v for k, v in PLUGIN_SETTINGS.items() if k != "databaseUrls"}, SOURCES[site]: False}
+        Stash(conn).query('mutation($i: Map!) { configurePlugin(plugin_id: "%s", input: $i) }' % PLUGIN_ID,
+                          {"i": settings})
+        PLUGIN_SETTINGS[SOURCES[site]] = False
+        SUBSCRIBED = [s for s in SUBSCRIBED if s != site]
+        state_path = os.path.join(root, "external", ".sources.json")
+        state = read_json_file(state_path, {})
+        state.pop(site, None)
+        write_json_file(state_path, state)
+    entries = linked_databases(root)
+    for e in entries:
+        if e.get("site") == site:
+            try:
+                os.remove(download_state_path(root, e["url"]))
+            except OSError:
+                pass
+    write_json_file(databases_path(root), [e for e in entries if e.get("site") != site])
+    shutil.rmtree(os.path.join(root, "external", site), ignore_errors=True)
+    log("i", f"database {site}: removed")
+    return {"problem": None}
 
 
 # External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and served from a
@@ -1304,8 +1419,7 @@ def update_gallery(conn):
         raise RuntimeError(f"Immich ML isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
-    if DATABASE_URLS:
-        download_databases(gallery.root, DATABASE_URLS)
+    download_databases(gallery.root, [e["url"] for e in linked_databases(gallery.root)])
     subscribe(gallery.root, SUBSCRIBED, connected_sites(stash, SUBSCRIBED) if SUBSCRIBED else set())
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
@@ -2687,7 +2801,10 @@ def health(conn, args=None):
         errors = state.get("errors") or {}
     faces.update(problem=problem, performers=performers, learned=len(with_face),
                  people=index.manifest["people"] if index else performers,
-                 external=people.summary(gallery.root, MODEL), built_at=gallery.updated_at or None,
+                 external=[{"site": db["site"], "performers": db["performers"],
+                            "source": database_source(gallery.root, db["folder"])}
+                           for db in people.summary(gallery.root, MODEL)],
+                 built_at=gallery.updated_at or None,
                  task_error=errors.get("update_faces"))
     if AUTO_UPDATE_HOURS > 0:
         faces["auto_update"]["next_at"] = last + AUTO_UPDATE_HOURS * 3600
@@ -2748,10 +2865,12 @@ def main():
                     "update_search": lambda: run_task(conn, mode, build_search),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
-                    "duplicates": lambda: duplicates(conn, args)}
+                    "duplicates": lambda: duplicates(conn, args),
+                    "add_database": lambda: add_database(conn, args),
+                    "remove_database": lambda: remove_database(conn, args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if np is None and mode != "health":
+        if np is None and mode not in ("health", "add_database", "remove_database"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
         print(json.dumps({"output": handlers[mode]()}))

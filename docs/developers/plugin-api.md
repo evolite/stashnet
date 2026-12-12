@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces`, `update_search`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `health`, `update_faces`, `update_search`, `add_database`, `remove_database`.
 
 ---
 
@@ -289,7 +289,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     performers,   // performers with a learned face
     learned,      // learned faces
     people,       // everyone identify can match, external databases included
-    external,     // [{ site, performers }]
+    external,     // [{ site, performers, source }]: source is 'stashnet' (StashDB/FansDB), 'link' or 'folder'
     built_at,     // face gallery's last update (Unix time), or null
     auto_update,  // { hours, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
@@ -364,6 +364,42 @@ No arguments.
   failed,      // to be retried next update
 }
 ```
+
+---
+
+## add_database
+
+Adds a [premade database](database-format.md) by link and downloads it now. StashNet 0.16.0 and later.
+
+```js
+await ask({ mode: 'add_database', url: 'https://example.com/my-db.zip' });
+```
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `url` | yes | Link to the database `.zip`. |
+
+**Response:** `{ problem, site, performers }`. `problem` is `database_unreachable`, `not_a_database` or `wrong_model`; the link is then not saved.
+
+---
+
+## remove_database
+
+Removes a database and its files. StashNet 0.16.0 and later. Ask the user to confirm first.
+
+```js
+await ask({ mode: 'remove_database', site: 'my-db' });
+```
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `site` | yes | A `site` from `health`'s `faces.external`. |
+
+- `source: 'link'`: the link and its files are removed.
+- `source: 'stashnet'` (StashDB, FansDB): its files are removed and its **Fetch external sources** setting is turned off.
+- `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
+
+**Response:** `{ problem }`.
 
 ---
 

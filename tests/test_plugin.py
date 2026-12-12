@@ -311,6 +311,50 @@ sn.download_databases(root, [f"{base}/evil.zip"])
 check(not os.path.exists(os.path.join(root, "escape.txt")) and not os.path.exists(os.path.join(os.path.dirname(root), "escape.txt")),
       "files can't escape the database folder")
 check(sn.download_databases(root, [f"{base}/missing.zip"]) == 0, "a missing database is skipped")
+
+# databases are added and removed in Tools → StashNet; the old setting's links are moved over once
+dbs = {"Dir": tempfile.mkdtemp()}; dd = sn.data_dir(dbs)
+_legacy = sn.LEGACY_DATABASE_URLS; sn.LEGACY_DATABASE_URLS = [f"{base}/good.zip"]
+check(sn.linked_databases(dd) == [{"url": f"{base}/good.zip", "site": None}], "the old setting's links are moved over")
+sn.LEGACY_DATABASE_URLS = []
+check(sn.add_database(dbs, {"url": f"{base}/other.zip"}) == {"problem": "wrong_model", "site": None, "performers": 0},
+      "a database made with another model is refused at once")
+check(sn.add_database(dbs, {"url": f"{base}/missing.zip"})["problem"] == "database_unreachable", "a dead link is reported")
+open(os.path.join(srv_dir, "junk.zip"), "wb").write(b"not a zip")
+check(sn.add_database(dbs, {"url": f"{base}/junk.zip"})["problem"] == "not_a_database", "a file that isn't a database is reported")
+check(len(sn.linked_databases(dd)) == 1, "refused links aren't saved")
+r = sn.add_database(dbs, {"url": f"{base}/good.zip"})
+check(r == {"problem": None, "site": "shared-db", "performers": 1} and sn.linked_databases(dd) == [{"url": f"{base}/good.zip", "site": "shared-db"}],
+      f"a good link is downloaded at once and saved once ({r})")
+def copy_db(site):
+    folder = os.path.join(dd, "external", site); shutil.copytree(os.path.join(dd, "external", "shared-db"), folder)
+    m = json.load(open(os.path.join(folder, "manifest.json"))); m["site"] = site
+    json.dump(m, open(os.path.join(folder, "manifest.json"), "w")); return folder
+src, hand = copy_db("stashdb.org"), copy_db("mine")
+sources = {db["site"]: sn.database_source(dd, db["folder"]) for db in sn.people.summary(dd, sn.MODEL)}
+check(sources == {"shared-db": "link", "stashdb.org": "stashnet", "mine": "folder"}, f"each database says where it came from ({sources})")
+check(sn.remove_database(dbs, {"site": "mine"}) == {"problem": "not_removable"} and os.path.exists(hand),
+      "a folder put there by hand is left alone")
+check(sn.remove_database(dbs, {"site": "shared-db"}) == {"problem": None} and sn.linked_databases(dd) == []
+      and not os.path.exists(os.path.join(dd, "external", "shared-db"))
+      and not os.path.exists(sn.download_state_path(dd, f"{base}/good.zip")), "removing a link deletes it and its files")
+sent = []
+class _Cfg:
+    def __init__(self, c): pass
+    def query(self, q, v=None): sent.append((q, v)); return {"configurePlugin": {}}
+_st, _ps = sn.Stash, sn.PLUGIN_SETTINGS; sn.Stash = _Cfg; sn.PLUGIN_SETTINGS = {"getStashdb": True, "getFansdb": True, "workers": 4}
+json.dump({"stashdb.org": "abc"}, open(os.path.join(dd, "external", ".sources.json"), "w"))
+check(sn.remove_database(dbs, {"site": "stashdb.org"}) == {"problem": None} and not os.path.exists(src)
+      and "stashdb.org" not in json.load(open(os.path.join(dd, "external", ".sources.json"))),
+      "removing StashDB deletes its files")
+check(len(sent) == 1 and "configurePlugin" in sent[0][0] and sent[0][1]["i"] == {"getStashdb": False, "getFansdb": True, "workers": 4},
+      f"and turns its setting off, keeping the other settings ({sent})")
+try:
+    sn.remove_database(dbs, {"site": "nope"}); check(False, "an unknown site is refused")
+except ValueError:
+    check(True, "an unknown site is refused")
+sn.Stash, sn.PLUGIN_SETTINGS, sn.LEGACY_DATABASE_URLS = _st, _ps, _legacy
+shutil.rmtree(dbs["Dir"], ignore_errors=True)
 httpd.shutdown()
 
 # identify: frames come from around the moment on screen, and that frame counts double

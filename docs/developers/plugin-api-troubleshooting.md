@@ -18,7 +18,11 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | `unreadable` | `identify`, `similar` | No picture can be read from the item: it doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates` with `item` | The item was added since the last index update. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
+| `database_unreachable` | `add_database` | The link couldn't be downloaded. |
+| `not_a_database` | `add_database` | The file isn't a face database: it must be a `.zip` with one `manifest.json`. |
+| `wrong_model` | `add_database` | The database was made with another face model. |
+| `not_removable` | `remove_database` | A folder StashNet didn't add; remove it by hand. |
 
 ## GraphQL errors
 
-A GraphQL error means the request was wrong (an unknown mode, an unknown value in `types`, `of` or `against`, `identify` with neither `image` nor `item`) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.
+A GraphQL error means the request was wrong (an unknown mode, an unknown value in `types`, `of` or `against`, `identify` with neither `image` nor `item`, an unknown gender, `add_database` without an http(s) `url`, `remove_database` with a `site` that isn't listed) or something broke. `update_faces` and `update_search` also fail when Immich ML isn't reachable or numpy couldn't be installed; `health` keeps the reason as that feature's `task_error`.

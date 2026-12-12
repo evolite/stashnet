@@ -32,6 +32,8 @@ Face databases of StashDB and FansDB performers, updated weekly: 1 to 3 face vec
 2. In **Settings → Plugins → StashNet**, turn on **Fetch external sources: StashDB (female)**, **FansDB (female)**, or both.
 3. Run **Update faces**.
 
+To remove one, press **Remove** next to it under **Face databases** in [Tools → StashNet](../tools/stashnet.md). That deletes its faces and turns its setting off.
+
 | Source | Size |
 |---|---|
 | StashDB (female) | about 25 MB, growing to about 110 MB |

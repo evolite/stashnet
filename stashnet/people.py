@@ -79,7 +79,8 @@ def site_dirs(db_dir, model):
 
 
 def summary(db_dir, model):
-    return [{"site": m.get("site"), "performers": m.get("performers", 0)} for _, m in site_dirs(db_dir, model)]
+    return [{"site": m.get("site"), "folder": os.path.basename(path), "performers": m.get("performers", 0)}
+            for path, m in site_dirs(db_dir, model)]
 
 
 class Node:
