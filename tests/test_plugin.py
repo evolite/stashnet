@@ -289,7 +289,7 @@ shutil.rmtree(CheckStash.root, ignore_errors=True)
 sn.np = None
 h = sn.health(conn)
 check((h["faces"]["problem"], h["search"]["problem"]) == ("needs_numpy", "needs_numpy"), "no numpy: needs_numpy reported")
-check(sn.without_numpy("search", {}) == {"problem": "needs_numpy", "results": []}
+check(sn.without_numpy("search", {}) == {"problem": "needs_numpy", "tag": None, "results": []}
       and sn.without_numpy("identify", {}) == {"problem": "needs_numpy", "faces": [], "frames": 0},
       "no numpy: the other modes answer in their own shape")
 check(sn.health(conn)["capabilities"] == sn.CAPABILITIES, "no numpy: capabilities still reported")

@@ -1,0 +1,128 @@
+"""Search queries learned from your own tags, on top of the fixed CLIP model.
+
+For each tag on enough indexed items, a logistic regression learns which pictures carry it, from the items' CLIP
+vectors (each the average of its frames). The vectors are whitened first (a fixed transform learned from the
+library, so every direction counts the same), which is what makes this work: offline it ranked held-out items
+twice as well as the tag's name as text (tests/tag_eval.py). What it learns folds back into one query vector and
+a bias per tag, so a search for the tag ranks the index like any query, by its items' average vectors.
+
+Saved in <data>/search/ by Update search index: learned.npy (a row per tag: the query vector, then the bias,
+float32) and learned.json ({model, trained_at, tags: [{name, aliases, items}]} in row order), written last.
+Numpy only.
+"""
+import json
+import os
+import time
+
+MIN_ITEMS = 30  # a tag on fewer indexed items, or on all but this many, keeps searching by its name
+MAX_TRAIN = 50000  # items trained on at most, picked at random from a bigger library
+WHITEN_EPS = 1e-2  # how far the smallest directions are lifted, as a share of the largest
+L2 = 1e-3
+EPOCHS = 30
+BATCH = 256
+RATE = 1e-3
+VECTORS, META = "learned.npy", "learned.json"
+
+
+def train(np, X, Y, seed=0):
+    """(query vectors [tags, dim], biases [tags]) from unit vectors X [items, dim] and 0/1 labels Y [items, tags]:
+    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike."""
+    X = np.asarray(X, np.float32)
+    Y = np.asarray(Y, np.float32)
+    mu = X.mean(0)
+    values, vecs = np.linalg.eigh(np.cov((X - mu).T))
+    P = (vecs / np.sqrt(np.maximum(values, 0) + WHITEN_EPS * values.max())).astype(np.float32)
+    Z = (X - mu) @ P
+    rng = np.random.default_rng(seed)
+    W = np.zeros((Z.shape[1], Y.shape[1]), np.float32)
+    b = np.zeros(Y.shape[1], np.float32)
+    share = Y.mean(0)
+    weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
+    mW, vW, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
+    for _ in range(EPOCHS):  # Adam
+        for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
+            t += 1
+            grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
+            gW, gb = Z[idx].T @ grad + L2 * W, grad.sum(0)
+            mW, vW = 0.9 * mW + 0.1 * gW, 0.999 * vW + 0.001 * gW ** 2
+            mb, vb = 0.9 * mb + 0.1 * gb, 0.999 * vb + 0.001 * gb ** 2
+            W -= RATE * (mW / (1 - 0.9 ** t)) / (np.sqrt(vW / (1 - 0.999 ** t)) + 1e-8)
+            b -= RATE * (mb / (1 - 0.9 ** t)) / (np.sqrt(vb / (1 - 0.999 ** t)) + 1e-8)
+    Q = P @ W  # (x - mu) P W + b = x Q + (b - mu Q)
+    return Q.T.copy(), (b - mu @ Q).astype(np.float32)
+
+
+def learnable(labels, least=MIN_ITEMS):
+    """Tag names in `labels` (a set of names per item) on at least `least` items and missing from as many, most
+    used first."""
+    counts = {}
+    for names in labels:
+        for name in names:
+            counts[name] = counts.get(name, 0) + 1
+    return sorted((n for n, c in counts.items() if least <= c <= len(labels) - least), key=lambda n: -counts[n])
+
+
+def fit(np, X, labels, seed=0):
+    """(names, query vectors, biases, items per tag) for every learnable tag of items X with `labels`."""
+    names = learnable(labels)
+    if not names:
+        return [], np.zeros((0, X.shape[1]), np.float32), np.zeros(0, np.float32), []
+    column = {n: j for j, n in enumerate(names)}
+    Y = np.zeros((len(labels), len(names)), np.float32)
+    for i, item_names in enumerate(labels):
+        for name in item_names:
+            if name in column:
+                Y[i, column[name]] = 1
+    counts = [int(c) for c in Y.sum(0)]
+    if len(X) > MAX_TRAIN:
+        pick = np.random.default_rng(seed).choice(len(X), MAX_TRAIN, replace=False)
+        X, Y = X[pick], Y[pick]
+        keep = (Y.sum(0) > 0) & (Y.sum(0) < len(Y))
+        names, Y, counts = [n for n, k in zip(names, keep) if k], Y[:, keep], [c for c, k in zip(counts, keep) if k]
+    Q, bias = train(np, X, Y, seed)
+    return names, Q, bias, counts
+
+
+def save(np, search_dir, model, names, Q, bias, counts, aliases=None):
+    aliases = aliases or {}
+    os.makedirs(search_dir, exist_ok=True)
+    rows = np.concatenate([np.asarray(Q, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
+    with open(os.path.join(search_dir, VECTORS + ".part"), "wb") as f:
+        np.save(f, rows)
+    os.replace(os.path.join(search_dir, VECTORS + ".part"), os.path.join(search_dir, VECTORS))
+    meta = {"model": model, "trained_at": int(time.time()),
+            "tags": [{"name": n, "aliases": list(aliases.get(n, [])), "items": c} for n, c in zip(names, counts)]}
+    with open(os.path.join(search_dir, META + ".part"), "w") as f:
+        json.dump(meta, f)
+    os.replace(os.path.join(search_dir, META + ".part"), os.path.join(search_dir, META))
+
+
+def key(text):
+    return " ".join(str(text).lower().split())
+
+
+class Learned:
+    """The saved tag queries; find(text) -> (tag name, query vector, bias) when the text names a learned tag (its
+    name or an alias, any case), else None."""
+
+    def __init__(self, np, search_dir, model):
+        self.by_text, self.tags = {}, []
+        try:
+            with open(os.path.join(search_dir, META)) as f:
+                meta = json.load(f)
+            rows = np.load(os.path.join(search_dir, VECTORS))
+        except (OSError, ValueError):
+            return
+        if meta.get("model") != model or len(rows) != len(meta.get("tags") or []):
+            return
+        self.tags = meta["tags"]
+        found = [(tag["name"], row[:-1], float(row[-1])) for row, tag in zip(rows, self.tags)]
+        for entry, tag in zip(found, self.tags):
+            self.by_text.update({key(a): entry for a in tag.get("aliases", [])})
+        self.by_text.update({key(entry[0]): entry for entry in found})  # a name wins over another tag's alias
+
+    def __len__(self):
+        return len(self.tags)
+
+    def find(self, text):
+        return self.by_text.get(key(text))

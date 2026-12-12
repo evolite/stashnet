@@ -15,9 +15,11 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
-  search    {text, types?: [marker|image|scene], limit?} -> {problem, results: [{type, id, score, at?}]}, best
-            first; `at` is the second of the item's best-matching frame (in the scene's time for a marker)
-  similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search
+  search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
+            at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
+            marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
+            is false
+  similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
   for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
             images, leaving those out; a random sample of them each call, so the order changes
   duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],
@@ -31,7 +33,8 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
   update_faces   updates the face gallery -> {performers, learned, new, failed}
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
-            scene's scrubber sprite (decoded frames for a scene without one)
+            scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
+            enough items (learned.py)
   sources   {} -> {problem, indexes: [{url, name, problem}], sources: [{site, name, performers, bytes, genders,
             added, connected, index, version, updated_at}]}: the databases that can be added: the external sources
             (StashDB, FansDB; index null) and those of each database index added
@@ -3238,7 +3241,7 @@ def without_numpy(mode, args):
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",)}
     if mode not in empty:
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-    frames = {"frames": 0} if mode == "identify" else {}
+    frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else {}
     return {"problem": "needs_numpy", **{key: [] for key in empty[mode]}, **frames}
 
 
