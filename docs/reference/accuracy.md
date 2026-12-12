@@ -66,6 +66,9 @@ Tried, measured and left out.
 | Text mixed into the tag's classifier | the classifier alone | 0.425 → 0.413 |
 | A small neural net | the classifier | +0.01–0.02, but runs on every frame of every search |
 | Nearest neighbours, on markers | the classifier | 0.392 → 0.263 |
+| Guiding a tag with a part it needs (Blowjob needs "penis", as words or your Big Dick tag) | the classifier alone | Blowjob 0.756 → 0.59–0.65; same for Deepthroat, Cumshot, Doggy Style and Handjob |
+| Each tag learned only on the kinds it's used on (Blowjob on images and markers, Hairless Pussy on scenes) | learned on every item | its own kinds 0.261–0.283 → 0.258–0.281; all items 0.25–0.28 → 0.17–0.22 |
+| Rejected suggestions as extra negatives (simulated, up to 17,300) | no feedback | 0.288 → 0.286, 0.262 weighted 10× |
 | **Suggest tags for the frame on screen** · average precision of the tags offered, held-out items | | |
 | Learned tags (corrected for how common each tag is) | the tags of the 25 most alike items, as [StashGifs](https://github.com/evolite/stashgifs) does | 0.54–0.57 → 0.52–0.54 |
 | Those 25 items' tags mixed with learned tags, 0.3 learned | their tags alone | 0.54–0.57 → 0.57–0.59; top tag right 61–66% → 64–69%; not worth a new mode |
