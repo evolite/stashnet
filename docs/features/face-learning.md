@@ -49,7 +49,7 @@ Faces learned before are kept when you switch to a faster choice. Switching back
 
 ## Auto-update
 
-**Auto-update** runs **Update face gallery** and **Update search index** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. Each runs only once you've run it yourself the first time, as a first run can take hours. With **Face databases only**, a face database you added is enough, as the face update then reads nothing.
+**Auto-update** runs **Update face gallery**, **Update search index** and **Read text** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. **Read text** waits until **Update search index** has ended. Each runs only once you've run it yourself the first time, as a first run can take hours; text read by **Update search index** before StashNet 0.19.0 counts for **Read text**. With **Face databases only**, a face database you added is enough, as the face update then reads nothing.
 
 - **Bulk edits run it twice at most:** edits made while it runs queue one more round when it ends.
 - **Only what changed is read.** With nothing new, an update takes seconds.

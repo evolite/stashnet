@@ -2,11 +2,11 @@
 
 StashNet reads the text in every scene, clip and image once (watermarks, website addresses, account handles, title cards and captions) and keeps it. The [`text`](../developers/plugin-api.md#text) mode finds items by it, and the [`studio`](../developers/plugin-api.md#studio) mode suggests [studios](#studios) from it.
 
-![How text in frames is read and found. During Update search index, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
+![How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
 
-**Needs:** the [content index](content-indexing.md), **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later.
+**Needs:** **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later. [Visual search](content-indexing.md) isn't needed ([Studios](#studios) says what changes without it).
 
-**Run it:** part of **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task); its **Text read** row says how many items are read. Later runs only read what's new or changed.
+**Run it:** **Read text** in [Tools → StashNet](../tools/stashnet.md) (the **Read text** task, StashNet 0.19.0 and later; before, **Update search index** read the text). Its **Text read** row says how many items are read and how many the next run reads. Later runs only read what's new or changed; [Auto-update](face-learning.md#auto-update) runs it after **Update search index**. A stopped run keeps what it read.
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text): one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each names.
 
@@ -52,7 +52,7 @@ Matching happens when you ask, so a new studio or alias needs no new read.
 ![How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as Instagram or a clip site. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.](../studio-flow.svg)
 
 1. **The watermark:** a studio named in the text (see above).
-2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Text reading** off too.
+2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Text reading** off too. With **Visual search** off there's no look, and only watermarks guess.
 3. **The guess:** a watermark wins and is sure. Without one, the look's studio is sure when more than half the neighbours share it; below that, its share says how much to trust it.
 
 `which: 'missing'` lists the items without a studio (or with a host as studio) that have a guess, and `which: 'differs'` the items whose watermark names another studio than the one in Stash, its parent and children aside.
@@ -69,4 +69,4 @@ PaddleOCR's `PP-OCRv5_mobile`, which Immich ML downloads by default and stashnet
 
 ## Size and speed
 
-The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1.5 s per item on a GPU and 2 s on a CPU, mostly ffmpeg getting the frames; *Update search index* reads several at once ([Performance](../reference/performance.md#text-reading)). Items that fail are retried on the next update; unreadable files wait in `text-failed.json` until they change. Asking reads nothing: `text` answers in about a second for a whole library, `studio` in a few seconds (mostly comparing each item with its look-alikes).
+The text goes in `<stash config>/stashnet/search/text.json`, a few hundred bytes per item. Reading takes about 1.5 s per item on a GPU and 2 s on a CPU, mostly ffmpeg getting the frames; **Read text** reads several at once ([Performance](../reference/performance.md#text-reading)). Items that fail are retried on the next run; unreadable files wait in `text-failed.json` until they change. Asking reads nothing: `text` answers in about a second for a whole library, `studio` in a few seconds (mostly comparing each item with its look-alikes).

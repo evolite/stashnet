@@ -10,7 +10,7 @@ Chosen first, under **Features** at the top of the page. A feature that's off re
 |---|---|---|
 | Faces | **Off**, **Face databases only** (reads nothing, suggests from the face databases you add), **One scene per performer**, **All scenes and images** (from Stash's previews), **All, full size** (from your files). See [Speed or accuracy](../features/face-learning.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one`, `previews` or `all` |
 | Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
-| Text reading | **Off**, **Previews** or **Full size**; needs Visual search, as text is read during its update. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
+| Text reading | **Off**, **Previews** or **Full size**; read by its own task, **Read text**, with or without Visual search. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
 
 Until a feature is chosen it reads nothing. A library from before 0.18.0 starts with what it had: faces learned count as **All, full size**, which reads the files as before, a search index as **All frames**, and Text reading as it was.
 
@@ -50,4 +50,4 @@ Set in Stash's environment; a choice made on Tools → StashNet wins.
 | `FACE_AUTO_UPDATE` | Auto-update (`true`) |
 | `FACE_READ_TEXT` | Text reading: `files` (or `true`) or `previews` |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |
-| `SEARCH_ML_REQUESTS` | Pictures sent to the ML server at once during *Update search index* (default `4`) |
+| `SEARCH_ML_REQUESTS` | Pictures sent to the ML server at once during *Update search index* and *Read text* (default `4`) |

@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_database`, `remove_database`.
 
 ---
 
@@ -219,9 +219,33 @@ No arguments.
   scene,
   duplicate_groups,  // groups of duplicate clips, null if they couldn't be prepared
   learned_tags,      // tags learned for search, null if they couldn't be (search keeps the ones before)
-  text_read,         // items whose text was read (for studio), null with Text reading off or after a failure
 }
 ```
+
+Before StashNet 0.19.0 it also read the text, and returned `text_read`. Text is now read by [`update_text`](#update_text).
+
+## update_text
+
+Runs *Read text*: the text in new and changed scenes and images, for [`text`](#text) and [`studio`](#studio) ([Text Reading](../features/text-reading.md)). Needs **Text reading** on, not **Visual search**. The first run can take hours, so prefer starting the task. StashNet 0.19.0 and later.
+
+```js
+await ask({ mode: 'update_text' });
+```
+
+No arguments.
+
+**Response**
+
+```js
+{
+  read,         // items whose text is stored
+  new,          // items read by this run
+  failed,       // items to try again next run
+  unreadable,   // items skipped until they change
+}
+```
+
+With **Text reading** off: `{ off: true }`. It fails when the ML server isn't reachable or can't run the OCR model, or when 20 items in a row fail; what it read is kept.
 
 ## duplicates
 
@@ -304,7 +328,7 @@ The same shape as [`search`](#search), best first.
 
 ## studio
 
-Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/text-reading.md#studios)). With **Text reading** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
+Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/text-reading.md#studios)). With **Text reading** off, or for an item whose text isn't read yet, the look alone guesses. With **Visual search** off, the watermarks alone guess (StashNet 0.19.0 and later). StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'studio', item: 'http://localhost:9999/scenes/123' });   // one scene or image
@@ -326,7 +350,8 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ```js
 {
-  problem,            // null, needs_numpy, index_empty; with item: not_indexed
+  problem,            // null, needs_numpy, index_empty; with item: not_indexed. With Visual search off (0.19.0
+                      // and later): ocr_off, nothing_read; with item: not_read
   read,               // items whose text is stored (all types), 0 with Text reading off
   items: [            // sure guesses first, then watermarks before looks, then by share
     {
@@ -348,7 +373,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ## text
 
-The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text Reading](../features/text-reading.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Text reading** on. StashNet 0.17.0 and later.
+The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text Reading](../features/text-reading.md)). It only reads what *Read text* stored, so it answers in about a second for a whole library. Needs **Text reading** on. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item
@@ -418,7 +443,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read (0.18.0 and later)
     faces,        // 'off', 'databases', 'one', 'previews' or 'all'
     search,       // 'quick', 'fewer', 'all' or false
-    text,         // 'previews', 'files' or false; false while search is
+    text,         // 'previews', 'files' or false; independent of search from 0.19.0 (before, false while search was)
   },
   workers, cpus,  // items read at once during updates, and the CPU cores Stash can use (0.18.0 and later)
   match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone (0.18.0 and later)
@@ -447,6 +472,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
       on,         // the Text reading feature
       read,       // items whose text is read
       problem,    // null, or ocr_model (with checks: true)
+      task_error, // why the last Read text (update_text) failed, until one succeeds (0.19.0 and later)
     },
     task_error,
   },
@@ -463,7 +489,7 @@ What updates and Stash's **Generate** still have to do, as in [Tools → StashNe
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
 ```
 
-Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` is `ok`, `warn`, `info` or `unknown`. `faces_pending`, `search_pending` and `text_pending` are `info` at most: new items wait for the next update, which is normal between updates. `items` lists up to 50 that don't pass.
+Find a check by `id`. `feature` is `faces`, `search`, `text` or `null` (every feature); `text_pending` and `text_failed` are `text` from StashNet 0.19.0, `search` before. `status` is `ok`, `warn`, `info` or `unknown`. `faces_pending`, `search_pending` and `text_pending` are `info` at most: new items wait for the next update, which is normal between updates. `items` lists up to 50 that don't pass.
 
 | id | Passes (`ok` counts) |
 |---|---|
@@ -482,7 +508,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `search_pending` | Items the search index is up to date with. |
 | `search_failed` | Items the last index update could read. Items have `error`. |
 | `search_unreadable` | Items not set aside as unreadable. Items have `error`; a file gone from disk gives `File is missing: <path>`, also in `search_failed`. |
-| `text_pending` | Scenes and images whose text is read. `info` at most. Only with **Text reading** on. |
+| `text_pending` | Scenes and images whose text is read; the others wait for the next *Read text*. `info` at most. Only with **Text reading** on. |
 | `text_failed` | Those whose text could be read. Items have `error`. Only with **Text reading** on. |
 | `performer_faces` | Performers with a learned face. Items have `name`. |
 | `performer_pictures` | Performers with a profile picture. Items have `name`. |
@@ -491,7 +517,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 
 **Auto-update**
 
-With [auto-update](../features/face-learning.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update face gallery** and **Update search index**, each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. `faces.auto_update` covers both. Earlier versions ran it every N hours: `{hours, next_at}`.
+With [auto-update](../features/face-learning.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update face gallery**, **Update search index** and **Read text** (after the search index has ended; StashNet 0.19.0 and later), each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. `faces.auto_update` covers both. Earlier versions ran it every N hours: `{hours, next_at}`.
 
 ---
 

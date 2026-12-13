@@ -142,7 +142,7 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 1. Run **Settings → Tasks → StashNet: Update face gallery**. The first run takes a while on a large library. See [Face Learning](../features/face-learning.md).
 2. Run **Settings → Tasks → StashNet: Update search index** to [index your content](../features/content-indexing.md). On a CPU, the first run can take hours on a large library, so start it when you won't need the Mac for a while. After that, [Auto-update](../features/face-learning.md#auto-update) keeps it current.
 
-Optional: turn on **Text reading** under **Features** on Tools → StashNet, and the search index update also reads the text in scenes, clips and images. Path B needs stashnet-ml 0.3 or later. See [Text reading](../features/text-reading.md).
+Optional: turn on **Text reading** under **Features** on Tools → StashNet, then run **Read text** to read the text in scenes, clips and images. Path B needs stashnet-ml 0.3 or later. See [Text reading](../features/text-reading.md).
 
 !!! success "Check it works"
     Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).
