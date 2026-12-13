@@ -4,7 +4,7 @@ Everything is set in [Tools → StashNet](../tools/stashnet.md), next to what it
 
 ## Features
 
-Chosen first, under **Features** at the top of the page. A feature that's off reads nothing, loads no model and has no column on the page. Each choice shows its first update's time for your library.
+Chosen first, under **Features** at the top of the page. A feature that's off reads nothing, loads no model and has no column on the page. Bars under the choices compare how good each is and how long its first update takes.
 
 | Feature | Choices | Plugin setting |
 |---|---|---|

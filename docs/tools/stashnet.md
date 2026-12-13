@@ -15,7 +15,7 @@ The page shows at once; its checks read the whole library and fill in their rows
 
 ## Features
 
-**Faces**, **Visual search** and **Text reading**, each with its choices, what it reads and its first update's time for your library. Click a choice to save it; the feature folds to one line (**On**, **Off** or **Choose**), and clicking that line opens it again. A feature that's off reads nothing, loads no model and has no column below. Text reading needs Visual search: its text is read during that update. See [Configuration](../getting-started/configuration.md#features).
+**Faces**, **Visual search** and **Text reading**, each with its choices and what they read. Under them, bars compare the choices: how good each is and how long its first update takes for your library, the chosen one in colour. Click a choice to save it; the feature folds to one line (**On**, **Off** or **Choose**), and clicking that line opens it again. A feature that's off reads nothing, loads no model and has no column below. Text reading needs Visual search: its text is read during that update. See [Configuration](../getting-started/configuration.md#features).
 
 ## Stash tasks
 

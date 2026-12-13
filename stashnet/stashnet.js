@@ -345,14 +345,12 @@
   }
 
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
-  // off reads nothing and loads no model. Times come from the measured rates (Performance) and this library's size:
-  // faces 7.1 frames a second on 4 CPU cores, 74 on a GPU; search 1.9 pictures a second on 4 CPU cores, 90 on a GPU,
-  // about 81 pictures a scene, 6.3 a marker and 5.8 an image; text ~2 s a scene or image on a CPU, ~1.5 s on a GPU.
-  // "right" is identify on 340 held-out scenes (Accuracy).
-  const RATES = { faces: { cpu: 7.1, gpu: 74 }, search: { cpu: 1.9, gpu: 90 }, text: { cpu: 0.5, gpu: 0.67 } };
+  // off reads nothing and loads no model. A choice's `work` is what its first update reads for this library (frames
+  // or pictures), compared between choices; `quality` is measured (Accuracy).
   const FEATURES = [
     {
       id: "faces", setting: "faceLearning", name: "Faces", docs: "features/face-learning/#speed-or-accuracy",
+      quality: "Right performer",
       gives: "Who's on screen: names the performers in a frame, a scene or an image.",
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
@@ -361,7 +359,7 @@
           reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
         { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", work: (c) => 5 * c.performers,
           reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", gpu: true, work: (c) => 45 * c.performers,
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", work: (c) => 45 * c.performers,
           reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network)." },
       ],
     },
@@ -376,7 +374,7 @@
           quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full. A moment is placed to within ~4 min." },
         { value: "fewer", name: "Fewer frames", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
           quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full. A moment is placed to within ~1 min." },
-        { value: "all", name: "All frames", tag: "Needs a GPU", gpu: true, work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+        { value: "all", name: "All frames", tag: "Needs a GPU", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
           quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip. A moment is placed to within ~30 s." },
       ],
     },
@@ -391,21 +389,6 @@
     },
   ];
 
-  function duration(seconds) {
-    if (seconds < 45) return "seconds";
-    if (seconds < 5400) return `~${Math.max(1, Math.round(seconds / 60))} min`;
-    return `~${Math.round(seconds / 3600)} h`;
-  }
-
-  // the first update's time for one choice, for this library
-  function firstUpdate(feature, option, counts) {
-    if (!option.work) return null;
-    if (!counts) return "Time depends on your library";
-    const work = option.work(counts);
-    const rate = RATES[feature.id];
-    if (option.gpu) return `First update: ${duration(work / rate.gpu)} on a GPU`;
-    return `First update: ${duration(work / rate.cpu)} on 4 CPU cores, ${duration(work / rate.gpu)} on a GPU`;
-  }
 
   async function pluginSettings() {
     const { configuration } = await gql(`{ configuration { plugins(include: ["${PLUGIN}"]) } }`);
@@ -462,13 +445,34 @@
   }
 
   // One feature: its choices while it's not chosen or opened, else one line that opens it again.
-  // a choice's accuracy as a bar: the label, the bar from 0 to 100%, and the number
-  function Meter({ label, value }) {
-    return h("span", { className: "stashnet-meter small", title: `${label}: ${value}%` },
-      h("span", { className: "text-muted" }, label),
-      h("span", { className: "stashnet-meter-track", "aria-hidden": true },
-        h("span", { className: "stashnet-meter-fill", style: { width: `${value}%` } })),
-      h("span", { className: "stashnet-meter-value" }, `${value}%`));
+  // the choices side by side, one row each: how good (from 0 to 100%) and how long the first update takes
+  // (against the slowest choice, for this library), the chosen one highlighted
+  const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
+  function Compare({ feature, value, counts }) {
+    const rows = feature.options.filter((o) => o.value !== false && o.value !== "off");
+    if (rows.length < 2) return null;
+    const work = rows.map((o) => (o.work ? o.work(counts || TYPICAL) : 0));
+    const most = Math.max(...work) || 1;
+    const quality = rows.some((o) => o.quality != null);
+    const bar = (share, label) => h("span", { className: "stashnet-meter-track", role: "img", "aria-label": label },
+      h("span", { className: "stashnet-meter-fill", style: { width: `${Math.max(share, share > 0 ? 2 : 0)}%` } }));
+    return h("div", { className: "stashnet-compare small",
+      style: { gridTemplateColumns: `max-content${quality ? " minmax(0, 1fr)" : ""} minmax(0, 1fr)` } },
+      h("span"), quality && h("span", { className: "text-muted" }, feature.quality),
+      h("span", { className: "text-muted" }, "First update"),
+      rows.flatMap((o, i) => {
+        const cls = value === o.value ? " active" : "";
+        const time = work[i] / most * 100;
+        return [
+          h("span", { key: `n${i}`, className: `stashnet-compare-name${cls}` }, o.name),
+          quality && h("span", { key: `q${i}`, className: `stashnet-compare-cell${cls}` },
+            o.quality == null ? h("span", { className: "text-muted" }, "–") : [
+              bar(o.quality, `${o.quality}%`), h("span", { key: "v", className: "stashnet-meter-value" }, `${o.quality}%`)]),
+          h("span", { key: `t${i}`, className: `stashnet-compare-cell${cls}` },
+            work[i] ? bar(time, time > 66 ? "slow" : time > 20 ? "medium" : "quick")
+              : h("span", { className: "text-muted" }, "nothing read")),
+        ];
+      }));
   }
 
   function FeatureCard({ feature, value, needsOff, counts, onSave }) {
@@ -508,7 +512,6 @@
       h("div", { className: "stashnet-picker", role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
           const blocked = needsOff && choice.value !== false;
-          const time = firstUpdate(feature, choice, counts);
           return h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
             disabled: blocked || note === "Saving…",
@@ -521,9 +524,9 @@
               h("span", { className: "small text-muted d-block" },
                 blocked ? "Turn on Visual search first: text is read during its update."
                   : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
-              !blocked && choice.quality != null && h(Meter, { label: feature.quality, value: choice.quality }),
-              !blocked && time && h("span", { className: "small d-block" }, time)));
+            ));
         })),
+      !needsOff && h(Compare, { feature, value, counts }),
       on && h("div", { className: "small text-muted" }, feature.note),
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }

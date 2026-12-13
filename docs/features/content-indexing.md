@@ -10,7 +10,7 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 ## Speed or quality
 
-Chosen under **Visual search** at the top of [Tools → StashNet](../tools/stashnet.md), with the first update's time for your library. Markers are read in full at every level; the levels read fewer moments of each scene and fewer frames of each clip.
+Chosen under **Visual search** at the top of [Tools → StashNet](../tools/stashnet.md), where bars compare the levels' search quality and how long their first update takes. Markers are read in full at every level; the levels read fewer moments of each scene and fewer frames of each clip.
 
 | Level | Pictures (this library) | First update, 4 CPU cores | GPU | Search quality | A moment in a scene, placed to |
 |---|---|---|---|---|---|
