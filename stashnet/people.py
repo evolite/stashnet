@@ -176,10 +176,10 @@ def name_gallery_node(n, by_id):
     return True
 
 
-def build(np, db_dir, model, threshold, local_performers, totals=None):
+def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=None):
     """Builds <data>/index from the gallery and the external databases. local_performers: [{id, name, alias_list,
     stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
-    faces and source keys (for evaluation)."""
+    faces and source keys (for evaluation). stamp, if given, is kept in the manifest: what it was built from."""
     nodes, sources, endpoints = load_nodes(np, db_dir, model, local_performers)
     groups = Groups(nodes)
     link_stash_ids(groups, nodes, local_performers, endpoints)
@@ -188,7 +188,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None):
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
     manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "local": len(local_rows), "sources": sources}
+                "local": len(local_rows), "sources": sources, **({"stamp": stamp} if stamp else {})}
     write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
     return manifest
 

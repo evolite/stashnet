@@ -626,6 +626,27 @@ with sn.auto_state({"Dir": tmp}) as state:
 shutil.rmtree(tmp, ignore_errors=True)
 
 # Stash refuses to load the plugin when its yml doesn't parse (e.g. an unquoted ": " in a description)
+# a face update with nothing new writes no gallery and builds no people database (6 of 9 s on 59k people)
+sn.np = numpy
+gconn = {"Dir": tempfile.mkdtemp()}
+face = numpy.ones(512, numpy.float32) / math.sqrt(512)
+rows = [({"key": "p1", "id": "1", "name": "Ann", "source": "profile"}, face)]
+mine = [{"id": "1", "name": "Ann", "alias_list": [], "stash_ids": [], "gender": "FEMALE"}]
+g = sn.Gallery(gconn); g.save(rows, {}); first = g.updated_at
+time.sleep(0.01); g = sn.Gallery(gconn); g.save(rows, {})
+check(sn.Gallery(gconn).updated_at == first, "the same faces: the gallery isn't written again")
+builds, real_build = [], sn.people.build
+sn.people.build = lambda *a, **k: builds.append(1) or real_build(*a, **k)
+sn.build_index(sn.Gallery(gconn), mine, reuse=True); sn.build_index(sn.Gallery(gconn), mine, reuse=True)
+check(len(builds) == 1, "the same gallery and performers: the people database is built once")
+sn.build_index(sn.Gallery(gconn), [{**mine[0], "alias_list": ["Annie"]}], reuse=True)
+check(len(builds) == 2, "a performer's alias changed: built again")
+g = sn.Gallery(gconn); g.save(rows + [({"key": "p2", "id": "1", "name": "Ann", "source": "profile"}, face)], {})
+sn.build_index(sn.Gallery(gconn), [{**mine[0], "alias_list": ["Annie"]}], reuse=True)
+check(len(builds) == 3 and sn.Gallery(gconn).updated_at > first, "a new face: the gallery is written and built again")
+sn.people.build = real_build
+shutil.rmtree(gconn["Dir"], ignore_errors=True)
+
 try:
     import yaml
     manifest = yaml.safe_load(open(os.path.join(ROOT, "stashnet", "stashnet.yml")))

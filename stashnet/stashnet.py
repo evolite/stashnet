@@ -943,15 +943,21 @@ class Gallery:
                 performers.append({"id": row["id"], "name": row["name"], "offset": i, "count": 0})
             performers[-1]["count"] += 1
         entries = [{**row, "face": emb is not None} for row, emb in rows]
+        files = (("vectors.f16", vectors.astype("<f2").tobytes()),
+                 ("centroids.jsonl", "".join(json.dumps(p) + "\n" for p in performers).encode()),
+                 ("entries.jsonl", "".join(json.dumps(e) + "\n" for e in entries).encode()),
+                 ("mined.json", json.dumps(mined).encode()))
+        digest = hashlib.blake2b(b"".join(hashlib.blake2b(data).digest() for _, data in files)).hexdigest()
+        before = people.read_json(os.path.join(self.dir, MANIFEST), {})
+        if before.get("digest") == digest and before.get("rules") == RULES and before.get("model") == MODEL:
+            # unchanged: not written, so updated_at stays and the people database needn't be built again
+            self.rows, self.vectors, self.mined = entries, vectors, mined
+            return
         manifest = {"format": 1, "model": MODEL, "dim": int(vectors.shape[1]) if len(vectors) else 0,
                     "site": "local", "performers": len(performers), "faces": len(with_face),
-                    "updated_at": time.time(), "rules": RULES}
+                    "updated_at": time.time(), "rules": RULES, "digest": digest}
         os.makedirs(self.dir, exist_ok=True)
-        for name, data in (("vectors.f16", vectors.astype("<f2").tobytes()),
-                           ("centroids.jsonl", "".join(json.dumps(p) + "\n" for p in performers).encode()),
-                           ("entries.jsonl", "".join(json.dumps(e) + "\n" for e in entries).encode()),
-                           ("mined.json", json.dumps(mined).encode()),
-                           (MANIFEST, json.dumps(manifest).encode())):  # manifest last
+        for name, data in (*files, (MANIFEST, json.dumps(manifest).encode())):  # manifest last
             with open(os.path.join(self.dir, name + ".part"), "wb") as f:
                 f.write(data)
             os.replace(os.path.join(self.dir, name + ".part"), os.path.join(self.dir, name))
@@ -1904,7 +1910,7 @@ def update_gallery(conn):
     write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
-    built = build_index(gallery, performers)
+    built = build_index(gallery, performers, reuse=True)
     log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
     faces = sum(1 for _, e in rows if e is not None)
@@ -1985,8 +1991,20 @@ def clip_faces(frames):
         return [faces for faces in pool.map(read, frames) if faces is not None]
 
 
-def build_index(gallery, performers):
-    return people.build(np, gallery.root, MODEL, MATCH_THRESHOLD, performers)
+def build_index(gallery, performers, reuse=False):
+    """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
+    external databases (6 of the 9 s of a face update with nothing new, on 59k people). Returns its manifest."""
+    sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, MODEL)]
+    mine = sorted(([p["id"], p["name"], p.get("disambiguation"), p.get("gender"), sorted(p.get("alias_list") or []),
+                    sorted((s["endpoint"], s["stash_id"]) for s in p.get("stash_ids") or [])] for p in performers),
+                  key=lambda p: str(p[0]))
+    stamp = hashlib.blake2b(json.dumps([people.FORMAT, MODEL, MATCH_THRESHOLD, gallery.updated_at, sites, mine],
+                                       sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
+    if reuse:
+        manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
+        if manifest and not stale and manifest.get("stamp") == stamp:
+            return manifest
+    return people.build(np, gallery.root, MODEL, MATCH_THRESHOLD, performers, stamp=stamp)
 
 
 def load_index(stash, gallery):
