@@ -326,7 +326,7 @@
       }, "Remove"))),
       available.map((source) => h(Row, {
         key: `add-${sourceKey(source)}`, name: source.name,
-        sub: !source.connected ? `Set up ${source.site} under Settings → Metadata Providers to add it` :
+        sub: !source.connected ? `Set up ${source.host || source.site} under Settings → Metadata Providers to add it` :
           [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
         value: `${number(source.performers)} performers`,

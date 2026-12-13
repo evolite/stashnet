@@ -1956,7 +1956,7 @@ def list_sources(conn):
     added = set(subscribed_sources(root))
     connected = connected_sites(Stash(conn), list(index))
     return {"problem": None, "indexes": indexes, "sources": [
-        {"site": site, "name": source_label(site, entry), "performers": entry.get("performers", 0),
+        {"site": site, "host": source_host(site), "name": source_label(site, entry), "performers": entry.get("performers", 0),
          "bytes": entry.get("bytes", 0), "genders": entry.get("genders") or [], "added": site in added,
          "connected": site in connected, "index": None, "version": None, "updated_at": entry.get("updated_at")}
         for site, entry in sorted(index.items())] + listed}

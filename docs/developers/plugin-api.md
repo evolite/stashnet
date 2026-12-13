@@ -595,6 +595,7 @@ No arguments.
   indexes: [{ url, name, problem }],  // problem: null, or index_unreachable
   sources: [{
     site,       // 'stashdb.org', or the database's ID in its index
+    host,       // the stash-box site to set up under Metadata Providers: 'stashdb.org' for 'stashdb.org-male' (external sources only)
     name,       // 'StashDB (female)'
     performers,
     bytes,      // download size
