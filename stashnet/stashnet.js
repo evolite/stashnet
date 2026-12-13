@@ -1186,52 +1186,59 @@
       h("div", { className: "small text-muted" }, score !== undefined ? score.toFixed(2) : note));
   }
 
-  function Preview({ result, found }) {
-    const nothing = (text) => h("p", { className: "text-muted" }, text);
-    if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
-    if (result.items && result.items[0]?.found) { // text
-      const entry = result.items[0];
-      const named = entry.found.map((found) => `${found.kind} ${found.name}`)
-        .concat(entry.handles.map((found) => `${found.host || "@"} ${handleText(found)}`));
-      return h("div", null,
-        h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
-        named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
-    }
-    if (result.items) {
-      const entry = result.items[0];
-      if (!entry) return nothing("Nothing read from this item");
-      const guess = entry.guess;
-      const how = guess && (guess.how === "watermark" ? "its watermark"
-        : `the look: ${Math.round(guess.share * 100)} % of similar items`);
-      return h("div", null,
-        h("p", null, guess ? h("strong", null, guess.name) : "No guess",
-          guess && ` · from ${how}${guess.sure ? " · sure" : ""}`),
-        entry.studio && h("p", { className: "small text-muted" },
-          `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
-        entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles
-          .map(handleText).join(", ")),
-        h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
-    }
-    if (result.copies) {
-      const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
-        .flatMap(([key, note]) => result[key].map((ref) => ({ ...ref, note })));
-      if (!related.length) return nothing("No duplicates of this item");
-      return h("div", { className: "stashnet-grid" }, related.map((ref) =>
-        h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`] })));
-    }
-    if (result.results) {
-      if (!result.results.length) return nothing("No results");
-      const best = Math.max(0, ...result.results.map((r) => r.score)) || 1; // a poor match scores below 0
-      return h("div", { className: "stashnet-grid" }, result.results.map((r) =>
-        h(Tile, { key: `${r.type}${r.id}`, ...r, found: found[`${r.type}:${r.id}`], of: best })));
-    }
-    if (result.groups) {
-      if (!result.groups.length) return nothing("No duplicate clips");
-      return result.groups.slice(0, 10).map((group, n) => h("div", { key: n, className: "stashnet-grid" },
-        [["keep", "Keep"], ["copies", "Copy"], ["cuts", "Cut"], ["markers", "Marker"]]
-          .flatMap(([key, note]) => [group[key] || []].flat().map((ref) => ({ ...ref, note })))
-          .map((ref) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`] }))));
-    }
+  const nothing = (text) => h("p", { className: "text-muted" }, text);
+  const tileOf = (ref, found, extra) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`], ...extra });
+
+  // text mode: what was read, and the studios and performers it names
+  function textPreview(entry) {
+    const named = entry.found.map((found) => `${found.kind} ${found.name}`)
+      .concat(entry.handles.map((found) => `${found.host || "@"} ${handleText(found)}`));
+    return h("div", null,
+      h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
+      named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
+  }
+
+  function guessSource(guess) {
+    if (guess.how === "watermark") return "its watermark";
+    return `the look: ${Math.round(guess.share * 100)} % of similar items`;
+  }
+
+  // studio mode: the guess, what Stash has, the handles and the text read
+  function studioPreview(entry) {
+    if (!entry) return nothing("Nothing read from this item");
+    const guess = entry.guess;
+    return h("div", null,
+      h("p", null, guess ? h("strong", null, guess.name) : "No guess",
+        guess && ` · from ${guessSource(guess)}${guess.sure ? " · sure" : ""}`),
+      entry.studio && h("p", { className: "small text-muted" },
+        `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
+      entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles.map(handleText).join(", ")),
+      h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
+  }
+
+  // duplicates of one item: its copies and cuts, and the markers that are the same moment
+  function copiesPreview(result, found) {
+    const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
+      .flatMap(([key, note]) => result[key].map((ref) => ({ ...ref, note })));
+    if (!related.length) return nothing("No duplicates of this item");
+    return h("div", { className: "stashnet-grid" }, related.map((ref) => tileOf(ref, found)));
+  }
+
+  function resultsPreview(results, found) {
+    if (!results.length) return nothing("No results");
+    const best = Math.max(0, ...results.map((r) => r.score)) || 1; // a poor match scores below 0
+    return h("div", { className: "stashnet-grid" }, results.map((r) => tileOf(r, found, { of: best })));
+  }
+
+  function groupsPreview(groups, found) {
+    if (!groups.length) return nothing("No duplicate clips");
+    return groups.slice(0, 10).map((group, n) => h("div", { key: n, className: "stashnet-grid" },
+      [["keep", "Keep"], ["copies", "Copy"], ["cuts", "Cut"], ["markers", "Marker"]]
+        .flatMap(([key, note]) => [group[key] || []].flat().map((ref) => ({ ...ref, note })))
+        .map((ref) => tileOf(ref, found))));
+  }
+
+  function facesPreview(result, found) {
     const faces = (result.faces || []).filter((face) => face.matches.length);
     if (!faces.length) return nothing("No one recognised");
     return faces.map((face, n) => h("div", { key: n, className: "stashnet-grid" }, face.matches.map((match) => {
@@ -1241,6 +1248,16 @@
         found: { title: match.name, to: local?.to, picture: local ? local.picture : match.image_url },
       });
     })));
+  }
+
+  function Preview({ result, found }) {
+    if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
+    if (result.items?.[0]?.found) return textPreview(result.items[0]);
+    if (result.items) return studioPreview(result.items[0]);
+    if (result.copies) return copiesPreview(result, found);
+    if (result.results) return resultsPreview(result.results, found);
+    if (result.groups) return groupsPreview(result.groups, found);
+    return facesPreview(result, found);
   }
 
   const snippet = (args) => `await fetch('/graphql', {
