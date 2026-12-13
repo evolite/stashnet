@@ -136,14 +136,15 @@
   const needsYou = (state) => state === "warn" || state === "run";
 
   // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens on a
-  // click, and by itself while something in it needs you (`attention`, or a row that says Fix or Run).
+  // click, or while you work in it (`attention`: adding or removing a database). One whose rows say Fix or Run is
+  // marked, not opened: checks answer seconds after the page draws, and opening then would move the page.
   function Fold({ name, state, summary, attention, children }) {
     const [open, setOpen] = React.useState(false);
-    const shown = open || attention || needsYou(state);
+    const shown = open || attention;
     return h("div", { className: "stashnet-fold" },
       // closed, Info rows (fine, only telling) count as OK: the badge says Fix or Run, or OK
       h(FoldHead, { badge: h(Badge, { state: needsYou(state) ? state : "ok" }), name, summary, open: shown,
-        onToggle: () => setOpen(!shown) }),
+        attention: needsYou(state), onToggle: () => setOpen(!shown) }),
       shown && h(BsCard, { className: "stashnet-card" }, children));
   }
 
@@ -154,10 +155,15 @@
     return typeof name === "string" && (typeof shown === "string" || typeof shown === "number") ? `${name} ${shown}` : null;
   }
 
-  // Card's rows in a Fold; the summary, unless given, is each row's name and value
-  function FoldCard({ title, summary, children }) {
+  // Card's rows in a Fold; the summary, unless given, is each row's name and value. While its checks are still
+  // being made (`checking`) and it has no rows yet, its line is there already, so the page doesn't move when they come.
+  function FoldCard({ title, summary, checking, children }) {
     const rows = React.Children.toArray(children);
-    if (!rows.length) return null;
+    if (!rows.length) {
+      return checking ? h("div", { className: "stashnet-fold", role: "status" }, h(FoldHead, {
+        badge: h(Badge, { state: "info" }, "…"), name: title, summary: "Checking…", open: false, disabled: true,
+      })) : null;
+    }
     return h(Fold, {
       name: title, state: worstState(rows.map((row) => row.props?.state).filter(Boolean)),
       summary: summary || rows.map(rowSummary).filter(Boolean).join(" · "),
@@ -646,10 +652,10 @@
 
   // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
   // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Face databases use it.
-  function FoldHead({ badge, name, summary, open, onToggle, attention }) {
+  function FoldHead({ badge, name, summary, open, onToggle, attention, disabled }) {
     return h("button", {
       type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
-      "aria-expanded": open, onClick: onToggle,
+      "aria-expanded": open, onClick: onToggle, disabled,
     }, badge, h("span", { className: "stashnet-feature-name" }, name),
       h("span", { className: "text-muted stashnet-feature-choice" }, summary),
       h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
@@ -973,6 +979,14 @@
   }
 
   // what the index holds against what it would hold when full: OK when full, info while an update has more to do
+  // Text reading's line: "Scenes 788 / 790 · Images 5,616 / 13,226", or how many are read before the checks answer
+  function textSummary(page, ocr) {
+    const counts = page.checks.text_pending?.counts;
+    if (!counts) return `${number(ocr?.read)} read`;
+    return [["Scenes", "scene"], ["Images", "image"]].filter(([, kind]) => counts[kind])
+      .map(([name, kind]) => `${name} ${number(counts[kind].read)} / ${number(counts[kind].total)}`).join(" · ");
+  }
+
   // text read from one kind (scenes, images), out of how many there are: OK when all are read
   function textReadRow(page, name, kind) {
     const count = page.checks.text_pending?.counts?.[kind];
@@ -1001,7 +1015,7 @@
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     return h(Section, { title: "Faces", docs: "features/face-learning/" },
       h(Databases, { data, reload: page.reload }),
-      h(FoldCard, { title: "Steps", summary: learnsNothing ? "Face databases only"
+      h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Face databases only"
         : `Face gallery ${number(data.faces.performers)} performers` },
         !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
@@ -1014,7 +1028,7 @@
           value: learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
           empty: !data.faces.performers && !learnsNothing })),
       h(Suggestions, { data, save }),
-      h(FoldCard, { title: "Info" },
+      h(FoldCard, { title: "Info", checking: page.checking },
         checks.performer_faces && missing(checks.performer_faces) > 0 &&
           h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
         checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with performers")),
@@ -1025,13 +1039,13 @@
   function SearchSection({ page, data }) {
     const search = data.search;
     return h(Section, { title: "Visual search", docs: "features/content-indexing/" },
-      h(FoldCard, { title: "Steps" },
+      h(FoldCard, { title: "Steps", checking: page.checking },
         generatedRow(page, "scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
         generatedRow(page, "image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
         generatedRow(page, "marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
         updateRow(page, { id: "search_pending", name: "Search index", task: "Update search index",
           error: search.task_error, label: "Update index" })),
-      h(FoldCard, { title: "Info" },
+      h(FoldCard, { title: "Info", checking: page.checking },
         indexedRow(page, "Indexed scenes", search.scene, "scene"),
         indexedRow(page, "Indexed markers", search.marker, "marker"),
         indexedRow(page, "Indexed images", search.image, "image"),
@@ -1046,13 +1060,11 @@
   function TextSection({ page, data }) {
     const ocr = data.search.ocr;
     return h(Section, { title: "Text reading", docs: "features/text-reading/" },
-      h(FoldCard, { title: "Steps" },
-        updateRow(page, { id: "text_pending", name: "Text read", task: "Read text", error: ocr?.task_error,
-          label: "Read text", value: page.checks.text_pending
-            ? `${number(ocr?.read)} / ${number(page.checks.text_pending.total)}` : number(ocr?.read) })),
-      h(FoldCard, { title: "Info" },
-        textReadRow(page, "Read scenes", "scene"),
-        textReadRow(page, "Read images", "image")),
+      h(FoldCard, { title: "Steps", checking: page.checking, summary: textSummary(page, ocr) },
+        textReadRow(page, "Scenes with text read", "scene"),
+        textReadRow(page, "Images with text read", "image"),
+        updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
+          label: "Read text" })),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
         problemsRow(page, "text_failed", "Items whose text couldn't be read")));
   }
@@ -1070,7 +1082,6 @@
     return h(React.Fragment, null,
       h(Features, { data, counts: checks.library?.counts, save }),
       h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload) }),
-      checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
         title: "Settings", summary: [mlStatus(data, checks.ml_models), noNumpy && "numpy not installed",
           `Auto-update ${data.faces.auto_update.on ? "on" : "off"}`,
