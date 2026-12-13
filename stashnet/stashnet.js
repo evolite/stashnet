@@ -356,11 +356,11 @@
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
         { value: "off", name: "Off" },
-        { value: "databases", name: "Face databases only", tag: "For a NAS", good: "Basic", time: "Nothing read", quality: 80,
+        { value: "databases", name: "Face databases only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
           reads: "Reads nothing from your library: suggests from the face databases you add, with twice as many wrong suggestions." },
-        { value: "one", name: "One scene per performer", recommended: true, tag: "For a CPU or NAS", good: "Good", time: "Fast", quality: 91, work: (c) => 5 * c.performers,
+        { value: "one", name: "One scene per performer", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 5 * c.performers,
           reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", good: "Best", time: "Slow", quality: 93, work: (c) => 45 * c.performers,
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", source: "files", good: "Best", time: "Slow", quality: 93, work: (c) => 45 * c.performers,
           reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network): about 9× the frames of One scene." },
       ],
     },
@@ -371,11 +371,11 @@
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
-        { value: "quick", name: "Quick", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
+        { value: "quick", name: "Quick", tag: "For a CPU or NAS", source: "mixed", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
           quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full: the fewest pictures, the smallest index. A moment is placed to within ~4 min." },
-        { value: "fewer", name: "Fewer frames", recommended: true, tag: "For a CPU", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
+        { value: "fewer", name: "Fewer frames", recommended: true, tag: "For a CPU", source: "mixed", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
           quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full: about half the pictures of All frames. A moment is placed to within ~1 min." },
-        { value: "all", name: "All frames", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+        { value: "all", name: "All frames", tag: "Needs a GPU", source: "mixed", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
           quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip: 3× the pictures of Quick, so a 3× larger index (~1.7 KB a picture). A moment is placed to within ~30 s." },
       ],
     },
@@ -388,7 +388,7 @@
         { value: false, name: "Off" },
         // text takes ~2 s a scene or image on 4 CPU cores; its time is against Visual search's All frames (1.9
         // pictures a second), as it's read during that update. Studio named: 39 of 60 scenes (Accuracy)
-        { value: true, name: "On", recommended: true, quality: 65, good: "Good", time: "Adds to search",
+        { value: true, name: "On", recommended: true, source: "files", quality: 65, good: "Good", time: "Adds to search",
           timeShare: (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9)),
           reads: "5 frames of every scene and clip, and each image, read from your video and image files (on a NAS, over the network) during the search update: names the right studio in 2 of 3 scenes." },
       ],
@@ -454,6 +454,13 @@
   // beside each choice, two bars that flow down the list (a waterfall): how good it is and how long its first update
   // takes (against the slowest choice, for this library). Each bar starts where the choice above ended; the step a
   // choice adds is in colour when it's chosen, what it builds on is faint.
+  // what a choice reads: nothing, only what Stash generated (previews, sprites, thumbnails), or your video files
+  const SOURCES = {
+    none: { text: "Reads no files", title: "Nothing is read from your library." },
+    generated: { text: "Stash's previews only", title: "Only what Stash generated: covers, previews and thumbnails. No video file is read." },
+    mixed: { text: "Sprites + clip files", title: "Scenes from Stash's sprites, images from thumbnails; clips from their video files." },
+    files: { text: "Reads video files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
+  };
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
   function lanes(feature, counts) {
     const rows = feature.options.filter((o) => o.work || o.good);
@@ -530,7 +537,9 @@
             h("span", null,
               h("span", { className: "stashnet-choice-name" }, choice.name,
                 choice.recommended && h("span", { className: "badge badge-success ml-2" }, "Recommended"),
-                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
+                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag),
+                choice.source && h("span", { className: `badge ml-2 stashnet-source ${choice.source}`,
+                  title: SOURCES[choice.source].title }, SOURCES[choice.source].text)),
               h("span", { className: "small text-muted d-block" },
                 blocked ? "Turn on Visual search first: text is read during its update."
                   : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
