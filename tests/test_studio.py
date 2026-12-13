@@ -283,6 +283,25 @@ try:
     check(sum(c["read"] for c in _counts.values()) == 7 and sum(c["total"] for c in _counts.values()) == by_id["text_pending"]["total"]
           and set(_counts) <= {"scene", "image"}, f"checks: read and total per kind, as the Tools page shows them ({_counts})")
 
+    # Longest scene or clip (textMaxMinutes): longer ones aren't read, but text already read from them is kept
+    _src = {"scene:1": ("a#1", "/v/a.mp4", 7200.0), "scene:2": ("b#1", "/v/b.mp4", 120.0),
+            "scene:3": ("c#1", "/v/c.mp4", 5400.0), "image:4": ("d#1", "/i/d.jpg", None)}
+    _read = {"scene:3": {"src": "c#1"}}
+    sn.TEXT_MAX_MINUTES = 30
+    check(set(sn.text_to_read(_src, _read)) == {"scene:2", "scene:3", "image:4"},
+          "a length limit leaves out longer scenes not read yet, keeps one already read, and every still")
+    sn.TEXT_MAX_MINUTES = 0
+    check(sn.text_to_read(_src, _read) == _src, "no limit: every scene and clip is read")
+    class LengthStash:
+        def duration(self, kind, item_id): return {"1": 7200.0, "2": 120.0}.get(item_id)
+    sn.TEXT_MAX_MINUTES = 30
+    check(sn.unread_problem(LengthStash(), "scene:1") == "too_long" and sn.unread_problem(LengthStash(), "scene:2") == "not_read"
+          and sn.unread_problem(LengthStash(), "image:9") == "not_read",
+          "an item without text: too_long when it's longer than the limit, else not_read")
+    sn.TEXT_MAX_MINUTES = 0
+    check(sn.unread_problem(LengthStash(), "scene:1") == "not_read", "no limit: an unread item is not_read")
+    check(sn.text_minutes("30") == 30 and sn.text_minutes("") == 0 and sn.text_minutes("-5") == 0, "textMaxMinutes is read as minutes, 0 for all")
+
     # every update step costs what changed: Read text with nothing new, and with one new item, on 20,000 items
     import time
     big = {f"{'scene' if n % 2 else 'image'}:{n}": (f"/v/{n}.mp4#1#1", "/v/s3.mp4", 600.0) for n in range(20000)}

@@ -30,6 +30,12 @@ Chosen under **Text reading** at the top of [Tools → StashNet](../tools/stashn
 
 Previews name a studio less often, not more wrongly (6 wrong either way): small watermarks go unread at 640×360. On a NAS, **Previews** reads no scene or image file over the network. Clips are read from their files with both, as a clip's preview is only its first 30 s. A change of choice reads every scene and still image again. Measured: [Accuracy](../reference/accuracy.md#text-from-previews-or-files).
 
+## Longest scene or clip
+
+Under **Text reading** at the top of [Tools → StashNet](../tools/stashnet.md), when it's on: **All** (the default), **1 h**, **30 min**, **10 min** or **3 min**. *Read text* leaves out scenes and clips longer than that, so a library of long scenes can read only its short clips. Images are always read. Text already read from a longer scene is kept, and its studio is still guessed from it.
+
+Asking for the text of a scene that's too long answers `too_long` ([Troubleshooting](../reference/troubleshooting.md#text-search-finds-nothing)). With **Visual search** on, its studio is still guessed from what it looks like.
+
 ## How it works
 
 1. **Frames are collected:** five keyframes of a scene or clip, from start to end, at up to 1280 px wide (from a scene's preview with **Previews**). A still image is read as it is (its thumbnail).

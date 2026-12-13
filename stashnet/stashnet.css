@@ -93,6 +93,7 @@
 .stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
 .stashnet-feature-closed.open { border-color: var(--primary, #8b5cf6); background: rgba(128, 128, 128, 0.12); }
 .stashnet-feature-toggle { padding: 0 0 0.5rem; }
+.stashnet-limit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .stashnet-also { text-transform: uppercase; letter-spacing: 0.05em; margin: 0.25rem 0 0.4rem; }
 .stashnet-feature-panel .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .stashnet-source { margin-top: 0.2rem; }

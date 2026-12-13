@@ -23,6 +23,7 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | `search_off` | `search`, `similar`, `for_you`, `duplicates` | **Visual search** is off: an empty answer. StashNet 0.18.0 and later. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was last read. Run *Read text*. |
+| `too_long` | `text` with `item`; `studio` with `item` and **Visual search** off | The scene or clip is longer than Text reading's **Longest scene or clip**, so its text isn't read. StashNet 0.19.0 and later. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
 | `database_unreachable` | `add_database` | The link couldn't be downloaded. |
 | `not_a_database` | `add_database` | The file isn't a face database: it must be a `.zip` with one `manifest.json`. |

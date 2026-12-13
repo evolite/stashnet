@@ -474,6 +474,17 @@
       quality: "Studio named",
       note: "Read by its own task, Read text. On AMD GPUs the text model needs ~3 GB more GPU memory.",
       searchOffNote: "With Visual search off, studio guesses use watermarks only.",
+      // how long a scene or clip may be to have its text read, under the choices while the feature is on
+      limit: {
+        setting: "textMaxMinutes", name: "Longest scene or clip", docs: "features/text-reading/#longest-scene-or-clip",
+        value: (data) => data.text_max_minutes || 0,
+        options: [{ value: 0, name: "All" }, { value: 60, name: "1 h" }, { value: 30, name: "30 min" },
+          { value: 10, name: "10 min" }, { value: 3, name: "3 min" }],
+        short: (minutes) => minutes && `up to ${minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`}`,
+        sub: (minutes) => (minutes
+          ? "Longer scenes and clips aren't read; text already read from them is kept. Images are always read."
+          : "Every scene and clip is read, however long."),
+      },
       options: [
         { value: false, name: "Off" },
         // text takes ~2 s a scene or image on 4 CPU cores; its time is drawn against Visual search's All frames
@@ -537,6 +548,7 @@
     if ("learnTags" in changes) next.search = { ...next.search, learn_tags: changes.learnTags };
     if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate };
     if ("mlUrl" in changes) next.ml_url = changes.mlUrl;
+    if ("textMaxMinutes" in changes) next.text_max_minutes = changes.textMaxMinutes;
     return next;
   }
 
@@ -611,7 +623,7 @@
       h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
   }
 
-  function FeatureHead({ feature, value, open, onToggle }) {
+  function FeatureHead({ feature, value, open, onToggle, data }) {
     const chosen = value !== null && value !== undefined;
     const on = chosen && value !== false && value !== "off";
     const option = feature.options.find((o) => o.value === value);
@@ -622,7 +634,7 @@
       choice = "Not chosen yet";
     } else if (on) {
       badge = h(Badge, { state: "ok" }, "On");
-      choice = option?.name;
+      choice = [option?.name, feature.limit?.short(feature.limit.value(data))].filter(Boolean).join(" · ");
     }
     return h(FoldHead, { badge, name: feature.name, summary: choice, open, onToggle, attention: !chosen });
   }
@@ -680,12 +692,26 @@
               h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
         })),
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
+      feature.limit && value !== false && value != null && h(FeatureLimit, { limit: feature.limit, data, save }),
       h("div", { className: "small text-muted" }, feature.note),
       searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote));
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
   // drawn like a choice, under an "Also" line: it's added to the choice above, not one of them
+  // a feature's own limit, under its choices (Text reading: Longest scene or clip): a box like a choice's, with
+  // its values as one button group
+  function FeatureLimit({ limit, data, save }) {
+    const toast = useToast();
+    const value = limit.value(data);
+    const pick = async (next) => { try { await save({ [limit.setting]: next }); } catch (e) { failed(toast, e); } };
+    return h("div", { className: "stashnet-feature-toggle" },
+      h("div", { className: "stashnet-also small text-muted" }, limit.name, h(Help, { docs: limit.docs, about: limit.name })),
+      h("div", { className: "stashnet-choice active stashnet-limit" },
+        h("span", { className: "small text-muted" }, limit.sub(value)),
+        h(Segments, { label: limit.name, options: limit.options, isOn: (v) => v === value, onPick: pick })));
+  }
+
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
     const [busy, setBusy] = React.useState(false);
@@ -724,7 +750,7 @@
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },
         FEATURES.map((feature) => h(FeatureHead, {
-          key: feature.id, feature, value: chosen[feature.id], open: open === feature.id,
+          key: feature.id, feature, value: chosen[feature.id], open: open === feature.id, data,
           onToggle: () => setOpen(open === feature.id ? null : feature.id),
         }))),
       panel && h(FeaturePanel, {
@@ -1113,6 +1139,7 @@
     search_off: "Visual search is off: turn it on under Features on Tools → StashNet",
     nothing_read: "No text read yet: run Read text",
     not_read: "Added or changed since text was last read: run Read text",
+    too_long: "Longer than Text reading's longest scene or clip (Features on Tools → StashNet): its text isn't read",
     ocr_model: "The ML server can't run the OCR model",
   };
   const explain = (problem) => PROBLEMS[problem] || problem;

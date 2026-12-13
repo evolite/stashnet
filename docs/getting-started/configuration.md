@@ -50,5 +50,6 @@ Set in Stash's environment; a choice made on Tools → StashNet wins.
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE` | Auto-update (`true`) |
 | `FACE_READ_TEXT` | Text reading: `files` (or `true`) or `previews` |
+| `FACE_TEXT_MAX_MINUTES` | Text reading's longest scene or clip, in minutes (`0`, the default, reads all) |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |
 | `SEARCH_ML_REQUESTS` | Pictures sent to the ML server at once during *Update search index* and *Read text* (default `4`) |

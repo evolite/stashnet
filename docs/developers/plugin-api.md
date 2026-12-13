@@ -351,7 +351,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 ```js
 {
   problem,            // null, needs_numpy, index_empty; with item: not_indexed. With Visual search off (0.19.0
-                      // and later): ocr_off, nothing_read; with item: not_read
+                      // and later): ocr_off, nothing_read; with item: not_read, too_long (0.19.0 and later)
   read,               // items whose text is stored (all types), 0 with Text reading off
   items: [            // sure guesses first, then watermarks before looks, then by share
     {
@@ -398,7 +398,7 @@ With none of `item`, `query` and `names`, every item read is returned.
 
 ```js
 {
-  problem,            // null, needs_numpy, ocr_off, nothing_read; with item: not_read
+  problem,            // null, needs_numpy, ocr_off, nothing_read; with item: not_read, too_long (0.19.0 and later)
   read,               // items whose text is stored
   items: [
     {

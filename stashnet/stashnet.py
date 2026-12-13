@@ -294,6 +294,27 @@ def text_choice(value):
 
 
 READ_TEXT = text_choice(os.environ.get("FACE_READ_TEXT", ""))
+
+
+def text_minutes(value):
+    """The textMaxMinutes setting: Read text reads scenes and clips up to this many minutes long; 0 reads all."""
+    try:
+        return max(0, int(float(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
+TEXT_MAX_MINUTES = text_minutes(os.environ.get("FACE_TEXT_MAX_MINUTES", "0"))
+
+
+def text_to_read(sources, read):
+    """What Read text works on, from Stash.text_sources: all of it, but with a longest length (textMaxMinutes) a
+    longer scene or clip only when its text is already read, so that text is kept rather than dropped."""
+    if not TEXT_MAX_MINUTES:
+        return sources
+    limit = TEXT_MAX_MINUTES * 60
+    return {code: source for code, source in sources.items()
+            if not source[2] or source[2] <= limit or (read.get(code) or {}).get("src") == source[0]}
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
@@ -389,7 +410,8 @@ def genders_setting(settings, current):
 def configure(stash):
     """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN, LEARN_TAGS
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN, LEARN_TAGS, \
+        TEXT_MAX_MINUTES
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -410,6 +432,8 @@ def configure(stash):
     if settings.get("readText") is not None:
         READ_TEXT = text_choice(settings["readText"])
         READ_TEXT_CHOSEN = True
+    if settings.get("textMaxMinutes") is not None:
+        TEXT_MAX_MINUTES = text_minutes(settings["textMaxMinutes"])
     if settings.get("visualSearch") is not None:
         VISUAL_SEARCH = search_choice(settings["visualSearch"])
     if setting_text(settings, "databaseUrls"):
@@ -527,6 +551,17 @@ class Stash:
         tags = data["findTags"]["tags"]
         parents = {t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags}
         return learned.with_parents(items, parents), {t["name"]: t.get("aliases") or [] for t in tags}
+
+    def duration(self, kind, item_id):
+        """A scene's or clip's length in seconds; None for a still image or an item without a file."""
+        if kind == "scene":
+            scene = self.query("query($i: ID!) { findScene(id: $i) { files { duration } } }", {"i": item_id})["findScene"]
+            files = (scene or {}).get("files") or []
+        else:
+            image = self.query("query($i: ID!) { findImage(id: $i) { visual_files { ... on VideoFile { duration } } } }",
+                               {"i": item_id})["findImage"]
+            files = (image or {}).get("visual_files") or []
+        return (files[0] if files else {}).get("duration") or None
 
     def text_sources(self):
         """What text is read from, per scene and image with a file: {"scene:3" / "image:2": (src, path, duration
@@ -2660,8 +2695,8 @@ def read_text(stash, folder, on_save=None):
     what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
     Returns {read: items whose text is stored, new: read now, failed: to retry, unreadable: waiting until they change}."""
     started = time.time()
-    sources = stash.text_sources()
     stored = read_text_file(folder)
+    sources = text_to_read(stash.text_sources(), stored)
     items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
     lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
     waiting = {code: entry for code, entry in lasting.items()
@@ -3726,7 +3761,7 @@ def studio(conn, args):
     indexed = set(index.sources()) if looks else set()
     code = f"{item['type']}:{item['id']}" if item else None
     if code and code not in indexed and code not in read:
-        return {"problem": "not_indexed" if looks else "not_read", "read": len(read), "items": []}
+        return {"problem": "not_indexed" if looks else unread_problem(Stash(conn), code), "read": len(read), "items": []}
     universe = [code] if code else sorted(
         (c for c in indexed | set(read) if c.split(":")[0] in types),
         key=code_order)
@@ -3832,6 +3867,19 @@ class StudioReport:
 TEXT_NAMES = ("studio", "performer")
 
 
+def unread_problem(stash, code):
+    """Why an item has no text: "too_long" when it's longer than Longest scene or clip (Read text leaves it out),
+    else "not_read". Asks Stash for that one item's length, only with a limit set."""
+    if TEXT_MAX_MINUTES:
+        kind, item_id = code.split(":", 1)
+        try:
+            if (stash.duration(kind, item_id) or 0) > TEXT_MAX_MINUTES * 60:
+                return "too_long"
+        except Exception as e:
+            log("w", f"couldn't read the length of {code}: {e}")
+    return "not_read"
+
+
 def text_mode(conn, args):
     """{item?, query?, names?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, text, found, handles}]}:
     the text read in scenes and images (Text reading), one item's, those whose text contains `query`
@@ -3848,7 +3896,7 @@ def text_mode(conn, args):
         return {"problem": "nothing_read", "read": 0, "items": []}
     code = f"{item['type']}:{item['id']}" if item else None
     if code and code not in read:
-        return {"problem": "not_read", "read": len(read), "items": []}
+        return {"problem": unread_problem(Stash(conn), code), "read": len(read), "items": []}
     codes = [code] if code else text_codes(read, types, query)
     stash = Stash(conn)
     hosts = text.host_set(args.get("hosts"))
@@ -4290,7 +4338,8 @@ def search_index_checks(stash, conn):
 def text_checks(stash, conn):
     """With Text reading on: the scenes and images the next Read text reads, and those it couldn't."""
     folder = os.path.join(data_dir(conn), "search")
-    sources, read = stash.text_sources(), read_text_file(folder)
+    read = read_text_file(folder)
+    sources = text_to_read(stash.text_sources(), read)
     failed = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
     failed = {code: entry.get("error") for code, entry in failed.items()
               if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
@@ -4481,7 +4530,7 @@ def health(conn, args=None):
                  **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None, "task_error": None},
                  "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
-              "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
+              "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "text_max_minutes": TEXT_MAX_MINUTES, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
               "suggest_genders": sorted(SUGGEST_GENDERS)}
     if np is None:
         return result

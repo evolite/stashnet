@@ -53,12 +53,13 @@ Items that fail are retried on the next update, and a changed item keeps its old
 
 ## Text search finds nothing
 
-`ocr_off`, `nothing_read` or `not_read`
+`ocr_off`, `nothing_read`, `not_read` or `too_long`
 
 - `ocr_off`: **Text reading** is off. Turn it on under **Features** on Tools → StashNet, then run **Read text**.
 - `faces_off`, `search_off`: **Faces** or **Visual search** is off. Turn it on under **Features** on Tools → StashNet.
 - `nothing_read`: no text has been read yet: run **Read text**.
 - `not_read`: the item changed since its text was read: run **Read text**.
+- `too_long`: the scene is longer than **Longest scene or clip** under Text reading, so its text isn't read. Choose a longer one, or **All**, then run **Read text**.
 - [Tools → StashNet](../tools/stashnet.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
 
 ## External sources don't download
