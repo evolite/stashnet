@@ -534,7 +534,7 @@
   const TEXT_CHECKS = ["text_pending", "text_failed"];
   const RECHECK = {
     mlUrl: ["ml_models"], faceLearning: FACE_CHECKS, visualSearch: SEARCH_CHECKS,
-    readText: ["ml_models", ...TEXT_CHECKS],
+    readText: ["ml_models", ...TEXT_CHECKS], textMaxMinutes: TEXT_CHECKS,
   };
 
   // health as it will be once the saved settings are read, until the next health answer comes
