@@ -6,6 +6,14 @@
   const React = api.React;
   const h = React.createElement;
   const { Link } = api.libraries.ReactRouterDOM;
+  // Stash's own react-bootstrap (v1) for buttons, badges, cards, inputs and switches, so they look and behave like
+  // Stash's; only the feature boxes and the choice cards are StashNet's own
+  const BS = api.libraries.Bootstrap;
+  const { Button, ButtonGroup, Card: BsCard, Form, InputGroup, ProgressBar } = BS;
+  // Stash's toasts for what a click did ("Added …", or what went wrong)
+  const NO_TOAST = { success: () => {}, error: (e) => console.error(e) };
+  const useToast = () => (api.hooks?.useToast ? api.hooks.useToast() : NO_TOAST);
+  const failed = (toast, message) => toast.error(message instanceof Error ? message : new Error(message));
 
   const PLUGIN = "stashnet";
   const PATH = "/plugins/stashnet";
@@ -65,7 +73,7 @@
 
   function Badge({ state, children }) {
     const [variant, label] = BADGES[state];
-    return h("span", { className: `badge badge-${variant}` }, children || label);
+    return h(BS.Badge, { variant }, children || label);
   }
 
   // the page's name, a link to the other StashNet page, and its docs
@@ -88,16 +96,13 @@
       below && h("div", { className: "stashnet-below" }, below));
   }
 
-  // "Saving…" while a change is saved, else what went wrong
-  const Note = ({ note }) => note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note);
-
   // Buttons side by side for a setting's choices: one is on (radio), or with `multi` any of them (toggles).
   function Segments({ label, options, isOn, onPick, multi }) {
-    return h("span", { className: "stashnet-segments", role: multi ? "group" : "radiogroup", "aria-label": label },
-      options.map((option) => h("button", {
-        key: String(option.value), type: "button", title: option.title,
+    return h(ButtonGroup, { size: "sm", className: "stashnet-segments", role: multi ? "group" : "radiogroup", "aria-label": label },
+      options.map((option) => h(Button, {
+        key: String(option.value), title: option.title,
         ...(multi ? { "aria-pressed": isOn(option.value) } : { role: "radio", "aria-checked": isOn(option.value) }),
-        disabled: option.disabled, className: `btn btn-sm ${isOn(option.value) ? "btn-primary" : "btn-secondary"}`,
+        disabled: option.disabled, variant: isOn(option.value) ? "primary" : "secondary",
         onClick: () => onPick(option.value),
       }, option.name)));
   }
@@ -123,7 +128,7 @@
     if (!rows.length) return null;
     return h(React.Fragment, null,
       title && h("h6", { className: "text-muted mt-3" }, title, h(Help, { docs, about: title })),
-      h("div", { className: "card stashnet-card" }, rows));
+      h(BsCard, { className: "stashnet-card" }, rows));
   }
 
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
@@ -142,9 +147,8 @@
         if (alive.current) setState(error.message);
       }
     }
-    return h("button", {
-      type: "button",
-      className: `btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`,
+    return h(Button, {
+      size: "sm", variant: primary ? "primary" : "secondary",
       disabled: disabled || state === "Queued" || state === "Running",
       title,
       onClick: () => follow(run),
@@ -188,12 +192,11 @@
         return h(Row, {
           key: job.id, state: job.status === "RUNNING" ? "run" : "info", name,
           sub: h(React.Fragment, null,
-            percent != null && h("span", { className: "stashnet-progress", "aria-hidden": true },
-              h("i", { style: { width: `${percent}%` } })),
+            percent != null && h(ProgressBar, { now: percent, className: "stashnet-progress", "aria-hidden": true }),
             (job.subTasks || []).slice(-1).join("") || (job.status === "READY" ? "Waiting" : null)),
           value: jobValue(job, percent),
-        }, job.status !== "STOPPING" && h("button", {
-          type: "button", className: "btn btn-sm btn-secondary",
+        }, job.status !== "STOPPING" && h(Button, {
+          size: "sm", variant: "secondary",
           onClick: () => gql("mutation($id: ID!) { stopJob(job_id: $id) }", { id: job.id }).catch(() => {}),
         }, "Stop"));
       }),
@@ -277,7 +280,7 @@
 
   function Databases({ data, reload }) {
     const [url, setUrl] = React.useState("");
-    const [note, setNote] = React.useState(null);
+    const toast = useToast();
     const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
     const [open, setOpen] = React.useState(false);
@@ -290,17 +293,16 @@
 
     async function run(key, args, done) {
       setBusy(key);
-      setNote("Downloading…");
       try {
         const result = await ask(args);
         if (result.problem) {
-          setNote(DATABASE_PROBLEMS[result.problem] || result.problem);
+          failed(toast, DATABASE_PROBLEMS[result.problem] || result.problem);
         } else {
           done(result);
           await Promise.all([reload(), loadSources()]);
         }
       } catch (error) {
-        setNote(error.message);
+        failed(toast, error);
       }
       setBusy(null);
     }
@@ -308,24 +310,25 @@
       event.preventDefault();
       void run("link", { mode: "add_database", url: url.trim() }, (result) => {
         setUrl("");
-        setNote(result.index
+        toast.success(result.index
           ? `Added the index ${result.index.name}: ${number(result.index.databases)} databases to choose from.`
           : `Added ${result.site}: ${number(result.performers)} people.`);
       });
     }
     function addSource(source) {
       void run(sourceKey(source), { mode: "add_database", source: source.site, index: source.index || undefined }, (result) =>
-        setNote(`Added ${source.name}: ${number(result.performers)} people.`));
+        toast.success(`Added ${source.name}: ${number(result.performers)} people.`));
     }
     async function remove(db) {
       setRemoving(null);
       try {
         const result = await ask(db.index ? { mode: "remove_database", index: db.index }
           : { mode: "remove_database", site: db.site });
-        setNote(result.problem ? `${db.name} can't be removed here.` : `Removed ${db.name}.`);
+        if (result.problem) failed(toast, `${db.name} can't be removed here.`);
+        else toast.success(`Removed ${db.name}.`);
         await Promise.all([reload(), loadSources()]);
       } catch (error) {
-        setNote(error.message);
+        failed(toast, error);
       }
     }
 
@@ -342,18 +345,18 @@
     // closed: the worst state of its rows, and the databases in it; it opens by itself when one needs something
     const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
     const worst = ["warn", "run", "info", "ok"].find((state) => states.includes(state));
-    const shut = !open && worst !== "warn" && worst !== "run" && !note && !removing;
+    const shut = !open && worst !== "warn" && worst !== "run" && !busy && !removing;
     const head = h("div", { className: "stashnet-fold" }, h(FoldHead, {
       badge: h(Badge, { state: worst }), name: "Face databases", open: !shut, onToggle: () => setOpen(shut),
       summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
-    }), h(Help, { docs: "features/performer-identification/#external-sources", about: "Face databases" }));
+    }));
     if (shut) return head;
     return h(React.Fragment, null, head, h(Card, null,
       rows.map((db) => h(Row, {
         key: db.site, state: dbState(db), name: db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
-      }, ["stashnet", "index", "link"].includes(db.source) && h("button", {
-        className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
+      }, ["stashnet", "index", "link"].includes(db.source) && h(Button, {
+        size: "sm", variant: "secondary", onClick: () => setRemoving(db),
       }, "Remove"))),
       available.map((source) => h(Row, {
         key: `add-${sourceKey(source)}`, state: "info", name: source.name,
@@ -361,28 +364,28 @@
           [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
         value: `${number(source.performers)} performers`,
-      }, h("button", {
-        className: "btn btn-sm btn-primary", type: "button", disabled: !source.connected || busy !== null,
+      }, h(Button, {
+        size: "sm", variant: "primary", disabled: !source.connected || busy !== null,
         onClick: () => addSource(source),
       }, busy === sourceKey(source) ? "Adding…" : "Add"))),
       indexes.map((index) => h(Row, {
         key: `index-${index.url}`, state: index.problem ? "warn" : "info", name: `Index: ${index.name}`,
         sub: index.problem ? `${index.url} · can't be reached right now` : index.url,
-      }, h("button", {
-        className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving({ ...index, index: index.url }),
+      }, h(Button, {
+        size: "sm", variant: "secondary", onClick: () => setRemoving({ ...index, index: index.url }),
       }, "Remove"))),
-      h("form", { className: "stashnet-add", onSubmit: addLink },
-        h("input", {
-          className: "form-control form-control-sm", type: "url", required: true, value: url,
-          "aria-label": "Database or index web address", placeholder: "Web address of a database .zip or index (https://…)",
-          onChange: (event) => setUrl(event.target.value),
-        }),
-        h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },
-          busy === "link" ? "Adding…" : "Add database"),
+      h(Form, { className: "stashnet-add", onSubmit: addLink },
+        h(InputGroup, { size: "sm" },
+          h(Form.Control, {
+            type: "url", required: true, value: url,
+            "aria-label": "Database or index web address", placeholder: "Web address of a database .zip or index (https://…)",
+            onChange: (event) => setUrl(event.target.value),
+          }),
+          h(InputGroup.Append, null, h(Button, { variant: "secondary", type: "submit", disabled: busy !== null },
+            busy === "link" ? "Adding…" : "Add database"))),
         h(Help, { docs: "developers/database-format/#add-a-database", about: "Add database" })),
       h("div", { className: "small text-muted pb-2" },
         "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
-      h(Note, { note }),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
       })));
@@ -600,16 +603,17 @@
   function FeaturePanel({ feature, value, searchOff, counts, data, save, onSave, onSaved }) {
     const flow = lanes(feature, counts);
     const quality = feature.options.some((o) => o.quality != null);
-    const [note, setNote] = React.useState(null);
+    const toast = useToast();
+    const [saving, setSaving] = React.useState(false);
     async function pick(choice) {
-      setNote("Saving…");
+      setSaving(true);
       try {
         await onSave(feature, choice.value);
-        setNote(null);
         onSaved();
       } catch (error) {
-        setNote(error.message);
+        failed(toast, error);
       }
+      setSaving(false);
     }
     return h("section", { className: "stashnet-feature stashnet-feature-panel" },
       h("div", { className: "stashnet-feature-name h5 mb-0" }, feature.name,
@@ -626,7 +630,7 @@
           const lane = flow?.get(choice.value);
           const button = h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
-            disabled: note === "Saving…",
+            disabled: saving,
             className: `stashnet-choice${value === choice.value ? " active" : ""}`, onClick: () => pick(choice),
           },
             h("span", { className: "stashnet-dot", "aria-hidden": true }),
@@ -649,8 +653,7 @@
         })),
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
       h("div", { className: "small text-muted" }, feature.note),
-      searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote),
-      h(Note, { note }));
+      searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote));
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
@@ -706,39 +709,41 @@
   }
 
   // A switch that saves one plugin setting when it's clicked.
-  function Switch({ label, on, onChange }) {
+  function Switch({ id, label, on, onChange }) {
     const [busy, setBusy] = React.useState(false);
-    return h("button", {
-      type: "button", role: "switch", "aria-checked": on, "aria-label": label, disabled: busy,
-      className: `stashnet-switch${on ? " on" : ""}`,
-      onClick: async () => { setBusy(true); try { await onChange(!on); } finally { setBusy(false); } },
-    }, h("span", { "aria-hidden": true }));
+    return h(Form.Check, {
+      type: "switch", id, label: "", "aria-label": label, checked: on, disabled: busy,
+      onChange: async () => { setBusy(true); try { await onChange(!on); } finally { setBusy(false); } },
+    });
   }
 
   // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
   function MlServer({ data, models, save: saveSetting }) {
     const [url, setUrl] = React.useState(data.ml_url);
-    const [note, setNote] = React.useState(null);
+    const toast = useToast();
+    const [busy, setBusy] = React.useState(null);
     const unreachable = data.faces.problem === "ml_unreachable";
     const broken = models && missing(models) > 0;
     let value = models ? "Models load" : "Reachable";
     if (unreachable) value = "Not reachable";
     else if (broken) value = "A model doesn't load";
     async function test() {
-      setNote("Testing…");
+      setBusy("test");
       const result = await ask({ mode: "check_ml", url }).catch((e) => ({ problem: e.message }));
-      if (result.problem === "not_a_url") setNote("That isn't an address: it starts with http:// or https://");
-      else if (result.problem) setNote(result.problem);
-      else setNote(result.reachable ? "An ML server answers there." : "Nothing answers there.");
+      setBusy(null);
+      if (result.problem === "not_a_url") failed(toast, "That isn't an address: it starts with http:// or https://");
+      else if (result.problem) failed(toast, result.problem);
+      else if (result.reachable) toast.success("An ML server answers there.");
+      else failed(toast, "Nothing answers there.");
     }
     async function save() {
-      setNote("Saving…");
+      setBusy("save");
       try {
         await saveSetting({ mlUrl: url.trim() });
-        setNote(null);
       } catch (error) {
-        setNote(error.message);
+        failed(toast, error);
       }
+      setBusy(null);
     }
     const changed = url.trim() !== data.ml_url;
     return h(Row, {
@@ -746,14 +751,14 @@
       docs: mlDocs(unreachable, broken),
       name: h("label", { htmlFor: "stashnet-ml-url", className: "mb-0" }, "ML server address"),
       below: h(React.Fragment, null,
-        h("span", { className: "stashnet-inline-form" },
-          h("input", {
-            id: "stashnet-ml-url", className: "form-control form-control-sm text-input", value: url,
-            onChange: (e) => { setUrl(e.target.value); setNote(null); },
-          }),
-          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: test, disabled: !url.trim() }, "Test"),
-          h("button", { type: "button", className: `btn btn-sm ${changed ? "btn-primary" : "btn-secondary"}`, onClick: save, disabled: !changed }, "Save")),
-        h("span", { className: "d-block small text-muted" }, note || (broken
+        h(InputGroup, { size: "sm", className: "stashnet-inline-form" },
+          h(Form.Control, { id: "stashnet-ml-url", className: "text-input", value: url, onChange: (e) => setUrl(e.target.value) }),
+          h(InputGroup.Append, null,
+            h(Button, { variant: "secondary", onClick: test, disabled: !url.trim() || busy !== null },
+              busy === "test" ? "Testing…" : "Test"),
+            h(Button, { variant: changed ? "primary" : "secondary", onClick: save, disabled: !changed || busy !== null },
+              busy === "save" ? "Saving…" : "Save"))),
+        h("span", { className: "d-block small text-muted" }, (broken
           ? models.items.map((item) => `${item.id}: ${item.error}`).join(" · ")
           : h(React.Fragment, null, "Immich ML or stashnet-ml · ",
             h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide"))))),
@@ -768,12 +773,13 @@
     return h(Row, {
       state: "info", name: "Workers", docs: "getting-started/configuration/#settings",
       sub: `Items read at once during updates. Stash can use ${number(data.cpus)} CPU cores.`,
-    }, h("span", { className: "stashnet-stepper" },
-      h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "Fewer workers",
-        disabled: saved === 0, onClick: () => set(saved - 1 < 1 ? 0 : saved - 1) }, "−"),
-      h("span", { className: "stashnet-stepper-value" }, saved ? number(saved) : `Auto (${auto})`),
-      h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "More workers",
-        disabled: (saved || auto) >= data.cpus, onClick: () => set((saved || auto) + 1) }, "+")));
+    }, h(InputGroup, { size: "sm", className: "stashnet-stepper" },
+      h(InputGroup.Prepend, null, h(Button, { variant: "secondary", "aria-label": "Fewer workers",
+        disabled: saved === 0, onClick: () => set(saved - 1 < 1 ? 0 : saved - 1) }, "−")),
+      h(Form.Control, { readOnly: true, tabIndex: -1, className: "text-input stashnet-stepper-value", "aria-label": "Workers",
+        value: saved ? number(saved) : `Auto (${auto})` }),
+      h(InputGroup.Append, null, h(Button, { variant: "secondary", "aria-label": "More workers",
+        disabled: (saved || auto) >= data.cpus, onClick: () => set((saved || auto) + 1) }, "+"))));
   }
 
   // Match threshold: the two measured choices, and the saved value when it's another one.
@@ -785,10 +791,9 @@
     ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"]];
 
   function Suggestions({ data, save: saveSetting }) {
-    const [note, setNote] = React.useState(null);
+    const toast = useToast();
     const save = async (changes) => {
-      setNote("Saving…");
-      try { await saveSetting(changes); setNote(null); } catch (e) { setNote(e.message); }
+      try { await saveSetting(changes); } catch (e) { failed(toast, e); }
     };
     const threshold = data.match_threshold;
     const choices = THRESHOLDS.some((t) => Math.abs(t.value - threshold) < 1e-6) ? THRESHOLDS
@@ -813,8 +818,7 @@
         sub: "People whose gender isn't known are always suggested.",
       }, h(Segments, { label: "Suggest genders", multi: true,
         options: GENDER_NAMES.map(([id, name]) => ({ value: id, name, disabled: picked.has(id) && picked.size === 1 })),
-        isOn: (id) => picked.has(id), onPick: toggle })),
-      h(Note, { note }));
+        isOn: (id) => picked.has(id), onPick: toggle })));
   }
 
   // Rows of the Tools page, from its checks. `page`: {checks, off (Scan options that are off), jobs, checking,
@@ -831,8 +835,8 @@
       sub: option && page.checks.scan_options && `On scan: ${scanOff ? "off" : "on"}`,
       value: `${number(check.ok)} / ${number(check.total)}`,
     },
-      scanOff && h("button", {
-        type: "button", className: "btn btn-sm btn-primary",
+      scanOff && h(Button, {
+        size: "sm", variant: "primary",
         onClick: () => turnOnScanOption(option).then(page.reload),
       }, "Turn on"),
       missing(check) > 0 && h(TaskButton, {
@@ -970,7 +974,7 @@
         h(Row, {
           state: "info", name: "Auto-update", docs: "features/face-learning/#auto-update",
           sub: "Updates the features that are on after you add or edit something, and once a day.",
-        }, h(Switch, { label: "Auto-update", on: data.faces.auto_update.on,
+        }, h(Switch, { id: "stashnet-auto-update", label: "Auto-update", on: data.faces.auto_update.on,
           onChange: (value) => save({ autoUpdate: value }) })),
         h(Workers, { data, settings, save }))),
       !noNumpy && h(React.Fragment, null,

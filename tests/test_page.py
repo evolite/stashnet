@@ -21,7 +21,7 @@ const api = {
   React: { createElement: () => null, useState: (v) => [typeof v === "function" ? v() : v, () => {}],
            useEffect: () => {}, useRef: (v) => ({ current: v }), useCallback: (f) => f, useMemo: (f) => f(),
            Fragment: "Fragment" },
-  libraries: { ReactRouterDOM: { Link: () => null } },
+  libraries: { ReactRouterDOM: { Link: () => null }, Bootstrap: {} },
   components: {},
   register: { route: (path) => registered.push("route " + path) },
   patch: { before: (name) => registered.push("patch " + name), after: (name) => registered.push("patch " + name),

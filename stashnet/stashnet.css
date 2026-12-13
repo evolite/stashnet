@@ -67,20 +67,13 @@
 .stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stashnet-feature .stashnet-picker { padding: 0.25rem 0; }
 .stashnet-choice:disabled { opacity: 0.5; cursor: default; }
-.stashnet-switch { width: 2.75rem; height: 1.5rem; border-radius: 99px; padding: 2px; display: flex; flex: 0 0 auto;
-  border: 1px solid rgba(128, 128, 128, 0.6); background: rgba(128, 128, 128, 0.25); }
-.stashnet-switch span { width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; }
-.stashnet-switch.on { justify-content: flex-end; border-color: var(--primary, #8b5cf6); background: var(--primary, #8b5cf6); }
-.stashnet-inline-form { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.35rem 0; }
-.stashnet-inline-form input { flex: 1 1 14rem; min-width: 0; }
-.stashnet-stepper { display: flex; align-items: center; gap: 0.4rem; }
-.stashnet-stepper-value { min-width: 4.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.stashnet-inline-form { margin: 0.35rem 0; }
+.stashnet-stepper { flex-wrap: nowrap; width: auto; }
+.stashnet-stepper-value { flex: 0 0 5.5rem; text-align: center; font-variant-numeric: tabular-nums; }
 .stashnet-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
 .stashnet-section { margin-top: 1.5rem; }
 .stashnet-section > h5 { margin-bottom: 0; }
-.stashnet-progress { display: block; height: 4px; margin: 0.3rem 0; border-radius: 99px; background: rgba(128, 128, 128, 0.25);
-  overflow: hidden; }
-.stashnet-progress i { display: block; height: 100%; background: var(--primary, #8b5cf6); transition: width 0.5s; }
+.stashnet-progress { height: 4px; margin: 0.3rem 0; }
 .stashnet-tasks-link { padding: 0.4rem 0; }
 .stashnet-flow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; }
 .stashnet-flow-wide { grid-column: 1 / -1; }
@@ -109,6 +102,6 @@
 .stashnet-source.generated, .stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
 .stashnet-source.files { color: #f08a5d; }
 /* a fold-out box outside Features (Face databases): the box, then its ? */
-.stashnet-fold { display: flex; align-items: center; gap: 0.2rem; margin: 0.75rem 0 0.5rem; }
-.stashnet-fold .stashnet-feature-closed { flex: 1; min-width: 0; }
+.stashnet-fold { margin: 0.75rem 0 0.5rem; }
 .stashnet-add { align-items: center; }
+.stashnet-add .input-group { flex: 1; }
