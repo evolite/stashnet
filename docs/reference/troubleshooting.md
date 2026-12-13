@@ -44,7 +44,7 @@ Items that fail are retried on the next update, and a changed item keeps its old
 ## The search index update seems stuck
 
 - **It's slow, not stuck.** On a CPU a scene is 9 to 81 pictures by level, so one takes seconds to a minute, and the progress bar moves every 50 items. The ETA starts low because markers and images, read first, are quicker than scenes.
-- **The Tools page counts what's saved,** every 5 minutes. Markers come first, then images, then scenes, so the scene count stays at 0 until the markers and images are done.
+- **The Tools page counts what's saved,** every minute. Markers come first, then images, then scenes, so the scene count stays at 0 until the markers and images are done.
 - **Stopping keeps what's saved,** and the next update carries on from there. Before 0.17.1 it saved only every 500 items, which on a CPU could take hours, so a stopped update often kept nothing.
 - **One item taking over 10 minutes is named in the log** as a warning. Items are saved as they finish, so one slow item doesn't hold back the rest.
 - **It stops by itself when 20 items in a row fail,** such as when the ML server is down, or when what it read can't be saved, with the last error in the log and on the Tools page. What it read is kept.

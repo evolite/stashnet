@@ -6,7 +6,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 **Needs:** **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later. [Visual search](content-indexing.md) isn't needed ([Studios](#studios) says what changes without it).
 
-**Run it:** **Read text** in [Tools → StashNet](../tools/stashnet.md) (the **Read text** task, StashNet 0.19.0 and later; before, **Update search index** read the text). Its **Text read** row says how many items are read and how many the next run reads. Later runs only read what's new or changed; [Auto-update](face-learning.md#auto-update) runs it after **Update search index**. What it reads is saved every 5 minutes, so a stopped run keeps it.
+**Run it:** **Read text** in [Tools → StashNet](../tools/stashnet.md) (the **Read text** task, StashNet 0.19.0 and later; before, **Update search index** read the text). Its **Text read** row says how many items are read and how many the next run reads. Later runs only read what's new or changed; [Auto-update](face-learning.md#auto-update) runs it after **Update search index**. What it reads is saved every minute, so a stopped run keeps it.
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text): one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each names.
 

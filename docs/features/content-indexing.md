@@ -23,7 +23,7 @@ Search quality is the precision of tag search, against All frames, on 2,731 held
 ## How it works
 
 1. **Pictures are collected:** a scene's sprite tiles (81, 27 or 9 by level), a marker's screenshot plus a frame every 4 seconds, frames across a clip, an image's thumbnail ([details](../getting-started/stash-library.md#how-each-item-is-read)).
-2. **Each picture becomes 768 numbers** through the CLIP model, and is saved. Items that are gone are dropped. Markers are read first, then images, then scenes. What's read is saved every 5 minutes, so a stopped update keeps it and the next one carries on.
+2. **Each picture becomes 768 numbers** through the CLIP model, and is saved. Items that are gone are dropped. Markers are read first, then images, then scenes. What's read is saved every minute, so a stopped update keeps it and the next one carries on.
 3. **Duplicates are prepared:** new look-alike clips are fingerprinted for [Duplicates](duplicate-clips.md).
 
 Text in frames is read by its own task, **Read text** ([Text Reading](text-reading.md)).
