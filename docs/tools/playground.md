@@ -1,6 +1,6 @@
 # StashNet Playground
 
-The playground runs every StashNet feature on your own library and shows the answer as pictures, as JSON and as code for your own plugin. Open it from **Settings → Tools → StashNet Playground**.
+The playground runs every StashNet feature on your own library and shows the answer as pictures, as JSON and as code for your own plugin. Open it from **Settings → Tools → StashNet Playground**. The version next to the title is the one that runs.
 
 ![The Playground: health at the top, the tests, the input with a Run button, and the answer as pictures with their scores](playground.svg)
 

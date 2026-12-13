@@ -3854,6 +3854,7 @@ def without_numpy(mode, args):
 def run_task(conn, mode, run):
     """A task's error only reaches Stash's log, so keep the last one for health to show, until a run succeeds."""
     error = None
+    log("i", f"StashNet {VERSION}: {({'update_faces': FACE_TASK, 'update_search': SEARCH_TASK}).get(mode, mode)} started")
     if mode in ("update_faces", "update_search"):
         beat(conn)
     try:
@@ -3901,7 +3902,7 @@ def main():
             return
         print(json.dumps({"output": handlers[mode]()}))
     except Exception as e:
-        print(json.dumps({"error": f"StashNet: {e}"}))
+        print(json.dumps({"error": f"StashNet {VERSION}: {e}"}))
 
 
 if __name__ == "__main__":

@@ -65,7 +65,9 @@
   }
 
   // the page's name, a link to the other StashNet page, and its docs
-  const Title = ({ text, docs, to, toLabel }) => h("div", { className: "stashnet-title" }, h("h3", null, text),
+  // the version comes from the plugin's own answer (health), so a screenshot shows what actually runs
+  const Title = ({ text, docs, to, toLabel, version }) => h("div", { className: "stashnet-title" },
+    h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`)),
     h("div", { className: "stashnet-links" },
       h(Link, { to }, toLabel),
       h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
@@ -417,7 +419,7 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground" }), body);
+    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground", version: data && data.version }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
@@ -848,7 +850,7 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
-      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet" }), top,
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet", version: state && state.version }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
