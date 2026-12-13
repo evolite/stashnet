@@ -73,7 +73,7 @@ Faces learned again from each source with the same code, then the same 340 held-
 | All scenes and images | previews | 1,331 | 402 of 660 | 92.9% | 4.7% |
 | All scenes and images | files | 2,467 | 585 of 878 | 93.2% | 4.7% |
 
-- **From previews, one scene each costs 2 points and doubles the wrong suggestions** (3.5% to 6.2%): a 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs, and a performer left with only their profile picture loses more often to a look-alike.
+- **From previews, one scene each costs 2 points and nearly doubles the wrong suggestions** (3.5% to 6.2%): a 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs, and a performer left with only their profile picture loses more often to a look-alike.
 - **All scenes and images from previews is about as good as from the files,** with half the faces: many scenes make up for small faces.
 - **Performers with one** counts performers in a scene or image that got at least one face from your library. Fewer are counted from previews, as clips without a preview were left out of that run.
 - **So One scene per performer and All scenes and images read previews,** to keep a NAS from reading its files; **All, full size** reads the files.
@@ -83,6 +83,8 @@ The script is `tests/eval_sources.py`.
 ## Visual search levels
 
 What each **Visual search** choice ([Speed or quality](../features/content-indexing.md#speed-or-quality)) keeps: the index of this library thinned to each level, against All frames.
+
+![Visual search levels, search quality against All frames and the first update on a GPU: Quick 95% and about 9 minutes; Fewer frames 97% and about 14 minutes (recommended); All frames 100% and about 29 minutes.](../accuracy-levels.svg)
 
 | Level | Pictures | Tag search (average precision) | Search quality | Known duplicate clip pairs found |
 |---|---|---|---|---|
@@ -121,9 +123,14 @@ Reading the text in frames, on 60 scenes with a known studio (at most 2 per stud
 - **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
 - **Performer names** are read in 7 of 60 scenes, mostly fan-site handles. **Tag names** in 2 of 60.
 - **A clip site as studio:** of 300 clips stored with a clip-hosting site as studio, 42 (14%) showed a real studio's watermark.
-- **Previews:** another 60 scenes (46 studios) read both ways: from the files 38 right, 6 wrong, 16 nothing; from the scene previews 32 right, 6 wrong, 22 nothing. 30 right both ways, 8 only from the files, 2 only from the previews. Wrong here is any studio but the scene's or its parent, so a sister studio counts as wrong. The script is `tests/eval_text_sources.py`.
 
 The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
+
+### Text from previews or files
+
+![Text reading, the studio of 60 scenes from the text read: full size 38 right, 6 wrong, 16 none named (recommended); previews 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
+
+Another 60 scenes (46 studios), read both ways for [Previews or files](../features/text-reading.md#previews-or-files). 30 are right both ways, 8 only from the files, 2 only from the previews. Wrong is any studio but the scene's or its parent. The script is `tests/eval_text_sources.py`.
 
 ## What didn't help
 

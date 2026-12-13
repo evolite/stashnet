@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `sources`, `add_database`, `remove_database`.
 
 ---
 
@@ -418,7 +418,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read
     faces,        // 'off', 'databases', 'one', 'previews' or 'all'
     search,       // 'quick', 'fewer', 'all' or false
-    text,         // true or false; false while search is
+    text,         // 'previews', 'files' or false; false while search is
   },
   workers, cpus,  // items read at once during updates, and the CPU cores Stash can use
   match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone

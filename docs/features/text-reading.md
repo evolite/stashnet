@@ -28,7 +28,7 @@ Chosen under **Text reading** at the top of [Tools → StashNet](../tools/stashn
 | **Previews** | each scene's preview (640×360), each still's thumbnail; clips from their files | 32 |
 | **Full size** | the video and image files, at up to 1280 px | 38 |
 
-Previews name a studio less often, not more wrongly (6 wrong either way): small watermarks go unread at 640×360. On a NAS, **Previews** reads no scene or image file over the network. Clips are read from their files with both, as a clip's preview is only its first 30 s. A change of choice reads every scene and still image again. Measured: [Accuracy](../reference/accuracy.md#text-in-frames).
+Previews name a studio less often, not more wrongly (6 wrong either way): small watermarks go unread at 640×360. On a NAS, **Previews** reads no scene or image file over the network. Clips are read from their files with both, as a clip's preview is only its first 30 s. A change of choice reads every scene and still image again. Measured: [Accuracy](../reference/accuracy.md#text-from-previews-or-files).
 
 ## How it works
 

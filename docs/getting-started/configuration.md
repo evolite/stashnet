@@ -12,7 +12,7 @@ Chosen first, under **Features** at the top of the page. A feature that's off re
 | Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
 | Text reading | **Off**, **Previews** or **Full size**; needs Visual search, as text is read during its update. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
 
-Until a feature is chosen it reads nothing. A library from before 0.18.0 starts with what it had: faces learned count as **All scenes and images**, a search index as Visual search on, and Text reading as it was.
+Until a feature is chosen it reads nothing. A library from before 0.18.0 starts with what it had: faces learned count as **All, full size**, which reads the files as before, a search index as **All frames**, and Text reading as it was.
 
 ## Settings
 

@@ -15,7 +15,7 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 ## 3. Choose features (Stash → Settings → Tools → StashNet)
 
-Under **What should StashNet do?**, choose **Faces**, **Visual search** and **Text reading**. Bars under the choices compare how good each is and how long its first update takes; one that's off reads nothing. On a NAS or a CPU, choose **One scene per performer** for faces and **Quick** for visual search: they read what Stash generated, not your video files ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy), [Speed or quality](../features/content-indexing.md#speed-or-quality)).
+Under **What should StashNet do?**, choose **Faces**, **Visual search** and **Text reading**. Bars under the choices compare how good each is and how long its first update takes; one that's off reads nothing. On a NAS or a CPU, choose **One scene per performer** for faces: it reads what Stash generated, not your video files. For visual search, choose **Fewer frames** on a CPU and **Quick** on a NAS ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy), [Speed or quality](../features/content-indexing.md#speed-or-quality)).
 
 Under **General**, set the **ML server address** when it isn't `http://immich-ml:3003` (**Test** checks it), and turn on **Auto-update** to keep everything up to date after every change. The rest can stay as it is ([Configuration](configuration.md)).
 

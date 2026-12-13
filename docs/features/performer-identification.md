@@ -2,7 +2,7 @@
 
 Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, female StashDB and FansDB performers who aren't in your Stash yet.
 
-**Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face database ([external sources](#external-sources)). On a NAS or a slow CPU, the face databases alone are enough: [Speed or accuracy](face-learning.md#speed-or-accuracy).
+**Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face database ([external sources](#external-sources)). On a NAS, the face databases alone are enough: [Speed or accuracy](face-learning.md#speed-or-accuracy).
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 

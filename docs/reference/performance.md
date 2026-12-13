@@ -38,7 +38,7 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 ![Search index, how long the first update takes, worked out from the measured rates: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
 
-- **Face gallery:** about 45 frames per performer: 1 for their picture, 4 for each of up to 8 scenes, and up to 12 images. With **One scene per performer**, about 5: 1,000 performers take ~12 min on 4 CPU cores. With **Face databases only**, nothing is read ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
+- **Face gallery:** about 53 frames per performer: 1 for their picture, 5 for each of up to 8 scenes, and up to 12 images. With **One scene per performer**, about 6: 1,000 performers take ~12 min on 4 CPU cores. With **Face databases only**, nothing is read ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
 - **Search index:** On a large library, ffmpeg decoding of marker and clip frames adds hours; scenes with a scrubber sprite need none (see [Your Stash library](../getting-started/stash-library.md)).
 
 An interrupted update carries on where it stopped.

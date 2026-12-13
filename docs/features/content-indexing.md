@@ -18,7 +18,7 @@ Chosen under **Visual search** at the top of [Tools → StashNet](../tools/stash
 | **Fewer frames** | 77,000 | ~11 h | ~14 min | 97% | ~1 min |
 | **All frames** | 158,000 | GPU only | ~29 min | 100% | ~30 s |
 
-Search quality is the precision of tag search, against All frames, on 2,731 held-out items; Fewer frames found all 31 known duplicate clip pairs, Quick 30. Times are pictures at 1.9 a second on 4 CPU cores and 90 on a GPU. A change of level reads every scene and clip again, but keeps the vectors of the pictures it still reads: going up reads only the pictures the new level adds. On a CPU or a NAS, choose **Quick**.
+Search quality is the precision of tag search, against All frames, on 2,731 held-out items; Fewer frames found all 31 known duplicate clip pairs, Quick 30. Times are pictures at 1.9 a second on 4 CPU cores and 90 on a GPU. A change of level reads every scene and clip again, but keeps the vectors of the pictures it still reads: going up reads only the pictures the new level adds. On a CPU, choose **Fewer frames**; on a NAS, **Quick**.
 
 ## How it works
 

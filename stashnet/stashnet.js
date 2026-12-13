@@ -695,7 +695,7 @@
     const auto = Math.max(1, Math.floor(data.cpus / 2));
     const set = (count) => save({ workers: count <= 0 ? "" : String(count) });
     return h(Row, {
-      state: "info", name: "Workers", docs: "reference/configuration/",
+      state: "info", name: "Workers", docs: "getting-started/configuration/",
       sub: `Items read at once during updates. Stash can use ${number(data.cpus)} CPU cores.`,
     }, h("span", { className: "stashnet-stepper" },
       h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "Fewer workers",
@@ -823,7 +823,7 @@
           searchOn && h(TaskButton, { label: "Update search index", job: jobs["Update search index"],
             run: () => runTask("Update search index"), done: reload })) })),
       checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
-      h(Heading, { className: "mt-4", text: "General", docs: "reference/configuration/" }),
+      h(Heading, { className: "mt-4", text: "General", docs: "getting-started/configuration/" }),
       h(Card, null,
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",

@@ -18,7 +18,7 @@ StashNet learns each performer's face from their profile picture and the scenes 
 ## How it works
 
 1. **Profile pictures** give each performer a first face.
-2. **Scenes and images** they're in add more: up to 8 scenes (4 frames each) and 12 images per performer, those where they're alone first. A face is learned when it's large and clear and looks clearly more like this performer than anyone else. Up to 16 faces each; near-copies are skipped.
+2. **Scenes and images** they're in add more: up to 8 scenes (5 frames each) and 12 images per performer, those where they're alone first. A face is learned when it's large and clear and looks clearly more like this performer than anyone else. Up to 16 faces each; near-copies are skipped.
 3. **No profile picture:** the same face in 3 frames where they're the only performer becomes their first.
 4. **Matching** uses each performer's average face, one per performer, so the number of faces doesn't slow it down.
 
@@ -32,14 +32,14 @@ Before the first update, choose how much StashNet reads under **Faces**, at the 
 
 | Faces | First update, 1,000 performers, 4 CPU cores | Right performer | Read per performer |
 |---|---|---|---|
-| **Face databases only** | seconds | 80%, twice as many wrong | nothing |
+| **Face databases only** | seconds | 80%, wrong 15% of the time (6% with One scene per performer) | nothing |
 | **One scene per performer** | ~12 min | 91%, twice the wrong of reading the files | profile picture and one scene (where they're alone first), else one image, from the previews Stash made |
 | **All scenes and images** | GPU: ~10 min | 93% | profile picture, up to 8 scenes and 12 images, from the previews Stash made |
 | **All, full size** | GPU: ~10 min | 93% | as All scenes and images, from the video and image files: twice the faces, about as often right |
 
 On a NAS or a CPU, choose **One scene per performer**. It reads only what Stash generated: a scene's cover, marker screenshots and preview video, a clip's preview and a still image's thumbnail, all in Stash's generated folder. **All scenes and images** reads as much, from the same generated files; **All, full size** reads the video and image files themselves: on a NAS, over the network. It's for files on a local disk, where cutting frames from them is quicker than downloading Stash's previews (8.5 against 10.5 min on the test library), with about the same accuracy. A scene, clip or image Stash made no preview or thumbnail for is read from its file at every choice, so generate them first ([Your Stash library](../getting-started/stash-library.md)). With **Face databases only**, suggestions come only from the face databases you added ([external sources](performer-identification.md#external-sources)): your performers are named when Stash links them to StashDB or FansDB, or when exactly one entry there has their name or alias. Performers on neither site, and male performers, aren't suggested. Measured with 8 frames on held-out scenes: [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
-Faces learned before are kept when you switch to a faster choice. Switching back reads only what wasn't read yet. A library with faces learned before StashNet 0.18.0 starts on **All scenes and images**.
+Faces learned before are kept when you switch to a faster choice. Switching back reads only what wasn't read yet, except that **All, full size** reads again, from the files, what was read from previews. A library with faces learned before StashNet 0.18.0 starts on **All, full size**: before 0.18.0, faces were read from the files.
 
 ## Add faces yourself
 

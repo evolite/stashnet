@@ -280,4 +280,53 @@ def choices():
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">340 held-out scenes · learned faces without face databases · recommended in colour</text>')
     svg("accuracy-choices.svg", W, bottom + 56, "Faces choices, right and wrong performer on top, 340 held-out scenes: face databases only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.", b)
 
-model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory(); sources(); choices()
+# Each Visual search level: search quality against the GPU's first update; the recommended level in colour
+def levels():
+    rows = [("Quick", 95, 9, False), ("Fewer frames", 97, 14, True), ("All frames", 100, 29, False)]
+    W, L, top, bh, gap = 760, 150, 74, 22, 16
+    p1, p2 = (L, 400), (480, 680)  # quality from 90 to 100%, minutes from 0 to 30
+    b = [f'<text x="20" y="26" class="t">Visual search levels</text>',
+         f'<text x="{p1[0]}" y="{top-18}" class="m s">search quality, against All frames</text>',
+         f'<text x="{p2[0]}" y="{top-18}" class="m s">first update on a GPU</text>']
+    bottom = top + 3 * (bh + gap) - gap
+    for v in (90, 95, 100):
+        x = p1[0] + (p1[1] - p1[0]) * (v - 90) / 10
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v}%</text>')
+    for v in (0, 15, 30):
+        x = p2[0] + (p2[1] - p2[0]) * v / 30
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v} min</text>')
+    for i, (name, quality, minutes, chosen) in enumerate(rows):
+        y = top + i * (bh + gap)
+        colour = S1 if chosen else DIM
+        b.append(f'<text x="{L-12}" y="{y+16}" text-anchor="end" class="{"b" if chosen else "m"}">{name}</text>')
+        for (x0, x1), w, text in ((p1, (p1[1] - p1[0]) * (quality - 90) / 10, f"{quality}%"), (p2, (p2[1] - p2[0]) * minutes / 30, f"~{minutes} min")):
+            b.append(f'<path d="M{x0} {y} H{x0+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{x0} Z" fill="{colour}"/>')
+            b.append(f'<text x="{x0+w+6}" y="{y+16}" class="{"b" if chosen else "m"} s">{text}</text>')
+    b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">tag search on 2,731 held-out items · quality from 90% · recommended in colour</text>')
+    svg("accuracy-levels.svg", W, bottom + 56, "Visual search levels, search quality against All frames and the first update on a GPU: Quick 95% and about 9 minutes; Fewer frames 97% and about 14 minutes (recommended); All frames 100% and about 29 minutes.", b)
+
+# Text reading from previews or files: each scene's studio right, wrong or not named, stacked to 60
+def text_sources():
+    rows = [("Full size", 38, 6, 16, True), ("Previews", 32, 6, 22, False)]
+    W, L, R, top, bh, gap = 760, 150, 40, 74, 24, 18
+    pw = W - L - R
+    X = lambda n: L + pw * n / 60
+    b = [f'<text x="20" y="26" class="t">Text reading: previews or files</text>',
+         f'<rect x="{L}" y="{top-28}" width="12" height="12" rx="2" fill="{S1}"/><text x="{L+18}" y="{top-18}" class="s">studio right</text>',
+         f'<rect x="{L+130}" y="{top-28}" width="12" height="12" rx="2" fill="{S2}"/><text x="{L+148}" y="{top-18}" class="s">wrong</text>',
+         f'<rect x="{L+220}" y="{top-28}" width="12" height="12" rx="2" fill="{DIM}"/><text x="{L+238}" y="{top-18}" class="s">none named</text>']
+    bottom = top + 2 * (bh + gap) - gap
+    for v in (0, 20, 40, 60):
+        b.append(f'<line x1="{X(v)}" y1="{top-6}" x2="{X(v)}" y2="{bottom+4}" stroke="{GRID}"/><text x="{X(v)}" y="{bottom+20}" class="m s" text-anchor="middle">{v}</text>')
+    for i, (name, right, wrong, none, chosen) in enumerate(rows):
+        y = top + i * (bh + gap)
+        b.append(f'<text x="{L-12}" y="{y+17}" text-anchor="end" class="{"b" if chosen else "m"}">{name}</text>')
+        x = 0
+        for n, colour, ink in ((right, S1, BG), (wrong, S2, BG), (none, DIM, INK)):
+            b.append(f'<rect x="{X(x)}" y="{y}" width="{X(x+n)-X(x)-2}" height="{bh}" fill="{colour}"/>')
+            b.append(f'<text x="{(X(x)+X(x+n))/2}" y="{y+17}" class="b s" text-anchor="middle" style="fill:{ink}">{n}</text>')
+            x += n
+    b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">60 scenes, 46 studios · a sister studio counts as wrong · recommended in bold</text>')
+    svg("accuracy-text-sources.svg", W, bottom + 56, "Text reading, the studio of 60 scenes from the text read: full size 38 right, 6 wrong, 16 none named (recommended); previews 32 right, 6 wrong, 22 none named.", b)
+
+model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory(); sources(); choices(); levels(); text_sources()

@@ -6,7 +6,7 @@ To make the missing ones, use Stash's own **Tasks → Generate** (it skips the o
 
 | Generate | Used for | Without it |
 |---|---|---|
-| **Scrubber sprites** | Visual search reads each scene from its 81 sprite tiles. | Much slower, and fewer moments found. The most important one. |
+| **Scrubber sprites** | Visual search reads each scene from its sprite tiles. | Much slower, and fewer moments found. The most important one. |
 | **Scene covers** | Face learning reads them as a scene's first frame. | Slower. |
 | **Previews** (scenes and clips) | Face learning reads its scene frames from them, instead of the video files. | The video file is read instead. |
 | **Image thumbnails** | Visual search reads each image from its thumbnail. | Slower first update. |
