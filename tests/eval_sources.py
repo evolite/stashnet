@@ -13,7 +13,7 @@ counting double) and answered from each gallery. Right = one of the scene's perf
 no suggestion reaches the threshold.
 
 Run: python tests/eval_sources.py [one|all] [scenes] ; env as tests/eval_clip.py, plus CACHE (where downloaded
-previews are kept).
+previews are kept), SOURCES ("preview original"), SWEEP (thresholds to report, 8 frames and 1, e.g. 0.25,0.35).
 """
 import json, os, random, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -180,13 +180,14 @@ def read(scene):
     return scene, frames
 
 
-def answer(index, frames):
+def answer(index, frames, threshold=None):
     current, others = frames[0] or [], [f for f in frames[1:] if f is not None]
     weights = [sn.CURRENT_WEIGHT] + [1.0] * len(others)
     tracks = [t for _, t in sn.face_tracks(current, others)] if current else [[[]] + others]
     best = None
     for track in tracks:
-        threshold = sn.MATCH_THRESHOLD_CLIP if sum(1 for f in track if f) >= 3 else sn.MATCH_THRESHOLD
+        if threshold is None:
+            threshold = sn.MATCH_THRESHOLD_CLIP if sum(1 for f in track if f) >= 3 else sn.MATCH_THRESHOLD
         for score, person in index.top(index.score(track, weights), set(), threshold, 1):
             if best is None or score > best[0]:
                 best = (score, person.get("local_id"))
@@ -198,8 +199,27 @@ with ThreadPoolExecutor(8) as pool:
     read_scenes = [r for r in pool.map(read, held) if any(r[1])]
 print(f"{len(read_scenes)} scenes with a face", file=sys.stderr)
 
-for source in ("preview", "original"):
+def sweep(index):
+    """Right and wrong at each threshold in SWEEP, with all 8 frames and with the moment's frame alone."""
+    for frames_read in (8, 1):
+        for threshold in (float(t) for t in os.environ["SWEEP"].split(",")):
+            res = {"right": 0, "wrong": 0, "none": 0}
+            for scene, frames in read_scenes:
+                use = frames if frames_read == 8 else frames[:1]
+                if not any(use):
+                    res["none"] += 1
+                    continue
+                best = answer(index, use, threshold)
+                tagged = {p["id"] for p in scene["performers"]}
+                res["none" if best is None else "right" if best[1] in tagged else "wrong"] += 1
+            print(f"sweep {MODE} {frames_read} frames, threshold {threshold:.2f}: "
+                  + ", ".join(f"{k} {100 * v / max(len(read_scenes), 1):.1f}%" for k, v in res.items()), flush=True)
+
+
+for source in os.environ.get("SOURCES", "preview original").split():  # SOURCES=preview: only that one
     root, index, result, took, coverage = learn(source)
+    if os.environ.get("SWEEP"):  # SWEEP=0.25,0.35: right and wrong at those thresholds, 8 frames and 1
+        sweep(index)
     res = {"right": 0, "wrong": 0, "none": 0}
     groups = {}
     for scene, frames in read_scenes:

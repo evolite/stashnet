@@ -81,26 +81,26 @@ def tags():
 
 # 4. Thresholds: the trade-off, right found against wrong on top, default highlighted
 def thresholds():
-    pts = [("0.25 · 8 frames (default)", 8, 83, True, (12, -10)), ("0.25 · 1 frame", 14, 79, False, (-12, 20)),
-           ("0.35 · 8 frames", 3.5, 73, False, (12, 4)), ("0.40 · 1 frame", 5, 67, False, (12, 4))]
+    # tests/eval_sources.py one 395 with SWEEP: 340 held-out scenes with a face, faces from previews, StashDB and FansDB
+    pts = [("0.25 · 8 frames (default)", 7.9, 91.5, True, (-12, -10)), ("0.30 · 8 frames", 6.8, 90.0, False, (-12, 4)),
+           ("0.35 · 8 frames", 3.2, 84.7, False, (12, 4)), ("0.40 · 8 frames", 1.8, 77.4, False, (12, 4)),
+           ("0.25 · 1 frame", 8.5, 69.7, False, (-12, 4)), ("0.40 · 1 frame", 2.1, 60.9, False, (12, 4))]
     W, H, L, R, T, B = 760, 320, 60, 40, 50, 46
     pw, ph = W - L - R, H - T - B
-    X = lambda v: L + pw * v / 16
-    Y = lambda v: T + ph * (90 - v) / 30
+    X = lambda v: L + pw * v / 10
+    Y = lambda v: T + ph * (100 - v) / 42
     b = [f'<text x="20" y="26" class="t">Finding the performer against naming the wrong one</text>']
     for v in (60, 70, 80, 90):
         b.append(f'<line x1="{L}" y1="{Y(v)}" x2="{W-R}" y2="{Y(v)}" stroke="{GRID}"/><text x="{L-10}" y="{Y(v)+4}" class="m s" text-anchor="end">{v}%</text>')
-    for v in (0, 4, 8, 12, 16):
+    for v in (0, 2, 4, 6, 8, 10):
         b.append(f'<text x="{X(v)}" y="{H-B+20}" class="m s" text-anchor="middle">{v}%</text>')
     b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">wrong performer on top (lower is better)</text>')
     b.append(f'<text x="{L+6}" y="{T+14}" class="m s">right performer found (higher is better)</text>')
     for name, x, y, d, (dx, dy) in pts:
         b.append(f'<circle cx="{X(x)}" cy="{Y(y)}" r="{7 if d else 6}" fill="{S1 if d else MUTED}" stroke="{BG}" stroke-width="2"/>')
-        b.append(f'<text x="{X(x)+dx}" y="{Y(y)+dy}" class="{"b " if d else ""}s" text-anchor="{"end" if dx < 0 else "start"}">{name}: found {y}%, wrong {x:g}%</text>')
-    svg("accuracy-thresholds.svg", W, H, "Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.", b)
+        b.append(f'<text x="{X(x)+dx}" y="{Y(y)+dy}" class="{"b " if d else ""}s" text-anchor="{"end" if dx < 0 else "start"}">{name}: found {y:g}%, wrong {x:g}%</text>')
+    svg("accuracy-thresholds.svg", W, H, "Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 91.5% and 7.9%; 0.30 with 8 frames 90% and 6.8%; 0.35 with 8 frames 84.7% and 3.2%; 0.40 with 8 frames 77.4% and 1.8%; 0.25 with 1 frame 69.7% and 8.5%; 0.40 with 1 frame 60.9% and 2.1%.", b)
 
-
-# 5. Performance: one chart per update, where a GPU matters; identify and search times stay in the table
 def performance():
     hw = ["4 CPU cores", "8 CPU cores", "GPU"]
     for key, unit, vals, note, slow, fmt in [

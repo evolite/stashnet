@@ -33,7 +33,7 @@ The models are fixed. Faces always use `buffalo_l`: every face database, yours a
 
 ## Choosing a match threshold
 
-`0.25` finds the right performer 83 % of the time, with a wrong one on top 8 % of the time. `0.35` gives 73 % and 3.5 %: use it when suggestions are applied automatically. See [Accuracy](../reference/accuracy.md#thresholds).
+`0.25` finds the right performer 91.5 % of the time, with a wrong one on top 7.9 % of the time. `0.35` gives 84.7 % and 3.2 %: use it when suggestions are applied automatically. See [Accuracy](../reference/accuracy.md#thresholds).
 
 ---
 

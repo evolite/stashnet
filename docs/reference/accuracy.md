@@ -33,11 +33,11 @@ Every extra person in the database is another possible look-alike. Going from 1,
 
 ![Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.](../accuracy-thresholds.svg)
 
-Measured on 395 held-out scenes and images with their performers added. Up and to the left is better.
+Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. Up and to the left is better.
 
-Not in the chart: how often a performer who isn't in Stash still gets a suggestion. That's 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
+Not in the chart: how often a performer who isn't in Stash still gets a suggestion. An earlier test (December 12, before the **Faces** choices) found 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
 
-At the default threshold, reading 8 frames of a clip beats reading 1. The default favours finding the performer, since you pick from the list; raise **Match threshold** for fewer, surer suggestions. Different people score 0.25 or more against each other in under 0.1% of pairs.
+At the default threshold, reading 8 frames of a clip beats reading only the paused one: 91.5% against 69.7%, as the paused frame often has no face to read. The default favours finding the performer, since you pick from the list; raise **Match threshold** for fewer, surer suggestions. Different people score 0.25 or more against each other in under 0.1% of pairs.
 
 ## Speed or accuracy
 

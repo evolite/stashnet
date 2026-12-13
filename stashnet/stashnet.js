@@ -741,8 +741,8 @@
 
   // Match threshold: the two measured choices, and the saved value when it's another one.
   const THRESHOLDS = [
-    { value: 0.25, name: "More names", text: "83% of performers found, 8% of suggestions wrong" },
-    { value: 0.35, name: "Surer names", text: "73% found, 3.5% wrong" },
+    { value: 0.25, name: "More names", text: "91.5% of performers found, 7.9% of suggestions wrong" },
+    { value: 0.35, name: "Surer names", text: "84.7% found, 3.2% wrong" },
   ];
   const GENDER_NAMES = [["FEMALE", "Female"], ["TRANSGENDER_FEMALE", "Trans female"], ["MALE", "Male"],
     ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"]];

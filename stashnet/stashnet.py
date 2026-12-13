@@ -165,12 +165,11 @@ OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxRes
                        "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
 TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
 TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
-# Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
-# frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
-# at 0.35 gets 73% (wrong one 3.5%), and suggests someone for 5% of faces of performers who aren't in Stash.
-# The default 0.25 favours finding the performer, since a person picks from the list: 83% with 8 frames (79% with
-# one), but a wrong performer tops the list 8% of the time (14%), and a performer who isn't in Stash gets
-# suggestions 34% of the time (71%).
+# Matching compares faces with each performer's average face. Measured on 340 held-out scenes with the default
+# Faces choice and StashDB and FansDB (tests/eval_sources.py with SWEEP): averaging CLIP_FRAMES frames of a clip,
+# 0.35 names the right performer 84.7% of the time (wrong one 3.2%) and 0.40 77.4% (1.8%). The default 0.25
+# favours finding the performer, since a person picks from the list: 91.5%, with a wrong performer on top 7.9% of
+# the time; the paused frame alone gets 69.7% (8.5%).
 MATCH_THRESHOLD = env("FACE_MATCH_THRESHOLD", "0.25")
 MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
 CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
