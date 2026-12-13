@@ -12,13 +12,19 @@ A [Stash](https://stashapp.cc) plugin that looks at your scenes, clips and image
 - **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
 - **Other plugins build on it.** [StashGifs](https://github.com/evolite/stashgifs) and your own plugins use the same answers through the [Plugin API](developers/plugin-api.md).
 
-## 1. Faces: who is that?
+## What it does
+
+StashNet enables three features for Stash through an [easy to use API](developers/plugin-api.md):
+
+![StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API.](features.svg)
+
+## 1. Facial Recognition: who is that?
 
 Pause on a face and StashNet names the performer: right **[83% of the time](reference/accuracy.md#thresholds)**. It knows each performer from how they look in your scenes, not just their profile picture, and can learn from other sources. [Learn more](features/performer-identification.md)
 
 ![How a face is learned and matched: StashNet learns each performer's face from your library, then compares the faces in a frame and the frames around it with them, and suggests the closest](identify.svg)
 
-## 2. Visual search: find it by describing it
+## 2. Visual Search: find it by describing it
 
 Type "red dress", "beach" or "cap and glasses" and find it, down to the moment in a scene. No tags needed. [Learn more](features/visual-search.md)
 
@@ -26,7 +32,7 @@ Search any tag you use, like "Tattoos", and it finds what your tagged items look
 
 ![How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture.](search-flow.svg)
 
-## 3. Text reading: what's written on screen
+## 3. Text Reading (OCR): what's written on screen
 
 StashNet reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, see which studios and performers they name, and get a [studio suggestion](features/text-reading.md#studios) for scenes without one: right for 50 of 60 scenes tested. [Learn more](features/text-reading.md)
 

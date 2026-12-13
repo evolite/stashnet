@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 390" width="1140" height="390" role="img" aria-label="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen, such as a studio's watermark. All three are available through one easy to use API, as the identify, search and text modes, for StashGifs and your own plugins.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif;fill:#D9CBBE}
+    .t{font-size:21px;font-weight:800;fill:#EFE4D8}
+    .s{font-size:15px;font-weight:600;fill:#A89A8D}
+    .p{font-size:13px;font-weight:800;fill:#252525}
+    .q{font-size:14px;font-weight:600}
+    .c{font-size:14px;font-weight:600;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#E0B898}
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#A18169"/></marker>
+    <symbol id="v" viewBox="0 0 48 36"><rect width="48" height="36" rx="5" fill="#3A3A3A"/><path d="M19 10 L31 17 L19 24 Z" fill="#7A6656"/><rect x="5" y="29" width="38" height="3" rx="1.5" fill="#2C2C2C"/><rect x="5" y="29" width="15" height="3" rx="1.5" fill="#7A6656"/></symbol>
+  </defs>
+  <rect width="1140" height="390" rx="24" fill="#252525"/>
+
+  <!-- Facial recognition -->
+  <rect x="40" y="36" width="340" height="214" rx="18" fill="#333333"/>
+  <rect x="135" y="58" width="150" height="100" rx="8" fill="#3A3A3A"/>
+  <circle cx="210" cy="94" r="15" fill="#7A6656"/>
+  <path d="M184 140 C184 112 236 112 236 140 Z" fill="#7A6656"/>
+  <g fill="none" stroke="#A18169" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M182 82 V70 H194"/><path d="M226 70 H238 V82"/><path d="M238 120 V132 H226"/><path d="M194 132 H182 V120"/>
+  </g>
+  <rect x="152" y="146" width="116" height="26" rx="13" fill="#A18169"/>
+  <text x="210" y="164" text-anchor="middle" class="p">Ann Rose ✓</text>
+  <text x="210" y="208" text-anchor="middle" class="t">Facial Recognition</text>
+  <text x="210" y="232" text-anchor="middle" class="s">Who's on screen?</text>
+
+  <!-- Visual search -->
+  <rect x="400" y="36" width="340" height="214" rx="18" fill="#333333"/>
+  <rect x="470" y="60" width="200" height="32" rx="16" fill="#2C2C2C" stroke="#7A6656" stroke-width="2"/>
+  <circle cx="491" cy="75" r="7" fill="none" stroke="#A18169" stroke-width="3"/>
+  <path d="M496 80 L502 86" stroke="#A18169" stroke-width="3" stroke-linecap="round"/>
+  <text x="510" y="81" class="q">on a beach</text>
+  <use href="#v" x="476" y="108" width="56" height="42"/>
+  <use href="#v" x="542" y="108" width="56" height="42"/>
+  <use href="#v" x="608" y="108" width="56" height="42"/>
+  <rect x="540.5" y="106.5" width="59" height="45" rx="7" fill="none" stroke="#A18169" stroke-width="3"/>
+  <text x="570" y="208" text-anchor="middle" class="t">Visual Search</text>
+  <text x="570" y="232" text-anchor="middle" class="s">Find it by describing it</text>
+
+  <!-- Text reading -->
+  <rect x="760" y="36" width="340" height="214" rx="18" fill="#333333"/>
+  <rect x="845" y="58" width="170" height="100" rx="8" fill="#3A3A3A"/>
+  <path d="M922 96 L942 108 L922 120 Z" fill="#4A4038"/>
+  <text x="857" y="80" style="font-size:12px;font-weight:800;letter-spacing:.5px;fill:#D9CBBE">NORTHLIGHT.COM</text>
+  <rect x="851" y="66" width="114" height="20" rx="4" fill="none" stroke="#A18169" stroke-width="2.5" stroke-dasharray="5 3"/>
+  <rect x="868" y="146" width="124" height="26" rx="13" fill="#A18169"/>
+  <text x="930" y="164" text-anchor="middle" class="p">Northlight ✓</text>
+  <text x="930" y="208" text-anchor="middle" class="t">Text Reading (OCR)</text>
+  <text x="930" y="232" text-anchor="middle" class="s">What's written on screen?</text>
+
+  <!-- one API -->
+  <g fill="none" stroke="#A18169" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a)">
+    <path d="M210 254 V284"/><path d="M570 254 V284"/><path d="M930 254 V284"/>
+  </g>
+  <rect x="40" y="294" width="1060" height="70" rx="18" fill="#333333" stroke="#A18169" stroke-width="3"/>
+  <text x="70" y="324" class="t">One easy to use API</text>
+  <text x="70" y="347" class="s">for StashGifs and your own plugins</text>
+  <rect x="806" y="314" width="100" height="30" rx="8" fill="#2C2C2C" stroke="#7A6656" stroke-width="1.5"/>
+  <text x="856" y="334" text-anchor="middle" class="c">identify</text>
+  <rect x="916" y="314" width="84" height="30" rx="8" fill="#2C2C2C" stroke="#7A6656" stroke-width="1.5"/>
+  <text x="958" y="334" text-anchor="middle" class="c">search</text>
+  <rect x="1010" y="314" width="64" height="30" rx="8" fill="#2C2C2C" stroke="#7A6656" stroke-width="1.5"/>
+  <text x="1042" y="334" text-anchor="middle" class="c">text</text>
+</svg>

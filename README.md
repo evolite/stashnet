@@ -18,9 +18,13 @@
 
 ## What it does
 
-1. **Faces: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
-2. **Visual search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
-3. **Text reading: "Which studio made this, and whose account is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
+StashNet enables three features for Stash through an [easy to use API](https://evolite.github.io/stashnet/developers/plugin-api/):
+
+<img src="docs/features.svg" alt="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API." width="100%">
+
+1. **Facial Recognition: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
+2. **Visual Search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
+3. **Text Reading (OCR): "Which studio made this, and whose account is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
 
 From the same index: **similar** scenes and moments, a feed **for you** from what you rate, and **duplicates** at any resolution, quality or length. Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
 
