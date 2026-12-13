@@ -361,7 +361,7 @@
         { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 5 * c.performers,
           reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
         { value: "all", name: "All scenes and images", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 45 * c.performers,
-          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network)." },
+          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network): about 9× the frames of One scene." },
       ],
     },
     {
@@ -372,11 +372,11 @@
       options: [
         { value: false, name: "Off" },
         { value: "quick", name: "Quick", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
-          quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full. A moment is placed to within ~4 min." },
+          quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full: the fewest pictures, the smallest index. A moment is placed to within ~4 min." },
         { value: "fewer", name: "Fewer frames", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
-          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full. A moment is placed to within ~1 min." },
+          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full: about half the pictures of All frames. A moment is placed to within ~1 min." },
         { value: "all", name: "All frames", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
-          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip. A moment is placed to within ~30 s." },
+          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip: 3× the pictures of Quick, so a 3× larger index (~1.7 KB a picture). A moment is placed to within ~30 s." },
       ],
     },
     {
