@@ -254,4 +254,30 @@ def sources():
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">340 held-out scenes · no face databases · previews in colour · right from 80%</text>')
     svg("accuracy-sources.svg", W, bottom + 56, "Faces learned from Stash's previews or from the files, with no face databases, right and wrong performer on top: one scene per performer from previews 91.2% right and 6.2% wrong, from files 93.2% and 3.5%; all scenes and images from previews 92.9% and 4.7%, from files 93.2% and 4.7%.", b)
 
-model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory(); sources()
+# Each Faces choice as it ships: right and wrong performer on top; the chosen default in colour
+def choices():
+    rows = [("Face databases only", 79.7, 15.3, False), ("One scene per performer", 91.2, 6.2, True),
+            ("All scenes and images", 92.9, 4.7, False), ("All, full size", 93.2, 4.7, False)]
+    W, L, top, bh, gap = 760, 210, 74, 22, 16
+    p1, p2 = (L, 480), (520, 720)  # right from 70 to 100%, wrong from 0 to 20%
+    b = [f'<text x="20" y="26" class="t">Faces choices</text>',
+         f'<text x="{p1[0]}" y="{top-18}" class="m s">right performer on top</text>',
+         f'<text x="{p2[0]}" y="{top-18}" class="m s">wrong performer on top</text>']
+    bottom = top + 4 * (bh + gap) - gap
+    for v in (70, 85, 100):
+        x = p1[0] + (p1[1] - p1[0]) * (v - 70) / 30
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v}%</text>')
+    for v in (0, 10, 20):
+        x = p2[0] + (p2[1] - p2[0]) * v / 20
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v}%</text>')
+    for i, (name, right, wrong, chosen) in enumerate(rows):
+        y = top + i * (bh + gap)
+        colour = S1 if chosen else DIM
+        b.append(f'<text x="{L-12}" y="{y+16}" text-anchor="end" class="{"b" if chosen else "m"}">{name}</text>')
+        for (x0, x1), w, text in ((p1, (p1[1] - p1[0]) * (right - 70) / 30, f"{right}%"), (p2, (p2[1] - p2[0]) * wrong / 20, f"{wrong}%")):
+            b.append(f'<path d="M{x0} {y} H{x0+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{x0} Z" fill="{colour}"/>')
+            b.append(f'<text x="{x0+w+6}" y="{y+16}" class="{"b" if chosen else "m"} s">{text}</text>')
+    b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">340 held-out scenes · learned faces without face databases · recommended in colour</text>')
+    svg("accuracy-choices.svg", W, bottom + 56, "Faces choices, right and wrong performer on top, 340 held-out scenes: face databases only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.", b)
+
+model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory(); sources(); choices()
