@@ -10,7 +10,7 @@
 .stashnet-below { grid-column: 2 / -1; }
 .stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
 .stashnet-actions { display: flex; gap: 0.4rem; }
-.stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; }
+.stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; align-items: center; }
 .stashnet-add .btn, .stashnet-actions .btn, .stashnet-segments .btn { white-space: nowrap; }
 .stashnet-list summary { cursor: pointer; list-style: none; }
 .stashnet-list summary::-webkit-details-marker { display: none; }
@@ -105,5 +105,4 @@
 /* a fold-out box outside Features (Face databases): the box, then its ? */
 .stashnet-fold { margin: 0.75rem 0 0.5rem; }
 .stashnet-group { text-transform: uppercase; letter-spacing: 0.05em; padding: 0.6rem 0 0.2rem; }
-.stashnet-add { align-items: center; }
 .stashnet-add .input-group { flex: 1; }

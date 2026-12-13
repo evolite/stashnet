@@ -1449,6 +1449,7 @@ class Reading:
 
     def __init__(self, folder, mark):
         self.base, self.header = os.path.join(folder, READING), {"rules": RULES, "model": MODEL, "mark": mark}
+        self.lines, self.vectors = self.base + ".jsonl", self.base + ".f32"
         self.saved, self.pending, self.at = {}, [], time.time()
         try:
             self.saved = self.load()
@@ -1460,7 +1461,7 @@ class Reading:
     def load(self):
         """The items saved, up to the first one a cut-off save left incomplete; both files are cut back to there,
         so what's appended next follows whole items."""
-        with open(self.base + ".jsonl", "rb") as f:
+        with open(self.lines, "rb") as f:
             raw = f.read().split(b"\n")[:-1]  # what follows the last newline is incomplete
         try:
             header = json.loads(raw[0]) if raw else None
@@ -1468,7 +1469,7 @@ class Reading:
             header = None
         if header != self.header:
             return {}
-        vectors, out = np.fromfile(self.base + ".f32", "<f4"), {}
+        vectors, out = np.fromfile(self.vectors, "<f4"), {}
         lines_end, at = len(raw[0]) + 1, 0
         for line in raw[1:]:
             try:
@@ -1481,8 +1482,8 @@ class Reading:
             embs = iter(vectors[at:at + size].reshape(-1, item["dim"]) if size else [])
             out[item["key"]] = (item["spec"], [[(list(box), next(embs)) for box in boxes] for boxes in item["boxes"]])
             at, lines_end = at + size, lines_end + len(line) + 1
-        os.truncate(self.base + ".jsonl", lines_end)
-        os.truncate(self.base + ".f32", at * 4)
+        os.truncate(self.lines, lines_end)
+        os.truncate(self.vectors, at * 4)
         return out
 
     @staticmethod
@@ -1504,9 +1505,9 @@ class Reading:
         if not self.pending:
             return
         os.makedirs(os.path.dirname(self.base), exist_ok=True)
-        new = not os.path.exists(self.base + ".jsonl")
+        new = not os.path.exists(self.lines)
         embs = [np.asarray(emb, "<f4") for _, _, faces in self.pending for frame in faces for _, emb in frame]
-        with open(self.base + ".f32", "wb" if new else "ab") as f:
+        with open(self.vectors, "wb" if new else "ab") as f:
             for emb in embs:
                 f.write(emb.tobytes())
         lines = [json.dumps(self.header)] if new else []
@@ -1514,14 +1515,14 @@ class Reading:
             dims = [len(emb) for frame in faces for _, emb in frame]
             lines.append(json.dumps({"key": key, "spec": spec, "dim": dims[0] if dims else 0,
                                      "boxes": [[list(box) for box, _ in frame] for frame in faces]}))
-        with open(self.base + ".jsonl", "a") as f:
+        with open(self.lines, "a") as f:
             f.write("".join(line + "\n" for line in lines))
         self.pending = []
 
     def remove(self):
-        for ext in (".jsonl", ".f32"):
+        for path in (self.lines, self.vectors):
             with contextlib.suppress(FileNotFoundError):
-                os.remove(self.base + ext)
+                os.remove(path)
 
 
 def read_picked(stash, picked, mined, errors, mark="", reading=None):
@@ -1532,13 +1533,9 @@ def read_picked(stash, picked, mined, errors, mark="", reading=None):
         key, (tagged, frames, wanted) = entry
         return key, tagged, wanted, read_item(stash, frames)
 
-    read, failed = [], 0
+    read, failed, keys = [], 0, list(picked)
     with ThreadPoolExecutor(WORKERS) as pool:
-        futures = []
-        for key, (tagged, frames, wanted) in picked.items():
-            saved = reading.get(key, frames) if reading else None
-            futures.append((key, tagged, wanted, saved) if saved is not None
-                           else pool.submit(work, (key, (tagged, frames, wanted))))
+        futures = [saved_or_read(pool, work, entry, reading) for entry in picked.items()]
         try:
             for n, future in enumerate(futures):
                 log("p", 0.2 + 0.8 * n / max(len(futures), 1))
@@ -1546,8 +1543,8 @@ def read_picked(stash, picked, mined, errors, mark="", reading=None):
                     key, tagged, wanted, faces = future if isinstance(future, tuple) else future.result()
                 except Exception as e:
                     failed += 1
-                    errors[list(picked)[n]] = str(e)[:200]
-                    log("w", f"{list(picked)[n]}: {e}")
+                    errors[keys[n]] = str(e)[:200]
+                    log("w", f"{keys[n]}: {e}")
                     continue
                 read.append((key, tagged, wanted, faces))
                 if reading and not isinstance(future, tuple):
@@ -1558,6 +1555,13 @@ def read_picked(stash, picked, mined, errors, mark="", reading=None):
             if reading:
                 reading.flush()  # an update that fails here keeps what it read
     return read, failed
+
+
+def saved_or_read(pool, work, entry, reading):
+    """read_picked's item: what `reading` already has, as (key, tagged, wanted, faces), or its read, queued."""
+    key, (tagged, frames, wanted) = entry
+    saved = reading.get(key, frames) if reading else None
+    return (key, tagged, wanted, saved) if saved is not None else pool.submit(work, entry)
 
 
 class Learned:
@@ -2744,23 +2748,34 @@ def read_texts(stash, todo, keys, items, folder, on_save):
                 items[code] = {"src": src, **future.result()}
                 done, in_a_row = done + 1, 0
             except Exception as e:
-                lasting = isinstance(e, Unreadable)
-                failed[code] = {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": lasting}
-                log("w", f"text: {code}: {e}")
-                in_a_row = 0 if lasting else in_a_row + 1
+                failed[code] = text_failure(code, src, e)
+                in_a_row = 0 if failed[code]["lasting"] else in_a_row + 1
                 if in_a_row >= SEARCH_FAILS_IN_A_ROW:
                     stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
                     break
             if (n + 1) * 100 // len(todo) > n * 100 // len(todo):  # Stash's progress bar, at most 100 steps
                 log("p", (n + 1) / len(todo))
-            if time.time() - saved >= SAVE_SECONDS:  # a long first read keeps what it has if it is stopped
-                saved = time.time()
-                write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
-                if on_save:
-                    on_save()
+            saved = save_text_now_and_then(saved, folder, items, on_save)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)  # stopped: don't read the rest first
     return failed, done, stopped
+
+
+def text_failure(code, src, e):
+    """read_texts' record of an item it couldn't read; lasting: the item itself can't be read (not worth retrying)."""
+    log("w", f"text: {code}: {e}")
+    return {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": isinstance(e, Unreadable)}
+
+
+def save_text_now_and_then(saved, folder, items, on_save):
+    """Saves text.json once SAVE_SECONDS have passed since `saved`, so a long first read keeps what it has if it is
+    stopped. Returns when it last saved."""
+    if time.time() - saved < SAVE_SECONDS:
+        return saved
+    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+    if on_save:
+        on_save()
+    return time.time()
 
 
 def save_text(folder, items, unreadable, retry):
@@ -3753,16 +3768,12 @@ def studio(conn, args):
     item, which, types, limit = studio_args(args)
     root = data_dir(conn)
     read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
-    looks = search_feature(root) is not False
-    index = search.Index(np, root, CLIP_MODEL) if looks else None
-    if not looks and not read:
-        return {"problem": "nothing_read" if READ_TEXT else "ocr_off", "read": 0, "items": []}
-    if looks and not len(index) and not read:
-        return {"problem": "index_empty", "read": 0, "items": []}
-    indexed = set(index.sources()) if looks else set()
+    index = search.Index(np, root, CLIP_MODEL) if search_feature(root) is not False else None
+    indexed = set(index.sources()) if index is not None and len(index) else set()
     code = f"{item['type']}:{item['id']}" if item else None
-    if code and code not in indexed and code not in read:
-        return {"problem": "not_indexed" if looks else unread_problem(Stash(conn), code), "read": len(read), "items": []}
+    problem = studio_problem(conn, read, index, indexed, code)
+    if problem:
+        return {"problem": problem, "read": len(read), "items": []}
     universe = [code] if code else sorted(
         (c for c in indexed | set(read) if c.split(":")[0] in types),
         key=code_order)
@@ -3780,6 +3791,18 @@ def studio(conn, args):
     out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
     out.sort(key=guess_order)
     return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def studio_problem(conn, read, index, indexed, code):
+    """Why studio() can't answer, or None: nothing read and no look (Visual search off or its index empty), or the
+    item asked about is in neither."""
+    if index is None and not read:
+        return "nothing_read" if READ_TEXT else "ocr_off"
+    if index is not None and not len(index) and not read:
+        return "index_empty"
+    if code and code not in indexed and code not in read:
+        return "not_indexed" if index is not None else unread_problem(Stash(conn), code)
+    return None
 
 
 def read_words(read, code):
@@ -4291,7 +4314,7 @@ def missing_file(source):
 def search_totals(stash, stored, sources):
     """What a full index holds, for Info's "indexed / total": the markers, images and scenes the update reads, and
     the tags on enough indexed items to be learned (None with Learn your tags off, or when Stash didn't answer)."""
-    totals = {kind: 0 for kind in search.TYPES}
+    totals = dict.fromkeys(search.TYPES, 0)
     for item in sources:
         kind = item.split(":", 1)[0]
         if kind in totals:

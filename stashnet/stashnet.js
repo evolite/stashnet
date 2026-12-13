@@ -334,7 +334,21 @@
   }
 
   // a site's indexes in order: female ("stashdb.org"), male ("-male"), other ("-other")
-  const GENDER_ORDER = (site) => (site.endsWith("-male") ? 1 : site.endsWith("-other") ? 2 : 0);
+  const minutesText = (minutes) => (minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`);
+  // the Workers setting as the Settings summary shows it: the number, or Auto with what it comes to
+  const workersText = (settings, data) => Number(settings.workers) || `Auto (${Math.max(1, Math.floor(data.cpus / 2))})`;
+
+  function GENDER_ORDER(site) {
+    if (site.endsWith("-male")) return 1;
+    return site.endsWith("-other") ? 2 : 0;
+  }
+
+  // StashDB's group first, then the others by name
+  function hostOrder(a, b) {
+    if (a.host === "stashdb.org") return -1;
+    if (b.host === "stashdb.org") return 1;
+    return a.name.localeCompare(b.name);
+  }
 
   function Indexes({ data, reload }) {
     const [url, setUrl] = React.useState("");
@@ -432,11 +446,14 @@
       const host = item.site.split("-")[0];
       const name = item.name.split(" (")[0];
       let group = groups.find((g) => g.host === host);
-      if (!group) groups.push(group = { host, name, items: [] });
+      if (!group) {
+        group = { host, name, items: [] };
+        groups.push(group);
+      }
       const kind = item.name.slice(name.length).replace(/^ \((.*)\)$/, "$1");
       group.items.push({ ...item, short: kind ? kind[0].toUpperCase() + kind.slice(1) : item.name });
     });
-    groups.sort((a, b) => (a.host === "stashdb.org" ? -1 : b.host === "stashdb.org" ? 1 : a.name.localeCompare(b.name)));
+    groups.sort(hostOrder);
     const others = items.filter((item) => !item.own);
     // closed: the worst state of its rows, and the indexes in it
     const states = rows.map(dbState).concat(catalogs.map((catalog) => (catalog.problem ? "warn" : "ok")));
@@ -534,7 +551,7 @@
         value: (data) => data.text_max_minutes || 0,
         options: [{ value: 0, name: "All" }, { value: 60, name: "1 h" }, { value: 30, name: "30 min" },
           { value: 10, name: "10 min" }, { value: 3, name: "3 min" }],
-        short: (minutes) => minutes && `up to ${minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`}`,
+        short: (minutes) => minutes && `up to ${minutesText(minutes)}`,
         sub: (minutes) => (minutes
           ? "Longer scenes and clips aren't read; text already read from them is kept. Images are always read."
           : "Every scene and clip is read, however long."),
@@ -1055,6 +1072,10 @@
   function SearchSection({ page, data }) {
     const search = data.search;
     return h(Section, { title: "Visual search", docs: "features/content-indexing/" },
+      // the same boxes as Faces: Indexes (just your library's for now; shared ones may follow), Steps, Info
+      h(Fold, { name: "Indexes", state: search.scene || search.marker || search.image ? "ok" : "run", summary: "Your library" },
+        h(Row, { state: search.scene || search.marker || search.image ? "ok" : "run", name: "Your library",
+          value: `${number((search.scene || 0) + (search.marker || 0) + (search.image || 0))} items` })),
       h(FoldCard, { title: "Steps", checking: page.checking },
         generatedRow(page, "scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
         generatedRow(page, "image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
@@ -1101,7 +1122,7 @@
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
         title: "Settings", summary: [mlStatus(data, checks.ml_models), noNumpy && "numpy not installed",
           `Auto-update ${data.faces.auto_update.on ? "on" : "off"}`,
-          `${Number(settings.workers) || `Auto (${Math.max(1, Math.floor(data.cpus / 2))})`} workers`].filter(Boolean).join(" · ") },
+          `${workersText(settings, data)} workers`].filter(Boolean).join(" · ") },
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
