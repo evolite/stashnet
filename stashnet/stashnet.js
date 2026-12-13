@@ -463,6 +463,7 @@
     if ("readText" in changes) next.features.text = changes.readText;
     if ("matchThreshold" in changes) next.match_threshold = changes.matchThreshold;
     if ("suggestGenders" in changes) next.suggest_genders = changes.suggestGenders ? changes.suggestGenders.split(",") : [];
+    if ("learnTags" in changes) next.search = { ...next.search, learn_tags: changes.learnTags };
     if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate };
     if ("mlUrl" in changes) next.ml_url = changes.mlUrl;
     return next;
@@ -866,6 +867,14 @@
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
             update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
           h(Card, { title: "Info" },
+            h(Row, {
+              state: "info", name: "Learn your tags", docs: "features/visual-search/#your-tags",
+              value: search.learn_tags !== false && search.learned_tags > 0 ? `${number(search.learned_tags)} tags` : null,
+              sub: search.learn_tags === false
+                ? "Off: a search for a tag's name looks for what the words mean."
+                : "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update.",
+            }, h(Switch, { label: "Learn your tags", on: search.learn_tags !== false,
+              onChange: (on) => save({ learnTags: on }) })),
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
             h(Row, { state: "info", name: "Indexed images", value: number(search.image) })),

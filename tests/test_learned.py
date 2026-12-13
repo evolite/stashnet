@@ -120,6 +120,15 @@ try:
     r = sn.search_text(conn, {"text": "red dress"})
     check(r["tag"] is None and asked[-1] == "red dress", "any other text searches by the text")
     check(sn.search_health(conn)["learned_tags"] == len(names), "health counts the learned tags")
+    sn.LEARN_TAGS = False
+    learned.fit = lambda *a, **k: (_ for _ in ()).throw(AssertionError("learned while off"))
+    check(sn.learn_tags(FakeStash(conn), FakeIndex(index_dir)) == 0, "Learn your tags off: the update learns nothing")
+    learned.fit = _fit
+    r = sn.search_text(conn, {"text": "Beach"})
+    check(r["tag"] is None and asked[-1] == "Beach", "Learn your tags off: a tag's name is searched as words")
+    check(sn.search_health(conn)["learn_tags"] is False and sn.search_health(conn)["learned_tags"] == len(names),
+          "health says it's off and keeps what was learned for when it's on again")
+    sn.LEARN_TAGS = True
 
     class Broken(FakeStash):
         def item_tags(self): raise RuntimeError("stash down")

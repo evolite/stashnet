@@ -18,7 +18,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
-            is false
+            is false or Learn your tags (the learnTags setting) is off
   similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
   for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
             images, leaving those out; a random sample of them each call, so the order changes
@@ -31,7 +31,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             search: quick|fewer|all|false|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
             built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
-            pictures, marker, image, scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
+            pictures, marker, image, scene, built_at, learned_tags, learn_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}; reads as much of the library as
             the faceLearning setting says (all, one item per performer, databases: the external databases alone)
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
@@ -283,6 +283,9 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
     env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
+# Learn your tags (the learnTags setting, on unless turned off): Update search index learns a query per tag
+# (learned.py, ~7 s for 16,000 tagged items, nothing when nothing changed); off, searches read tag names as words.
+LEARN_TAGS = os.environ.get("FACE_LEARN_TAGS", "").lower() not in ("0", "false", "no", "off")
 def text_choice(value):
     """The readText setting: "files" (true counts as files), "previews", or False for off."""
     value = str(value).strip().lower()
@@ -387,7 +390,7 @@ def genders_setting(settings, current):
 def configure(stash):
     """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN, LEARN_TAGS
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -402,6 +405,8 @@ def configure(stash):
         WORKERS = worker_count(settings["workers"])
         search.THREADS = WORKERS
     AUTO_UPDATE = auto_update_setting(settings, AUTO_UPDATE)
+    if settings.get("learnTags") is not None:
+        LEARN_TAGS = settings["learnTags"] is not False and str(settings["learnTags"]).lower() != "false"
     FACE_LEARNING = face_learning_setting(settings, FACE_LEARNING)
     if settings.get("readText") is not None:
         READ_TEXT = text_choice(settings["readText"])
@@ -2591,7 +2596,10 @@ def update_search(conn):
 def learn_tags(stash, index):
     """Learns a search query for each tag on enough indexed items (learned.py), so searching for a tag's name or
     alias finds what your tagged items look like. Part of Update search index; a failure doesn't fail the update,
-    as search then uses the queries learned before. Returns the number of tags, None after a failure."""
+    as search then uses the queries learned before. Returns the number of tags, None after a failure; 0 with Learn
+    your tags off, keeping what was learned for when it's turned on again."""
+    if not LEARN_TAGS:
+        return 0
     started = time.time()
     try:
         tags, aliases = stash.item_tags()
@@ -3614,8 +3622,8 @@ def search_types(args):
 
 def search_text(conn, args):
     """{text, types?, limit?, learned?} -> {problem, tag, results: [{type, id, score, at?}]}, best match first. A
-    text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false;
-    tag says which, else null."""
+    text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false
+    or Learn your tags is off; tag says which, else null."""
     text = str(args.get("text") or "").strip()
     if not text:
         raise ValueError("search needs a text")
@@ -3623,7 +3631,8 @@ def search_text(conn, args):
     if not len(index):
         return {"problem": "index_empty", "tag": None, "results": []}
     types, limit = search_types(args), int(args.get("limit") or 500)
-    tag = learned.Learned(np, index.dir, CLIP_MODEL).find(text) if args.get("learned", True) is not False else None
+    use = LEARN_TAGS and args.get("learned", True) is not False
+    tag = learned.Learned(np, index.dir, CLIP_MODEL).find(text) if use else None
     if tag:
         name, query, bias = tag
         return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, limit)}
@@ -3973,7 +3982,7 @@ def picture_vector(stash, item, args):
 def search_health(conn):
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts(),
-            "learned_tags": len(learned.Learned(np, index.dir, CLIP_MODEL))}
+            "learned_tags": len(learned.Learned(np, index.dir, CLIP_MODEL)), "learn_tags": LEARN_TAGS}
 
 
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call

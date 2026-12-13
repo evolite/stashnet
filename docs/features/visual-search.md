@@ -35,6 +35,8 @@ On a real library, with a quarter of the items held out, it found tagged items o
 
 The model is unchanged: only how a search for a tag reads the index is learned. Only your own tags are learned, and only on your computer.
 
+It's on by default. Turn it off with **Learn your tags** under Visual search on Tools → StashNet: updates then skip it, and a tag's name is searched as words. What was learned is kept for when you turn it on again.
+
 ### Your tag tree
 
 A tag counts as its parent tags in Stash too, when the parent is a tag you put on items yourself: an item tagged **Sleeve Tattoo** under **Tattoos** also counts as Tattoos, so searching "Tattoos" finds it, and Tattoos learns from more items. A parent that only sorts tags, like **Acts** or **Hair Color**, is never on an item, so it's left out.
