@@ -159,6 +159,7 @@ TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "
 MATCH_THRESHOLD = env("FACE_MATCH_THRESHOLD", "0.25")
 MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
 CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
+SEARCH_SAVE_SECONDS = 300  # Update search index stores what it has read at least this often
 MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
@@ -2330,7 +2331,7 @@ def read_into_index(stash, index, todo, reuse=None):
             out.append((key, vector, picture))
         return out
 
-    failed, added, batch = [], 0, []
+    failed, added, batch, saved = [], 0, [], time.time()
     with ThreadPoolExecutor(WORKERS) as pool:
         futures = [pool.submit(read, entry) for entry in todo]
         for n, future in enumerate(futures):
@@ -2343,9 +2344,10 @@ def read_into_index(stash, index, todo, reuse=None):
             except Exception as e:
                 failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
                 log("w", f"search index: {todo[n][0]}: {e}")
-            if len(batch) >= 500:  # a long first update keeps what it has if it is stopped
+            # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
+            if len(batch) >= 500 or (batch and time.time() - saved >= SEARCH_SAVE_SECONDS):
                 index.update(batch)
-                batch = []
+                batch, saved = [], time.time()
     index.update(batch)  # also turns a format-1 index into segments
     return added, failed
 

@@ -443,3 +443,22 @@ class Markers(sn.Stash):
             {"id": "2", "seconds": 5, "screenshot": "u2", "scene": {"files": []}}]}}
 assert list(Markers().marker_sources()) == ["marker:2"], list(Markers().marker_sources())
 print("PASS a marker past the end of its video has nothing to read")
+
+# a long update stores what it has read every SEARCH_SAVE_SECONDS, not only every 500 items: on a CPU 500 scenes
+# take hours, and a stopped update would otherwise keep nothing of them
+class SavingIndex:
+    def __init__(self): self.saves = []
+    def update(self, batch, drop=()): self.saves.append([item for item, _, _ in batch])
+saving, real_pictures, real_save = SavingIndex(), sn.search_pictures, sn.SEARCH_SAVE_SECONDS
+sn.search_pictures = lambda stash, item, how, reuse=(): [(f"{item}#0", item, b"img")]
+real_vector, sn.ml_image_vector = sn.ml_image_vector, lambda image: np.zeros(4, np.float32)
+todo = [(f"scene:{n}", f"src{n}", None) for n in range(5)]
+sn.SEARCH_SAVE_SECONDS = 0
+sn.read_into_index(None, saving, todo)
+check([i for s in saving.saves for i in s] == [t[0] for t in todo] and len(saving.saves) >= 5,
+      f"with the save time passed, each item read is stored right away ({len(saving.saves)} saves)")
+saving.saves.clear(); sn.SEARCH_SAVE_SECONDS = 3600
+sn.read_into_index(None, saving, todo)
+check(len([s for s in saving.saves if s]) == 1, "within the save time, the items are stored together at the end")
+sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = real_pictures, real_vector, real_save
+print("all search save tests passed")
