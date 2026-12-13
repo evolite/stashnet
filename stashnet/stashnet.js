@@ -84,6 +84,20 @@
       h("div", { className: "stashnet-actions" }, children));
   }
 
+  // "Saving…" while a change is saved, else what went wrong
+  const Note = ({ note }) => note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note);
+
+  // Buttons side by side for a setting's choices: one is on (radio), or with `multi` any of them (toggles).
+  function Segments({ label, options, isOn, onPick, multi }) {
+    return h("span", { className: "stashnet-segments", role: multi ? "group" : "radiogroup", "aria-label": label },
+      options.map((option) => h("button", {
+        key: String(option.value), type: "button", title: option.title,
+        ...(multi ? { "aria-pressed": isOn(option.value) } : { role: "radio", "aria-checked": isOn(option.value) }),
+        disabled: option.disabled, className: `btn btn-sm ${isOn(option.value) ? "btn-primary" : "btn-secondary"}`,
+        onClick: () => onPick(option.value),
+      }, option.name)));
+  }
+
   // A "?" that opens the docs about what's next to it, with Stash's own question-mark icon.
   const Icon = api.components?.Icon || api.libraries?.ReactFontAwesome?.FontAwesomeIcon;
   const { faCircleQuestion, faQuestionCircle } = api.libraries?.FontAwesomeSolid || {};
@@ -96,6 +110,9 @@
     }, Icon && QUESTION ? h(Icon, { icon: QUESTION }) : "?");
   }
   const Heading = ({ text, docs, className }) => h("h5", { className }, text, h(Help, { docs, about: text }));
+  // one part of the page: a heading, then its cards (each with an h6 title)
+  const Section = ({ title, docs, children }) => h("section", { className: "stashnet-section" },
+    h(Heading, { text: title, docs }), children);
 
   function Card({ title, docs, children }) {
     const rows = React.Children.toArray(children);
@@ -159,7 +176,7 @@
       return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
     }, [onFinished]);
     if (!jobs.length && !actions) return null;
-    return h(Card, { title: "Tasks", docs: "tools/stashnet/#tasks" },
+    return h(Section, { title: "Tasks", docs: "tools/stashnet/#tasks" }, h(Card, null,
       actions,
       jobs.map((job) => {
         const percent = job.progress == null ? null : Math.round(job.progress * 100);
@@ -177,7 +194,7 @@
         }, "Stop"));
       }),
       h("div", { className: "small text-muted stashnet-tasks-link" },
-        h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks")));
+        h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks"))));
   }
 
   // a Stash task's state, for its row
@@ -325,7 +342,7 @@
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
       }, "Remove"))),
       available.map((source) => h(Row, {
-        key: `add-${sourceKey(source)}`, name: source.name,
+        key: `add-${sourceKey(source)}`, state: "info", name: source.name,
         sub: !source.connected ? `Set up ${source.host || source.site} under Settings → Metadata Providers to add it` :
           [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
@@ -335,7 +352,7 @@
         onClick: () => addSource(source),
       }, busy === sourceKey(source) ? "Adding…" : "Add"))),
       indexes.map((index) => h(Row, {
-        key: `index-${index.url}`, state: index.problem ? "warn" : null, name: `Index: ${index.name}`,
+        key: `index-${index.url}`, state: index.problem ? "warn" : "info", name: `Index: ${index.name}`,
         sub: index.problem ? `${index.url} · can't be reached right now` : index.url,
       }, h("button", {
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving({ ...index, index: index.url }),
@@ -350,7 +367,7 @@
           busy === "link" ? "Adding…" : "Add database")),
       h("div", { className: "small text-muted pb-2" },
         "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
-      note && h("div", { className: "small text-muted pb-2" }, note),
+      h(Note, { note }),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
       }));
@@ -613,7 +630,7 @@
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
       h("div", { className: "small text-muted" }, feature.note),
       searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote),
-      note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
+      h(Note, { note }));
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
@@ -715,7 +732,7 @@
             onChange: (e) => { setUrl(e.target.value); setNote(null); },
           }),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: test, disabled: !url.trim() }, "Test"),
-          h("button", { type: "button", className: "btn btn-sm btn-primary", onClick: save, disabled: !changed }, "Save")),
+          h("button", { type: "button", className: `btn btn-sm ${changed ? "btn-primary" : "btn-secondary"}`, onClick: save, disabled: !changed }, "Save")),
         h("span", { className: "d-block" }, note || (broken
           ? models.items.map((item) => `${item.id}: ${item.error}`).join(" · ")
           : h(React.Fragment, null, "Immich ML or stashnet-ml · ",
@@ -764,22 +781,152 @@
       if (!next.size) return;
       void save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
     }
+    const isThreshold = (value) => Math.abs(value - threshold) < 1e-6;
     return h(Card, { title: "Suggestions", docs: "reference/accuracy/#thresholds" },
-      h(Row, { name: "Match threshold", docs: "getting-started/configuration/#choosing-a-match-threshold", sub: choices.find((t) => Math.abs(t.value - threshold) < 1e-6)?.text },
-        h("span", { className: "stashnet-segments", role: "radiogroup", "aria-label": "Match threshold" },
-          choices.map((t) => h("button", {
-            key: t.value, type: "button", role: "radio", "aria-checked": Math.abs(t.value - threshold) < 1e-6,
-            title: t.text, className: `btn btn-sm ${Math.abs(t.value - threshold) < 1e-6 ? "btn-primary" : "btn-secondary"}`,
-            onClick: () => save({ matchThreshold: t.value }),
-          }, t.name)))),
       h(Row, {
-        name: "Suggest genders", docs: "getting-started/configuration/#settings",
-        sub: h(React.Fragment, null, "People whose gender isn't known are always suggested.",
-          h("span", { className: "stashnet-checks" }, GENDER_NAMES.map(([id, name]) => h("label", { key: id },
-            h("input", { type: "checkbox", checked: picked.has(id), disabled: picked.has(id) && picked.size === 1,
-              onChange: () => toggle(id) }), ` ${name}`)))),
-      }),
-      note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
+        state: "info", name: "Match threshold", docs: "getting-started/configuration/#choosing-a-match-threshold",
+        sub: choices.find((t) => isThreshold(t.value))?.text,
+      }, h(Segments, { label: "Match threshold", options: choices.map((t) => ({ ...t, title: t.text })),
+        isOn: isThreshold, onPick: (value) => save({ matchThreshold: value }) })),
+      h(Row, {
+        state: "info", name: "Suggest genders", docs: "getting-started/configuration/#settings",
+        sub: "People whose gender isn't known are always suggested.",
+      }, h(Segments, { label: "Suggest genders", multi: true,
+        options: GENDER_NAMES.map(([id, name]) => ({ value: id, name, disabled: picked.has(id) && picked.size === 1 })),
+        isOn: (id) => picked.has(id), onPick: toggle })),
+      h(Note, { note }));
+  }
+
+  // Rows of the Tools page, from its checks. `page`: {checks, off (Scan options that are off), jobs, checking,
+  // reload}. Each returns nothing when its check wasn't made, so a card with nothing to show is left out.
+
+  // a picture Stash generates: how many there are, whether Scan makes it for new files, and the two buttons.
+  // StashNet reads what Stash already made; the button runs Stash's own Generate task, for the missing ones only
+  function generatedRow(page, id, name, input, option) {
+    const check = page.checks[id];
+    if (!check) return null;
+    const scanOff = option && page.off.includes(option);
+    return h(Row, {
+      state: missing(check) || scanOff ? "warn" : "ok", name,
+      sub: option && page.checks.scan_options && `On scan: ${scanOff ? "off" : "on"}`,
+      value: `${number(check.ok)} / ${number(check.total)}`,
+    },
+      scanOff && h("button", {
+        type: "button", className: "btn btn-sm btn-primary",
+        onClick: () => turnOnScanOption(option).then(page.reload),
+      }, "Turn on"),
+      missing(check) > 0 && h(TaskButton, {
+        label: "Generate missing", run: () => generate(input), done: page.reload,
+        title: "Runs Stash's own Generate task for the ones that are missing. Ones Stash already made are kept and used as they are.",
+      }));
+  }
+
+  function countState(check) {
+    if (!check.total) return "warn";
+    return missing(check) ? "info" : "ok";
+  }
+
+  function countRow(page, id, name, none) {
+    const check = page.checks[id];
+    return check && h(Row, {
+      state: countState(check), name, sub: !check.total && none,
+      value: `${number(check.ok)} / ${number(check.total)}`,
+    });
+  }
+
+  function problemsRow(page, id, name) {
+    const check = page.checks[id];
+    return check && missing(check) > 0 && h(ItemList, { state: "warn", name, check });
+  }
+
+  // a StashNet update: how much is left to read, how the last run went, and its button
+  function updateRow(page, { id, name, task, error, label, value, empty, waiting }) {
+    const pending = page.checks[id] ? missing(page.checks[id]) : 0;
+    const failed = !page.jobs[task] && error;
+    let state = "ok";
+    if (waiting) state = "info";
+    else if (failed) state = "warn";
+    else if (pending || empty) state = "run";
+    let sub = pending > 0 && `${number(pending)} to read`;
+    if (!page.checks[id] && page.checking && !failed) { state = "info"; sub = "Checking…"; }
+    if (waiting) sub = waiting;
+    else if (failed) sub = `Last run failed: ${failed}`;
+    return h(Row, { state, name, value, sub }, h(TaskButton, {
+      label, primary: pending > 0, job: page.jobs[task], run: () => runTask(task), done: page.reload, disabled: !!waiting,
+    }));
+  }
+
+  // what the index holds against what it would hold when full: OK when full, info while an update has more to do
+  function indexedRow(page, name, n, kind, docs) {
+    const total = page.checks.search_pending?.counts?.[kind];
+    if (total == null) return h(Row, { state: "info", name, docs, value: number(n) });
+    return h(Row, { state: n >= total ? "ok" : "info", name, docs, value: `${number(n)} / ${number(total)}` });
+  }
+
+  // StashNet's own tasks, the same as in Settings → Tasks → Plugin Tasks, for the features that are on
+  function taskButtons({ facesOn, searchOn, textOn }, jobs, reload) {
+    const button = (on, task) => on && h(TaskButton, { label: task, job: jobs[task], run: () => runTask(task), done: reload });
+    return (facesOn || searchOn || textOn) &&
+      h(Row, { state: "info", name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+        button(facesOn, "Update face gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"));
+  }
+
+  function FacesSection({ page, data, save }) {
+    const { checks } = page;
+    const learning = data.features?.faces;
+    const learnsNothing = learning === "databases";
+    const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
+    return h(Section, { title: "Faces", docs: "features/face-learning/" },
+      h(Databases, { data, reload: page.reload }),
+      h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
+        !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
+        readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
+        readsPreviews && checks.clip_previews?.total > 0 &&
+          generatedRow(page, "clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
+        countRow(page, "performer_pictures", "Performers with a picture", "No performers yet"),
+        !learnsNothing && countRow(page, "scenes_with_performers", "Scenes with performers"),
+        updateRow(page, { id: "faces_pending", name: "Face gallery", task: "Update face gallery",
+          error: data.faces.task_error, label: "Update faces",
+          value: learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
+          empty: !data.faces.performers && !learnsNothing })),
+      h(Suggestions, { data, save }),
+      h(Card, { title: "Info", docs: "tools/stashnet/#faces" },
+        checks.performer_faces && missing(checks.performer_faces) > 0 &&
+          h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
+        checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with performers")),
+      h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" },
+        problemsRow(page, "faces_failed", "Items the face gallery couldn't read")));
+  }
+
+  function SearchSection({ page, data }) {
+    const search = data.search;
+    return h(Section, { title: "Visual search", docs: "features/content-indexing/" },
+      h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
+        generatedRow(page, "scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
+        generatedRow(page, "image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
+        generatedRow(page, "marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
+        updateRow(page, { id: "search_pending", name: "Search index", task: "Update search index",
+          error: search.task_error, label: "Update index" })),
+      h(Card, { title: "Info", docs: "tools/stashnet/#visual-search" },
+        indexedRow(page, "Indexed scenes", search.scene, "scene"),
+        indexedRow(page, "Indexed markers", search.marker, "marker"),
+        indexedRow(page, "Indexed images", search.image, "image"),
+        search.learn_tags !== false &&
+          indexedRow(page, "Indexed tags", search.learned_tags, "tags", "features/visual-search/#your-tags")),
+      h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
+        problemsRow(page, "markers_past_end", "Markers starting after their video ends"),
+        problemsRow(page, "search_unreadable", "Items that can't be read"),
+        problemsRow(page, "search_failed", "Items that failed to index")));
+  }
+
+  function TextSection({ page, data }) {
+    const ocr = data.search.ocr;
+    return h(Section, { title: "Text reading", docs: "features/text-reading/" },
+      h(Card, { title: "Steps", docs: "features/text-reading/" },
+        updateRow(page, { id: "text_pending", name: "Text read", task: "Read text", error: ocr?.task_error,
+          label: "Read text", value: number(ocr?.read) })),
+      h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
+        problemsRow(page, "text_failed", "Items whose text couldn't be read")));
   }
 
   function Page({ data, settings, jobs, reload, save, checking }) {
@@ -787,86 +934,16 @@
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
     const off = checks.scan_options ? checks.scan_options.items.map((item) => item.id) : [];
-
-    // a picture Stash generates: how many there are, whether Scan makes it for new files, and the two buttons.
-    // StashNet reads what Stash already made; the button runs Stash's own Generate task, for the missing ones only
-    function generated(id, name, input, option) {
-      const check = checks[id];
-      if (!check) return null;
-      const scanOff = option && off.includes(option);
-      return h(Row, {
-        state: missing(check) || scanOff ? "warn" : "ok", name,
-        sub: option && checks.scan_options && `On scan: ${scanOff ? "off" : "on"}`,
-        value: `${number(check.ok)} / ${number(check.total)}`,
-      },
-        scanOff && h("button", {
-          type: "button", className: "btn btn-sm btn-primary",
-          onClick: () => turnOnScanOption(option).then(reload),
-        }, "Turn on"),
-        missing(check) > 0 && h(TaskButton, {
-          label: "Generate missing", run: () => generate(input), done: reload,
-          title: "Runs Stash's own Generate task for the ones that are missing. Ones Stash already made are kept and used as they are.",
-        }));
-    }
-
-    const countState = (check) => {
-      if (!check.total) return "warn";
-      return missing(check) ? "info" : "ok";
-    };
-    const count = (id, name, none) => checks[id] && h(Row, {
-      state: countState(checks[id]), name,
-      sub: !checks[id].total && none,
-      value: `${number(checks[id].ok)} / ${number(checks[id].total)}`,
-    });
-    const problems = (id, name) => checks[id] && missing(checks[id]) > 0 &&
-      h(ItemList, { state: "warn", name, check: checks[id] });
-
-    function update(id, name, task, error, label, value, empty, waiting) {
-      const pending = checks[id] ? missing(checks[id]) : 0;
-      const failed = !jobs[task] && error;
-      let state = "ok";
-      if (waiting) state = "info";
-      else if (failed) state = "warn";
-      else if (pending || empty) state = "run";
-      let sub = pending > 0 && `${number(pending)} to read`;
-      if (!checks[id] && checking && !failed) { state = "info"; sub = "Checking…"; }
-      if (waiting) sub = waiting;
-      else if (failed) sub = `Last run failed: ${failed}`;
-      return h(Row, { state, name, value, sub }, h(TaskButton, {
-        label, primary: pending > 0, job: jobs[task], run: () => runTask(task), done: reload, disabled: !!waiting,
-      }));
-    }
-
+    const page = { checks, off, jobs, checking, reload };
     const noNumpy = data.faces.problem === "needs_numpy";
     const features = data.features || {};
-    const learning = features.faces;
-    const facesOn = !!learning && learning !== "off";
-    const searchOn = !!features.search;
-    const textOn = !!features.text;
-    const learnsNothing = learning === "databases";
-    const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
-    const counts = checks.library?.counts;
-    const search = data.search;
-    // what the index holds against what it would hold when full: OK when full, info while an update has more to do
-    const indexed = (name, n, kind, docs) => {
-      const total = checks.search_pending?.counts?.[kind];
-      if (total == null) return h(Row, { state: "info", name, docs, value: number(n) });
-      return h(Row, { state: n >= total ? "ok" : "info", name, docs, value: `${number(n)} / ${number(total)}` });
-    };
+    const on = { facesOn: !!features.faces && features.faces !== "off", searchOn: !!features.search, textOn: !!features.text };
 
     return h(React.Fragment, null,
-      h(Features, { data, counts, save }),
-      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload, actions: (facesOn || searchOn || textOn) &&
-        h(Row, { state: "info", name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
-          facesOn && h(TaskButton, { label: "Update face gallery", job: jobs["Update face gallery"],
-            run: () => runTask("Update face gallery"), done: reload }),
-          searchOn && h(TaskButton, { label: "Update search index", job: jobs["Update search index"],
-            run: () => runTask("Update search index"), done: reload }),
-          textOn && h(TaskButton, { label: "Read text", job: jobs["Read text"],
-            run: () => runTask("Read text"), done: reload })) })),
+      h(Features, { data, counts: checks.library?.counts, save }),
+      h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload) }),
       checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
-      h(Heading, { className: "mt-4", text: "General", docs: "getting-started/configuration/" }),
-      h(Card, null,
+      h(Section, { title: "General", docs: "getting-started/configuration/" }, h(Card, null,
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
@@ -874,53 +951,19 @@
           state: "info", name: "Auto-update", docs: "features/face-learning/#auto-update",
           sub: "Updates the features that are on after you add or edit something, and once a day.",
         }, h(Switch, { label: "Auto-update", on: data.faces.auto_update.on,
-          onChange: (on) => save({ autoUpdate: on }) })),
-        h(Workers, { data, settings, save })),
-      !noNumpy && h("div", { className: "stashnet-columns" },
-        facesOn && h("section", null,
-          h(Heading, { className: "mt-4", text: "Faces", docs: "features/face-learning/" }),
-          h(Databases, { data, reload }),
-          h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
-            !learnsNothing && generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
-            readsPreviews && generated("scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
-            readsPreviews && checks.clip_previews?.total > 0 &&
-              generated("clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
-            count("performer_pictures", "Performers with a picture", "No performers yet"),
-            !learnsNothing && count("scenes_with_performers", "Scenes with performers"),
-            update("faces_pending", "Face gallery", "Update face gallery", data.faces.task_error, "Update faces",
-              learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
-              !data.faces.performers && !learnsNothing)),
-          h(Suggestions, { data, save }),
-          h(Card, { title: "Info", docs: "tools/stashnet/#faces" },
-            checks.performer_faces && missing(checks.performer_faces) > 0 &&
-              h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
-            checks.images_with_performers && checks.images_with_performers.total > 0 &&
-              count("images_with_performers", "Images with performers")),
-          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" },
-            problems("faces_failed", "Items the face gallery couldn't read"))),
-        searchOn && h("section", null,
-          h(Heading, { className: "mt-4", text: "Visual search", docs: "features/content-indexing/" }),
-          h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
-            generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
-            generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
-            generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
-            update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
-          h(Card, { title: "Info", docs: "tools/stashnet/#visual-search" },
-            indexed("Indexed scenes", search.scene, "scene"),
-            indexed("Indexed markers", search.marker, "marker"),
-            indexed("Indexed images", search.image, "image"),
-            search.learn_tags !== false && indexed("Indexed tags", search.learned_tags, "tags", "features/visual-search/#your-tags")),
-          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
-            problems("markers_past_end", "Markers starting after their video ends"),
-            problems("search_unreadable", "Items that can't be read"),
-            problems("search_failed", "Items that failed to index"))),
-        textOn && h("section", null,
-          h(Heading, { className: "mt-4", text: "Text reading", docs: "features/text-reading/" }),
-          h(Card, null,
-            update("text_pending", "Text read", "Read text", search.ocr?.task_error, "Read text",
-              number(search.ocr?.read))),
-          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
-            problems("text_failed", "Items whose text couldn't be read")))));
+          onChange: (value) => save({ autoUpdate: value }) })),
+        h(Workers, { data, settings, save }))),
+      !noNumpy && h(React.Fragment, null,
+        on.facesOn && h(FacesSection, { page, data, save }),
+        on.searchOn && h(SearchSection, { page, data }),
+        on.textOn && h(TextSection, { page, data })));
+  }
+
+  // one group of the Tools page's checks, filled in when it answers; `current()`: whether the page still wants it
+  function loadChecks(ids, current, setData, setChecking) {
+    const fill = (answer) => { if (current()) setData((data) => withChecks(data, answer, ids)); };
+    const done = () => { if (current()) setChecking((n) => n - 1); };
+    return health(ids).then(fill, () => {}).finally(done);
   }
 
   function StashNetPage() {
@@ -941,10 +984,8 @@
           setJobs(running); setSettings(saved); setError(null);
           const groups = checkGroups(result.features || {});
           setChecking(groups.length);
-          return Promise.all(groups.map((ids) => health(ids).then((answer) => {
-            if (asked !== latest.current) return;
-            setData((current) => withChecks(current, answer, ids));
-          }, () => {}).finally(() => { if (asked === latest.current) setChecking((n) => n - 1); })));
+          const current = () => asked === latest.current;
+          return Promise.all(groups.map((ids) => loadChecks(ids, current, setData, setChecking)));
         },
         (e) => { if (asked === latest.current) setError(e.message); });
     }, []);
