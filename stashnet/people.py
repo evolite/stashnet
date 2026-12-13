@@ -12,7 +12,8 @@ Index, in <data>/index/ (written files first, manifest last):
                  endpoints: {site: graphql url}, faces}
   centroids.f32  each person's unit-length average face over all their faces, same order
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
-  manifest.json  {format, model, dim, people, built_at, sources: {source: faces}}
+  manifest.json  {format, model, dim, people, built_at, sources: {source: faces}, built_from: {gallery: its
+                 updated_at, sites: {site: updated_at}}, stamp?}
 
 """
 
@@ -27,7 +28,6 @@ import time
 import unicodedata
 
 FORMAT = 2
-STALE_AFTER = 3600
 
 
 MANIFEST = "manifest.json"
@@ -191,7 +191,8 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
     manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "local": len(local_rows), "sources": sources, **({"stamp": stamp} if stamp else {})}
+                "local": len(local_rows), "sources": sources, "built_from": built_from(db_dir, model),
+                **({"stamp": stamp} if stamp else {})}
     write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
     return manifest
 
@@ -308,18 +309,29 @@ def write_index(out, matrix, people, local_rows, manifest):
         os.replace(tmp, os.path.join(out, name))
 
 
-def index_state(db_dir, model, gallery_mtime):
-    """(manifest or None, stale): stale when the gallery changed since the index was built, an external source was added or
-    removed, or a crawled site is more than STALE_AFTER newer than the index."""
+def gallery_version(db_dir, model):
+    """When the gallery was last saved (its manifest's updated_at), 0 without one for this model."""
+    manifest = read_json(os.path.join(db_dir, "gallery", MANIFEST), {})
+    return (manifest.get("updated_at") or 0) if manifest.get("format") == 1 and manifest.get("model") == model else 0
+
+
+def built_from(db_dir, model):
+    """What an index is built from: the gallery's version and each external database's, by site."""
+    return {"gallery": gallery_version(db_dir, model),
+            "sites": {m.get("site"): m.get("updated_at") or 0 for _, m in site_dirs(db_dir, model)}}
+
+
+def index_state(db_dir, model, gallery_mtime=None):
+    """(manifest or None, stale): stale when the gallery or an external database isn't the version the index was
+    built from, newer or older (a restored backup), or a database was added or removed. gallery_mtime: the
+    gallery's version when the caller has it loaded, else read from its manifest."""
     manifest = read_json(os.path.join(db_dir, "index", MANIFEST), None)
     if not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model:
         return None, True
-    built = manifest["built_at"]
-    sites = [m for _, m in site_dirs(db_dir, model)]
-    newest_site = max((m.get("updated_at", 0) for m in sites), default=0)
-    indexed = set(manifest.get("sources") or {}) - {"local", "folder"}
-    return manifest, ((gallery_mtime or 0) > built or newest_site > built + STALE_AFTER
-                      or indexed != {m.get("site") for m in sites})
+    now = built_from(db_dir, model)
+    if gallery_mtime is not None:
+        now["gallery"] = gallery_mtime or 0
+    return manifest, manifest.get("built_from") != now
 
 
 class Index:
