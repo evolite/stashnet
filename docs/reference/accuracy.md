@@ -1,43 +1,6 @@
 # Accuracy
 
-Measurements on a real library, used to choose StashNet's model and defaults.
-
-## Face model
-
-![Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.](../accuracy-model.svg)
-
-`buffalo_l` was clearly ahead of FaceNet512 and ArcFace, and combining it with them made it worse. Immich ML and stashnet-ml run it out of the box.
-
-## Faces per performer
-
-![Right performer on top, by faces learned per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, 89% with 12, 89.3% with 16. Flat after 8; StashNet keeps up to 16.](../accuracy-faces.svg)
-
-With faces from your scenes, accuracy rises as faces are added, then barely moves after about 8. StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover angles and looks this test doesn't measure.
-
-**Why faces from scenes.** A profile picture is one posed, well-lit, front-on shot. The frames you ask about are different: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames:
-
-- **Posed photos don't help.** Adding ~16 posed profile shots per performer on top gave nothing (89.4% → 89.1%).
-- **Scenes with several performers count too.** Each face goes to the performer on the scene it clearly looks most like.
-- **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
-- **Varied, not repeated.** Near-copies of a face it already has are skipped. Once a performer has their faces, they're kept: later scenes don't replace them.
-
-## More people, more look-alikes
-
-Every extra person in the database is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library:
-
-- Add only the [external sources](../features/performer-identification.md#external-sources) and [databases](../developers/database-format.md) that fit what you collect.
-- Set **Suggest genders** to the genders you want suggested.
-- Your own performers, learned from your scenes, are worth more than many strangers with one profile picture each.
-
-## Thresholds
-
-![Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.](../accuracy-thresholds.svg)
-
-Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. Up and to the left is better.
-
-Not in the chart: how often a performer who isn't in Stash still gets a suggestion. An earlier test (December 12, before the **Faces** choices) found 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
-
-At the default threshold, reading 8 frames of a clip beats reading only the paused one: 91.5% against 69.7%, as the paused frame often has no face to read. The default favours finding the performer, since you pick from the list; raise **Match threshold** for fewer, surer suggestions. Different people score 0.25 or more against each other in under 0.1% of pairs.
+How often StashNet gets it right on a real library, for each feature and choice. At the end: how its model and defaults were chosen.
 
 ## Speed or accuracy
 
@@ -79,6 +42,24 @@ Faces learned again from each source with the same code, then the same 340 held-
 - **So One scene per performer and All scenes and images read previews,** to keep a NAS from reading its files; **All, full size** reads the files.
 
 The script is `tests/eval_sources.py`.
+
+## Thresholds
+
+![Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.](../accuracy-thresholds.svg)
+
+Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. Up and to the left is better.
+
+Not in the chart: how often a performer who isn't in Stash still gets a suggestion. An earlier test (December 12, before the **Faces** choices) found 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
+
+At the default threshold, reading 8 frames of a clip beats reading only the paused one: 91.5% against 69.7%, as the paused frame often has no face to read. The default favours finding the performer, since you pick from the list; raise **Match threshold** for fewer, surer suggestions. Different people score 0.25 or more against each other in under 0.1% of pairs.
+
+## More people, more look-alikes
+
+Every extra person in the database is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library:
+
+- Add only the [external sources](../features/performer-identification.md#external-sources) and [databases](../developers/database-format.md) that fit what you collect.
+- Set **Suggest genders** to the genders you want suggested.
+- Your own performers, learned from your scenes, are worth more than many strangers with one profile picture each.
 
 ## Visual search levels
 
@@ -131,6 +112,25 @@ The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
 ![Text reading, the studio of 60 scenes from the text read: full size 38 right, 6 wrong, 16 none named (recommended); previews 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
 
 Another 60 scenes (46 studios), read both ways for [Previews or files](../features/text-reading.md#previews-or-files). 30 are right both ways, 8 only from the files, 2 only from the previews. Wrong is any studio but the scene's or its parent. The script is `tests/eval_text_sources.py`.
+
+## Face model
+
+![Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.](../accuracy-model.svg)
+
+`buffalo_l` was clearly ahead of FaceNet512 and ArcFace, and combining it with them made it worse. Immich ML and stashnet-ml run it out of the box.
+
+## Faces per performer
+
+![Right performer on top, by faces learned per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, 89% with 12, 89.3% with 16. Flat after 8; StashNet keeps up to 16.](../accuracy-faces.svg)
+
+With faces from your scenes, accuracy rises as faces are added, then barely moves after about 8. StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover angles and looks this test doesn't measure.
+
+**Why faces from scenes.** A profile picture is one posed, well-lit, front-on shot. The frames you ask about are different: other angles, lighting, make-up, hair, and video quality. Faces learned from your scenes look like those frames:
+
+- **Posed photos don't help.** Adding ~16 posed profile shots per performer on top gave nothing (89.4% → 89.1%).
+- **Scenes with several performers count too.** Each face goes to the performer on the scene it clearly looks most like.
+- **No profile picture needed.** A performer who's only ever in your scenes still gets faces.
+- **Varied, not repeated.** Near-copies of a face it already has are skipped. Once a performer has their faces, they're kept: later scenes don't replace them.
 
 ## What didn't help
 

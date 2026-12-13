@@ -2,31 +2,6 @@
 
 How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Speed Improvements](speed.md).
 
-**Face gallery update**
-
-![Face gallery update, frames per second: 4 CPU cores 7.1, 8 CPU cores 11.2, GPU 74, ~10 times faster on a GPU.](../performance-faces.svg)
-
-**Search index update**
-
-![Search index update, pictures per second: 4 CPU cores 1.9, 8 CPU cores 3, GPU 90, ~45 times faster on a GPU.](../performance-search.svg)
-
-**Identify**
-
-![Identify, seconds from Stash, typical; the tick is the slowest run: 4 CPU cores 1.8 s (slowest 2.3 s), 8 CPU cores 1.5 s (slowest 1.8 s), GPU 0.6 s (slowest 0.8 s); lower is better.](../performance-identify.svg)
-
-**Search**
-
-![Search, seconds from Stash, on 158,000 pictures: 4 CPU cores 0.69 s, 8 CPU cores 0.38 s, GPU 0.35 s; lower is better.](../performance-search-time.svg)
-
-**Text reading**
-
-![Text reading, seconds per item, one at a time, 30 items; OCR call median 0.27, 0.24, 0.06 s: 4 CPU cores 2 s, 8 CPU cores 1.96 s, GPU 1.51 s; lower is better.](../performance-text-reading.svg)
-
-- **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
-- **Identify and search** are timed end to end, from Stash to Immich ML.
-- **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
-- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers. Choose **One scene per performer** or **Face databases only** for faces, and **Quick** for visual search, there.
-
 ## First updates
 
 **Face gallery**
@@ -42,6 +17,39 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 - **Search index:** On a large library, ffmpeg decoding of marker and clip frames adds hours; scenes with a scrubber sprite need none (see [Your Stash library](../getting-started/stash-library.md)).
 
 An interrupted update carries on where it stopped.
+
+## Identify and search
+
+How long an answer takes, from Stash.
+
+**Identify**
+
+![Identify, seconds from Stash, typical; the tick is the slowest run: 4 CPU cores 1.8 s (slowest 2.3 s), 8 CPU cores 1.5 s (slowest 1.8 s), GPU 0.6 s (slowest 0.8 s); lower is better.](../performance-identify.svg)
+
+**Search**
+
+![Search, seconds from Stash, on 158,000 pictures: 4 CPU cores 0.69 s, 8 CPU cores 0.38 s, GPU 0.35 s; lower is better.](../performance-search-time.svg)
+
+## Updates
+
+How fast updates read your library.
+
+**Face gallery update**
+
+![Face gallery update, frames per second: 4 CPU cores 7.1, 8 CPU cores 11.2, GPU 74, ~10 times faster on a GPU.](../performance-faces.svg)
+
+**Search index update**
+
+![Search index update, pictures per second: 4 CPU cores 1.9, 8 CPU cores 3, GPU 90, ~45 times faster on a GPU.](../performance-search.svg)
+
+**Text reading**
+
+![Text reading, seconds per item, one at a time, 30 items; OCR call median 0.27, 0.24, 0.06 s: 4 CPU cores 2 s, 8 CPU cores 1.96 s, GPU 1.51 s; lower is better.](../performance-text-reading.svg)
+
+- **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
+- **Identify and search** are timed end to end, from Stash to Immich ML.
+- **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
+- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers. Choose **One scene per performer** or **Face databases only** for faces, and **Quick** for visual search, there.
 
 ## Searching
 
