@@ -4,14 +4,6 @@
 
 A [Stash](https://stashapp.cc) plugin that looks at your scenes, clips and images the way you do: it recognises the people, understands what's shown, and reads the text on screen. Then it answers questions about your library.
 
-## Why StashNet
-
-- **It learns from your library.** Not from a fixed list of tags or someone else's photos: it learns each performer's face from your own scenes, and each of your tags from the items you tagged. The more you've tagged, the better it gets.
-- **Everything stays on your computer.** Nothing is uploaded, no account, no subscription. Your library is never changed: StashNet suggests, you decide.
-- **One plugin, one ML server, for everything.** Faces, search, text and duplicates share one ML server: Immich ML (which you may already run for photos) or stashnet-ml without Docker. A CPU is enough, and any GPU makes it faster: NVIDIA, AMD, Intel or Apple.
-- **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
-- **Other plugins build on it.** [StashGifs](https://github.com/evolite/stashgifs) and your own plugins use the same answers through the [Plugin API](developers/plugin-api.md).
-
 ## What it does
 
 StashNet enables three features for Stash through an [easy to use API](developers/plugin-api.md):
@@ -37,6 +29,14 @@ Search any tag you use, like "Tattoos", and it finds what your tagged items look
 StashNet reads watermarks, website addresses and handles in your scenes and clips. Find scenes by the words on them, see which studios and performers they name, and get a [studio suggestion](features/text-reading.md#studios) for scenes without one: right for 50 of 60 scenes tested. [Learn more](features/text-reading.md)
 
 ![How StashNet reads what's on screen: five frames of a video differ, but its watermark is in the same place in each; averaged into one picture, the picture blurs and the watermark stays sharp, so OCR reads it in one go. Only the text is kept. From it StashNet finds scenes by their words, names the studios and performers they mention, and suggests a studio.](ocr-home.svg)
+
+## Why StashNet
+
+- **It learns from your library.** Not from a fixed list of tags or someone else's photos: it learns each performer's face from your own scenes, and each of your tags from the items you tagged. The more you've tagged, the better it gets.
+- **Everything stays on your computer.** Nothing is uploaded, no account, no subscription. Your library is never changed: StashNet suggests, you decide.
+- **One plugin, one ML server, for everything.** Faces, search, text and duplicates share one ML server: Immich ML (which you may already run for photos) or stashnet-ml without Docker. A CPU is enough, and any GPU makes it faster: NVIDIA, AMD, Intel or Apple.
+- **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
+- **Other plugins build on it.** [StashGifs](https://github.com/evolite/stashgifs) and your own plugins use the same answers through the [Plugin API](developers/plugin-api.md).
 
 ## Better together
 

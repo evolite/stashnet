@@ -8,14 +8,6 @@
 
 <img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library and answers: who's that, where's the red dress, what else looks like this, and do I have this twice" width="100%">
 
-## Why StashNet
-
-- **It learns from your library.** It learns each performer's face from your own scenes, and each of your tags from the items you tagged, instead of a fixed list of tags or someone else's photos.
-- **Everything stays on your computer.** Nothing is uploaded, no account, no subscription. Your library is never changed: StashNet suggests, you decide.
-- **One plugin, one ML server, for everything.** Immich ML (which you may already run for photos) or [stashnet-ml](https://github.com/evolite/stashnet-ml) without Docker. A CPU is enough; NVIDIA, AMD, Intel and Apple GPUs make it faster.
-- **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
-- **Other plugins build on it** through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does.
-
 ## What it does
 
 StashNet enables three features for Stash through an [easy to use API](https://evolite.github.io/stashnet/developers/plugin-api/):
@@ -27,6 +19,14 @@ StashNet enables three features for Stash through an [easy to use API](https://e
 3. **Text Reading (OCR): "Which studio made this, and whose account is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
 
 From the same index: **similar** scenes and moments, a feed **for you** from what you rate, and **duplicates** at any resolution, quality or length. Plugins built on it can answer more ([Endless Possibilities](https://evolite.github.io/stashnet/developers/ideas/)).
+
+## Why StashNet
+
+- **It learns from your library.** It learns each performer's face from your own scenes, and each of your tags from the items you tagged, instead of a fixed list of tags or someone else's photos.
+- **Everything stays on your computer.** Nothing is uploaded, no account, no subscription. Your library is never changed: StashNet suggests, you decide.
+- **One plugin, one ML server, for everything.** Immich ML (which you may already run for photos) or [stashnet-ml](https://github.com/evolite/stashnet-ml) without Docker. A CPU is enough; NVIDIA, AMD, Intel and Apple GPUs make it faster.
+- **Fast to keep up to date.** After the first run, updates only look at what's new or changed.
+- **Other plugins build on it** through the [Plugin API](https://evolite.github.io/stashnet/developers/plugin-api/), as [StashGifs](https://github.com/evolite/stashgifs) does.
 
 ## Quick start
 
