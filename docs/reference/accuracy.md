@@ -117,11 +117,15 @@ Another 60 scenes (46 studios), read both ways for [Previews or files](../featur
 
 ![Right performer on top, by face model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.](../accuracy-model.svg)
 
+Measured on December 9 on 2,413 solo pictures of 119 performers, each matched against the other performers: with so few to choose from, every model scores high, so compare the models with each other, not with the tests above.
+
 `buffalo_l` was clearly ahead of FaceNet512 and ArcFace, and combining it with them made it worse. Immich ML and stashnet-ml run it out of the box.
 
 ## Faces per performer
 
 ![Right performer on top, by faces learned per performer: 81% with 1, 86% with 2, 88% with 4, 89% with 8, 89% with 12, 89.3% with 16. Flat after 8; StashNet keeps up to 16.](../accuracy-faces.svg)
+
+Measured on December 9, one picture at a time against the library's ~1,100 performers: more people to confuse a face with than in the model test, so the numbers are lower. What counts is the shape.
 
 With faces from your scenes, accuracy rises as faces are added, then barely moves after about 8. StashNet keeps up to 16 anyway: matching uses each performer's average face, so more faces cost nothing at match time, and the extra ones cover angles and looks this test doesn't measure.
 
