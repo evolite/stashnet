@@ -247,20 +247,31 @@ def link_names(np, groups, nodes, threshold):
 def link_faceless(groups, nodes):
     """Step 3: your performer without a face (none learned, or faces not learned from your library) and without a
     Stash ID link joins the entry with their name or alias, when a source (StashDB first) has only one."""
-    by_name = {}
-    for i, n in enumerate(nodes):
-        if n.site != "local":
-            for name in {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}:
-                by_name.setdefault((n.site, name), set()).add(i)
-    sites = {n.site for n in nodes} - {"local", "folder"}
+    by_name = entries_by_name(nodes)
+    sites = sorted({n.site for n in nodes} - {"local", "folder"}, key=lambda s: s != "stashdb.org")
     for i, n in enumerate(nodes):
         if n.site != "local" or n.faces or len(groups.sources[groups.find(i)]) > 1:
             continue
-        names = {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}
-        for site in sorted(sites, key=lambda s: s != "stashdb.org"):
+        names = node_names(n)
+        for site in sites:
             found = set().union(*(by_name.get((site, name), set()) for name in names))
             if len(found) == 1 and groups.union(i, found.pop()):
                 break  # one entry: two sources' entries of the same name join only when their faces agree
+
+
+def entries_by_name(nodes):
+    """{(site, normalized name or alias): node indexes} of the sources' entries (not your performers)."""
+    by_name = {}
+    for i, n in enumerate(nodes):
+        if n.site != "local":
+            for name in node_names(n):
+                by_name.setdefault((n.site, name), set()).add(i)
+    return by_name
+
+
+def node_names(n):
+    """A node's name and aliases, normalized, without empty ones."""
+    return {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}
 
 
 def make_people(np, nodes, groups, totals):

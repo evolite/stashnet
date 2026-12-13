@@ -65,16 +65,21 @@ def with_parents(items, parents):
 
     def up(name):
         if name not in lineage:
-            found, todo = set(), [name]
-            while todo:
-                for parent in parents.get(todo.pop(), []):
-                    if parent in used and parent not in found:
-                        found.add(parent)
-                        todo.append(parent)
-            lineage[name] = found
+            lineage[name] = ancestors(name, parents, used)
         return lineage[name]
 
     return {item: names.union(*(up(n) for n in names)) for item, names in items.items()}
+
+
+def ancestors(name, parents, used):
+    """The parents of tag `name`, up the tree, that are in `used`; a parent not in `used` ends that branch."""
+    found, todo = set(), [name]
+    while todo:
+        for parent in parents.get(todo.pop(), []):
+            if parent in used and parent not in found:
+                found.add(parent)
+                todo.append(parent)
+    return found
 
 
 def learnable(labels, least=MIN_ITEMS):

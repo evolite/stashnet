@@ -96,16 +96,22 @@ def names_in(texts, keys, sizes=None):
     joined = normalise(" ".join(texts or []))
     if len(joined) < MIN_KEY:
         return []
-    keys = keys if isinstance(keys, Keys) else Keys(keys)
+    best = longest_keys(joined, keys if isinstance(keys, Keys) else Keys(keys))
+    sizes = sizes or {}
+    return sorted(best.items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+
+
+def longest_keys(joined, keys):
+    """{id: the longest of its keys found in `joined`}."""
     best = {}
     for start in range(len(joined) - MIN_KEY + 1):
         for key, ids in keys.by_start.get(joined[start:start + MIN_KEY], ()):
-            if joined.startswith(key, start):
-                for sid in ids:
-                    if len(key) > len(best.get(sid, "")):
-                        best[sid] = key
-    sizes = sizes or {}
-    return sorted(best.items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+            if not joined.startswith(key, start):
+                continue
+            for sid in ids:
+                if len(key) > len(best.get(sid, "")):
+                    best[sid] = key
+    return best
 
 
 watermarks = names_in  # studios found in text

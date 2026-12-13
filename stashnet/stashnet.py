@@ -352,6 +352,34 @@ def parse_genders(value):
 SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 
+def auto_update_setting(settings, current):
+    if settings.get("autoUpdate") is not None:
+        return settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
+    if settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
+        return float(settings["autoUpdateHours"]) > 0
+    return current
+
+
+def face_learning_setting(settings, current):
+    mode = (setting_text(settings, "faceLearning") or "").lower()
+    if not mode:
+        return current
+    if mode not in LEARNING_MODES:
+        log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {current or 'none'}")
+        return current
+    return mode
+
+
+def genders_setting(settings, current):
+    if not setting_text(settings, "suggestGenders"):
+        return current
+    try:
+        return parse_genders(settings["suggestGenders"])
+    except ValueError as e:
+        log("w", f"Suggest genders: {e}")
+        return current
+
+
 def configure(stash):
     """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
@@ -369,16 +397,8 @@ def configure(stash):
     if setting_text(settings, "workers"):
         WORKERS = worker_count(settings["workers"])
         search.THREADS = WORKERS
-    if settings.get("autoUpdate") is not None:
-        AUTO_UPDATE = settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
-    elif settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
-        AUTO_UPDATE = float(settings["autoUpdateHours"]) > 0
-    if setting_text(settings, "faceLearning"):
-        mode = setting_text(settings, "faceLearning").lower()
-        if mode in LEARNING_MODES:
-            FACE_LEARNING = mode
-        else:
-            log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {FACE_LEARNING or 'none'}")
+    AUTO_UPDATE = auto_update_setting(settings, AUTO_UPDATE)
+    FACE_LEARNING = face_learning_setting(settings, FACE_LEARNING)
     if settings.get("readText") is not None:
         READ_TEXT = text_choice(settings["readText"])
         READ_TEXT_CHOSEN = True
@@ -386,11 +406,7 @@ def configure(stash):
         VISUAL_SEARCH = search_choice(settings["visualSearch"])
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
-    if setting_text(settings, "suggestGenders"):
-        try:
-            SUGGEST_GENDERS = parse_genders(settings["suggestGenders"])
-        except ValueError as e:
-            log("w", f"Suggest genders: {e}")
+    SUGGEST_GENDERS = genders_setting(settings, SUGGEST_GENDERS)
     if any(setting in settings for setting in SOURCES.values()):
         LEGACY_SOURCES = [site for site, setting in SOURCES.items() if settings.get(setting) is True]
 
@@ -405,6 +421,21 @@ def data_dir(conn):
     """<stash config>/stashnet."""
     return os.path.join(conn.get("Dir") or ".", DATA_DIR)
 
+
+
+def text_source(kind, row, field, previews):
+    """(src, path, duration or None) a scene or image's text is read from (see Stash.text_sources); None without a
+    file to read."""
+    f = (row.get(field) or [None])[0] or {}
+    if not (f.get("path") and (kind == "image" or f.get("duration"))):
+        return None
+    src, path = f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"]
+    paths = row.get("paths") or {}
+    if previews and kind == "scene" and paths.get("preview"):
+        src, path = src + "#preview", (paths["preview"], "preview")
+    elif previews and kind == "image" and not f.get("duration") and paths.get("thumbnail"):
+        src, path = src + "#thumbnail", (paths["thumbnail"], "thumbnail")
+    return src, path, f.get("duration") or None
 
 class Stash:
     def __init__(self, conn):
@@ -502,16 +533,9 @@ class Stash:
         for kind, rows, field in (("scene", data["findScenes"]["scenes"], "files"),
                                   ("image", data["findImages"]["images"], "visual_files")):
             for row in rows:
-                f = (row.get(field) or [None])[0] or {}
-                if not (f.get("path") and (kind == "image" or f.get("duration"))):
-                    continue
-                src, path = f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"]
-                paths = row.get("paths") or {}
-                if previews and kind == "scene" and paths.get("preview"):
-                    src, path = src + "#preview", (paths["preview"], "preview")
-                elif previews and kind == "image" and not f.get("duration") and paths.get("thumbnail"):
-                    src, path = src + "#thumbnail", (paths["thumbnail"], "thumbnail")
-                out[f"{kind}:{row['id']}"] = (src, path, f.get("duration") or None)
+                source = text_source(kind, row, field, previews)
+                if source:
+                    out[f"{kind}:{row['id']}"] = source
         return out
 
     def studios(self):
@@ -706,19 +730,26 @@ def search_pictures(stash, item, how, reuse=()):
     step = SEARCH_LEVELS[SEARCH_LEVEL][0]
     # a moment of a scene is named by its file and second: what an index from before names it by (Index.pictures)
     name = f"{path}#{size[0] if size else None}#{SCENE_RULES}@"
-    if sprite and vtt:
-        try:
-            cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
-            if cues:
-                tiles = sprite_tiles(stash.get(sprite), cues)[step // 2::step]
-                return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else tile)
-                        for at, tile in tiles]
-        except Exception as e:
-            log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
+    pictures = sprite_pictures(stash, item, sprite, vtt, name, step, reuse) if sprite and vtt else None
+    if pictures:
+        return pictures
     times = scene_search_times(duration)
     times = spread(times, -(-len(times) // step))
     return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else extract_frame(path, at, SEARCH_SCALE))
             for at in times]
+
+
+def sprite_pictures(stash, item, sprite, vtt, name, step, reuse):
+    """A scene's pictures cut from its sprite (every `step`th tile), None when the sprite can't be used."""
+    try:
+        cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
+        if not cues:
+            return None
+        tiles = sprite_tiles(stash.get(sprite), cues)[step // 2::step]
+        return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else tile) for at, tile in tiles]
+    except Exception as e:
+        log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
+        return None
 
 
 def clip_pictures(stash, item, how, reuse=()):
@@ -1194,6 +1225,11 @@ def items_for(pid, candidates, refs, seen, mode="all"):
                                    stable_order(pid, c[0])))
     if mode == "one":
         candidates = candidates[:1]
+    return within_caps(candidates, scenes_left, images_left)
+
+
+def within_caps(candidates, scenes_left, images_left):
+    """The candidates, in order, up to `scenes_left` scenes and `images_left` images."""
     chosen = []
     for candidate in candidates:
         if candidate[0].startswith(SCENE_KEY) and scenes_left > 0:
@@ -3802,6 +3838,11 @@ def preview_checks(stash):
     root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
     if not os.path.isdir(root):
         return [unknown_check("scene_previews"), unknown_check("clip_previews")]
+    return [scene_preview_check(stash, root, kind), clip_preview_check(stash, root)]
+
+
+def scene_preview_check(stash, root, kind):
+    """Scenes with a video file but no preview in the generated folder `root`."""
     scenes = stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { duration fingerprints { type "
                          "value } } } } }")["findScenes"]["scenes"]
     videos, no_preview = 0, []
@@ -3811,6 +3852,11 @@ def preview_checks(stash):
             videos += 1
             if not os.path.isfile(os.path.join(root, "screenshots", f"{name}.mp4")):
                 no_preview.append({"type": "scene", "id": str(scene["id"])})
+    return check_result("scene_previews", videos, no_preview)
+
+
+def clip_preview_check(stash, root):
+    """Clips (video files shown as images) without a preview in the generated folder `root`."""
     images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
                          "duration fingerprints { type value } } } } } }")["findImages"]["images"]
     clips, no_clip_preview = 0, []
@@ -3821,7 +3867,7 @@ def preview_checks(stash):
             clips += 1
             if not os.path.isfile(os.path.join(root, "thumbnails", md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.webm")):
                 no_clip_preview.append({"type": "image", "id": str(image["id"])})
-    return [check_result("scene_previews", videos, no_preview), check_result("clip_previews", clips, no_clip_preview)]
+    return check_result("clip_previews", clips, no_clip_preview)
 
 
 def cover_checks(stash):
@@ -4097,7 +4143,7 @@ def health(conn, args=None):
     if not problem:
         start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with auto_state(conn) as state:
-        last = max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
+        last = last_update_at(state)
         errors = state.get("errors") or {}
     faces.update(problem=problem, performers=performers, learned=len(with_face),
                  people=index.manifest["people"] if index else performers,
@@ -4106,18 +4152,30 @@ def health(conn, args=None):
                  task_error=errors.get("update_faces"))
     if AUTO_UPDATE:  # at the latest: any edit runs it sooner
         faces["auto_update"]["next_at"] = last + AUTO_DAILY
-    searching.update(search_health(conn), task_error=errors.get("update_search"))
-    searching["ocr"]["read"] = len(read_text_file(os.path.join(data_dir(conn), "search")))
-    unsearchable = None if searching["pictures"] else "index_empty"
-    searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
-    if search_feature(gallery.root) is False:
-        searching["problem"] = "search_off"
+    fill_search_health(conn, gallery, searching, problem, errors)
     if learning(gallery.root) == "off":
         faces["problem"] = "faces_off"
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
         checks = (args or {}).get("checks")
         add_health_checks(result, conn, gallery, set(checks) if isinstance(checks, list) else None)
     return result
+
+
+def last_update_at(state):
+    """When the auto-update last started, finished or did a round; 0 if never."""
+    return max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
+
+
+def fill_search_health(conn, gallery, searching, face_problem, errors):
+    """Fills health's search part; the ML server being away (`face_problem`) is search's problem too."""
+    searching.update(search_health(conn), task_error=errors.get("update_search"))
+    searching["ocr"]["read"] = len(read_text_file(os.path.join(data_dir(conn), "search")))
+    if search_feature(gallery.root) is False:
+        searching["problem"] = "search_off"
+    elif face_problem == "ml_unreachable":
+        searching["problem"] = "ml_unreachable"
+    else:
+        searching["problem"] = None if searching["pictures"] else "index_empty"
 
 
 def people_index(conn, gallery):
