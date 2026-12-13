@@ -40,6 +40,7 @@ DEFAULTS = (sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_S
 def reset():
     sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_SCENES = DEFAULTS
     sn.FACE_LEARNING = "all"  # these tests learn faces; a new install reads nothing until one is chosen
+    sn.VISUAL_SEARCH, sn.READ_TEXT_CHOSEN, sn.READ_TEXT = None, False, False
     sn.MATCH_THRESHOLD_CLIP = DEFAULTS[2]
 
 # settings: empty settings keep env/defaults; set values override them
@@ -196,6 +197,36 @@ os.makedirs(os.path.join(sn.data_dir(_bare), "external", "stashdb.org"))
 check(sn.FACE_TASK in sn.ever_run(_bare), "databases: a face database added is enough for auto-update to keep it up to date")
 sn.ml_faces, sn.ml_reachable = fake_ml, (lambda: True)
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
+
+# features: Faces, Visual search and Text reading are chosen on Tools → StashNet; one that's off reads nothing
+_new = tempfile.mkdtemp()
+sn.FACE_LEARNING = ""
+check(sn.features(_new) == {"faces": None, "search": None, "text": None}, "a new install has no feature chosen")
+os.makedirs(os.path.join(_new, "search")); open(os.path.join(_new, "search", "manifest.json"), "w").write("{}")
+check(sn.features(_new) == {"faces": None, "search": True, "text": False},
+      "a search index from before: Visual search on, Text reading as its setting was (off)")
+SETTINGS.clear(); reset(); SETTINGS.update(visualSearch=False, readText=True, faceLearning="off"); sn.configure(FakeStash({}))
+sn.apply_features(_new)
+check(sn.features(_new) == {"faces": "off", "search": False, "text": False} and sn.READ_TEXT is False,
+      "Text reading is off while Visual search is off: text is read during its update")
+check(sn.feature_off(_new, "identify") == "faces_off" and sn.feature_off(_new, "similar") == "search_off"
+      and sn.feature_off(_new, "health") is None, "a mode of a feature that's off answers why")
+check(sn.empty_answer("identify", {}, "faces_off") == {"problem": "faces_off", "faces": [], "frames": 0},
+      "identify with Faces off: an empty answer that says so")
+_reads.clear(); sn.ml_faces = lambda image, min_score=0.7: (_reads.append(image), fake_ml(image, min_score))[1]
+r = sn.refresh(conn)
+check(_reads == [] and r["new"] == 0, f"Faces off: the update reads nothing ({r})")
+check(sn.build_search(conn) == {"off": True}, "Visual search off: the update reads nothing")
+check(sn.ever_run(conn) == [], "auto-update runs no feature that's off")
+SETTINGS.update(visualSearch=True, readText=True); sn.configure(FakeStash({})); sn.apply_features(_new)
+check(sn.features(_new)["text"] is True and sn.READ_TEXT is True, "Text reading on with Visual search on")
+sn.ml_faces = fake_ml
+SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
+check(sn.check_ml({"url": "ftp://x"}) == {"reachable": False, "problem": "not_a_url"}, "check_ml: an address needs http(s)")
+_asked = []; _was = sn.ml_reachable; sn.ml_reachable = lambda url=None: (_asked.append(url), False)[1]
+check(sn.check_ml({"url": " http://box:3003/ "}) == {"reachable": False, "problem": None} and _asked == ["http://box:3003/"],
+      "check_ml: asks the address given, not the saved one")
+sn.ml_reachable = _was
 
 # the gallery is a source folder like any external database
 _g = json.load(open(os.path.join(d, "gallery", "manifest.json")))

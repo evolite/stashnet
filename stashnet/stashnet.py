@@ -26,7 +26,9 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
-  health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
+  check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved
+  health    {checks?} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
+            search: bool|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
             built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
             pictures, marker, image, scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
@@ -49,7 +51,8 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             "Update search index", each once it has been run by hand; edits while they run queue them once more after.
             health queues them when they haven't run for a day
 
-Problems: needs_numpy (numpy couldn't be installed), ml_unreachable, faces_model and search_model (the model doesn't
+Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
+StashNet), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), database_unreachable, not_a_database and wrong_model (add_database),
 not_connected and sources_unreachable (external sources), index_unreachable, database_damaged and site_taken
@@ -94,7 +97,7 @@ API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "sources", "add_database", "remove_database", "studio", "text"]
+                "sources", "add_database", "remove_database", "studio", "text", "check_ml"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -173,21 +176,46 @@ MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
 # less) or databases (nothing: the external databases alone, for a NAS or a slow CPU). Identify on 340 held-out
 # scenes, 8 frames: 92.6% right with all, 92.4% with one, 79.7% with databases (docs, Accuracy; tests/eval_clip.py).
 # Chosen on the Tools page (the faceLearning setting); until then nothing is read, unless faces were learned before.
-LEARNING_MODES = ("databases", "one", "all")
+LEARNING_MODES = ("off", "databases", "one", "all")
 FACE_LEARNING = os.environ.get("FACE_LEARNING", "").strip().lower()
 FACE_LEARNING = FACE_LEARNING if FACE_LEARNING in LEARNING_MODES else ""
 
 
 def learning(root):
-    """The face learning in effect: the setting, else "all" where faces were learned before it existed, else None
-    (not chosen yet: nothing is read)."""
+    """The Faces feature: the setting (off, databases, one, all), else "all" where faces were learned before it
+    existed, else None (not chosen yet: nothing is read)."""
     if FACE_LEARNING:
         return FACE_LEARNING
     return "all" if people.read_json(os.path.join(root, "gallery", MANIFEST), {}).get("performers") else None
 
 
 def reads_nothing(root):
-    return learning(root) in (None, "databases")
+    return learning(root) in (None, "off", "databases")
+
+
+# The Visual search and Text reading features: True or False once chosen (visualSearch, readText), else None. A
+# library with a search index from before they could be chosen has Visual search on and Text reading as it was.
+VISUAL_SEARCH = None
+READ_TEXT_CHOSEN = "FACE_READ_TEXT" in os.environ
+
+
+def search_feature(root):
+    if VISUAL_SEARCH is not None:
+        return VISUAL_SEARCH
+    return True if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
+
+
+def text_feature(root):
+    if search_feature(root) is False:
+        return False
+    if READ_TEXT_CHOSEN:
+        return READ_TEXT
+    return False if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
+
+
+def features(root):
+    """What health reports: each feature's choice, None while not chosen."""
+    return {"faces": learning(root), "search": search_feature(root), "text": text_feature(root)}
 
 
 def cpu_limit(cgroup="/sys/fs/cgroup"):
@@ -296,9 +324,9 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 
 
 def configure(stash):
-    """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
+    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -324,6 +352,9 @@ def configure(stash):
             log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {FACE_LEARNING or 'none'}")
     if settings.get("readText") is not None:
         READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
+        READ_TEXT_CHOSEN = True
+    if settings.get("visualSearch") is not None:
+        VISUAL_SEARCH = settings["visualSearch"] is True or str(settings["visualSearch"]).lower() == "true"
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if setting_text(settings, "suggestGenders"):
@@ -1855,12 +1886,11 @@ def ever_run(conn):
     face update reads nothing and takes seconds: an external database added is enough to keep it up to date."""
     root = data_dir(conn)
     external = os.path.join(root, "external")
-    faces = os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
+    faces = learning(root) != "off" and (os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
         reads_nothing(root) and os.path.isdir(external)
-        and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external)))
-    return [task for task, done in ((FACE_TASK, faces),
-                                    (SEARCH_TASK, os.path.exists(os.path.join(root, "search", "manifest.json"))))
-            if done]
+        and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external))))
+    searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", "manifest.json"))
+    return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching)) if done]
 
 
 def queue_updates(conn, state, now):
@@ -1931,6 +1961,9 @@ def lower_priority():
 def update_gallery(conn):
     lower_priority()
     mode = learning(data_dir(conn))
+    if mode == "off":
+        log("i", "Faces are off (Tools → StashNet): nothing to update")
+        return {"performers": 0, "learned": 0, "new": 0, "failed": 0}
     if mode not in (None, "databases") and not ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
@@ -1967,13 +2000,13 @@ def update_gallery(conn):
 
 
 def update_without_learning(gallery, performers):
-    """Face learning: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
+    """Faces: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
     people database is built again from them and the external databases."""
     faces = iter(gallery.vectors)
     gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
     built = build_index(gallery, performers, reuse=True)
     log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
-             "faces aren't learned from your library (Face learning: databases, or not chosen yet)")
+             "faces aren't learned from your library (Faces: face databases only, or not chosen yet)")
     learned = [row for row in gallery.rows if row["face"]]
     return {"performers": len({row["id"] for row in learned}), "learned": len(learned), "new": 0, "failed": 0}
 
@@ -2194,6 +2227,9 @@ def build_search(conn):
     what is gone, then prepares the duplicates mode (prepare_duplicates()). A failed item is left out and tried again next time, except one that can't be read as it is
     (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
     lower_priority()
+    if search_feature(data_dir(conn)) is False:
+        log("i", "Visual search is off (Tools → StashNet): nothing to update")
+        return {"off": True}
     if not ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     with search.update_lock(data_dir(conn)):
@@ -3512,12 +3548,20 @@ def for_you(conn, args):
                                      int(args.get("limit") or 500), exclude)}
 
 
-def ml_reachable():
+def ml_reachable(url=None):
     try:
-        with urllib.request.urlopen(f"{ML_URL}/ping", timeout=5) as resp:
+        with urllib.request.urlopen(f"{(url or ML_URL).rstrip('/')}/ping", timeout=5) as resp:
             return resp.status == 200
     except Exception:
         return False
+
+
+def check_ml(args):
+    """Whether an ML server answers at `url`, before it is saved as the ML server address (Tools → StashNet)."""
+    url = str(args.get("url") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return {"reachable": False, "problem": "not_a_url"}
+    return {"reachable": ml_reachable(url), "problem": None}
 
 
 CHECK_ITEMS = 50  # most items a health check lists; its ok and total count them all
@@ -3740,13 +3784,15 @@ def blank_picture(side=64):
             + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
-def model_checks():
-    """Whether Immich ML can load and run both models: it answers /ping without them. The first call loads them,
-    and downloads them when they are new."""
+def model_checks(root):
+    """Whether Immich ML can load and run the models of the features that are on: it answers /ping without them.
+    The first call loads them, and downloads them when they are new."""
     if not ml_reachable():
         return [unknown_check("ml_models")]
     picture, failing = blank_picture(), []
-    models = (("search", ml_image_vector), ("faces", ml_faces), *((("ocr", ml_text),) if READ_TEXT else ()))
+    models = (*((("search", ml_image_vector),) if search_feature(root) is not False else ()),
+              *((("faces", ml_faces),) if learning(root) != "off" else ()),
+              *((("ocr", ml_text),) if READ_TEXT else ()))
     for name, run in models:
         try:
             run(picture)
@@ -3810,17 +3856,20 @@ CHECK_FEATURES = {
 def health_checks(conn, gallery):
     """health's `checks`, one entry per check. A group that fails reports "unknown" instead of failing health."""
     stash = Stash(conn)
+    faces_on, search_on = learning(gallery.root) != "off", search_feature(gallery.root) is not False
     out = []
     for names, run in (
-            (("ml_models",), model_checks),
-            (("faces_pending", "faces_failed"), lambda: face_update_checks(stash, gallery)),
-            (("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
-            (("scene_covers",), lambda: cover_checks(stash)),
-            (("image_thumbnails",), lambda: thumbnail_checks(stash)),
+            (("ml_models",), lambda: model_checks(gallery.root)),
+            *(((("faces_pending", "faces_failed"), lambda: face_update_checks(stash, gallery)),
+               (("scene_covers",), lambda: cover_checks(stash)),
+               (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
+                lambda: performer_checks(stash, gallery))) if faces_on else ()),
+            *(((("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
+               (("image_thumbnails",), lambda: thumbnail_checks(stash)),
+               (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)))
+              if search_on else ()),
             (("scan_options",), lambda: scan_option_checks(stash)),
-            (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)),
-            (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
-             lambda: performer_checks(stash, gallery)),
+            (("library",), lambda: library_counts(stash)),
             *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if READ_TEXT else ())):
         try:
             out += run()
@@ -3836,6 +3885,18 @@ def health_checks(conn, gallery):
     return out
 
 
+def library_counts(stash):
+    """How much a feature would read, for the time each choice takes on Tools → StashNet: performers, scenes,
+    images and markers (info, never failing)."""
+    counts = stash.query("{ performers: findPerformers(filter: {per_page: 0}) { count } "
+                         "scenes: findScenes(filter: {per_page: 0}) { count } "
+                         "images: findImages(filter: {per_page: 0}) { count } "
+                         "markers: findSceneMarkers(filter: {per_page: 0}) { count } }")
+    check = check_result("library", 0, [], "info")
+    check["counts"] = {kind: counts[kind]["count"] for kind in ("performers", "scenes", "images", "markers")}
+    return [check]
+
+
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
@@ -3843,7 +3904,8 @@ def health(conn, args=None):
                  **dict.fromkeys(search.TYPES, 0), "ocr": {"on": READ_TEXT, "read": 0, "problem": None},
                  "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
-              "search": searching}
+              "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
+              "suggest_genders": sorted(SUGGEST_GENDERS)}
     if np is None:
         return result
     gallery = Gallery(conn)
@@ -3867,6 +3929,10 @@ def health(conn, args=None):
     searching["ocr"]["read"] = len(read_text_file(os.path.join(data_dir(conn), "search")))
     unsearchable = None if searching["pictures"] else "index_empty"
     searching["problem"] = "ml_unreachable" if problem == "ml_unreachable" else unsearchable
+    if search_feature(gallery.root) is False:
+        searching["problem"] = "search_off"
+    if learning(gallery.root) == "off":
+        faces["problem"] = "faces_off"
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
         add_health_checks(result, conn, gallery)
     return result
@@ -3900,8 +3966,34 @@ def add_health_checks(result, conn, gallery):
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 
 
+def apply_features(root):
+    """Text is read only while Text reading is on, and Visual search too: it's read during that update."""
+    global READ_TEXT
+    READ_TEXT = text_feature(root) is True
+
+
+FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
+                 "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
+                 "duplicates": ("search", "search_off")}
+
+
+def feature_off(root, mode):
+    """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
+    feature, problem = FEATURE_MODES.get(mode, (None, None))
+    if feature == "faces" and learning(root) == "off":
+        return problem
+    if feature == "search" and search_feature(root) is False:
+        return problem
+    return None
+
+
 def without_numpy(mode, args):
     """What a mode answers when numpy couldn't be installed; a task fails, so that Stash says why."""
+    return empty_answer(mode, args, "needs_numpy")
+
+
+def empty_answer(mode, args, problem):
+    """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",)}
@@ -3909,7 +4001,7 @@ def without_numpy(mode, args):
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
     frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else \
         {"read": 0} if mode in ("studio", "text") else {}
-    return {"problem": "needs_numpy", **{key: [] for key in empty[mode]}, **frames}
+    return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
 
 def run_task(conn, mode, run):
@@ -3939,6 +4031,7 @@ def main():
     mode = args.get("mode", "health")
     try:
         configure(Stash(conn))
+        apply_features(data_dir(conn))
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn)}))
             return
@@ -3955,11 +4048,16 @@ def main():
                     "text": lambda: text_mode(conn, args),
                     "sources": lambda: list_sources(conn),
                     "add_database": lambda: add_database(conn, args),
-                    "remove_database": lambda: remove_database(conn, args)}
+                    "remove_database": lambda: remove_database(conn, args),
+                    "check_ml": lambda: check_ml(args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if np is None and mode not in ("health", "sources", "add_database", "remove_database"):
+        if np is None and mode not in ("health", "sources", "add_database", "remove_database", "check_ml"):
             print(json.dumps({"output": without_numpy(mode, args)}))
+            return
+        off = feature_off(data_dir(conn), mode)
+        if off:
+            print(json.dumps({"output": empty_answer(mode, args, off)}))
             return
         print(json.dumps({"output": handlers[mode]()}))
     except Exception as e:

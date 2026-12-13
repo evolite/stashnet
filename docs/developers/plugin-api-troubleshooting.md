@@ -18,7 +18,9 @@ What a [Plugin API](plugin-api.md) call returns when it has no answer. The [Play
 | `nothing_liked` | `for_you` | No rated or O-counted scene or image is in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read from the item: it doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
-| `ocr_off` | `text` | **Read text in frames** is off (Stash → Settings → Plugins → StashNet). |
+| `ocr_off` | `text` | **Text reading** is off (Features on Tools → StashNet). |
+| `faces_off` | `identify` | **Faces** is off: an empty answer. |
+| `search_off` | `search`, `similar`, `for_you`, `duplicates` | **Visual search** is off: an empty answer. |
 | `nothing_read` | `text` | No text read yet. Run *Update search index*. |
 | `not_read` | `text` with `item` | The item was added or changed since the last index update. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |

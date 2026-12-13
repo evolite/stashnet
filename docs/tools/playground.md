@@ -21,7 +21,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 | **Duplicates** | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |
 | **For you** | Your ratings and O-counts | |
 | **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, and the text read ([Studios](../features/text-reading.md#studios)). |
-| **Text** | Your newest scene | A scene or image: the text read in it, and the studios and performers it names. Needs **Read text in frames**. |
+| **Text** | Your newest scene | A scene or image: the text read in it, and the studios and performers it names. Needs **Text reading**. |
 
 Duplicates can take a while, especially the first time.
 

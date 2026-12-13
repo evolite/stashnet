@@ -2,7 +2,7 @@
 
 StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**. The **?** next to a heading or row opens its page in these docs, and **Playground** at the top opens the [Playground](playground.md). The version next to the title is the one that runs; include it when you ask for help. Stash's log names it too, when an update starts and in each error.
 
-![Tools → StashNet: requirements at the top, then a Faces column and a Visual search column, each row with a badge and a button for the step left](stashnet.svg)
+![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 
 The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
 
@@ -13,10 +13,18 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Run** | A task has work to do. |
 | **Info** | For your information. |
 
-## Requirements
+## Features
 
-- **ML server** (Immich ML or stashnet-ml): reachable, and its models load (with **Read text in frames** on, the OCR model too). Otherwise the row says why; see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable).
-- **numpy:** installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed).
+**Faces**, **Visual search** and **Text reading**, each with its choices, what it reads and its first update's time for your library. Click a choice to save it; the feature folds to one line (**On**, **Off** or **Choose**), and clicking that line opens it again. A feature that's off reads nothing, loads no model and has no column below. Text reading needs Visual search: its text is read during that update. See [Configuration](../getting-started/configuration.md#features).
+
+## General
+
+| Row | What to do |
+|---|---|
+| **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
+| **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
+| **Auto-update** | The switch: updates the features that are on after every change, and once a day. |
+| **Workers** | **−** and **+**: items read at once during updates. **Auto** is half the CPU cores Stash can use. |
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.
 
@@ -28,9 +36,9 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
-| **How should StashNet learn faces?** | Shown until you choose: pick one by its first-update time and accuracy, and **Save** ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)). |
-| **Face learning** | Your choice. **Change** shows the choices again. |
-| **Face gallery** | **Update faces**, once face learning is chosen. With **Face databases only**, it reads nothing and only keeps the face databases up to date. |
+| **Face gallery** | **Update faces**. With **Face databases only**, it reads nothing and only keeps the face databases up to date. |
+| **Match threshold** | Under **Suggestions**: **More names** or **Surer names**, with what each finds and gets wrong ([Choosing a match threshold](../getting-started/configuration.md#choosing-a-match-threshold)). |
+| **Suggest genders** | Under **Suggestions**: the genders suggested. People whose gender isn't known are always suggested. |
 
 ## Visual search
 
@@ -40,9 +48,14 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Image thumbnails** | **Generate missing**, and **Turn on**. |
 | **Marker screenshots** | **Generate missing**, if you use markers. |
 | **Search index** | **Update index** once the rows above are **OK**. |
-| **Text read** | With **Read text in frames** on: the scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads. |
 
 StashNet uses the sprites, covers, thumbnails and screenshots Stash already made. **Generate missing** runs Stash's own Generate task for the ones that are missing only, and **Turn on** ticks the option under Stash's **Scan**, so new files get them; neither is a StashNet job.
+
+## Text reading
+
+| Row | What to do |
+|---|---|
+| **Text read** | The scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads: **Update index** under Visual search reads them. |
 
 A button says **Queued** until the job is done; progress is under **Settings → Tasks**.
 

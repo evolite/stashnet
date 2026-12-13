@@ -59,9 +59,9 @@
   const missing = (check) => check.total - check.ok;
   const BADGES = { ok: ["success", "OK"], warn: ["warning", "Fix"], run: ["warning", "Run"], info: ["info", "Info"] };
 
-  function Badge({ state }) {
+  function Badge({ state, children }) {
     const [variant, label] = BADGES[state];
-    return h("span", { className: `badge badge-${variant}` }, label);
+    return h("span", { className: `badge badge-${variant}` }, children || label);
   }
 
   // the page's name, a link to the other StashNet page, and its docs
@@ -75,7 +75,7 @@
   function Row({ state, name, sub, value, docs, children }) {
     return h("div", { className: "stashnet-row" },
       h("div", null, state && h(Badge, { state })),
-      h("div", null, name, docs && h(Help, { docs, about: name }), sub && h("div", { className: "small text-muted" }, sub)),
+      h("div", null, name, docs && h(Help, { docs, about: typeof name === "string" ? name : "this row" }), sub && h("div", { className: "small text-muted" }, sub)),
       h("div", { className: "stashnet-value" }, value),
       h("div", { className: "stashnet-actions" }, children));
   }
@@ -291,84 +291,273 @@
       }));
   }
 
-  // Face learning: how much of the library Update faces reads, saved as the faceLearning plugin setting.
-  // Times are worked out from the measured rates (Performance: 7.1 frames a second on 4 CPU cores, 74 on a GPU)
-  // and the frames each choice reads per performer; "right" is identify on 340 held-out scenes (Accuracy).
-  const LEARNING = [
-    { id: "databases", name: "Face databases only", tag: "For a NAS", frames: 0, right: 80,
-      rightText: "80% · twice as many wrong", value: "Face databases only",
-      reads: "Reads nothing from your library: suggests from the face databases added above, for your performers linked there or with a name only one entry has." },
-    { id: "one", name: "One scene per performer", tag: "Best on a CPU", frames: 5, right: 92, rightText: "92%",
-      value: "One scene per performer", reads: "Their profile picture and one scene where they're alone, else one image." },
-    { id: "all", name: "All scenes and images", frames: 45, right: 93, rightText: "93%",
-      value: "All scenes and images", reads: "Their profile picture, up to 8 scenes and 12 images." },
+  // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
+  // off reads nothing and loads no model. Times come from the measured rates (Performance) and this library's size:
+  // faces 7.1 frames a second on 4 CPU cores, 74 on a GPU; search 1.9 pictures a second on 4 CPU cores, 90 on a GPU,
+  // about 81 pictures a scene, 6.3 a marker and 5.8 an image; text ~2 s a scene or image on a CPU, ~1.5 s on a GPU.
+  // "right" is identify on 340 held-out scenes (Accuracy).
+  const RATES = { faces: { cpu: 7.1, gpu: 74 }, search: { cpu: 1.9, gpu: 90 }, text: { cpu: 0.5, gpu: 0.67 } };
+  const FEATURES = [
+    {
+      id: "faces", setting: "faceLearning", name: "Faces", docs: "features/face-learning/#speed-or-accuracy",
+      gives: "Who's on screen: names the performers in a frame, a scene or an image.",
+      note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
+      options: [
+        { value: "off", name: "Off" },
+        { value: "databases", name: "Face databases only", tag: "For a NAS",
+          reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
+        { value: "one", name: "One scene per performer", tag: "Best on a CPU", work: (c) => 5 * c.performers,
+          reads: "Their profile picture and one scene where they're alone: 92% right." },
+        { value: "all", name: "All scenes and images", work: (c) => 45 * c.performers,
+          reads: "Their profile picture, up to 8 scenes and 12 images: 93% right." },
+      ],
+    },
+    {
+      id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
+      gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
+      note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read.",
+      options: [
+        { value: false, name: "Off" },
+        { value: true, name: "On", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+          reads: "Every scene, marker and image." },
+      ],
+    },
+    {
+      id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/", needs: "search",
+      gives: "Reads watermarks, website addresses and handles; suggests studios.",
+      note: "Read during Update search index. On AMD GPUs the text model needs ~3 GB more GPU memory.",
+      options: [
+        { value: false, name: "Off" },
+        { value: true, name: "On", work: (c) => c.scenes + c.images, reads: "Every scene and image." },
+      ],
+    },
   ];
-  const RATES = { cpu: 7.1, gpu: 74 };
 
   function duration(seconds) {
-    if (seconds < 90) return "seconds";
-    if (seconds < 5400) return `~${Math.round(seconds / 60)} min`;
-    return `~${(seconds / 3600).toFixed(1)} h`;
+    if (seconds < 45) return "seconds";
+    if (seconds < 5400) return `~${Math.max(1, Math.round(seconds / 60))} min`;
+    return `~${Math.round(seconds / 3600)} h`;
   }
 
-  async function saveLearning(mode) {
+  // the first update's time for one choice, for this library
+  function firstUpdate(feature, option, counts) {
+    if (!option.work) return null;
+    if (!counts) return "Time depends on your library";
+    const work = option.work(counts);
+    const rate = RATES[feature.id];
+    return `First update: ${duration(work / rate.cpu)} on 4 CPU cores, ${duration(work / rate.gpu)} on a GPU`;
+  }
+
+  async function pluginSettings() {
     const { configuration } = await gql(`{ configuration { plugins(include: ["${PLUGIN}"]) } }`);
-    const current = (configuration.plugins || {})[PLUGIN] || {};
-    await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
-      { p: PLUGIN, i: { ...current, faceLearning: mode } });
+    return (configuration.plugins || {})[PLUGIN] || {};
   }
 
-  function LearningPicker({ current, performers, onDone }) {
-    const [picked, setPicked] = React.useState(current);
-    const [saving, setSaving] = React.useState(null);
-    async function save() {
-      setSaving("Saving…");
+  // saves plugin settings, keeping the others: Stash replaces them all at once
+  async function saveSettings(changes) {
+    const current = await pluginSettings();
+    await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
+      { p: PLUGIN, i: { ...current, ...changes } });
+  }
+
+  // One feature: its choices while it's not chosen or opened, else one line that opens it again.
+  function FeatureCard({ feature, value, needsOff, counts, onSave }) {
+    const [open, setOpen] = React.useState(false);
+    const [note, setNote] = React.useState(null);
+    const chosen = value !== null && value !== undefined;
+    const on = chosen && value !== false && value !== "off";
+    const option = feature.options.find((o) => o.value === value);
+    const badge = !chosen ? h(Badge, { state: "warn" }, "Choose") : on ? h(Badge, { state: "ok" }, "On")
+      : h(Badge, { state: "info" }, "Off");
+    async function pick(choice) {
+      setNote("Saving…");
       try {
-        await saveLearning(picked);
-        await onDone();
+        await onSave(feature, choice.value);
+        setNote(null);
+        setOpen(false);
       } catch (error) {
-        setSaving(error.message);
+        setNote(error.message);
       }
     }
-    const time = (choice) => {
-      if (!choice.frames) return "Seconds";
-      const frames = choice.frames * performers;
-      return `${duration(frames / RATES.cpu)} on 4 CPU cores · ${duration(frames / RATES.gpu)} on a GPU`;
-    };
-    const longest = Math.max(...LEARNING.map((choice) => choice.frames));
-    return h(Card, { title: "How should StashNet learn faces?", docs: "features/face-learning/#speed-or-accuracy" },
-      h("div", { className: "stashnet-picker" },
-        h("div", { className: "small text-muted" },
-          `Faster means fewer of your own scenes are read. Times are for your ${number(performers)} performers. You can change this later.`),
-        LEARNING.map((choice) => h("button", {
-          key: choice.id, type: "button", "aria-pressed": picked === choice.id,
-          className: `stashnet-choice${picked === choice.id ? " active" : ""}`, onClick: () => setPicked(choice.id),
-        },
-          h("span", { className: "stashnet-dot", "aria-hidden": true }),
-          h("span", null,
-            h("span", { className: "stashnet-choice-name" }, choice.name,
-              choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
-            h("span", { className: "small text-muted d-block" }, choice.reads),
-            h("span", { className: "stashnet-meters" },
-              h("span", null, h("span", { className: "small text-muted" }, "First update"),
-                h("span", { className: "stashnet-bar stashnet-bar-time" },
-                  h("i", { style: { width: `${Math.max(2, (100 * choice.frames) / longest)}%` } })),
-                h("span", { className: "small" }, time(choice))),
-              h("span", null, h("span", { className: "small text-muted" }, "Right performer"),
-                h("span", { className: "stashnet-bar stashnet-bar-right" }, h("i", { style: { width: `${choice.right}%` } })),
-                h("span", { className: "small" }, choice.rightText)))))),
-        h("div", { className: "stashnet-actions justify-content-end" },
-          saving && saving !== "Saving…" && h("span", { className: "small text-danger" }, saving),
-          current && h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => onDone(false) },
-            "Cancel"),
-          h("button", {
-            type: "button", className: "btn btn-sm btn-primary", disabled: !picked || saving === "Saving…",
-            onClick: save,
-          }, saving === "Saving…" ? saving : "Save"))));
+    if (chosen && !open) {
+      return h("button", {
+        type: "button", className: "stashnet-feature stashnet-feature-closed", "aria-expanded": false,
+        onClick: () => setOpen(true),
+      }, badge, h("span", { className: "stashnet-feature-name" }, feature.name),
+        h("span", { className: "text-muted stashnet-feature-choice" }, on ? option?.name : "Not used"),
+        h("span", { className: "text-muted", "aria-hidden": true }, "▾"));
+    }
+    return h("section", { className: `stashnet-feature${chosen ? "" : " stashnet-feature-choose"}` },
+      h("button", {
+        type: "button", className: "stashnet-feature-head", "aria-expanded": true, disabled: !chosen,
+        onClick: () => setOpen(false),
+      }, badge, h("span", { className: "stashnet-feature-name h5 mb-0" }, feature.name),
+        chosen && h("span", { className: "text-muted", "aria-hidden": true }, "▴")),
+      h("div", { className: "small text-muted" }, feature.gives, " ",
+        h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs")),
+      h("div", { className: "stashnet-picker", role: "radiogroup", "aria-label": feature.name },
+        feature.options.map((choice) => {
+          const blocked = needsOff && choice.value !== false;
+          const time = firstUpdate(feature, choice, counts);
+          return h("button", {
+            key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
+            disabled: blocked || note === "Saving…",
+            className: `stashnet-choice${value === choice.value ? " active" : ""}`, onClick: () => pick(choice),
+          },
+            h("span", { className: "stashnet-dot", "aria-hidden": true }),
+            h("span", null,
+              h("span", { className: "stashnet-choice-name" }, choice.name,
+                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
+              h("span", { className: "small text-muted d-block" },
+                blocked ? "Turn on Visual search first: text is read during its update."
+                  : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
+              !blocked && time && h("span", { className: "small d-block" }, time)));
+        })),
+      on && h("div", { className: "small text-muted" }, feature.note),
+      note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }
 
-  function Page({ data, jobs, reload }) {
-    const [picking, setPicking] = React.useState(false);
+  function Features({ data, counts, reload }) {
+    const chosen = data.features || {};
+    async function save(feature, value) {
+      const changes = { [feature.setting]: value };
+      if (feature.id === "search" && value === false) changes.readText = false;  // text is read during that update
+      await saveSettings(changes);
+      await reload();
+    }
+    const done = FEATURES.every((f) => chosen[f.id] !== null && chosen[f.id] !== undefined);
+    return h("div", { className: "stashnet-features" },
+      h("div", { className: "stashnet-features-head" },
+        h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?"),
+        h("span", { className: "small text-muted" },
+          "Each feature reads your library and loads its model only when it's on.")),
+      h("div", { className: "stashnet-features-grid" },
+        FEATURES.map((feature) => h(FeatureCard, {
+          key: feature.id, feature, value: chosen[feature.id], counts, onSave: save,
+          needsOff: feature.needs && chosen[feature.needs] !== true,
+        }))),
+      !done && counts && h("div", { className: "small text-muted" },
+        `Times are for your library: ${number(counts.performers)} performers, ${number(counts.scenes)} scenes, `
+        + `${number(counts.images)} images. A choice is saved when you click it; click a feature again to change it.`));
+  }
+
+  // A switch that saves one plugin setting when it's clicked.
+  function Switch({ label, on, onChange }) {
+    const [busy, setBusy] = React.useState(false);
+    return h("button", {
+      type: "button", role: "switch", "aria-checked": on, "aria-label": label, disabled: busy,
+      className: `stashnet-switch${on ? " on" : ""}`,
+      onClick: async () => { setBusy(true); try { await onChange(!on); } finally { setBusy(false); } },
+    }, h("span", { "aria-hidden": true }));
+  }
+
+  // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
+  function MlServer({ data, models, reload }) {
+    const [url, setUrl] = React.useState(data.ml_url);
+    const [note, setNote] = React.useState(null);
+    const unreachable = data.faces.problem === "ml_unreachable";
+    const broken = models && missing(models) > 0;
+    let value = models ? "Models load" : "Reachable";
+    if (unreachable) value = "Not reachable";
+    else if (broken) value = "A model doesn't load";
+    async function test() {
+      setNote("Testing…");
+      const result = await ask({ mode: "check_ml", url }).catch((e) => ({ problem: e.message }));
+      if (result.problem === "not_a_url") setNote("That isn't an address: it starts with http:// or https://");
+      else if (result.problem) setNote(result.problem);
+      else setNote(result.reachable ? "An ML server answers there." : "Nothing answers there.");
+    }
+    async function save() {
+      setNote("Saving…");
+      try {
+        await saveSettings({ mlUrl: url.trim() });
+        setNote(null);
+        await reload();
+      } catch (error) {
+        setNote(error.message);
+      }
+    }
+    const changed = url.trim() !== data.ml_url;
+    return h(Row, {
+      state: unreachable || broken ? "warn" : "ok", value,
+      docs: unreachable ? "reference/troubleshooting/#the-ml-server-isnt-reachable"
+        : broken ? "reference/troubleshooting/#a-model-doesnt-load" : null,
+      name: h("label", { htmlFor: "stashnet-ml-url", className: "mb-0" }, "ML server address"),
+      sub: h(React.Fragment, null,
+        h("span", { className: "stashnet-inline-form" },
+          h("input", {
+            id: "stashnet-ml-url", className: "form-control form-control-sm text-input", value: url,
+            onChange: (e) => { setUrl(e.target.value); setNote(null); },
+          }),
+          h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: test, disabled: !url.trim() }, "Test"),
+          h("button", { type: "button", className: "btn btn-sm btn-primary", onClick: save, disabled: !changed }, "Save")),
+        h("span", { className: "d-block" }, note || (broken
+          ? models.items.map((item) => `${item.id}: ${item.error}`).join(" · ")
+          : h(React.Fragment, null, "Immich ML or stashnet-ml · ",
+            h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide"))))),
+    });
+  }
+
+  // Items read at once during updates: Auto is half the cores Stash can use.
+  function Workers({ data, settings, reload }) {
+    const saved = Number(settings.workers) || 0;
+    const auto = Math.max(1, Math.floor(data.cpus / 2));
+    const set = async (count) => { await saveSettings({ workers: count <= 0 ? "" : String(count) }); await reload(); };
+    return h(Row, {
+      state: "info", name: "Workers", docs: "reference/configuration/",
+      sub: `Items read at once during updates. Stash can use ${number(data.cpus)} CPU cores.`,
+    }, h("span", { className: "stashnet-stepper" },
+      h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "Fewer workers",
+        disabled: saved === 0, onClick: () => set(saved - 1 < 1 ? 0 : saved - 1) }, "−"),
+      h("span", { className: "stashnet-stepper-value" }, saved ? number(saved) : `Auto (${auto})`),
+      h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "More workers",
+        disabled: (saved || auto) >= data.cpus, onClick: () => set((saved || auto) + 1) }, "+")));
+  }
+
+  // Match threshold: the two measured choices, and the saved value when it's another one.
+  const THRESHOLDS = [
+    { value: 0.25, name: "More names", text: "83% of performers found, 8% of suggestions wrong" },
+    { value: 0.35, name: "Surer names", text: "73% found, 3.5% wrong" },
+  ];
+  const GENDER_NAMES = [["FEMALE", "Female"], ["TRANSGENDER_FEMALE", "Trans female"], ["MALE", "Male"],
+    ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"]];
+
+  function Suggestions({ data, reload }) {
+    const [note, setNote] = React.useState(null);
+    const save = async (changes) => {
+      setNote("Saving…");
+      try { await saveSettings(changes); await reload(); setNote(null); } catch (e) { setNote(e.message); }
+    };
+    const threshold = data.match_threshold;
+    const choices = THRESHOLDS.some((t) => Math.abs(t.value - threshold) < 1e-6) ? THRESHOLDS
+      : [...THRESHOLDS, { value: threshold, name: `Custom ${threshold}`, text: "Set by hand" }];
+    const everyone = !data.suggest_genders.length;
+    const picked = new Set(everyone ? GENDER_NAMES.map(([id]) => id) : data.suggest_genders);
+    function toggle(id) {
+      const next = new Set(picked);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      if (!next.size) return;
+      save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
+    }
+    return h(Card, { title: "Suggestions", docs: "reference/accuracy/" },
+      h(Row, { name: "Match threshold", sub: (choices.find((t) => Math.abs(t.value - threshold) < 1e-6) || {}).text },
+        h("span", { className: "stashnet-segments", role: "radiogroup", "aria-label": "Match threshold" },
+          choices.map((t) => h("button", {
+            key: t.value, type: "button", role: "radio", "aria-checked": Math.abs(t.value - threshold) < 1e-6,
+            title: t.text, className: `btn btn-sm ${Math.abs(t.value - threshold) < 1e-6 ? "btn-primary" : "btn-secondary"}`,
+            onClick: () => save({ matchThreshold: t.value }),
+          }, t.name)))),
+      h(Row, {
+        name: "Suggest genders",
+        sub: h(React.Fragment, null, "People whose gender isn't known are always suggested.",
+          h("span", { className: "stashnet-checks" }, GENDER_NAMES.map(([id, name]) => h("label", { key: id },
+            h("input", { type: "checkbox", checked: picked.has(id), disabled: picked.has(id) && picked.size === 1,
+              onChange: () => toggle(id) }), ` ${name}`)))),
+      }),
+      note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
+  }
+
+  function Page({ data, settings, jobs, reload }) {
     // checks that couldn't be made are left out
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
@@ -389,7 +578,7 @@
           type: "button", className: "btn btn-sm btn-primary",
           onClick: () => turnOnScanOption(option).then(reload),
         }, "Turn on"),
-        missing(check) && h(TaskButton, {
+        missing(check) > 0 && h(TaskButton, {
           label: "Generate missing", run: () => generate(input), done: reload,
           title: "Runs Stash's own Generate task for the ones that are missing. Ones Stash already made are kept and used as they are.",
         }));
@@ -422,64 +611,49 @@
       }));
     }
 
-    const models = checks.ml_models;
-    let immich = h(Row, { state: "ok", name: "ML server", value: models ? "All models load" : "Reachable" });
-    if (data.faces.problem === "ml_unreachable") {
-      immich = h(Row, {
-        state: "warn", name: "ML server", value: "Not reachable", docs: "reference/troubleshooting/#the-ml-server-isnt-reachable",
-        sub: h(React.Fragment, null, `${data.ml_url} · Immich ML or stashnet-ml · `,
-          h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide")),
-      });
-    } else if (models && missing(models)) {
-      immich = h(Row, {
-        state: "warn", name: "ML server", value: "A model doesn't load", docs: "reference/troubleshooting/#a-model-doesnt-load",
-        sub: models.items.map((item) => `${item.id}: ${item.error}`).join(" · "),
-      });
-    }
     const noNumpy = data.faces.problem === "needs_numpy";
-    const autoUpdate = data.faces.auto_update.on;
-    const learning = data.faces.learning;
-    const choice = LEARNING.find((c) => c.id === learning);
-    const learnsNothing = !learning || learning === "databases";
-    const performers = checks.performer_pictures ? checks.performer_pictures.total : data.faces.performers;
+    const features = data.features || {};
+    const learning = features.faces;
+    const facesOn = !!learning && learning !== "off";
+    const searchOn = features.search === true;
+    const textOn = features.text === true;
+    const learnsNothing = learning === "databases";
+    const counts = checks.library?.counts;
     const search = data.search;
 
     return h(React.Fragment, null,
-      h(Heading, { className: "mt-3", text: "Requirements", docs: "getting-started/requirements/" }),
-      h(Card, null, immich,
+      h(Features, { data, counts, reload }),
+      h(Heading, { className: "mt-4", text: "General", docs: "reference/configuration/" }),
+      h(Card, null,
+        h(MlServer, { data, models: checks.ml_models, reload }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
-          docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" })),
+          docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
+        h(Row, {
+          state: "info", name: "Auto-update", docs: "features/face-learning/#auto-update",
+          sub: "Updates the features that are on after you add or edit something, and once a day.",
+        }, h(Switch, { label: "Auto-update", on: data.faces.auto_update.on,
+          onChange: async (on) => { await saveSettings({ autoUpdate: on }); await reload(); } })),
+        h(Workers, { data, settings, reload })),
       !noNumpy && h("div", { className: "stashnet-columns" },
-        h("section", null,
+        facesOn && h("section", null,
           h(Heading, { className: "mt-4", text: "Faces", docs: "features/face-learning/" }),
           h(Databases, { data, reload }),
-          (!learning || picking) && h(LearningPicker, {
-            current: learning, performers,
-            onDone: (saved = true) => { setPicking(false); return saved ? reload() : null; },
-          }),
           h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
-            generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
+            !learnsNothing && generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
-            count("scenes_with_performers", "Scenes with performers"),
-            h(Row, {
-              state: learning ? "ok" : "run", name: "Face learning", docs: "features/face-learning/#speed-or-accuracy",
-              value: choice ? choice.value : "Not chosen", sub: !learning && "Choose above before the first update",
-            }, h("button", {
-              type: "button", className: "btn btn-sm btn-secondary", disabled: !learning || picking,
-              onClick: () => setPicking(true),
-            }, "Change")),
+            !learnsNothing && count("scenes_with_performers", "Scenes with performers"),
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
-              learnsNothing ? "Not learned" : `${number(data.faces.performers)} performers`,
-              !data.faces.performers && !learnsNothing, !learning && "Waits for a face learning choice")),
+              learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
+              !data.faces.performers && !learnsNothing)),
+          h(Suggestions, { data, reload }),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
-              count("images_with_performers", "Images with performers"),
-            h(Row, { state: "info", name: "Auto-update", value: autoUpdate ? "After every change" : "Off",
-              docs: "features/face-learning/#auto-update" })),
-          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),
-        h("section", null,
+              count("images_with_performers", "Images with performers")),
+          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" },
+            problems("faces_failed", "Items the face gallery couldn't read"))),
+        searchOn && h("section", null,
           h(Heading, { className: "mt-4", text: "Visual search", docs: "features/content-indexing/" }),
           h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
@@ -489,15 +663,22 @@
           h(Card, { title: "Info" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
-            h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
-            search.ocr?.on && h(Row, { state: "info", name: "Text read", docs: "features/text-reading/",
-              value: number(search.ocr.read),
-              sub: checks.text_pending && missing(checks.text_pending) > 0 &&
-                `${number(missing(checks.text_pending))} to read at the next update` })),
+            h(Row, { state: "info", name: "Indexed images", value: number(search.image) })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
-            problems("search_failed", "Items that failed to index"),
+            problems("search_failed", "Items that failed to index"))),
+        textOn && h("section", null,
+          h(Heading, { className: "mt-4", text: "Text reading", docs: "features/text-reading/" }),
+          h(Card, null,
+            h(Row, {
+              state: checks.text_pending && missing(checks.text_pending) > 0 ? "run" : "ok", name: "Text read",
+              value: number(search.ocr?.read),
+              sub: checks.text_pending && missing(checks.text_pending) > 0
+                ? `${number(missing(checks.text_pending))} to read: Update index under Visual search reads them`
+                : "Read during Update index, under Visual search",
+            })),
+          h(Card, { title: "Items to fix", docs: "features/text-reading/" },
             problems("text_failed", "Items whose text couldn't be read")))));
   }
 
@@ -505,13 +686,15 @@
     const [data, setData] = React.useState(null);
     const [error, setError] = React.useState(null);
     const [jobs, setJobs] = React.useState({});
+    const [settings, setSettings] = React.useState({});
     const reload = React.useCallback(
-      () => Promise.all([health(), runningTasks().catch(() => ({}))]).then(
-        ([result, running]) => { setData(result); setJobs(running); setError(null); }, (e) => setError(e.message)), []);
+      () => Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({}))]).then(
+        ([result, running, saved]) => { setData(result); setJobs(running); setSettings(saved); setError(null); },
+        (e) => setError(e.message)), []);
     React.useEffect(() => { reload(); }, [reload]);
 
     let body = h("p", { className: "text-muted" }, "Checking your library…");
-    if (data) body = h(Page, { data, jobs, reload });
+    if (data) body = h(Page, { data, settings, jobs, reload });
     if (error) {
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
@@ -542,7 +725,9 @@
     not_indexed: "Added since the last index update: run Update search index",
     not_video: "Not a video: a still image, or a scene without a file",
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
-    ocr_off: "Read text in frames is off (Settings → Plugins → StashNet)",
+    ocr_off: "Text reading is off: turn it on under Features on Tools → StashNet",
+    faces_off: "Faces is off: turn it on under Features on Tools → StashNet",
+    search_off: "Visual search is off: turn it on under Features on Tools → StashNet",
     nothing_read: "No text read yet: run Update search index",
     not_read: "Added or changed since the last index update: run Update search index",
     ocr_model: "The ML server can't run the OCR model",

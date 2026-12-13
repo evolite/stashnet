@@ -1,5 +1,5 @@
 name: StashNet
-description: Enables machine learning features for Stash. Set it up, add face databases and try it out in Settings → Tools → StashNet.
+description: "Performer suggestions from faces, visual search and text reading for Stash. Set it up in Settings → Tools → StashNet: features and settings are chosen there, not here."
 url: https://github.com/evolite/stashnet
 version: 0.17.1
 exec:
@@ -13,16 +13,16 @@ ui:
     - stashnet.css
 tasks:
   - name: Update face gallery
-    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions, and update the face databases you added. "Face learning" says how much it reads. Only new items are read again. Needs an ML server (Immich ML or stashnet-ml).
+    description: "Faces: learns what your performers look like for performer suggestions, as much as chosen on Settings → Tools → StashNet, and updates the face databases you added. Only what's new is read again."
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: Learn what each marker, image and moment of each scene looks like, for StashGifs' visual search and "more like this", then read what duplicate clips needs from new clips, and with "Read text in frames" on, the text in new scenes and images. The first run can take hours on a large library, as ffmpeg reads frames from every marker, clip and scene. After that, only new and changed items are read. Needs an ML server (Immich ML or stashnet-ml).
+    description: "Visual search: learns what each scene, marker and image looks like, and with Text reading on, reads the text in them. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_search
 hooks:
   - name: Auto-update
-    description: Runs the updates when "Auto-update every N hours" says they're due. Checked on edits and scans.
+    description: "Runs the updates of the features that are on, after edits and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."
     triggeredBy:
       - Performer.Create.Post
       - Performer.Update.Post
@@ -32,32 +32,3 @@ hooks:
       - Image.Update.Post
       - SceneMarker.Create.Post
       - SceneMarker.Update.Post
-settings:
-  mlUrl:
-    displayName: ML server address
-    description: Address of the ML server, Immich ML or stashnet-ml, e.g. http://immich-ml:3003. Empty uses FACE_ML_URL or http://immich-ml:3003.
-    type: STRING
-  matchThreshold:
-    displayName: Match threshold
-    description: Lowest similarity (0–1) for a suggestion. Empty uses 0.25; raise to ~0.4 for fewer, surer suggestions.
-    type: NUMBER
-  suggestGenders:
-    displayName: Suggest genders
-    description: Only suggest performers of these genders, comma-separated, e.g. FEMALE, TRANSGENDER_FEMALE. Others are FEMALE, MALE, TRANSGENDER_MALE, INTERSEX, NON_BINARY. People whose gender isn't known are always suggested. Empty suggests everyone.
-    type: STRING
-  faceLearning:
-    displayName: Face learning
-    description: "Chosen on Tools → StashNet, which shows the time and accuracy of each. databases - reads nothing, suggests from the face databases you added. one - one scene per performer. all - all their scenes and images. Empty - not chosen yet: nothing is read (faces learned before count as all)."
-    type: STRING
-  workers:
-    displayName: Workers
-    description: Items read in parallel while updating the face gallery and the search index, and CPU cores a search uses. 0 or empty uses half the CPU cores Stash can use (in Docker, within its CPU limit).
-    type: NUMBER
-  readText:
-    displayName: Read text in frames (OCR)
-    description: While updating the search index, also read the text in scenes and images (watermarks, website addresses, account handles), to find scenes by what's written on them and suggest studios from watermarks. Needs an ML server that has the OCR model (Immich ML, or stashnet-ml 0.3 or later); on Immich ML with ROCm it takes about 3 GB, and the first use takes a few minutes to prepare.
-    type: BOOLEAN
-  autoUpdate:
-    displayName: Auto-update
-    description: Update faces and the search index right after you add or edit performers, scenes, images or markers (and once a day for new face databases). Each update runs only once you've run it yourself.
-    type: BOOLEAN

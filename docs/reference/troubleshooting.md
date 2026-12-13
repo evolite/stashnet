@@ -17,7 +17,7 @@ Start with [Tools → StashNet](../tools/stashnet.md): it shows what's wrong and
 - [Tools → StashNet](../tools/stashnet.md) says which model and why; `docker logs immich-ml` has more.
 - The first use downloads the models: it needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
-- `ocr_model`: only with **Read text in frames** on. Update Immich ML, or use [stashnet-ml](stashnet-ml.md) 0.3 or later.
+- `ocr_model`: only with **Text reading** on. Update Immich ML, or use [stashnet-ml](stashnet-ml.md) 0.3 or later.
 
 ## numpy couldn't be installed
 
@@ -55,7 +55,8 @@ Items that fail are retried on the next update, and a changed item keeps its old
 
 `ocr_off`, `nothing_read` or `not_read`
 
-- `ocr_off`: **Read text in frames** is off (Stash → Settings → Plugins → StashNet). Turn it on, then run **Update search index**.
+- `ocr_off`: **Text reading** is off. Turn it on under **Features** on Tools → StashNet, then run **Update search index**.
+- `faces_off`, `search_off`: **Faces** or **Visual search** is off. Turn it on under **Features** on Tools → StashNet.
 - `nothing_read`: no text has been read yet: run **Update search index**.
 - `not_read`: the item changed since its text was read: run **Update search index**.
 - [Tools → StashNet](../tools/stashnet.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.

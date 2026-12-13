@@ -496,7 +496,7 @@ The first run takes a while on a large library. Later runs only read what's new,
 
 To [index your content](../features/content-indexing.md), run **Settings → Tasks → StashNet: Update search index**. The first run can take hours on a large library; later runs only read what's new or changed. After that, [Auto-update](../features/face-learning.md#auto-update) keeps it current, or run it again after adding content.
 
-Optional: turn on **Read text in frames (OCR)** in StashNet's settings, and the search index update also reads the text in scenes, clips and images. On an AMD GPU (ROCm) the OCR model takes about 3 GB of GPU memory while loaded, and the first use takes a few minutes to prepare. See [Text reading](../features/text-reading.md).
+Optional: turn on **Text reading** under **Features** on Tools → StashNet, and the search index update also reads the text in scenes, clips and images. On an AMD GPU (ROCm) the OCR model takes about 3 GB of GPU memory while loaded, and the first use takes a few minutes to prepare. See [Text reading](../features/text-reading.md).
 
 !!! success "Check it works"
     Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).

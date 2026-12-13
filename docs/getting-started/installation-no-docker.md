@@ -52,7 +52,7 @@ Text reading (OCR) needs stashnet-ml 0.3 or later. Update it with `uv tool upgra
 
 ## 2. Point StashNet at it
 
-In Stash, open **Settings → Plugins → StashNet** and set **ML server address** to `http://localhost:3003`.
+In Stash, open **Settings → Tools → StashNet**, set **ML server address** under **General** to `http://localhost:3003`, and **Save**.
 
 Then continue with the plugin steps of your system's guide: [Windows](installation-windows.md#4-check-python-for-stash) (from step 4) or [Mac](installation-mac.md).
 

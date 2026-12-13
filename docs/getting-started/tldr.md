@@ -12,22 +12,16 @@ A CPU is enough; a GPU is faster. An existing Immich ML container works too. See
 
 1. Stash → **Settings → Plugins → Available Plugins** → add source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. When the ML server runs at another address than `http://immich-ml:3003`, set **ML server address** in StashNet's settings.
 
-## 3. Choose settings (Stash → Settings → Plugins → StashNet)
+## 3. Choose features (Stash → Settings → Tools → StashNet)
 
-| Setting | Set it to |
-|---|---|
-| Auto-update | On, to keep faces, external sources and the search index up to date after every change. |
-| Read text in frames (OCR) | On, to find scenes by words on screen and name studios in the text. Off by default. See [Text reading](../features/text-reading.md). |
+Under **What should StashNet do?**, choose **Faces**, **Visual search** and **Text reading**. Each choice shows its first update's time for your library; one that's off reads nothing. On a NAS or a slow CPU, **Face databases only** or **One scene per performer** keep faces quick ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
 
-Leave the rest at their defaults ([Configuration](configuration.md)).
+Under **General**, set the **ML server address** when it isn't `http://immich-ml:3003` (**Test** checks it), and turn on **Auto-update** to keep everything up to date after every change. The rest can stay as it is ([Configuration](configuration.md)).
 
-## 4. Check health (Stash → Settings → Tools → StashNet)
+## 4. Work down the page
 
 Under **Face databases**, press **Add** next to StashDB (female) and FansDB (female) for suggestions of performers who aren't in your Stash. Each needs that site under **Settings → Metadata Providers**.
-
-Under **How should StashNet learn faces?**, choose how much of your library is read: it shows the time and accuracy of each for your library ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
 
 Work down [Tools → StashNet](../tools/stashnet.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 

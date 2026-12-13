@@ -55,7 +55,7 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 
 Each update downloads a database only when it has changed; **Auto-update** keeps them current.
 
-Your performers linked to StashDB or FansDB in Stash, or with a name or alias only one entry there has, are suggested as yours from these faces, even when StashNet learns no faces from your library (**Face learning**: Face databases only).
+Your performers linked to StashDB or FansDB in Stash, or with a name or alias only one entry there has, are suggested as yours from these faces, even when StashNet learns no faces from your library (**Faces**: **Face databases only**).
 
 !!! info "Personal, non-commercial use"
     The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.

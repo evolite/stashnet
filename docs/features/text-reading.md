@@ -4,7 +4,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 ![How text in frames is read and found. During Update search index, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
 
-**Needs:** the [content index](content-indexing.md), **Read text in frames** on (Stash → Settings → Plugins → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later.
+**Needs:** the [content index](content-indexing.md), **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later.
 
 **Run it:** part of **Update index** in [Tools → StashNet](../tools/stashnet.md) (the **Update search index** task); its **Text read** row says how many items are read. Later runs only read what's new or changed.
 
@@ -41,7 +41,7 @@ Matching happens when you ask, so a new studio or alias needs no new read.
 ![How a studio is guessed. The watermark: a studio named in the text read in the item, never a host such as Instagram or a clip site. The look: the studios of the 25 most alike items in the search index, hosts left out, which needs no text. The guess: a watermark wins and is sure; else the look, sure when over half the neighbours share its studio, otherwise with its share to judge by.](../studio-flow.svg)
 
 1. **The watermark:** a studio named in the text (see above).
-2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Read text in frames** off too.
+2. **The look:** the studios of the 25 scenes (or images) that look most alike, from the [content index](content-indexing.md). Hosts don't count, and the share is of the neighbours that have a studio. This needs no text, so `studio` works with **Text reading** off too.
 3. **The guess:** a watermark wins and is sure. Without one, the look's studio is sure when more than half the neighbours share it; below that, its share says how much to trust it.
 
 `which: 'missing'` lists the items without a studio (or with a host as studio) that have a guess, and `which: 'differs'` the items whose watermark names another studio than the one in Stash, its parent and children aside.

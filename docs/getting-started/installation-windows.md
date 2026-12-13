@@ -188,7 +188,7 @@ python3 --version
 
 1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
 2. Install **StashNet**.
-3. Open **Settings → Plugins → StashNet** and set **ML server address** to `http://localhost:3003`.
+3. Open **Settings → Tools → StashNet**, set **ML server address** under **General** to `http://localhost:3003`, and **Save**.
 
 The default address only works when Stash runs in Docker, so for a Windows install it must be `localhost`. numpy is installed into StashNet's folder the first time it runs, which needs internet access. See [Configuration](configuration.md) for the other settings.
 
@@ -205,7 +205,7 @@ Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene cover
 1. Run **Settings → Tasks → StashNet: Update face gallery**. The first run takes a while on a large library. See [Face Learning](../features/face-learning.md).
 2. Run **Settings → Tasks → StashNet: Update search index** to [index your content](../features/content-indexing.md). The first run can take hours on a large library, so start it when you won't need the PC for a while. After that, [Auto-update](../features/face-learning.md#auto-update) keeps it current.
 
-Optional: turn on **Read text in frames (OCR)** in StashNet's settings, and the search index update also reads the text in scenes, clips and images. See [Text reading](../features/text-reading.md).
+Optional: turn on **Text reading** under **Features** on Tools → StashNet, and the search index update also reads the text in scenes, clips and images. See [Text reading](../features/text-reading.md).
 
 !!! success "Check it works"
     Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).

@@ -41,7 +41,7 @@ At the default threshold, reading 8 frames of a clip beats reading 1. The defaul
 
 ## Speed or accuracy
 
-What each **Face learning** choice ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)) gets right. 340 held-out scenes with a face, read as identify reads them: a moment counting double and 7 frames from the 12 s around it. Faces learned from these scenes were left out of every setting. 59,000 people: this library's 1,277 performers, female StashDB and FansDB.
+What each **Faces** choice ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)) gets right. 340 held-out scenes with a face, read as identify reads them: a moment counting double and 7 frames from the 12 s around it. Faces learned from these scenes were left out of every setting. 59,000 people: this library's 1,277 performers, female StashDB and FansDB.
 
 | Face learning | Faces learned | Right | Wrong | No suggestion |
 |---|---|---|---|---|

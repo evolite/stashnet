@@ -28,9 +28,9 @@ Add every performer in a scene to it, so each face can be placed. Why faces from
 
 ## Speed or accuracy
 
-Before the first update, choose how StashNet learns faces under **How should StashNet learn faces?** in [Tools → StashNet](../tools/stashnet.md). It shows how long the first update takes for your number of performers, on a CPU and on a GPU, and how often each choice names the right performer. **Change** in the **Face learning** row picks again. Until a choice is saved, nothing is read and **Update faces** waits.
+Before the first update, choose how much StashNet reads under **Faces**, at the top of [Tools → StashNet](../tools/stashnet.md). Each choice shows how long the first update takes for your number of performers, on a CPU and on a GPU, and how often it names the right performer. Click **Faces** again to change it. Until a choice is made, nothing is read; **Off** turns faces off altogether.
 
-| Face learning | First update, 1,000 performers, 4 CPU cores | Right performer | Read per performer |
+| Faces | First update, 1,000 performers, 4 CPU cores | Right performer | Read per performer |
 |---|---|---|---|
 | **Face databases only** | seconds | 80%, twice as many wrong | nothing |
 | **One scene per performer** | ~12 min | 92% | profile picture and one scene (where they're alone first), else one image |

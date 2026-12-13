@@ -46,7 +46,7 @@ const item = { type: 'scene', id: '123' };
 const [faces, studio, text] = await Promise.all([      // independent calls, so at once
   ask({ mode: 'identify', item }),
   ask({ mode: 'studio', item }),
-  ask({ mode: 'text', item, names: ['performer'] }),   // problem 'ocr_off' without Read text in frames
+  ask({ mode: 'text', item, names: ['performer'] }),   // problem 'ocr_off' with Text reading off
 ]);
 
 // a performer both seen (their face) and written (their name or handle on screen) is a sure suggestion
@@ -219,7 +219,7 @@ No arguments.
   scene,
   duplicate_groups,  // groups of duplicate clips, null if they couldn't be prepared
   learned_tags,      // tags learned for search, null if they couldn't be (search keeps the ones before)
-  text_read,         // items whose text was read (for studio), null with Read text in frames off or after a failure
+  text_read,         // items whose text was read (for studio), null with Text reading off or after a failure
 }
 ```
 
@@ -304,7 +304,7 @@ The same shape as [`search`](#search), best first.
 
 ## studio
 
-Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/text-reading.md#studios)). With **Read text in frames** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
+Which studio made a scene or image, from the text read in it and from the studios of the items that look most like it ([Studios](../features/text-reading.md#studios)). With **Text reading** off, or for an item whose text isn't read yet, the look alone guesses. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'studio', item: 'http://localhost:9999/scenes/123' });   // one scene or image
@@ -327,7 +327,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 ```js
 {
   problem,            // null, needs_numpy, index_empty; with item: not_indexed
-  read,               // items whose text is stored (all types), 0 with Read text in frames off
+  read,               // items whose text is stored (all types), 0 with Text reading off
   items: [            // sure guesses first, then watermarks before looks, then by share
     {
       type, id,
@@ -348,7 +348,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 ## text
 
-The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text Reading](../features/text-reading.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Read text in frames** on. StashNet 0.17.0 and later.
+The text read in scenes and images, the ones whose text contains some words, and the studios and performers it names ([Text Reading](../features/text-reading.md)). It only reads what *Update search index* stored, so it answers in about a second for a whole library. Needs **Text reading** on. StashNet 0.17.0 and later.
 
 ```js
 await ask({ mode: 'text', item: 'http://localhost:9999/scenes/123' });   // what was read in one item
@@ -415,6 +415,13 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   version,
   capabilities,   // see Capabilities
   ml_url,         // where StashNet looks for the ML server
+  features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read
+    faces,        // 'off', 'databases', 'one' or 'all'
+    search,       // true or false
+    text,         // true or false; false while search is
+  },
+  workers, cpus,  // items read at once during updates, and the CPU cores Stash can use
+  match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone
   faces: {
     problem,      // why performer suggestions don't work, or null
     performers,   // performers with a learned face
@@ -423,7 +430,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
                   // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
-    learning,     // face learning: 'databases', 'one', 'all', or null when not chosen yet (StashNet 0.18.0 and later)
+    learning,     // the same as features.faces
     auto_update,  // { on, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
   },
@@ -437,7 +444,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     built_at,
     learned_tags, // tags learned for search
     ocr: {        // reading text for studio (StashNet 0.17.0 and later)
-      on,         // the Read text in frames setting
+      on,         // the Text reading feature
       read,       // items whose text is read
       problem,    // null, or ocr_model (with checks: true)
     },
@@ -466,14 +473,15 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `scene_covers` | Scenes with a cover. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
-| `ml_models` | The models the ML server can run. Items: `{type: "model", id, error}`, `id` being `search`, `faces` or, with **Read text in frames** on, `ocr`. `unknown` when the ML server isn't reachable. |
+| `ml_models` | The models of the features that are on that the ML server can run. Items: `{type: "model", id, error}`, `id` being `search`, `faces` or `ocr`. `unknown` when the ML server isn't reachable. |
+| `library` | `info`. Its `counts`: `{performers, scenes, images, markers}`, for how long each feature's first update takes. |
 | `faces_pending` | Pictures and items the face gallery has read. |
 | `faces_failed` | Those the last gallery update could read. Items have `error`. |
 | `search_pending` | Items the search index is up to date with. |
 | `search_failed` | Items the last index update could read. Items have `error`. |
 | `search_unreadable` | Items not set aside as unreadable. Items have `error`; a file gone from disk gives `File is missing: <path>`, also in `search_failed`. |
-| `text_pending` | Scenes and images whose text is read. `info` at most. Only with **Read text in frames** on. |
-| `text_failed` | Those whose text could be read. Items have `error`. Only with **Read text in frames** on. |
+| `text_pending` | Scenes and images whose text is read. `info` at most. Only with **Text reading** on. |
+| `text_failed` | Those whose text could be read. Items have `error`. Only with **Text reading** on. |
 | `performer_faces` | Performers with a learned face. Items have `name`. |
 | `performer_pictures` | Performers with a profile picture. Items have `name`. |
 | `scenes_with_performers` | Scenes with a performer. Counts only. |
@@ -505,6 +513,18 @@ No arguments.
   failed,      // to be retried next update
 }
 ```
+
+---
+
+## check_ml
+
+Whether an ML server answers at an address, before it's saved as the ML server address. Works without numpy.
+
+```js
+await ask({ mode: 'check_ml', url: 'http://gpu-box:3003' });   // { reachable: true, problem: null }
+```
+
+`problem` is `not_a_url` when the address doesn't start with `http://` or `https://`.
 
 ---
 
