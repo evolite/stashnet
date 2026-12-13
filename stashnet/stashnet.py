@@ -1940,7 +1940,9 @@ def subscribed_sources(root):
 def source_label(site, entry=None):
     """"StashDB (female)": the site's name and, when the database holds only some genders, which."""
     genders = (entry or {}).get("genders") or (["FEMALE"] if site in SOURCES else [])  # older builds don't say
-    name = SOURCE_NAMES.get(site, site)
+    name = SOURCE_NAMES.get(source_host(site), site)
+    if len(genders) > 2:  # a site's "other" database: every gender but female and male
+        return f"{name} (other genders)"
     return f"{name} ({', '.join(g.lower().replace('_', ' ') for g in genders)})" if genders else name
 
 
@@ -1988,9 +1990,16 @@ def source_get(name, version=None):
         return r.read()
 
 
+def source_host(site):
+    """The stash-box site a source belongs to: "stashdb.org-male" -> "stashdb.org"."""
+    return site.split("-", 1)[0]
+
+
 def connected_sites(stash, sites):
-    """The sites in `sites` that this Stash is connected to: set up under Settings > Metadata Providers, with
-    credentials Stash itself validates. The key never leaves Stash."""
+    """The sources in `sites` whose site this Stash is connected to: set up under Settings > Metadata Providers, with
+    credentials Stash itself validates. The key never leaves Stash. A site's female, male and other databases
+    ("stashdb.org", "stashdb.org-male", ...) need the same connection."""
+    hosts = {source_host(s) for s in sites}
     try:
         boxes = stash.query("{ configuration { general { stashBoxes { endpoint api_key name } } } }")[
             "configuration"]["general"]["stashBoxes"] or []
@@ -2000,7 +2009,7 @@ def connected_sites(stash, sites):
     connected = set()
     for box in boxes:
         site = urllib.parse.urlparse(box.get("endpoint") or "").hostname
-        if site not in sites or site in connected:
+        if site not in hosts or site in connected:
             continue
         try:
             result = stash.query("query($i: StashBoxInput!) { validateStashBoxCredentials(input: $i) { valid status } }",
@@ -2011,7 +2020,7 @@ def connected_sites(stash, sites):
             continue
         if result.get("valid"):
             connected.add(site)
-    return connected
+    return {s for s in sites if source_host(s) in connected}
 
 
 def source_index():
@@ -2066,7 +2075,7 @@ def subscribe(root, sites, connected=None):
     updated = 0
     if connected is not None:
         for site in [s for s in sites if s not in connected]:
-            log("w", f"source {site}: connect {SOURCE_NAMES.get(site, site)} in Stash (Settings > Metadata Providers) "
+            log("w", f"source {site}: connect {SOURCE_NAMES.get(source_host(site), site)} in Stash (Settings > Metadata Providers) "
                      "to fetch it")
         sites = [s for s in sites if s in connected]
     index = (source_index() if sites else None) or {}

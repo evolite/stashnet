@@ -1,6 +1,6 @@
 # Performer Identification
 
-Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, female StashDB and FansDB performers who aren't in your Stash yet.
+Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, StashDB and FansDB performers who aren't in your Stash yet.
 
 **Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face database ([external sources](#external-sources)). On a NAS, the face databases alone are enough: [Speed or accuracy](face-learning.md#speed-or-accuracy).
 
@@ -41,7 +41,7 @@ Set **Suggest genders** to only see the genders you want; it uses the gender on 
 
 ## External sources
 
-Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
+Face databases of StashDB and FansDB performers, three per site (female, male, and other genders), updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
 
 1. Add the site under **Settings → Metadata Providers**, with your API key.
 2. Under **Face databases** in [Tools → StashNet](../tools/stashnet.md), press **Add** next to it. It's downloaded right away.
@@ -51,7 +51,13 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 | Source | Performers | Download |
 |---|---|---|
 | StashDB (female) | ~55,000 | ~82 MB |
+| StashDB (male) | ~27,000 | ~40 MB |
+| StashDB (other genders) | ~4,900 | ~7 MB |
 | FansDB (female) | ~9,400 | ~11 MB |
+| FansDB (male) | ~2,600 | ~3 MB |
+| FansDB (other genders) | ~850 | ~1 MB |
+
+Add only the ones you collect: every database added is another set of people a face can be mistaken for. One site's databases all need that site under **Metadata Providers**, and a performer is never matched to two entries of one site. The male and other databases need StashNet 0.19.0 or later.
 
 Each update downloads a database only when it has changed; **Auto-update** keeps them current.
 

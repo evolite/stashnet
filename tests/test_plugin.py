@@ -532,6 +532,8 @@ check(r == {"problem": None, "site": "fansdb.cc", "performers": 1, "index": None
 check(sn.external_entry(dd, {"site": "fansdb.cc", "folder": "fansdb.cc", "performers": 1, "genders": ["FEMALE"], "updated_at": 5})
       == {"site": "fansdb.cc", "name": "FansDB (female)", "performers": 1, "source": "stashnet", "version": None, "updated_at": 5}, "health names a source with its genders")
 check(sn.source_label("fansdb.cc", {}) == "FansDB (female)", "an older build without genders is still named female")
+check(sn.source_label("stashdb.org-male", {"genders": ["MALE"]}) == "StashDB (male)", "a site's male database is named after the site")
+check(sn.source_label("fansdb.cc-other", {"genders": ["TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "NON_BINARY", "INTERSEX", "UNKNOWN"]}) == "FansDB (other genders)", "the other database is named other genders")
 sn.source_index = lambda: None
 check(sn.list_sources(dbs) == {"problem": "sources_unreachable", "sources": [], "indexes": []}, "an unreachable download server is reported")
 sn.source_index, sn.source_get, sn.connected_sites = _si, _sg, _cs
@@ -679,6 +681,8 @@ boxes = [{"endpoint": "https://stashdb.org/graphql", "api_key": "k1", "name": "S
 bs = BoxStash(boxes, {"https://stashdb.org/graphql"})
 check(sn.connected_sites(bs, ["stashdb.org", "fansdb.cc"]) == {"stashdb.org"}, "a site counts as connected only when Stash validates its key")
 check("https://theporndb.net/graphql" not in bs.checked, "other metadata providers aren't checked")
+check(sn.connected_sites(bs, ["stashdb.org-male", "stashdb.org-other", "fansdb.cc-male"]) == {"stashdb.org-male", "stashdb.org-other"},
+      "a site's male and other databases need the same connection as its female one")
 check(sn.connected_sites(BoxStash([], set()), ["stashdb.org"]) == set(), "no metadata provider: not connected")
 root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "external", "fansdb.cc"))
 open(os.path.join(root, "external", "fansdb.cc", "manifest.json"), "w").write("{}")

@@ -36,7 +36,7 @@ Under the features. **StashNet tasks** runs **Update face gallery**, **Update se
 
 | Row | What to do |
 |---|---|
-| **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (female StashDB and FansDB performers), or a database `.zip` or [index](../developers/database-format.md#index) by web address with **Add database**; an index lists its databases to **Add**, each with its version and date, and keeps them up to date. For a local `.zip`, the card says which folder to unzip it into. **Remove** deletes a database added by link or from an index, StashDB/FansDB, or an index with its databases, after you confirm. |
+| **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (StashDB and FansDB performers: female, male and other genders), or a database `.zip` or [index](../developers/database-format.md#index) by web address with **Add database**; an index lists its databases to **Add**, each with its version and date, and keeps them up to date. For a local `.zip`, the card says which folder to unzip it into. **Remove** deletes a database added by link or from an index, StashDB/FansDB, or an index with its databases, after you confirm. |
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Scene previews**, **Clip previews** | With **One scene per performer** or **All scenes and images**: faces are read from these instead of your video files. **Generate missing**, and **Turn on** for new files. Clip previews show only when you have clips. |
 | **Performers with a picture** | Give performers a profile picture. |
