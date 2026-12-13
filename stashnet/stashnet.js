@@ -351,16 +351,16 @@
   const FEATURES = [
     {
       id: "faces", setting: "faceLearning", name: "Faces", docs: "features/face-learning/#speed-or-accuracy",
-      quality: "Right performer",
+      quality: "Right performer", qualityFrom: 70,
       gives: "Who's on screen: names the performers in a frame, a scene or an image.",
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
         { value: "off", name: "Off" },
-        { value: "databases", name: "Face databases only", tag: "For a NAS", good: "Basic", time: "Nothing read",
-          reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
-        { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 5 * c.performers,
+        { value: "databases", name: "Face databases only", tag: "For a NAS", good: "Basic", time: "Nothing read", quality: 80,
+          reads: "Reads nothing from your library: suggests from the face databases you add, with twice as many wrong suggestions." },
+        { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", good: "Good", time: "Fast", quality: 91, work: (c) => 5 * c.performers,
           reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 45 * c.performers,
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", good: "Best", time: "Slow", quality: 93, work: (c) => 45 * c.performers,
           reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network): about 9× the frames of One scene." },
       ],
     },
