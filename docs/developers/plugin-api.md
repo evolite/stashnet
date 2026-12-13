@@ -471,6 +471,8 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `marker_screenshots` | Markers with a screenshot file. Items: `{type, id, scene}`. |
 | `markers_past_end` | Markers that start before their video ends. Items: `{type, id, scene}`. |
 | `scene_covers` | Scenes with a cover. |
+| `scene_previews` | Scenes with a preview video, looked up in Stash's generated folder. |
+| `clip_previews` | Clips (videos shown as images) with a preview video. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
 | `ml_models` | The models of the features that are on that the ML server can run. Items: `{type: "model", id, error}`, `id` being `search`, `faces` or `ocr`. `unknown` when the ML server isn't reachable. |

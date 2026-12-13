@@ -3740,7 +3740,38 @@ def generated_checks(stash):
 
 
 THUMBNAIL = 640  # Stash makes an image thumbnail when a side is longer than this
-SCAN_OPTIONS = ("scanGenerateCovers", "scanGenerateSprites", "scanGenerateThumbnails")
+SCAN_OPTIONS = ("scanGenerateCovers", "scanGenerateSprites", "scanGenerateThumbnails", "scanGeneratePreviews",
+                "scanGenerateClipPreviews")
+
+
+def preview_checks(stash):
+    """Scene previews and clip previews, looked up as files: face learning reads them instead of the video files
+    (scene_frames, image_frames). "unknown" when the generated folder can't be found."""
+    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
+    general = general["configuration"]["general"]
+    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
+    if not os.path.isdir(root):
+        return [unknown_check("scene_previews"), unknown_check("clip_previews")]
+    scenes = stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { duration fingerprints { type "
+                         "value } } } } }")["findScenes"]["scenes"]
+    videos, no_preview = 0, []
+    for scene in scenes:
+        duration, name = video_file(scene, kind)
+        if duration and name:
+            videos += 1
+            if not os.path.isfile(os.path.join(root, "screenshots", f"{name}.mp4")):
+                no_preview.append({"type": "scene", "id": str(scene["id"])})
+    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
+                         "duration fingerprints { type value } } } } } }")["findImages"]["images"]
+    clips, no_clip_preview = 0, []
+    for image in images:
+        f = (image.get("visual_files") or [None])[0] or {}
+        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+        if md5 and f.get("duration"):  # a clip: a video file shown as an image
+            clips += 1
+            if not os.path.isfile(os.path.join(root, "thumbnails", md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.webm")):
+                no_clip_preview.append({"type": "image", "id": str(image["id"])})
+    return [check_result("scene_previews", videos, no_preview), check_result("clip_previews", clips, no_clip_preview)]
 
 
 def cover_checks(stash):
@@ -3941,7 +3972,8 @@ def name_markers(stash, checks):
 
 # which feature a check is about; the rest are about both
 CHECK_FEATURES = {
-    **dict.fromkeys(("faces_pending", "faces_failed", "scene_covers", "performer_faces", "performer_pictures",
+    **dict.fromkeys(("faces_pending", "faces_failed", "scene_covers", "scene_previews", "clip_previews",
+                     "performer_faces", "performer_pictures",
                      "scenes_with_performers", "images_with_performers"), "faces"),
     **dict.fromkeys(("scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
                      "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"), "search"),
@@ -3958,6 +3990,7 @@ def health_checks(conn, gallery, only=None):
             (("ml_models",), lambda: model_checks(gallery.root)),
             *(((("faces_pending", "faces_failed"), lambda: face_update_checks(stash, gallery)),
                (("scene_covers",), lambda: cover_checks(stash)),
+               (("scene_previews", "clip_previews"), lambda: preview_checks(stash)),
                (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
                 lambda: performer_checks(stash, gallery))) if faces_on else ()),
             *(((("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),

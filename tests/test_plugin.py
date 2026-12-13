@@ -291,11 +291,14 @@ class CheckStash(FakeStash):
         if "findImages" in q:
             still = lambda i, side, md5: {"id": i, "visual_files": [
                 {"width": side, "height": 100, "fingerprints": [{"type": "md5", "value": md5}]}]}
+            clip = lambda i, md5: {"id": i, "visual_files": [{"duration": 9, "fingerprints": [{"type": "md5", "value": md5}]}]}
             return {"findImages": {"images": [still("1", 900, "abcd1"), still("2", 900, "abcd2"), still("3", 300, "abcd3"),
-                                              {"id": "4", "visual_files": [{}]}]}}
+                                              {"id": "4", "visual_files": [{}]}, clip("5", "ffee1"), clip("6", "ffee2")]}}
         if "configuration { ui }" in q:
             return {"configuration": {"ui": {"taskDefaults": {"scan": {"scanGenerateCovers": True,
-                                                                       "scanGenerateSprites": True}}}}}
+                                                                       "scanGenerateSprites": True,
+                                                                       "scanGeneratePreviews": True,
+                                                                       "scanGenerateClipPreviews": True}}}}}
         if "findScenes" in q:
             other = {"duration": 100, "fingerprints": [{"type": "oshash", "value": "bb"}]}
             return {"findScenes": {"scenes": [{"id": "1", "files": [video]}, {"id": "2", "files": [other]}]}}
@@ -311,7 +314,8 @@ sn.Stash, sn.LEARN_FROM_SCENES = CheckStash, True  # an earlier test turned scen
 check("checks" not in sn.health(conn), "health: no checks unless asked, as StashGifs calls it")
 got = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
 check(got["scrubber_sprites"]["status"] == "unknown", "no vtt folder: sprites can't be checked, not missing")
-for folder, names in (("vtt", ["aa_sprite.jpg", "aa_thumbs.vtt"]), ("markers/aa", ["10.jpg"]), ("thumbnails/ab/cd", ["abcd1_640.jpg"])):
+for folder, names in (("vtt", ["aa_sprite.jpg", "aa_thumbs.vtt"]), ("markers/aa", ["10.jpg"]), ("thumbnails/ab/cd", ["abcd1_640.jpg"]),
+                      ("screenshots", ["aa.mp4"]), ("thumbnails/ff/ee", ["ffee1_640.webm"])):
     os.makedirs(os.path.join(CheckStash.root, folder))
     for name in names:
         open(os.path.join(CheckStash.root, folder, name), "wb").close()
@@ -359,6 +363,8 @@ check(ids("scene_covers") == ["2"], "a scene without a cover is named")
 check(ids("image_thumbnails") == ["2"] and got["image_thumbnails"]["total"] == 2,
       "only large still images need a thumbnail")
 check(ids("scan_options") == ["scanGenerateThumbnails"], "a Scan option that is off is named")
+check(got["scene_previews"]["total"] >= 1 and got["clip_previews"]["total"] == 2 and ids("clip_previews") == ["6"],
+      f"scene and clip previews are looked up as files ({got['scene_previews']}, {got['clip_previews']})")
 check(ids("search_pending") == ["1"] and got["search_unreadable"]["items"] == [{"type": "marker", "id": "5", "error": "gone", "name": "Kiss", "scene": "1"}],
       "not yet indexed and unreadable items are told apart")
 check(got["search_pending"]["status"] == "info", "items the index will read next update are info, not a warning")

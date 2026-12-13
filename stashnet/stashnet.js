@@ -429,7 +429,8 @@
   }
 
   // the checks a setting changes: health makes only these again after it's saved
-  const FACE_CHECKS = ["ml_models", "faces_pending", "faces_failed", "scene_covers", "performer_faces",
+  const FACE_CHECKS = ["ml_models", "faces_pending", "faces_failed", "scene_covers", "scene_previews", "clip_previews",
+    "performer_faces",
     "performer_pictures", "scenes_with_performers", "images_with_performers"];
   const SEARCH_CHECKS = ["ml_models", "scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
     "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"];
@@ -739,6 +740,9 @@
           h(Databases, { data, reload }),
           h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             !learnsNothing && generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
+            learning === "one" && generated("scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
+            learning === "one" && checks.clip_previews?.total > 0 &&
+              generated("clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             !learnsNothing && count("scenes_with_performers", "Scenes with performers"),
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
