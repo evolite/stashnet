@@ -348,6 +348,8 @@
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
   // off reads nothing and loads no model. A choice's `work` is what its first update reads for this library (frames
   // or pictures), compared between choices; `quality` is measured (Accuracy).
+  // Text reading's first update against Visual search's All frames: ~2 s a scene or image, 1.9 pictures a second
+  const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const FEATURES = [
     {
       id: "faces", setting: "faceLearning", name: "Faces", docs: "features/face-learning/#speed-or-accuracy",
@@ -466,7 +468,6 @@
     mixed: { text: "Sprites + clip files", title: "Scenes from Stash's sprites, images from thumbnails; clips from their video files." },
     files: { text: "Reads video files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
   };
-  const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
   function lanes(feature, counts) {
     const rows = feature.options.filter((o) => o.work || o.good);
@@ -543,12 +544,12 @@
             h("span", null,
               h("span", { className: "stashnet-choice-name" }, choice.name,
                 choice.recommended && h("span", { className: "badge badge-success ml-2" }, "Recommended"),
-                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag),
-                choice.source && h("span", { className: `badge ml-2 stashnet-source ${choice.source}`,
-                  title: SOURCES[choice.source].title }, SOURCES[choice.source].text)),
+                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
               h("span", { className: "small text-muted d-block" },
                 blocked ? "Turn on Visual search first: text is read during its update."
                   : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
+              !blocked && choice.source && h("span", { className: `small d-block stashnet-source ${choice.source}`,
+                title: SOURCES[choice.source].title }, SOURCES[choice.source].text),
             ));
           if (!flow) return button;
           if (!lane) return h("div", { key: String(choice.value), className: "stashnet-flow-wide" }, button);
