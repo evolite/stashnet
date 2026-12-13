@@ -2,7 +2,7 @@
 
 Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, StashDB and FansDB performers who aren't in your Stash yet.
 
-**Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face database ([external sources](#external-sources)). On a NAS, the face databases alone are enough: [Speed or accuracy](face-learning.md#speed-or-accuracy).
+**Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face index ([external sources](#external-sources)). On a NAS, the face indexes alone are enough: [Speed or accuracy](face-learning.md#speed-or-accuracy).
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
@@ -41,10 +41,10 @@ Set **Suggest genders** to only see the genders you want; it uses the gender on 
 
 ## External sources
 
-Face databases of StashDB and FansDB performers, three per site (female, male, and other genders), updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
+Face indexes of StashDB and FansDB performers, three per site (female, male, and other genders), updated weekly: 1 to 3 face vectors per performer (no images), with their stash-box ID, name, aliases and picture link. When one of your performers is the same person, StashNet suggests yours.
 
 1. Add the site under **Settings → Metadata Providers**, with your API key.
-2. Under **Face databases** in [Tools → StashNet](../tools/stashnet.md), press **Add** next to it. It's downloaded right away.
+2. Under **Faces → Indexes** in [Tools → StashNet](../tools/stashnet.md), press **Add** next to it. It's downloaded right away.
 
 **Remove** next to it deletes it again.
 
@@ -57,11 +57,11 @@ Face databases of StashDB and FansDB performers, three per site (female, male, a
 | FansDB (male) | ~2,600 | ~3 MB |
 | FansDB (other genders) | ~850 | ~1 MB |
 
-Add only the ones you collect: every database added is another set of people a face can be mistaken for. One site's databases all need that site under **Metadata Providers**, and a performer is never matched to two entries of one site. The male and other databases need StashNet 0.19.0 or later.
+Add only the ones you collect: every index added is another set of people a face can be mistaken for. One site's indexes all need that site under **Metadata Providers**, and a performer is never matched to two entries of one site. The male and other indexes need StashNet 0.19.0 or later.
 
-Each update downloads a database only when it has changed; **Auto-update** keeps them current.
+Each update downloads an index only when it has changed; **Auto-update** keeps them current.
 
-Your performers linked to StashDB or FansDB in Stash, or with a name or alias only one entry there has, are suggested as yours from these faces, even when StashNet learns no faces from your library (**Faces**: **Face databases only**).
+Your performers linked to StashDB or FansDB in Stash, or with a name or alias only one entry there has, are suggested as yours from these faces, even when StashNet learns no faces from your library (**Faces**: **Face indexes only**).
 
 !!! info "Personal, non-commercial use"
-    The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.
+    The indexes and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.

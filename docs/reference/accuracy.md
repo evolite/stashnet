@@ -6,28 +6,28 @@ How often StashNet gets it right on a real library, for each feature and choice.
 
 What each **Faces** choice ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)) gets right. 340 held-out scenes with a face, read as identify reads them: a moment counting double and 7 frames from the 12 s around it. Faces learned from these scenes were left out of every choice.
 
-![Faces choices, right and wrong performer on top, 340 held-out scenes: face databases only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.](../accuracy-choices.svg)
+![Faces choices, right and wrong performer on top, 340 held-out scenes: face indexes only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.](../accuracy-choices.svg)
 
 | Faces | Reads | Faces from your library | Right | Wrong | No suggestion |
 |---|---|---|---|---|---|
-| Face databases only | nothing | 0 | 79.7% | 15.3% | 5.0% |
+| Face indexes only | nothing | 0 | 79.7% | 15.3% | 5.0% |
 | One scene per performer | Stash's previews | 479 | 91.2% | 6.2% | 2.6% |
 | All scenes and images | Stash's previews | 1,331 | 92.9% | 4.7% | 2.4% |
 | All, full size | your files | 2,467 | 93.2% | 4.7% | 2.1% |
 
-- **The learned choices were measured without face databases,** so the numbers are what faces from your library are worth: with StashDB's faces next to them, every choice scored 91.5% to 92.9% and hid the differences. Face databases only can't be measured without them: it was run against 59,000 people (this library's 1,277 performers, female StashDB and FansDB).
+- **The learned choices were measured without face indexes,** so the numbers are what faces from your library are worth: with StashDB's faces next to them, every choice scored 91.5% to 92.9% and hid the differences. Face indexes only can't be measured without them: it was run against 59,000 people (this library's 1,277 performers, female StashDB and FansDB).
 - **One scene per performer gets most of the way,** with a fifth of the faces; it's wrong about 1 time in 16, against 1 in 21 with all scenes.
 - **All scenes and images from previews is about as good as full size,** with half the faces: many scenes make up for small ones.
-- **With face databases only, a wrong performer on top is far more likely.** StashDB's 1 to 3 posed faces per performer look less like your frames than faces from your own scenes do, and look-alikes among 59,000 people win more often. Raise the **Match threshold** for fewer, surer suggestions.
-- **Every scene here has a performer linked to StashDB or FansDB** (1,050 of 1,277 performers are linked or have a unique name there). A library with fewer links gets less from face databases only.
+- **With face indexes only, a wrong performer on top is far more likely.** StashDB's 1 to 3 posed faces per performer look less like your frames than faces from your own scenes do, and look-alikes among 59,000 people win more often. Raise the **Match threshold** for fewer, surer suggestions.
+- **Every scene here has a performer linked to StashDB or FansDB** (1,050 of 1,277 performers are linked or have a unique name there). A library with fewer links gets less from face indexes only.
 
-The script is `tests/eval_sources.py` (face databases only: `tests/eval_clip.py`).
+The script is `tests/eval_sources.py` (face indexes only: `tests/eval_clip.py`).
 
 ### Previews or files
 
-![Faces learned from Stash's previews or from the files, with no face databases, right and wrong performer on top: one scene per performer from previews 91.2% right and 6.2% wrong, from files 93.2% and 3.5%; all scenes and images from previews 92.9% and 4.7%, from files 93.2% and 4.7%.](../accuracy-sources.svg)
+![Faces learned from Stash's previews or from the files, with no face indexes, right and wrong performer on top: one scene per performer from previews 91.2% right and 6.2% wrong, from files 93.2% and 3.5%; all scenes and images from previews 92.9% and 4.7%, from files 93.2% and 4.7%.](../accuracy-sources.svg)
 
-Faces learned again from each source with the same code, then the same 340 held-out scenes identified, read from their files. **Previews** is what Stash generated: covers, marker screenshots, scene preview videos (640×360, 12 short parts across the scene), clip previews and image thumbnails. **Files** is the video and image files. No face databases: with StashDB's faces next to them, they hide what faces from your library are worth (the same runs with them gave 91.5% to 92.9% right whatever was read).
+Faces learned again from each source with the same code, then the same 340 held-out scenes identified, read from their files. **Previews** is what Stash generated: covers, marker screenshots, scene preview videos (640×360, 12 short parts across the scene), clip previews and image thumbnails. **Files** is the video and image files. No face indexes: with StashDB's faces next to them, they hide what faces from your library are worth (the same runs with them gave 91.5% to 92.9% right whatever was read).
 
 | Faces | Learned from | Faces from your library | Performers with one | Right | Wrong |
 |---|---|---|---|---|---|
@@ -47,7 +47,7 @@ The script is `tests/eval_sources.py`.
 
 ![Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.](../accuracy-thresholds.svg)
 
-Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. The same scenes as [Speed or accuracy](#speed-or-accuracy), but with the face databases, as most libraries run it: so the default scores 91.5% here and 91.2% in that table. Up and to the left is better.
+Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. The same scenes as [Speed or accuracy](#speed-or-accuracy), but with the face indexes, as most libraries run it: so the default scores 91.5% here and 91.2% in that table. Up and to the left is better.
 
 Not in the chart: how often a performer who isn't in Stash still gets a suggestion. An earlier test (December 12, before the **Faces** choices) found 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
 
@@ -55,9 +55,9 @@ At the default threshold, reading 8 frames of a clip beats reading only the paus
 
 ## More people, more look-alikes
 
-Every extra person in the database is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library:
+Every extra person to match against is another possible look-alike. Going from 1,100 to 4,600 people raised wrong guesses from 4.8% to 8.1%. So add the people who could actually be in your library:
 
-- Add only the [external sources](../features/performer-identification.md#external-sources) and [databases](../developers/database-format.md) that fit what you collect.
+- Add only the [external sources](../features/performer-identification.md#external-sources) and [indexes](../developers/index-format.md) that fit what you collect.
 - Set **Suggest genders** to the genders you want suggested.
 - Your own performers, learned from your scenes, are worth more than many strangers with one profile picture each.
 

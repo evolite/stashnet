@@ -140,7 +140,7 @@ def image_items(source):
 
 
 def learn(source):
-    """A data folder with faces learned from `source`, next to the real external databases."""
+    """A data folder with faces learned from `source`, next to the real face indexes."""
     root = tempfile.mkdtemp()
     d = os.path.join(root, sn.DATA_DIR)
     os.makedirs(d)

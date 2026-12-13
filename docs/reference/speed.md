@@ -10,7 +10,7 @@ We keep looking for ways to make every step of StashNet faster, and write down w
 - **Match every face in one multiply.** All the faces in a request are compared with every person at once, instead of one face at a time. Same scores. Measured at 100,000 people (8 frames with 16 faces).
 - **Identify reads its frames at once.** The 8 frames of a clip are read in parallel, instead of sharing the face gallery's 3 workers.
 - **Matching uses each performer's average face**, one per performer, so keeping more faces per performer doesn't slow it down.
-- **An update with nothing new doesn't rebuild the people database.** It's rebuilt only when the gallery, your performers' names, aliases or Stash IDs, or the external databases changed. On 59,000 people that was 6 of the 9 s of every face update.
+- **An update with nothing new doesn't rebuild the people database.** It's rebuilt only when the gallery, your performers' names, aliases or Stash IDs, or the face indexes changed. On 59,000 people that was 6 of the 9 s of every face update.
 - **Workers count what Stash can use.** The default is half the cores Stash is allowed (in Docker, within its CPU limit), not half of every core on the host, so updates don't starve Stash on a NAS.
 
 ## Search

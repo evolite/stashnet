@@ -13,7 +13,7 @@ ui:
     - stashnet.css
 tasks:
   - name: Update face gallery
-    description: "Faces: learns what your performers look like for performer suggestions, as much as chosen on Settings → Tools → StashNet, and updates the face databases you added. Only what's new is read again."
+    description: "Faces: learns what your performers look like for performer suggestions, as much as chosen on Settings → Tools → StashNet, and updates the face indexes you added. Only what's new is read again."
     defaultArgs:
       mode: update_faces
   - name: Update search index

@@ -36,12 +36,12 @@ Under the features. **StashNet tasks** runs **Update face gallery**, **Update se
 
 | Row | What to do |
 |---|---|
-| **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (StashDB and FansDB performers: female, male and other genders), or a database `.zip` or [index](../developers/database-format.md#index) by web address with **Add database**; an index lists its databases to **Add**, each with its version and date, and keeps them up to date. For a local `.zip`, the card says which folder to unzip it into. **Remove** deletes a database added by link or from an index, StashDB/FansDB, or an index with its databases, after you confirm. |
+| **Indexes** | The face indexes StashNet matches against: your library, then StashDB and FansDB (female, male and other genders, grouped by site), then any other. **Add** an [external source](../features/performer-identification.md#external-sources), or paste the web address of an index `.zip` or a [catalog](../developers/index-format.md#catalog) and press **Add**; a catalog lists its indexes to **Add**, each with its version and date, and keeps them up to date. For a local `.zip`, the box says which folder to unzip it into. **Remove** deletes an index added by link or from a catalog, StashDB/FansDB, or a catalog with its indexes, after you confirm. |
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Scene previews**, **Clip previews** | With **One scene per performer** or **All scenes and images**: faces are read from these instead of your video files. **Generate missing**, and **Turn on** for new files. Clip previews show only when you have clips. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
-| **Face gallery** | **Update faces**. With **Face databases only**, it reads nothing and only keeps the face databases up to date. |
+| **Face gallery** | **Update faces**. With **Face indexes only**, it reads nothing and only keeps the face indexes up to date. |
 | **Match threshold** | Under **Suggestions**: **More names** or **Surer names**, with what each finds and gets wrong ([Choosing a match threshold](../getting-started/configuration.md#choosing-a-match-threshold)). |
 | **Suggest genders** | Under **Suggestions**: the genders suggested. People whose gender isn't known are always suggested. |
 

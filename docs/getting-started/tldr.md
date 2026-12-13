@@ -21,7 +21,7 @@ Under **General**, set the **ML server address** when it isn't `http://immich-ml
 
 ## 4. Work down the page
 
-Under **Face databases**, press **Add** next to the StashDB and FansDB databases you collect (female, male, other genders) for suggestions of performers who aren't in your Stash. Each needs that site under **Settings → Metadata Providers**.
+Under **Faces → Indexes**, press **Add** next to the StashDB and FansDB indexes you collect (female, male, other genders) for suggestions of performers who aren't in your Stash. Each needs that site under **Settings → Metadata Providers**.
 
 Work down [Tools → StashNet](../tools/stashnet.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 

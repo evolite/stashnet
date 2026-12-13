@@ -25,7 +25,7 @@ It uses the model files Immich publishes, at pinned versions, and follows Immich
 
 The OCR model (stashnet-ml 0.3 or later) gives the same text, boxes and scores as Immich ML v3.4.2 on 751 frames, tested on CPU.
 
-Immich ML's own CPU and GPU builds differ from each other by as much. So your face gallery, face databases and search index stay valid, and you can switch between the two servers at any time without updating anything. stashnet-ml's [parity notes](https://github.com/evolite/stashnet-ml/blob/master/docs/parity.md) show how to check it on your own pictures.
+Immich ML's own CPU and GPU builds differ from each other by as much. So your face gallery, face indexes and search index stay valid, and you can switch between the two servers at any time without updating anything. stashnet-ml's [parity notes](https://github.com/evolite/stashnet-ml/blob/master/docs/parity.md) show how to check it on your own pictures.
 
 ## What's different
 

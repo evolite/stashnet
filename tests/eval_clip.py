@@ -8,7 +8,7 @@ screen is followed through the frames; the suggestion that scores best over all 
 
   all        profile pictures and everything the gallery learned
   one        profile pictures and the faces learned from the one item "one" picks (a scene where they're alone first)
-  databases  no gallery: the external databases alone (StashDB and FansDB), linked to your performers by Stash ID or
+  databases  no gallery: the face indexes alone (StashDB and FansDB), linked to your performers by Stash ID or
              name
 
 Right = the answer is one of the scene's performers; wrong = it's someone else; none = no suggestion reaches the
@@ -92,7 +92,7 @@ def keep(setting, e):
 
 
 def build(setting):
-    """A data folder for one setting: its gallery (databases: no gallery) next to the real external databases."""
+    """A data folder for one setting: its gallery (databases: no gallery) next to the real face indexes."""
     d = tempfile.mkdtemp()
     os.symlink(os.path.join(DATA, "external"), os.path.join(d, "external"))
     if setting != "databases":

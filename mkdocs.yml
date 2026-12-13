@@ -53,7 +53,7 @@ nav:
       - Plugin API: developers/plugin-api.md
       - Endless Possibilities: developers/ideas.md
       - Problems and errors: developers/plugin-api-troubleshooting.md
-      - Database Format: developers/database-format.md
+      - Index Format: developers/index-format.md
   - Reference:
       - Accuracy: reference/accuracy.md
       - Performance: reference/performance.md

@@ -55,7 +55,7 @@ open(f"{_gd}/centroids.jsonl", "w").write("".join(json.dumps(r) + "\n" for r in 
 json.dump({"format": 1, "model": "buffalo_l", "dim": 512, "site": "local", "performers": 2, "faces": 2,
            "updated_at": 0}, open(f"{_gd}/manifest.json", "w"))
 
-# a premade database that isn't a stash-box site: no endpoint, rows keyed by "id"
+# a premade index that isn't a stash-box site: no endpoint, rows keyed by "id"
 _d = os.path.join(db, "external", "my-db"); os.makedirs(_d)
 _e = noisy("gus"); _e.astype("<f2").tofile(f"{_d}/vectors.f16")
 open(f"{_d}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gus", "offset": 0, "count": 1}) + "\n")
@@ -77,7 +77,7 @@ check(len(mx) == 1 and mx[0]["ids"] == {"stashdb.org-male": "s-max"} and mx[0]["
 check([r["ids"] for r in by("Ann") if not r["local_id"]] == [{"stashdb.org-male": "s-ann-m"}],
       "two entries of one stash-box never join, even from different databases of the site")
 gus = by("Gus"); check(len(gus) == 1 and gus[0]["ids"] == {"my-db": "g1"} and gus[0]["endpoints"] == {"my-db": None},
-                       f"a premade database without endpoint or Stash IDs is read ({gus})")
+                       f"a premade index without endpoint or Stash IDs is read ({gus})")
 eve = [r for r in rows if r["ids"].get("stashdb.org") == "s-eve"]
 check(eve[0]["ids"].get("fansdb.cc") == "f-eve", "alias match joins (Eve Q aka Evie)")
 dee = [r for r in rows if "dee" in r["name"].lower() or r["local_id"] in ("2", "3")]
@@ -103,7 +103,7 @@ check(people.index_state(db, "buffalo_l", m["built_at"] + 1)[1], "a newer galler
 check(people.index_state(db, "buffalo_l", -5)[1], "an older gallery (a restored backup) makes it stale too")
 _sm = f"{db}/external/stashdb.org/manifest.json"; _old = json.load(open(_sm))
 json.dump({**_old, "updated_at": -1}, open(_sm, "w"))
-check(people.index_state(db, "buffalo_l")[1], "an older copy of an external database makes it stale")
+check(people.index_state(db, "buffalo_l")[1], "an older copy of a face index makes it stale")
 json.dump(_old, open(_sm, "w"))
 check(not people.index_state(db, "buffalo_l")[1], "the gallery's version is read from disk when not given")
 check(people.index_state(db, "antelopev2", 0)[0] is None, "an index for another model is ignored")

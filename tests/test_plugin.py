@@ -1,6 +1,6 @@
 import time
 import json
-"""Offline test of the StashNet plugin: settings, rebuild, identify, health, drop folder, premade databases.
+"""Offline test of the StashNet plugin: settings, rebuild, identify, health, drop folder, premade indexes.
 Run: python3 tests/test_plugin.py (needs numpy)."""
 import base64, json, math, os, random, shutil, sys, tempfile
 
@@ -76,7 +76,7 @@ tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; d = sn.data_dir(conn)
 # rebuild (profile pictures only), health, identify
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 check(sn.health(conn)["faces"]["problem"] == "gallery_empty", "health: empty gallery reported")
-only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one external database
+only = {"Dir": tempfile.mkdtemp()}  # no performers of your own, one face index
 source = os.path.join(sn.data_dir(only), "external", "my-db"); os.makedirs(source)
 numpy.asarray(BASE["ann"], "<f2").tofile(f"{source}/vectors.f16")
 open(f"{source}/centroids.jsonl", "w").write(json.dumps({"id": "g1", "name": "Gus", "offset": 0, "count": 1}) + "\n")
@@ -84,7 +84,7 @@ json.dump({"format": 1, "model": sn.MODEL, "dim": D, "site": "my-db", "performer
            "updated_at": 0}, open(f"{source}/manifest.json", "w"))
 state = sn.health(only)
 check((state["faces"]["problem"], state["search"]["problem"]) == (None, "index_empty"),
-      f"external databases alone are enough for faces ({state['faces']['problem']}, {state['search']['problem']})")
+      f"face indexes alone are enough for faces ({state['faces']['problem']}, {state['search']['problem']})")
 r = sn.refresh(conn)
 check(r["performers"] == 2 and r["new"] == 0, f"rebuild learned 2 profile faces, no scene mining ({r})")
 h = sn.health(conn)
@@ -199,9 +199,9 @@ check(_reads == [] and r["performers"] == 0 and sn.health(_fresh)["faces"]["lear
       "not chosen, nothing learned before: the update reads nothing, and health says no choice is made")
 sn.FACE_LEARNING = "databases"
 _bare = {"Dir": tempfile.mkdtemp()}
-check(sn.FACE_TASK not in sn.ever_run(_bare), "databases: no face database yet, nothing for auto-update to keep up to date")
+check(sn.FACE_TASK not in sn.ever_run(_bare), "databases: no face index yet, nothing for auto-update to keep up to date")
 os.makedirs(os.path.join(sn.data_dir(_bare), "external", "stashdb.org"))
-check(sn.FACE_TASK in sn.ever_run(_bare), "databases: a face database added is enough for auto-update to keep it up to date")
+check(sn.FACE_TASK in sn.ever_run(_bare), "databases: a face index added is enough for auto-update to keep it up to date")
 sn.ml_faces, sn.ml_reachable = fake_ml, (lambda: True)
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 
@@ -292,12 +292,12 @@ elif _sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d
     sn.ml_faces = _was
     os.unlink(_mp4)
 
-# the gallery is a source folder like any external database
+# the gallery is a source folder like any face index
 _g = json.load(open(os.path.join(d, "gallery", "manifest.json")))
 _c = [json.loads(l) for l in open(os.path.join(d, "gallery", "centroids.jsonl"))]
 check(_g["format"] == 1 and _g["site"] == "local" and [c["id"] for c in _c] == ["1", "2"]
       and os.path.getsize(os.path.join(d, "gallery", "vectors.f16")) == _g["faces"] * _g["dim"] * 2,
-      f"the gallery is stored in the external database format ({_g})")
+      f"the gallery is stored in the face index format ({_g})")
 
 # health {checks: true}: what an update or Stash's Generate would still have to do
 class CheckStash(FakeStash):
@@ -438,7 +438,7 @@ check(sn.health(conn)["capabilities"] == sn.CAPABILITIES, "no numpy: capabilitie
 sn.np = numpy
 shutil.rmtree(tmp, ignore_errors=True)
 
-# premade databases: downloaded from a URL into external/, again only when changed
+# premade indexes: downloaded from a URL into external/, again only when changed
 import http.server, threading, zipfile, functools
 srv_dir = tempfile.mkdtemp()
 def make_zip(name, model="buffalo_l", evil=False):
@@ -457,7 +457,7 @@ threading.Thread(target=httpd.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{httpd.server_port}"
 root = tempfile.mkdtemp(); os.makedirs(os.path.join(root, "external"))
 check(sn.download_databases(root, [f"{base}/good.zip"]) == 1
-      and os.path.exists(os.path.join(root, "external", "shared-db", "manifest.json")), "a premade database is downloaded into external/")
+      and os.path.exists(os.path.join(root, "external", "shared-db", "manifest.json")), "a premade index is downloaded into external/")
 check(sn.download_databases(root, [f"{base}/good.zip"]) == 0, "an unchanged database isn't downloaded again")
 check(sn.download_databases(root, [f"{base}/other.zip"]) == 0, "a database made with another model is refused")
 sn.download_databases(root, [f"{base}/evil.zip"])
@@ -468,38 +468,38 @@ check(sn.download_databases(root, [f"{base}/missing.zip"]) == 0, "a missing data
 # databases are added and removed in Tools → StashNet; the old setting's links are moved over once
 dbs = {"Dir": tempfile.mkdtemp()}; dd = sn.data_dir(dbs)
 _legacy = sn.LEGACY_DATABASE_URLS; sn.LEGACY_DATABASE_URLS = [f"{base}/good.zip"]
-check(sn.linked_databases(dd) == [{"url": f"{base}/good.zip", "site": None}], "the old setting's links are moved over")
+check(sn.linked_indexes(dd) == [{"url": f"{base}/good.zip", "site": None}], "the old setting's links are moved over")
 sn.LEGACY_DATABASE_URLS = []
-check(sn.add_database(dbs, {"url": f"{base}/other.zip"}) == {"problem": "wrong_model", "site": None, "performers": 0, "index": None},
+check(sn.add_index(dbs, {"url": f"{base}/other.zip"}) == {"problem": "wrong_model", "site": None, "performers": 0, "catalog": None},
       "a database made with another model is refused at once")
-check(sn.add_database(dbs, {"url": f"{base}/missing.zip"})["problem"] == "database_unreachable", "a dead link is reported")
+check(sn.add_index(dbs, {"url": f"{base}/missing.zip"})["problem"] == "index_unreachable", "a dead link is reported")
 open(os.path.join(srv_dir, "junk.zip"), "wb").write(b"not a zip")
-check(sn.add_database(dbs, {"url": f"{base}/junk.zip"})["problem"] == "not_a_database", "a file that isn't a database is reported")
-check(len(sn.linked_databases(dd)) == 1, "refused links aren't saved")
-r = sn.add_database(dbs, {"url": f"{base}/good.zip"})
-check(r == {"problem": None, "site": "shared-db", "performers": 1, "index": None} and sn.linked_databases(dd) == [{"url": f"{base}/good.zip", "site": "shared-db"}],
+check(sn.add_index(dbs, {"url": f"{base}/junk.zip"})["problem"] == "not_an_index", "a file that isn't a database is reported")
+check(len(sn.linked_indexes(dd)) == 1, "refused links aren't saved")
+r = sn.add_index(dbs, {"url": f"{base}/good.zip"})
+check(r == {"problem": None, "site": "shared-db", "performers": 1, "catalog": None} and sn.linked_indexes(dd) == [{"url": f"{base}/good.zip", "site": "shared-db"}],
       f"a good link is downloaded at once and saved once ({r})")
 def copy_db(site):
     folder = os.path.join(dd, "external", site); shutil.copytree(os.path.join(dd, "external", "shared-db"), folder)
     m = json.load(open(os.path.join(folder, "manifest.json"))); m["site"] = site
     json.dump(m, open(os.path.join(folder, "manifest.json"), "w")); return folder
 src, hand = copy_db("stashdb.org"), copy_db("mine")
-sources = {db["site"]: sn.database_source(dd, db["folder"]) for db in sn.people.summary(dd, sn.MODEL)}
+sources = {db["site"]: sn.index_source(dd, db["folder"]) for db in sn.people.summary(dd, sn.MODEL)}
 check(sources == {"shared-db": "link", "stashdb.org": "stashnet", "mine": "folder"}, f"each database says where it came from ({sources})")
-check(sn.remove_database(dbs, {"site": "mine"}) == {"problem": "not_removable"} and os.path.exists(hand),
+check(sn.remove_index(dbs, {"site": "mine"}) == {"problem": "not_removable"} and os.path.exists(hand),
       "a folder put there by hand is left alone")
-check(sn.remove_database(dbs, {"site": "shared-db"}) == {"problem": None} and sn.linked_databases(dd) == []
+check(sn.remove_index(dbs, {"site": "shared-db"}) == {"problem": None} and sn.linked_indexes(dd) == []
       and not os.path.exists(os.path.join(dd, "external", "shared-db"))
       and not os.path.exists(sn.download_state_path(dd, f"{base}/good.zip")), "removing a link deletes it and its files")
 json.dump({"stashdb.org": "abc"}, open(os.path.join(dd, "external", ".sources.json"), "w"))
 _ls = sn.LEGACY_SOURCES; sn.LEGACY_SOURCES = ["stashdb.org", "fansdb.cc"]; os.remove(sn.sources_path(dd))
 check(sn.subscribed_sources(dd) == ["stashdb.org", "fansdb.cc"], "sources turned on in the old settings are moved over")
 sn.LEGACY_SOURCES = []
-check(sn.remove_database(dbs, {"site": "stashdb.org"}) == {"problem": None} and not os.path.exists(src)
+check(sn.remove_index(dbs, {"site": "stashdb.org"}) == {"problem": None} and not os.path.exists(src)
       and "stashdb.org" not in json.load(open(os.path.join(dd, "external", ".sources.json")))
       and sn.subscribed_sources(dd) == ["fansdb.cc"], "removing StashDB deletes its files and turns it off")
 try:
-    sn.remove_database(dbs, {"site": "nope"}); check(False, "an unknown site is refused")
+    sn.remove_index(dbs, {"site": "nope"}); check(False, "an unknown site is refused")
 except ValueError:
     check(True, "an unknown site is refused")
 
@@ -524,10 +524,10 @@ listed = sn.list_sources(dbs)["sources"]
 check([(s["site"], s["name"], s["added"], s["connected"]) for s in listed]
       == [("fansdb.cc", "FansDB (female)", False, True), ("stashdb.org", "StashDB (female)", False, False)],
       f"sources lists what can be added, with its genders and whether Stash is connected ({listed})")
-check(sn.add_database(dbs, {"source": "stashdb.org"})["problem"] == "not_connected" and sn.subscribed_sources(dd) == [],
+check(sn.add_index(dbs, {"source": "stashdb.org"})["problem"] == "not_connected" and sn.subscribed_sources(dd) == [],
       "a source Stash isn't connected to isn't added")
-r = sn.add_database(dbs, {"source": "fansdb.cc"})
-check(r == {"problem": None, "site": "fansdb.cc", "performers": 1, "index": None} and sn.subscribed_sources(dd) == ["fansdb.cc"]
+r = sn.add_index(dbs, {"source": "fansdb.cc"})
+check(r == {"problem": None, "site": "fansdb.cc", "performers": 1, "catalog": None} and sn.subscribed_sources(dd) == ["fansdb.cc"]
       and os.path.exists(os.path.join(dd, "external", "fansdb.cc", "manifest.json")), f"adding a source downloads it now ({r})")
 check(sn.external_entry(dd, {"site": "fansdb.cc", "folder": "fansdb.cc", "performers": 1, "genders": ["FEMALE"], "updated_at": 5})
       == {"site": "fansdb.cc", "name": "FansDB (female)", "performers": 1, "source": "stashnet", "version": None, "updated_at": 5}, "health names a source with its genders")
@@ -535,7 +535,7 @@ check(sn.source_label("fansdb.cc", {}) == "FansDB (female)", "an older build wit
 check(sn.source_label("stashdb.org-male", {"genders": ["MALE"]}) == "StashDB (male)", "a site's male database is named after the site")
 check(sn.source_label("fansdb.cc-other", {"genders": ["TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "NON_BINARY", "INTERSEX", "UNKNOWN"]}) == "FansDB (other genders)", "the other database is named other genders")
 sn.source_index = lambda: None
-check(sn.list_sources(dbs) == {"problem": "sources_unreachable", "sources": [], "indexes": []}, "an unreachable download server is reported")
+check(sn.list_sources(dbs) == {"problem": "sources_unreachable", "sources": [], "catalogs": []}, "an unreachable download server is reported")
 sn.source_index, sn.source_get, sn.connected_sites = _si, _sg, _cs
 
 # database indexes: anyone can publish databases that stay up to date
@@ -556,36 +556,36 @@ publish({"one": {"name": "One (female)", "file": "one.zip", "sha256": index_zip(
          "taken": {"file": "taken.zip", "sha256": index_zip("taken.zip", "fansdb.cc"), "model": "buffalo_l"}})
 index_zip("bad.zip", "bad-site")
 idx = f"{base}/index.json"
-r = sn.add_database(dbs, {"url": idx})
-check(r == {"problem": None, "site": None, "performers": 0, "index": {"url": idx, "name": "Test index", "databases": 4}}
-      and sn.database_indexes(dd) == [{"url": idx, "name": "Test index"}], f"an index link is recognised and saved ({r})")
-indexes, listed = sn.index_listing(dd)
+r = sn.add_index(dbs, {"url": idx})
+check(r == {"problem": None, "site": None, "performers": 0, "catalog": {"url": idx, "name": "Test index", "indexes": 4}}
+      and sn.catalog_links(dd) == [{"url": idx, "name": "Test index"}], f"an index link is recognised and saved ({r})")
+indexes, listed = sn.catalog_listing(dd)
 check(indexes == [{"url": idx, "name": "Test index", "problem": None}]
-      and [(s["site"], s["name"], s["added"], s["index"]) for s in listed][:2] == [("bad", "bad", False, idx), ("old", "old", False, idx)]
+      and [(s["site"], s["name"], s["added"], s["catalog"]) for s in listed][:2] == [("bad", "bad", False, idx), ("old", "old", False, idx)]
       and listed[2]["version"] == "1", f"sources lists an index's databases ({listed})")
-r = sn.add_database(dbs, {"index": idx, "source": "one"})
-check(r == {"problem": None, "site": "one-site", "performers": 1, "index": None}
+r = sn.add_index(dbs, {"catalog": idx, "source": "one"})
+check(r == {"problem": None, "site": "one-site", "performers": 1, "catalog": None}
       and os.path.exists(os.path.join(dd, "external", "one-site", "manifest.json")), f"a database from an index is downloaded at once ({r})")
 entry = sn.external_entry(dd, {"site": "one-site", "folder": "one-site", "performers": 1, "genders": [], "updated_at": 7})
-check(entry == {"site": "one-site", "name": "One (female)", "performers": 1, "source": "index", "version": "1", "updated_at": 7},
-      f"health shows an index database's name and version ({entry})")
-check(sn.add_database(dbs, {"index": idx, "source": "bad"})["problem"] == "database_damaged", "a download that fails its sha256 is refused")
-check(sn.add_database(dbs, {"index": idx, "source": "old"})["problem"] == "wrong_model", "another model is refused before downloading")
-check(sn.add_database(dbs, {"index": idx, "source": "taken"})["problem"] == "site_taken", "a database can't replace another's site")
-check([e["id"] for e in sn.indexed_databases(dd)] == ["one"], "refused databases aren't saved")
-check(sn.update_indexed(dd) == 0, "an unchanged database isn't downloaded again")
+check(entry == {"site": "one-site", "name": "One (female)", "performers": 1, "source": "catalog", "version": "1", "updated_at": 7},
+      f"health shows a catalog index's name and version ({entry})")
+check(sn.add_index(dbs, {"catalog": idx, "source": "bad"})["problem"] == "index_damaged", "a download that fails its sha256 is refused")
+check(sn.add_index(dbs, {"catalog": idx, "source": "old"})["problem"] == "wrong_model", "another model is refused before downloading")
+check(sn.add_index(dbs, {"catalog": idx, "source": "taken"})["problem"] == "site_taken", "a database can't replace another's site")
+check([e["id"] for e in sn.from_catalogs(dd)] == ["one"], "refused databases aren't saved")
+check(sn.update_from_catalogs(dd) == 0, "an unchanged database isn't downloaded again")
 publish({"one": {"name": "One (female)", "file": "one.zip", "sha256": index_zip("one.zip", "one-site", 2), "model": "buffalo_l",
                  "version": "2"}})
-check(sn.update_indexed(dd) == 1 and json.load(open(os.path.join(dd, "external", "one-site", "manifest.json")))["performers"] == 2
-      and sn.indexed_databases(dd)[0]["version"] == "2", "a new version is downloaded on update")
+check(sn.update_from_catalogs(dd) == 1 and json.load(open(os.path.join(dd, "external", "one-site", "manifest.json")))["performers"] == 2
+      and sn.from_catalogs(dd)[0]["version"] == "2", "a new version is downloaded on update")
 os.remove(os.path.join(srv_dir, "index.json"))
-check(sn.update_indexed(dd) == 0 and os.path.exists(os.path.join(dd, "external", "one-site")), "an unreachable index keeps what you have")
-check(sn.index_listing(dd)[0][0]["problem"] == "index_unreachable", "an unreachable index is reported")
-publish({"one": {"file": "one.zip", "sha256": sn.indexed_databases(dd)[0]["sha256"], "model": "buffalo_l"}})
-check(sn.remove_database(dbs, {"site": "one-site"}) == {"problem": None} and sn.indexed_databases(dd) == []
+check(sn.update_from_catalogs(dd) == 0 and os.path.exists(os.path.join(dd, "external", "one-site")), "an unreachable index keeps what you have")
+check(sn.catalog_listing(dd)[0][0]["problem"] == "catalog_unreachable", "an unreachable index is reported")
+publish({"one": {"file": "one.zip", "sha256": sn.from_catalogs(dd)[0]["sha256"], "model": "buffalo_l"}})
+check(sn.remove_index(dbs, {"site": "one-site"}) == {"problem": None} and sn.from_catalogs(dd) == []
       and not os.path.exists(os.path.join(dd, "external", "one-site")), "removing an index database deletes its files")
-sn.add_database(dbs, {"index": idx, "source": "one"})
-check(sn.remove_database(dbs, {"index": idx}) == {"problem": None} and sn.database_indexes(dd) == [] and sn.indexed_databases(dd) == []
+sn.add_index(dbs, {"catalog": idx, "source": "one"})
+check(sn.remove_index(dbs, {"catalog": idx}) == {"problem": None} and sn.catalog_links(dd) == [] and sn.from_catalogs(dd) == []
       and not os.path.exists(os.path.join(dd, "external", "one-site")), "removing an index removes its databases")
 sn.LEGACY_DATABASE_URLS, sn.LEGACY_SOURCES = _legacy, _ls
 shutil.rmtree(dbs["Dir"], ignore_errors=True)

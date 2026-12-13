@@ -31,7 +31,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api === 1 && health.capabilities.includes('duplicates');
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_database`, `remove_database`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
 
 ---
 
@@ -441,7 +441,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   capabilities,   // see Capabilities
   ml_url,         // where StashNet looks for the ML server
   features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read (0.18.0 and later)
-    faces,        // 'off', 'databases', 'one', 'previews' or 'all'
+    faces,        // 'off', 'databases' (face indexes only), 'one', 'previews' or 'all'
     search,       // 'quick', 'fewer', 'all' or false
     text,         // 'previews', 'files' or false; independent of search from 0.19.0 (before, false while search was)
   },
@@ -451,9 +451,9 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     problem,      // why performer suggestions don't work, or null
     performers,   // performers with a learned face
     learned,      // learned faces
-    people,       // everyone identify can match, external databases included
+    people,       // everyone identify can match, face indexes included
     external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
-                  // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
+                  // 'catalog' ('index' before 0.19.0), 'link' or 'folder'; version is the catalog's, updated_at the index's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
     learning,     // the same as features.faces (0.18.0 and later)
     auto_update,  // { on, next_at }, see Auto-update
@@ -556,30 +556,30 @@ await ask({ mode: 'check_ml', url: 'http://gpu-box:3003' });   // { reachable: t
 
 ---
 
-## add_database
+## add_index
 
-Adds an [external source](../features/performer-identification.md#external-sources), a database from an [index](database-format.md#index), or by link a [premade database](database-format.md) or an index. A database is downloaded now. StashNet 0.16.0 and later.
+Adds an [external source](../features/performer-identification.md#external-sources), an index from a [catalog](index-format.md#catalog), or by link a [premade index](index-format.md) or a catalog. An index is downloaded now. StashNet 0.19.0 and later; 0.16.0 to 0.18 called it `add_database`, with `index` for `catalog`.
 
 ```js
-await ask({ mode: 'add_database', source: 'stashdb.org' });
-await ask({ mode: 'add_database', source: 'my-site', index: 'https://example.com/index.json' });
-await ask({ mode: 'add_database', url: 'https://example.com/my-db.zip' });
-await ask({ mode: 'add_database', url: 'https://example.com/index.json' });
+await ask({ mode: 'add_index', source: 'stashdb.org' });
+await ask({ mode: 'add_index', source: 'my-site', catalog: 'https://example.com/index.json' });
+await ask({ mode: 'add_index', url: 'https://example.com/my-site.zip' });
+await ask({ mode: 'add_index', url: 'https://example.com/index.json' });
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
 | `source` | `source` or `url` | A `site` from [`sources`](#sources). |
-| `index` | with an index's `source` | Its `index` from [`sources`](#sources). |
-| `url` | `source` or `url` | Web address (http or https) of a database `.zip` or an index. Local paths are not accepted. |
+| `catalog` | with a catalog's `source` | Its `catalog` from [`sources`](#sources). |
+| `url` | `source` or `url` | Web address (http or https) of an index `.zip` or a catalog. Local paths are not accepted. |
 
-**Response:** `{ problem, site, performers, index }`. For an index link, `index` is `{ url, name, databases }` and nothing is downloaded yet; otherwise it's `null`. `problem` is `database_unreachable`, `not_a_database`, `wrong_model`, `database_damaged`, `site_taken`, `index_unreachable`, `not_connected` or `sources_unreachable`; nothing is added then.
+**Response:** `{ problem, site, performers, catalog }`. For a catalog link, `catalog` is `{ url, name, indexes }` and nothing is downloaded yet; otherwise it's `null`. `problem` is `index_unreachable`, `not_an_index`, `wrong_model`, `index_damaged`, `site_taken`, `catalog_unreachable`, `not_connected` or `sources_unreachable`; nothing is added then.
 
 ---
 
 ## sources
 
-The databases that can be added: the external sources, and those of each index added. StashNet 0.16.0 and later.
+The face indexes that can be added: the external sources, and those of each catalog added. StashNet 0.16.0 and later; `catalogs` and `catalog` from 0.19.0 (before, `indexes` and `index`).
 
 ```js
 await ask({ mode: 'sources' });
@@ -591,19 +591,19 @@ No arguments.
 
 ```js
 {
-  problem,      // null, or sources_unreachable (the indexes' databases are still listed)
-  indexes: [{ url, name, problem }],  // problem: null, or index_unreachable
+  problem,      // null, or sources_unreachable (the catalogs' indexes are still listed)
+  catalogs: [{ url, name, problem }],  // problem: null, or catalog_unreachable
   sources: [{
-    site,       // 'stashdb.org', or the database's ID in its index
+    site,       // 'stashdb.org', or the index's ID in its catalog
     host,       // the stash-box site to set up under Metadata Providers: 'stashdb.org' for 'stashdb.org-male' (external sources only)
     name,       // 'StashDB (female)'
     performers,
     bytes,      // download size
     genders,    // ['FEMALE']
     added,      // already added
-    connected,  // the site is set up under Metadata Providers, which adding needs; always true from an index
-    index,      // the index it's from, or null for an external source
-    version,    // from the index, or null
+    connected,  // the site is set up under Metadata Providers, which adding needs; always true from a catalog
+    catalog,    // the catalog it's from, or null for an external source
+    version,    // from the catalog, or null
     updated_at, // Unix time, or null
   }],
 }
@@ -611,22 +611,22 @@ No arguments.
 
 ---
 
-## remove_database
+## remove_index
 
-Removes a database and its files. StashNet 0.16.0 and later. Ask the user to confirm first.
+Removes a face index and its files. StashNet 0.19.0 and later; 0.16.0 to 0.18 called it `remove_database`, with `index` for `catalog`. Ask the user to confirm first.
 
 ```js
-await ask({ mode: 'remove_database', site: 'my-db' });
-await ask({ mode: 'remove_database', index: 'https://example.com/index.json' });
+await ask({ mode: 'remove_index', site: 'my-site' });
+await ask({ mode: 'remove_index', catalog: 'https://example.com/index.json' });
 ```
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `site` | `site` or `index` | A `site` from `health`'s `faces.external`. |
-| `index` | `site` or `index` | An index's `url` from [`sources`](#sources): it's removed with every database added from it. |
+| `site` | `site` or `catalog` | A `site` from `health`'s `faces.external`. |
+| `catalog` | `site` or `catalog` | A catalog's `url` from [`sources`](#sources): it's removed with every index added from it. |
 
 - `source: 'link'`: the link and its files are removed.
-- `source: 'index'`: the database and its files are removed; the index stays.
+- `source: 'catalog'`: the index and its files are removed; the catalog stays.
 - `source: 'stashnet'` (StashDB, FansDB): it's removed with its files, and can be added again.
 - `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
 

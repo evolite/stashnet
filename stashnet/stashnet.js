@@ -151,7 +151,7 @@
 
   // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens and
   // closes on a click and stays as you last left it; it's also open while you work in it (`attention`: adding or
-  // removing a database). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
+  // removing an index). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
   // seconds after the page draws, and opening then would move the page.
   function Fold({ name, state, summary, attention, children }) {
     const section = React.useContext(SectionName);
@@ -288,31 +288,31 @@
       count > check.items.length && h(Row, { name: `${number(count - check.items.length)} more` }));
   }
 
-  const DATABASE_PROBLEMS = {
-    database_unreachable: "Couldn't download it. Check the link.",
-    not_a_database: "That file isn't a face database.",
-    wrong_model: "That database was made with another face model, so StashNet can't use it.",
+  const INDEX_PROBLEMS = {
+    index_unreachable: "Couldn't download it. Check the link.",
+    not_an_index: "That file isn't a face index or a catalog.",
+    wrong_model: "That index was made with another face model, so StashNet can't use it.",
     not_connected: "Set up that site under Settings → Metadata Providers first.",
     sources_unreachable: "The download server can't be reached right now. Try again later.",
-    index_unreachable: "That index can't be reached right now. Try again later.",
-    database_damaged: "The download was damaged (its checksum doesn't match). Try again later.",
-    site_taken: "Another face database already uses that site.",
+    catalog_unreachable: "That catalog can't be reached right now. Try again later.",
+    index_damaged: "The download was damaged (its checksum doesn't match). Try again later.",
+    site_taken: "Another face index already uses that site.",
   };
   const day = (seconds) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
-  // "Version 2 · Dec 12, 2026": what a database's publisher says about it
+  // "Version 2 · Dec 12, 2026": what an index's publisher says about it
   const versionLine = (db) => [db.version && `Version ${db.version}`, db.updated_at && day(db.updated_at)]
     .filter(Boolean).join(" · ") || null;
   const megabytes = (bytes) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
-  // What removing a database does, said before it happens.
+  // What removing an index does, said before it happens.
   function removeMessage(db) {
     const people = `${number(db.performers)} people`;
-    if (db.index) {
-      return [`Remove the index ${db.name}?`,
-        "It's removed with every database you added from it, and their people are deleted."];
+    if (db.catalog) {
+      return [`Remove the catalog ${db.name}?`,
+        "It's removed with every index you added from it, and their people are deleted."];
     }
-    if (db.source === "stashnet" || db.source === "index") {
-      return [`Remove ${db.name}?`, `Its ${people} are deleted. Add it again under Face databases to get it back.`];
+    if (db.source === "stashnet" || db.source === "catalog") {
+      return [`Remove ${db.name}?`, `Its ${people} are deleted. Add it again under Indexes to get it back.`];
     }
     return [`Remove ${db.name}?`, `Its ${people} are deleted. Add the link again to get them back.`];
   }
@@ -333,18 +333,18 @@
         h(Button, { variant: "danger", onClick: onConfirm }, "Remove")));
   }
 
-  // a site's databases in order: female ("stashdb.org"), male ("-male"), other ("-other")
+  // a site's indexes in order: female ("stashdb.org"), male ("-male"), other ("-other")
   const GENDER_ORDER = (site) => (site.endsWith("-male") ? 1 : site.endsWith("-other") ? 2 : 0);
 
-  function Databases({ data, reload }) {
+  function Indexes({ data, reload }) {
     const [url, setUrl] = React.useState("");
     const toast = useToast();
     const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
     const [sources, setSources] = React.useState([]);
-    const [indexes, setIndexes] = React.useState([]);
+    const [catalogs, setCatalogs] = React.useState([]);
     const loadSources = () => ask({ mode: "sources" })
-      .then((result) => { setSources(result.sources || []); setIndexes(result.indexes || []); })
+      .then((result) => { setSources(result.sources || []); setCatalogs(result.catalogs || []); })
       .catch(() => { setSources([]); setIndexes([]); });
     React.useEffect(() => { void loadSources(); }, []);
 
@@ -353,7 +353,7 @@
       try {
         const result = await ask(args);
         if (result.problem) {
-          failed(toast, DATABASE_PROBLEMS[result.problem] || result.problem);
+          failed(toast, INDEX_PROBLEMS[result.problem] || result.problem);
         } else {
           done(result);
           await Promise.all([reload(), loadSources()]);
@@ -365,22 +365,22 @@
     }
     function addLink(event) {
       event.preventDefault();
-      void run("link", { mode: "add_database", url: url.trim() }, (result) => {
+      void run("link", { mode: "add_index", url: url.trim() }, (result) => {
         setUrl("");
-        toast.success(result.index
-          ? `Added the index ${result.index.name}: ${number(result.index.databases)} databases to choose from.`
+        toast.success(result.catalog
+          ? `Added the catalog ${result.catalog.name}: ${number(result.catalog.indexes)} indexes to choose from.`
           : `Added ${result.site}: ${number(result.performers)} people.`);
       });
     }
     function addSource(source) {
-      void run(sourceKey(source), { mode: "add_database", source: source.site, index: source.index || undefined }, (result) =>
+      void run(sourceKey(source), { mode: "add_index", source: source.site, catalog: source.catalog || undefined }, (result) =>
         toast.success(`Added ${source.name}: ${number(result.performers)} people.`));
     }
     async function remove(db) {
       setRemoving(null);
       try {
-        const result = await ask(db.index ? { mode: "remove_database", index: db.index }
-          : { mode: "remove_database", site: db.site });
+        const result = await ask(db.catalog ? { mode: "remove_index", catalog: db.catalog }
+          : { mode: "remove_index", site: db.site });
         if (result.problem) failed(toast, `${db.name} can't be removed here.`);
         else toast.success(`Removed ${db.name}.`);
         await Promise.all([reload(), loadSources()]);
@@ -397,13 +397,13 @@
       return notLearned(db) ? "info" : "run";
     };
     const available = sources.filter((source) => !source.added);
-    const sourceKey = (source) => `${source.index || ""}|${source.site}`;
-    const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
+    const sourceKey = (source) => `${source.catalog || ""}|${source.site}`;
+    const catalogName = (url) => catalogs.find((catalog) => catalog.url === url)?.name || url;
     function dbRow(db, name) {
       return h(Row, {
         key: db.site, state: dbState(db), name: name || db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
-      }, ["stashnet", "index", "link"].includes(db.source) && h(Button, {
+      }, ["stashnet", "catalog", "link"].includes(db.source) && h(Button, {
         size: "sm", variant: "secondary", onClick: () => setRemoving(db),
       }, "Remove"));
     }
@@ -411,7 +411,7 @@
       return h(Row, {
         key: `add-${sourceKey(source)}`, state: "info", name: name || source.name,
         sub: !source.connected ? `Set up ${source.host || source.site} under Settings → Metadata Providers to add it` :
-          [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
+          [source.catalog && `From ${catalogName(source.catalog)}`, source.bytes && `${megabytes(source.bytes)} download`,
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
         value: `${number(source.performers)} performers`,
       }, h(Button, {
@@ -419,13 +419,13 @@
         onClick: () => addSource(source),
       }, busy === sourceKey(source) ? "Adding…" : "Add"));
     }
-    // StashDB, FansDB…: each site's databases together, added or not, female, male, other; the rest after
+    // StashDB, FansDB…: each site's indexes together, added or not, female, male, other; the rest after
     const local = rows.filter((db) => db.local);
     const items = [
       ...rows.filter((db) => !db.local).map((db) => ({ added: true, db, site: db.site, name: db.name || db.site,
         own: db.source === "stashnet" })),
       ...available.map((source) => ({ added: false, source, site: source.site, name: source.name,
-        own: !source.index })),
+        own: !source.catalog })),
     ];
     const groups = [];
     items.filter((item) => item.own).sort((a, b) => GENDER_ORDER(a.site) - GENDER_ORDER(b.site)).forEach((item) => {
@@ -438,34 +438,34 @@
     });
     groups.sort((a, b) => (a.host === "stashdb.org" ? -1 : b.host === "stashdb.org" ? 1 : a.name.localeCompare(b.name)));
     const others = items.filter((item) => !item.own);
-    // closed: the worst state of its rows, and the databases in it
-    const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
+    // closed: the worst state of its rows, and the indexes in it
+    const states = rows.map(dbState).concat(catalogs.map((catalog) => (catalog.problem ? "warn" : "ok")));
     return h(Fold, {
-      name: "Face databases", state: worstState(states), attention: !!busy || !!removing,
+      name: "Indexes", state: worstState(states), attention: !!busy || !!removing,
       summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
     },
       local.map((db) => dbRow(db)),
       groups.map((group) => h(React.Fragment, { key: group.host },
         h("div", { className: "stashnet-group small text-muted" }, group.name),
         group.items.map((item) => (item.added ? dbRow(item.db, item.short) : addRow(item.source, item.short))))),
-      others.length > 0 && h("div", { className: "stashnet-group small text-muted" }, "Other databases"),
+      others.length > 0 && h("div", { className: "stashnet-group small text-muted" }, "Other indexes"),
       others.map((item) => (item.added ? dbRow(item.db) : addRow(item.source))),
-      indexes.map((index) => h(Row, {
-        key: `index-${index.url}`, state: index.problem ? "warn" : "info", name: `Index: ${index.name}`,
-        sub: index.problem ? `${index.url} · can't be reached right now` : index.url,
+      catalogs.map((catalog) => h(Row, {
+        key: `catalog-${catalog.url}`, state: catalog.problem ? "warn" : "info", name: `Catalog: ${catalog.name}`,
+        sub: catalog.problem ? `${catalog.url} · can't be reached right now` : catalog.url,
       }, h(Button, {
-        size: "sm", variant: "secondary", onClick: () => setRemoving({ ...index, index: index.url }),
+        size: "sm", variant: "secondary", onClick: () => setRemoving({ ...catalog, catalog: catalog.url }),
       }, "Remove"))),
       h(Form, { className: "stashnet-add", onSubmit: addLink },
         h(InputGroup, { size: "sm" },
           h(Form.Control, {
             type: "url", required: true, value: url,
-            "aria-label": "Database or index web address", placeholder: "Web address of a database .zip or index (https://…)",
+            "aria-label": "Index or catalog web address", placeholder: "Web address of an index .zip or catalog (https://…)",
             onChange: (event) => setUrl(event.target.value),
           }),
           h(InputGroup.Append, null, h(Button, { variant: "secondary", type: "submit", disabled: busy !== null },
-            busy === "link" ? "Adding…" : "Add database"))),
-        h(Help, { docs: "developers/database-format/#add-a-database", about: "Add database" })),
+            busy === "link" ? "Adding…" : "Add"))),
+        h(Help, { docs: "developers/index-format/#add-an-index", about: "Adding an index" })),
       h("div", { className: "small text-muted pb-2" },
         "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
       removing && h(ConfirmRemove, {
@@ -487,8 +487,8 @@
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
         { value: "off", name: "Off" },
-        { value: "databases", name: "Face databases only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
-          reads: "Nothing from your library: suggestions come only from the face databases you add, wrong about 2.5 times as often as One scene per performer." },
+        { value: "databases", name: "Face indexes only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
+          reads: "Nothing from your library: suggestions come only from the face indexes you add, wrong about 2.5 times as often as One scene per performer." },
         { value: "one", name: "One scene per performer", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 6 * c.performers,
           reads: "Each performer's profile picture and one scene where they're alone." },
         { value: "previews", name: "All scenes and images", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 53 * c.performers,
@@ -667,7 +667,7 @@
   const handleText = (found) => (found.performer ? `${found.handle} (${found.performer.name})` : found.handle);
 
   // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
-  // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Face databases use it.
+  // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Faces' Indexes use it.
   function FoldHead({ badge, name, summary, open, onToggle, attention, disabled }) {
     return h("button", {
       type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
@@ -1030,8 +1030,8 @@
     const learnsNothing = learning === "databases";
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     return h(Section, { title: "Faces", docs: "features/face-learning/" },
-      h(Databases, { data, reload: page.reload }),
-      h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Face databases only"
+      h(Indexes, { data, reload: page.reload }),
+      h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Face indexes only"
         : `Face gallery ${number(data.faces.performers)} performers` },
         !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
@@ -1041,7 +1041,7 @@
         !learnsNothing && countRow(page, "scenes_with_performers", "Scenes with performers"),
         updateRow(page, { id: "faces_pending", name: "Face gallery", task: "Update face gallery",
           error: data.faces.task_error, label: "Update faces",
-          value: learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
+          value: learnsNothing ? "Face indexes only" : `${number(data.faces.performers)} performers`,
           empty: !data.faces.performers && !learnsNothing })),
       h(Suggestions, { data, save }),
       h(FoldCard, { title: "Info", checking: page.checking },
@@ -1187,7 +1187,7 @@
     ml_unreachable: "The ML server isn't reachable",
     faces_model: "The ML server can't run the face model",
     search_model: "The ML server can't run the search model",
-    gallery_empty: "No faces yet: run Update face gallery, or add a face database",
+    gallery_empty: "No faces yet: run Update face gallery, or add a face index",
     index_empty: "Nothing is indexed yet: run Update search index",
     unreadable: "No picture can be read from this item",
     not_indexed: "Added since the last index update: run Update search index",

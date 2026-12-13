@@ -2,7 +2,7 @@
 
 Face detection and embeddings come from an Immich machine-learning container (CUDA / ROCm / OpenVINO / CPU),
 reached at the "mlUrl" plugin setting (or FACE_ML_URL). This script keeps a gallery of face embeddings per performer
-(<data>/gallery/, in the same format as an external database) and matches faces against it.
+(<data>/gallery/, in the same format as a face index) and matches faces against it.
 
 The gallery is built in two phases (task "Update face gallery", incremental):
   1. profile pictures and the faces/ drop folder
@@ -33,22 +33,22 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
             pictures, marker, image, scene, built_at, learned_tags, learn_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}; reads as much of the library as
-            the faceLearning setting says (all, one item per performer, databases: the external databases alone)
+            the faceLearning setting says (all, one item per performer, databases: the face indexes alone)
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
             enough items (learned.py)
   update_text    reads the text in new and changed scenes and images (OCR) into search/text.json, for the studio and
             text modes -> {read, new, failed, unreadable}; needs Text reading on, not Visual search
-  sources   {} -> {problem, indexes: [{url, name, problem}], sources: [{site, name, performers, bytes, genders,
-            added, connected, index, version, updated_at}]}: the databases that can be added: the external sources
-            (StashDB, FansDB; index null) and those of each database index added
-  add_database     {source, index?} or {url} -> {problem, site, performers, index}: adds an external source, a
-            database from an index, or by link a premade database .zip or a database index ({url, name, databases}),
-            and downloads a database now
-  remove_database  {site} or {index} -> {problem}: removes a database added by link or from an index, or an external
-            source, with its files; or an index with its databases. faces.external says which can be removed (source
-            "link", "index" or "stashnet")
+  sources   {} -> {problem, catalogs: [{url, name, problem}], sources: [{site, host, name, performers, bytes,
+            genders, added, connected, catalog, version, updated_at}]}: the face indexes that can be added: the
+            external sources (StashDB, FansDB; catalog null) and those of each catalog added
+  add_index     {source, catalog?} or {url} -> {problem, site, performers, catalog}: adds an external source, an
+            index from a catalog, or by link an index .zip or a catalog ({url, name, indexes}), and downloads an
+            index now
+  remove_index  {site} or {catalog} -> {problem}: removes an index added by link or from a catalog, or an external
+            source, with its files; or a catalog with its indexes. faces.external says which can be removed (source
+            "link", "catalog" or "stashnet")
   (hook)    args.hookContext from Stash: with the autoUpdate setting, any edit queues "Update face gallery",
             "Update search index" and "Read text" (after the search index), each once it has been run by hand; edits
             while they run queue them once more after. health queues them when they haven't run for a day
@@ -56,9 +56,9 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
-not_video (duplicates of an item), database_unreachable, not_a_database and wrong_model (add_database),
-not_connected and sources_unreachable (external sources), index_unreachable, database_damaged and site_taken
-(database indexes), not_removable (remove_database).
+not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index),
+not_connected and sources_unreachable (external sources), catalog_unreachable, index_damaged and site_taken
+(catalogs), not_removable (remove_index).
 """
 
 import base64
@@ -100,7 +100,7 @@ API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "sources", "add_database", "remove_database", "studio", "text", "check_ml", "update_text"]
+                "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -184,7 +184,7 @@ MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
 # Face learning, speed against accuracy: how much of your library Update face gallery reads. all (up to MINE_SCENES
 # scenes and MINE_IMAGES images per performer, from the files), previews (as many, from what Stash generated), one
 # (their profile picture and one scene, else one image, from what Stash generated: ~9 times less) or databases
-# (nothing: the external databases alone). Identify on 340 held-out scenes, 8 frames, no face databases: 93.2% right
+# (nothing: the face indexes alone). Identify on 340 held-out scenes, 8 frames, no face indexes: 93.2% right
 # with all, 92.9% with previews, 91.2% with one (docs, Accuracy; tests/eval_sources.py).
 # Chosen on the Tools page (the faceLearning setting); until then nothing is read, unless faces were learned before.
 LEARNING_MODES = ("off", "databases", "one", "previews", "all")
@@ -315,7 +315,7 @@ def text_to_read(sources, read):
     limit = TEXT_MAX_MINUTES * 60
     return {code: source for code, source in sources.items()
             if not source[2] or source[2] <= limit or (read.get(code) or {}).get("src") == source[0]}
-AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
+AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new face indexes)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
 TEXT_TASK = "Read text"  # auto-update queues it after SEARCH_TASK has ended, not beside it
@@ -1137,7 +1137,7 @@ def is_folder_person(pid):
 
 
 class Gallery:
-    """<data>/gallery/: your faces, in the external database format (manifest.json, centroids.jsonl with one line
+    """<data>/gallery/: your faces, in the face index format (manifest.json, centroids.jsonl with one line
     per performer id, vectors.f16 grouped by performer), plus what an update needs to be incremental:
     entries.jsonl, one line per picture read ({key, id, name, url, source, face}, faces in vectors.f16 order), and
     mined.json ({performer id: [item keys already examined]})."""
@@ -1587,8 +1587,8 @@ class SiteTaken(ValueError):
     pass
 
 
-def install_database(root, data, fallback_name, allowed=None):
-    """Unpacks a premade database (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
+def install_index(root, data, fallback_name, allowed=None):
+    """Unpacks a premade index (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
     Raises ValueError when the zip isn't one database made with our model, and SiteTaken when `allowed` (site -> bool)
     says another database already holds that site."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -1601,7 +1601,7 @@ def install_database(root, data, fallback_name, allowed=None):
             raise WrongModel(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
         site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or fallback_name))
         if allowed and not allowed(site):
-            raise SiteTaken(f"another database already uses {site}")
+            raise SiteTaken(f"another index already uses {site}")
         target = os.path.join(root, "external", site)
         tmp = target + ".download"
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1627,8 +1627,8 @@ def download_state_path(root, url):
     return os.path.join(root, "external", f".{database_name(url)}.download.json")
 
 
-def download_database(root, url, force=False):
-    """Fetches one premade database (a .zip of one external/ folder) into external/<site>/, unless the server says
+def download_index(root, url, force=False):
+    """Fetches one premade index (a .zip of one external/ folder) into external/<site>/, unless the server says
     it hasn't changed (ETag / Last-Modified; `force` asks anyway). Returns (problem, site, manifest): manifest is None
     when nothing new was installed."""
     state_path = download_state_path(root, url)
@@ -1642,27 +1642,27 @@ def download_database(root, url, force=False):
     except urllib.error.HTTPError as e:
         if e.code == 304:
             return None, state.get("site"), None
-        log("w", f"database {url}: {e}")
-        return "database_unreachable", None, None
+        log("w", f"catalog {url}: {e}")
+        return "index_unreachable", None, None
     except Exception as e:
-        log("w", f"database {url}: {e}")
-        return "database_unreachable", None, None
+        log("w", f"catalog {url}: {e}")
+        return "index_unreachable", None, None
     try:
-        site, manifest = install_database(root, data, database_name(url))
+        site, manifest = install_index(root, data, database_name(url))
     except WrongModel as e:
-        log("w", f"database {url}: {e}")
+        log("w", f"catalog {url}: {e}")
         return "wrong_model", None, None
     except Exception as e:
-        log("w", f"database {url}: {e}")
-        return "not_a_database", None, None
+        log("w", f"catalog {url}: {e}")
+        return "not_an_index", None, None
     write_json_file(state_path, {"url": url, "site": site, "etag": etag, "modified": modified})
-    log("i", f"database {site}: {manifest.get('performers', '?')} people from {url}")
+    log("i", f"index {site}: {manifest.get('performers', '?')} people from {url}")
     return None, site, manifest
 
 
 def download_databases(root, urls):
-    """Fetches each premade database that changed. Returns how many were updated."""
-    return sum(1 for url in urls if download_database(root, url)[2] is not None)
+    """Fetches each premade index that changed. Returns how many were updated."""
+    return sum(1 for url in urls if download_index(root, url)[2] is not None)
 
 
 def read_json_file(path, default):
@@ -1680,14 +1680,14 @@ def write_json_file(path, value):
     os.replace(path + ".tmp", path)
 
 
-def databases_path(root):
+def linked_path(root):
     return os.path.join(root, "external", "databases.json")
 
 
-def linked_databases(root):
-    """The premade databases added by link in Tools → StashNet: [{url, site}]. The first time, the links of the old
-    Premade databases setting (and FACE_DATABASE_URLS) are moved in; after that only this list counts."""
-    path = databases_path(root)
+def linked_indexes(root):
+    """The premade indexes added by link in Tools → StashNet: [{url, site}]. The first time, the links of the old
+    Premade indexes setting (and FACE_DATABASE_URLS) are moved in; after that only this list counts."""
+    path = linked_path(root)
     entries = read_json_file(path, None)
     if entries is None:
         entries = [{"url": url, "site": read_json_file(download_state_path(root, url), {}).get("site")}
@@ -1696,67 +1696,67 @@ def linked_databases(root):
     return entries
 
 
-def add_database(conn, args):
-    """Adds an external source ({source}) or a premade database by link ({url}) and downloads it now, so a problem
+def add_index(conn, args):
+    """Adds an external source ({source}) or a premade index by link ({url}) and downloads it now, so a problem
     is reported at once."""
-    if args.get("source") and args.get("index"):
-        return add_indexed(conn, str(args["index"]), str(args["source"]))
+    if args.get("source") and args.get("catalog"):
+        return add_from_catalog(conn, str(args["catalog"]), str(args["source"]))
     if args.get("source"):
         return add_source(conn, str(args["source"]))
     url = str(args.get("url") or "").strip()
     if not re.match(r"https?://", url):
-        raise ValueError("add_database needs a source, or a url (http or https)")
+        raise ValueError("add_index needs a source, or a url (http or https)")
     root = data_dir(conn)
-    problem, site, manifest = download_database(root, url, force=True)
-    if problem == "not_a_database":  # perhaps an index of databases instead
-        added = add_index(root, url)
+    problem, site, manifest = download_index(root, url, force=True)
+    if problem == "not_an_index":  # perhaps a catalog of indexes instead
+        added = add_catalog(root, url)
         if added:
-            return {"problem": None, "site": None, "performers": 0, "index": added}
+            return {"problem": None, "site": None, "performers": 0, "catalog": added}
     if problem:
-        return {"problem": problem, "site": None, "performers": 0, "index": None}
-    entries = [e for e in linked_databases(root) if e["url"] != url] + [{"url": url, "site": site}]
-    write_json_file(databases_path(root), entries)
-    return {"problem": None, "site": site, "performers": manifest.get("performers", 0), "index": None}
+        return {"problem": problem, "site": None, "performers": 0, "catalog": None}
+    entries = [e for e in linked_indexes(root) if e["url"] != url] + [{"url": url, "site": site}]
+    write_json_file(linked_path(root), entries)
+    return {"problem": None, "site": site, "performers": manifest.get("performers", 0), "catalog": None}
 
 
-def database_source(root, site):
+def index_source(root, site):
     """Where an external/ folder came from: "stashnet" (an external source StashNet keeps), "index" (from a database
     index), "link" (added by link) or "folder" (put there by hand or another tool; StashNet leaves it alone)."""
     if os.path.exists(os.path.join(root, "external", site, "state.json")):
         return "folder"
     if site in SOURCES or site in subscribed_sources(root):
         return "stashnet"
-    if any(e.get("site") == site for e in indexed_databases(root)):
-        return "index"
-    if any(e.get("site") == site for e in linked_databases(root)):
+    if any(e.get("site") == site for e in from_catalogs(root)):
+        return "catalog"
+    if any(e.get("site") == site for e in linked_indexes(root)):
         return "link"
     return "folder"
 
 
 def external_entry(root, db):
     """One database for health: where it came from, and its version and date when known."""
-    source = database_source(root, db["folder"])
+    source = index_source(root, db["folder"])
     name, version = db["site"], None
     if source == "stashnet":
         name = source_label(db["site"], db)
-    elif source == "index":
-        sub = next(e for e in indexed_databases(root) if e.get("site") == db["folder"])
+    elif source == "catalog":
+        sub = next(e for e in from_catalogs(root) if e.get("site") == db["folder"])
         name, version = sub.get("name") or name, sub.get("version")
     return {"site": db["site"], "name": name, "performers": db["performers"], "source": source,
             "version": version, "updated_at": db.get("updated_at")}
 
 
-def remove_database(conn, args):
+def remove_index(conn, args):
     """Removes a database added by link, from an index, or an external source, with its files; or ({index}) an index
     with its databases."""
     root = data_dir(conn)
-    if args.get("index"):
-        return remove_index(root, str(args["index"]))
+    if args.get("catalog"):
+        return remove_catalog(root, str(args["catalog"]))
     folders = {db["site"]: db["folder"] for db in people.summary(root, MODEL)}
     if args.get("site") not in folders:
-        raise ValueError("remove_database needs the site of a database, as health lists it in faces.external")
+        raise ValueError("remove_index needs the site of an index, as health lists it in faces.external")
     site = folders[args["site"]]
-    source = database_source(root, site)
+    source = index_source(root, site)
     if source == "folder":
         return {"problem": "not_removable"}
     if source == "stashnet":
@@ -1765,108 +1765,108 @@ def remove_database(conn, args):
         state = read_json_file(state_path, {})
         state.pop(site, None)
         write_json_file(state_path, state)
-    entries = linked_databases(root)
+    entries = linked_indexes(root)
     for e in entries:
         if e.get("site") == site:
             try:
                 os.remove(download_state_path(root, e["url"]))
             except OSError:
                 pass
-    write_json_file(databases_path(root), [e for e in entries if e.get("site") != site])
-    write_json_file(indexed_path(root), [e for e in indexed_databases(root) if e.get("site") != site])
+    write_json_file(linked_path(root), [e for e in entries if e.get("site") != site])
+    write_json_file(from_catalogs_path(root), [e for e in from_catalogs(root) if e.get("site") != site])
     shutil.rmtree(os.path.join(root, "external", site), ignore_errors=True)
-    log("i", f"database {site}: removed")
+    log("i", f"index {site}: removed")
     return {"problem": None}
 
 
-# Database indexes: anyone can publish face databases, the way Stash plugin sources publish plugins. An index is a
-# JSON file in the same format as the external sources' index.json:
-#   {"format": 1, "name": "...", "databases": {"<id>": {"name", "file", "sha256", "bytes", "model", "performers",
+# Catalogs: anyone can publish face indexes, the way Stash plugin sources publish plugins. A catalog is a JSON file
+# in the same format as the external sources' index.json (which StashNet 0.18 and older read as "databases"):
+#   {"format": 1, "name": "...", "indexes": {"<id>": {"name", "file", "sha256", "bytes", "model", "performers",
 #    "genders", "version", "updated_at"}}}
-# `file` is relative to the index (or a full link). Each update reads the index and downloads a database again only
+# `file` is relative to the catalog (or a full link). Each update reads the catalog and downloads an index again only
 # when its sha256 changed, and checks the download against it.
 
-def indexes_path(root):
+def catalogs_path(root):
     return os.path.join(root, "external", "indexes.json")
 
 
-def indexed_path(root):
+def from_catalogs_path(root):
     return os.path.join(root, "external", "indexed.json")
 
 
-def database_indexes(root):
+def catalog_links(root):
     """The index links added in Tools → StashNet: [{url, name}]."""
-    return read_json_file(indexes_path(root), [])
+    return read_json_file(catalogs_path(root), [])
 
 
-def indexed_databases(root):
+def from_catalogs(root):
     """The databases added from an index: [{index, id, site, name, sha256, version}]."""
-    return read_json_file(indexed_path(root), [])
+    return read_json_file(from_catalogs_path(root), [])
 
 
-def fetch_index(url):
+def fetch_catalog(url):
     """The databases an index lists ({id: entry}, each with a full `url`) and its name. Raises when it can't be read
     or isn't an index."""
     req = urllib.request.Request(url, headers={"User-Agent": f"StashNet/{VERSION}"})
     with urllib.request.urlopen(req, timeout=60) as r:
         data = json.loads(r.read())
-    databases = data.get("databases") if isinstance(data, dict) else None
-    if not isinstance(databases, dict):
-        raise ValueError("not a database index")
+    listed = (data.get("indexes") or data.get("databases")) if isinstance(data, dict) else None
+    if not isinstance(listed, dict):
+        raise ValueError("not a catalog")
     entries = {}
-    for key, entry in databases.items():
+    for key, entry in listed.items():
         if isinstance(entry, dict) and (entry.get("file") or entry.get("url")) and entry.get("sha256"):
             entries[str(key)] = {**entry, "url": urllib.parse.urljoin(url, entry.get("url") or entry["file"])}
     return entries, str(data.get("name") or urllib.parse.urlparse(url).hostname or url)
 
 
-def add_index(root, url):
-    """Adds an index link; returns {url, name, databases}, or None when the link isn't an index."""
+def add_catalog(root, url):
+    """Adds a catalog link; returns {url, name, indexes}, or None when the link isn't a catalog."""
     try:
-        entries, name = fetch_index(url)
+        entries, name = fetch_catalog(url)
     except Exception as e:
-        log("w", f"index {url}: {e}")
+        log("w", f"catalog {url}: {e}")
         return None
-    write_json_file(indexes_path(root), [i for i in database_indexes(root) if i["url"] != url]
+    write_json_file(catalogs_path(root), [i for i in catalog_links(root) if i["url"] != url]
                     + [{"url": url, "name": name}])
-    log("i", f"index {name}: {len(entries)} databases, from {url}")
-    return {"url": url, "name": name, "databases": len(entries)}
+    log("i", f"catalog {name}: {len(entries)} indexes, from {url}")
+    return {"url": url, "name": name, "indexes": len(entries)}
 
 
-def remove_index(root, url):
+def remove_catalog(root, url):
     """Removes an index link and the databases added from it."""
-    if url not in [i["url"] for i in database_indexes(root)]:
-        raise ValueError("remove_database needs the url of an index, as sources lists it in indexes")
-    for sub in indexed_databases(root):
+    if url not in [i["url"] for i in catalog_links(root)]:
+        raise ValueError("remove_index needs the url of a catalog, as sources lists it in catalogs")
+    for sub in from_catalogs(root):
         if sub["index"] == url and sub.get("site"):
             shutil.rmtree(os.path.join(root, "external", sub["site"]), ignore_errors=True)
-    write_json_file(indexed_path(root), [e for e in indexed_databases(root) if e["index"] != url])
-    write_json_file(indexes_path(root), [i for i in database_indexes(root) if i["url"] != url])
-    log("i", f"index {url}: removed, with its databases")
+    write_json_file(from_catalogs_path(root), [e for e in from_catalogs(root) if e["index"] != url])
+    write_json_file(catalogs_path(root), [i for i in catalog_links(root) if i["url"] != url])
+    log("i", f"catalog {url}: removed, with its indexes")
     return {"problem": None}
 
 
-def index_listing(root):
+def catalog_listing(root):
     """For sources: each index ({url, name, problem}) and the databases it lists, like the external sources."""
-    added = {(e["index"], e["id"]) for e in indexed_databases(root)}
+    added = {(e["index"], e["id"]) for e in from_catalogs(root)}
     indexes, listed = [], []
-    for index in database_indexes(root):
+    for index in catalog_links(root):
         try:
-            entries, _ = fetch_index(index["url"])
+            entries, _ = fetch_catalog(index["url"])
         except Exception as e:
-            log("w", f"index {index['url']}: {e}")
-            indexes.append({**index, "problem": "index_unreachable"})
+            log("w", f"catalog {index['url']}: {e}")
+            indexes.append({**index, "problem": "catalog_unreachable"})
             continue
         indexes.append({**index, "problem": None})
         listed += [{"site": key, "name": str(entry.get("name") or key), "performers": entry.get("performers", 0),
                     "bytes": entry.get("bytes", 0), "genders": entry.get("genders") or [],
-                    "added": (index["url"], key) in added, "connected": True, "index": index["url"],
+                    "added": (index["url"], key) in added, "connected": True, "catalog": index["url"],
                     "version": entry.get("version"), "updated_at": entry.get("updated_at")}
                    for key, entry in sorted(entries.items())]
     return indexes, listed
 
 
-def install_indexed(root, sub, entry):
+def install_from_catalog(root, sub, entry):
     """Downloads one database from an index, checks it against its sha256 and installs it. Returns a problem or
     None; on success `sub` gets the site, sha256, name and version."""
     if entry.get("model") and entry["model"] != MODEL:
@@ -1876,78 +1876,78 @@ def install_indexed(root, sub, entry):
         with urllib.request.urlopen(req, timeout=300) as r:
             data = r.read()
     except Exception as e:
-        log("w", f"index database {sub['id']}: {e}")
-        return "database_unreachable"
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "index_unreachable"
     if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-        log("w", f"index database {sub['id']}: download is damaged (checksum mismatch)")
-        return "database_damaged"
-    owners = {e["site"] for e in indexed_databases(root) if e.get("site") and (e["index"], e["id"]) != (sub["index"], sub["id"])}
-    owners |= set(SOURCES) | set(subscribed_sources(root)) | {e.get("site") for e in linked_databases(root)}
+        log("w", f"catalog index {sub['id']}: download is damaged (checksum mismatch)")
+        return "index_damaged"
+    owners = {e["site"] for e in from_catalogs(root) if e.get("site") and (e["index"], e["id"]) != (sub["index"], sub["id"])}
+    owners |= set(SOURCES) | set(subscribed_sources(root)) | {e.get("site") for e in linked_indexes(root)}
     def allowed(site):
         folder = os.path.join(root, "external", site)
         return site == sub.get("site") or (site not in owners and not os.path.exists(folder))
     try:
-        site, manifest = install_database(root, data, sub["id"], allowed)
+        site, manifest = install_index(root, data, sub["id"], allowed)
     except SiteTaken as e:
-        log("w", f"index database {sub['id']}: {e}")
+        log("w", f"catalog index {sub['id']}: {e}")
         return "site_taken"
     except WrongModel as e:
-        log("w", f"index database {sub['id']}: {e}")
+        log("w", f"catalog index {sub['id']}: {e}")
         return "wrong_model"
     except Exception as e:
-        log("w", f"index database {sub['id']}: {e}")
-        return "not_a_database"
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "not_an_index"
     if sub.get("site") and sub["site"] != site:  # the new version names another site: drop the old folder
         shutil.rmtree(os.path.join(root, "external", sub["site"]), ignore_errors=True)
     sub.update(site=site, sha256=entry["sha256"], name=str(entry.get("name") or site), version=entry.get("version"))
-    log("i", f"index database {site}: {manifest.get('performers', '?')} people, version {entry.get('version') or '-'}")
+    log("i", f"catalog index {site}: {manifest.get('performers', '?')} people, version {entry.get('version') or '-'}")
     return None
 
 
-def add_indexed(conn, url, key):
+def add_from_catalog(conn, url, key):
     """Adds one database from an index and downloads it now."""
     root = data_dir(conn)
-    if url not in [i["url"] for i in database_indexes(root)]:
-        raise ValueError("add_database needs an index that sources lists")
+    if url not in [i["url"] for i in catalog_links(root)]:
+        raise ValueError("add_index needs a catalog that sources lists")
     try:
-        entries, _ = fetch_index(url)
+        entries, _ = fetch_catalog(url)
     except Exception as e:
-        log("w", f"index {url}: {e}")
-        return {"problem": "index_unreachable", "site": None, "performers": 0, "index": None}
+        log("w", f"catalog {url}: {e}")
+        return {"problem": "catalog_unreachable", "site": None, "performers": 0, "catalog": None}
     if key not in entries:
-        raise ValueError(f"the index doesn't list {key}")
-    subs = indexed_databases(root)
+        raise ValueError(f"the catalog doesn't list {key}")
+    subs = from_catalogs(root)
     sub = next((e for e in subs if (e["index"], e["id"]) == (url, key)), {"index": url, "id": key})
-    problem = install_indexed(root, sub, entries[key])
+    problem = install_from_catalog(root, sub, entries[key])
     if problem:
-        return {"problem": problem, "site": None, "performers": 0, "index": None}
-    write_json_file(indexed_path(root), [e for e in subs if (e["index"], e["id"]) != (url, key)] + [sub])
+        return {"problem": problem, "site": None, "performers": 0, "catalog": None}
+    write_json_file(from_catalogs_path(root), [e for e in subs if (e["index"], e["id"]) != (url, key)] + [sub])
     manifest = read_json_file(os.path.join(root, "external", sub["site"], MANIFEST), {})
-    return {"problem": None, "site": sub["site"], "performers": manifest.get("performers", 0), "index": None}
+    return {"problem": None, "site": sub["site"], "performers": manifest.get("performers", 0), "catalog": None}
 
 
-def update_indexed(root):
+def update_from_catalogs(root):
     """Downloads each database added from an index whose sha256 changed. An index that can't be read, or no longer
     lists a database, keeps the copy you have. Returns how many were updated."""
-    subs, updated = indexed_databases(root), 0
+    subs, updated = from_catalogs(root), 0
     for url in dict.fromkeys(e["index"] for e in subs):
         try:
-            entries, _ = fetch_index(url)
+            entries, _ = fetch_catalog(url)
         except Exception as e:
-            log("w", f"index {url}: {e}; keeping the databases you have")
+            log("w", f"catalog {url}: {e}; keeping the indexes you have")
             continue
         for sub in (e for e in subs if e["index"] == url):
             entry = entries.get(sub["id"])
             if not entry:
-                log("w", f"index database {sub['id']}: no longer listed; keeping the copy you have")
+                log("w", f"catalog index {sub['id']}: no longer listed; keeping the copy you have")
             elif entry["sha256"] != sub.get("sha256") or not os.path.exists(
                     os.path.join(root, "external", sub.get("site") or "-", MANIFEST)):
-                updated += install_indexed(root, sub, entry) is None
-    write_json_file(indexed_path(root), subs)
+                updated += install_from_catalog(root, sub, entry) is None
+    write_json_file(from_catalogs_path(root), subs)
     return updated
 
 
-# External sources StashNet can subscribe to: face databases of stash-box sites, rebuilt weekly and served from a
+# External sources StashNet can subscribe to: face indexes of stash-box sites, rebuilt weekly and served from a
 # private bucket through a small download server (a Cloudflare Worker). index.json lists each database's file and sha256.
 SOURCES = {"stashdb.org": "getStashdb", "fansdb.cc": "getFansdb"}  # site -> its old plugin setting
 SOURCE_NAMES = {"stashdb.org": "StashDB", "fansdb.cc": "FansDB"}
@@ -1984,16 +1984,16 @@ def source_label(site, entry=None):
 def list_sources(conn):
     """The external sources that can be added, from the download server."""
     root = data_dir(conn)
-    indexes, listed = index_listing(root)
+    indexes, listed = catalog_listing(root)
     index = source_index()
     if index is None:
-        return {"problem": "sources_unreachable", "sources": listed, "indexes": indexes}
+        return {"problem": "sources_unreachable", "sources": listed, "catalogs": indexes}
     added = set(subscribed_sources(root))
     connected = connected_sites(Stash(conn), list(index))
-    return {"problem": None, "indexes": indexes, "sources": [
+    return {"problem": None, "catalogs": indexes, "sources": [
         {"site": site, "host": source_host(site), "name": source_label(site, entry), "performers": entry.get("performers", 0),
          "bytes": entry.get("bytes", 0), "genders": entry.get("genders") or [], "added": site in added,
-         "connected": site in connected, "index": None, "version": None, "updated_at": entry.get("updated_at")}
+         "connected": site in connected, "catalog": None, "version": None, "updated_at": entry.get("updated_at")}
         for site, entry in sorted(index.items())] + listed}
 
 
@@ -2002,18 +2002,18 @@ def add_source(conn, site):
     root = data_dir(conn)
     index = source_index()
     if index is None:
-        return {"problem": "sources_unreachable", "site": None, "performers": 0, "index": None}
+        return {"problem": "sources_unreachable", "site": None, "performers": 0, "catalog": None}
     if site not in index:
         raise ValueError(f"unknown source {site}: use one that the sources mode lists")
     if site not in connected_sites(Stash(conn), [site]):
-        return {"problem": "not_connected", "site": None, "performers": 0, "index": None}
+        return {"problem": "not_connected", "site": None, "performers": 0, "catalog": None}
     sites = [s for s in subscribed_sources(root) if s != site] + [site]
     subscribe(root, sites, {site})
     manifest = read_json_file(os.path.join(root, "external", site, MANIFEST), {})
     if not manifest.get("performers"):
-        return {"problem": "database_unreachable", "site": None, "performers": 0, "index": None}
+        return {"problem": "index_unreachable", "site": None, "performers": 0, "catalog": None}
     write_json_file(sources_path(root), sites)
-    return {"problem": None, "site": site, "performers": manifest["performers"], "index": None}
+    return {"problem": None, "site": site, "performers": manifest["performers"], "catalog": None}
 
 
 def source_get(name, version=None):
@@ -2061,7 +2061,8 @@ def connected_sites(stash, sites):
 def source_index():
     """The published sources ({site: entry}), or None with a warning when they can't be fetched."""
     try:
-        return json.loads(source_get("index.json"))["databases"]
+        listing = json.loads(source_get("index.json"))
+        return listing.get("indexes") or listing["databases"]  # "databases" from before they were called indexes
     except Exception as e:
         log("w", f"external sources unreachable: {e}")
         return None
@@ -2084,7 +2085,7 @@ def install_source(root, site, entry, state):
         data = source_get(entry["file"], entry["sha256"])
         if hashlib.sha256(data).hexdigest() != entry["sha256"]:
             raise ValueError("download is damaged (checksum mismatch)")
-        _, manifest = install_database(root, data, site)
+        _, manifest = install_index(root, data, site)
     except Exception as e:
         log("w", f"source {site}: {e}")
         return 0
@@ -2188,7 +2189,7 @@ def update_due(state, now):
 def ever_run(conn):
     """The updates that have been run before (each has to be run by hand once): what an auto-update may queue.
     Read from the files they leave, without numpy, as a bulk edit runs one hook per item. Learning no faces, the
-    face update reads nothing and takes seconds: an external database added is enough to keep it up to date."""
+    face update reads nothing and takes seconds: a face index added is enough to keep it up to date."""
     root = data_dir(conn)
     external = os.path.join(root, "external")
     faces = learning(root) != "off" and (os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
@@ -2288,8 +2289,8 @@ def update_gallery(conn):
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
-    download_databases(gallery.root, [e["url"] for e in linked_databases(gallery.root)])
-    update_indexed(gallery.root)
+    download_databases(gallery.root, [e["url"] for e in linked_indexes(gallery.root)])
+    update_from_catalogs(gallery.root)
     sites = subscribed_sources(gallery.root)
     subscribe(gallery.root, sites, connected_sites(stash, sites) if sites else set())
     performers = stash.performers()
@@ -2323,12 +2324,12 @@ def update_gallery(conn):
 
 def update_without_learning(gallery, performers):
     """Faces: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
-    people database is built again from them and the external databases."""
+    people database is built again from them and the face indexes."""
     faces = iter(gallery.vectors)
     gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
     built = build_index(gallery, performers, reuse=True)
     log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
-             "faces aren't learned from your library (Faces: face databases only, or not chosen yet)")
+             "faces aren't learned from your library (Faces: face indexes only, or not chosen yet)")
     learned = [row for row in gallery.rows if row["face"]]
     return {"performers": len({row["id"] for row in learned}), "learned": len(learned), "new": 0, "failed": 0}
 
@@ -2405,7 +2406,7 @@ def clip_faces(frames):
 
 def build_index(gallery, performers, reuse=False, if_stale=False):
     """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
-    external databases (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
+    face indexes (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
     it is up to date. One process builds at a time: requests that find the index stale together would otherwise
     write over each other's files, and one waiting for another's build uses it. Returns its manifest."""
     sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, MODEL)]
@@ -4690,12 +4691,12 @@ def main():
                     "studio": lambda: studio(conn, args),
                     "text": lambda: text_mode(conn, args),
                     "sources": lambda: list_sources(conn),
-                    "add_database": lambda: add_database(conn, args),
-                    "remove_database": lambda: remove_database(conn, args),
+                    "add_index": lambda: add_index(conn, args),
+                    "remove_index": lambda: remove_index(conn, args),
                     "check_ml": lambda: check_ml(args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if np is None and mode not in ("health", "sources", "add_database", "remove_database", "check_ml"):
+        if np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
         off = feature_off(data_dir(conn), mode)

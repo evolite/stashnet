@@ -1,4 +1,4 @@
-"""One face database of people: your Stash performers (<data>/gallery/) plus everyone in the external databases
+"""One face index of people: your Stash performers (<data>/gallery/) plus everyone in the face indexes
 under <data>/external/. All of them are folders in the same format (README, "Database format").
 
 Each person appears once. Joins:
@@ -161,7 +161,7 @@ def unit(np, v):
 def gallery_nodes(np, db_dir, model, local_performers, dim=None):
     """Nodes of your gallery (<data>/gallery/, a source folder like any other): your performers, plus people from
     the faces/ drop folder (ids "folder:<name>") as their own source. Performers without faces of their own still
-    take part, so a Stash ID link or a unique name makes an external entry theirs; `dim` (the external databases')
+    take part, so a Stash ID link or a unique name makes an external entry theirs; `dim` (the face indexes')
     stands in when there is no gallery, as when faces aren't learned from your library."""
     path = os.path.join(db_dir, "gallery")
     manifest = read_json(os.path.join(path, MANIFEST), {})
@@ -192,7 +192,7 @@ def name_gallery_node(n, by_id):
 
 
 def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=None):
-    """Builds <data>/index from the gallery and the external databases. local_performers: [{id, name, alias_list,
+    """Builds <data>/index from the gallery and the face indexes. local_performers: [{id, name, alias_list,
     stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
     faces and source keys (for evaluation). stamp, if given, is kept in the manifest: what it was built from."""
     nodes, sources = load_nodes(np, db_dir, model, local_performers)
@@ -212,7 +212,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
 
 
 def load_nodes(np, db_dir, model, local_performers):
-    """Every person from the gallery and each external database: (nodes, faces per source)."""
+    """Every person from the gallery and each face index: (nodes, faces per source)."""
     sites = site_dirs(db_dir, model)
     nodes = gallery_nodes(np, db_dir, model, local_performers, next((m["dim"] for _, m in sites), None))
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
@@ -347,7 +347,7 @@ def gallery_version(db_dir, model):
 
 
 def built_from(db_dir, model):
-    """What an index is built from: the gallery's version and each external database's, by site."""
+    """What an index is built from: the gallery's version and each face index's, by site."""
     return {"gallery": gallery_version(db_dir, model),
             "sites": {m.get("site"): m.get("updated_at") or 0 for _, m in site_dirs(db_dir, model)}}
 
@@ -363,7 +363,7 @@ def whole(db_dir, manifest):
 
 
 def index_state(db_dir, model, gallery_mtime=None):
-    """(manifest or None, stale): stale when the gallery or an external database isn't the version the index was
+    """(manifest or None, stale): stale when the gallery or a face index isn't the version the index was
     built from, newer or older (a restored backup), or a database was added or removed. gallery_mtime: the
     gallery's version when the caller has it loaded, else read from its manifest."""
     manifest = read_json(os.path.join(db_dir, "index", MANIFEST), None)
