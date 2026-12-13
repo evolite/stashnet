@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false  # a deploy that started finishes; only the newest push waiting behind it deploys next
 
 jobs:
   build:
