@@ -311,6 +311,9 @@
         h(Button, { variant: "danger", onClick: onConfirm }, "Remove")));
   }
 
+  // a site's databases in order: female ("stashdb.org"), male ("-male"), other ("-other")
+  const GENDER_ORDER = (site) => (site.endsWith("-male") ? 1 : site.endsWith("-other") ? 2 : 0);
+
   function Databases({ data, reload }) {
     const [url, setUrl] = React.useState("");
     const toast = useToast();
@@ -374,20 +377,17 @@
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
-    // closed: the worst state of its rows, and the databases in it
-    const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
-    return h(Fold, {
-      name: "Face databases", state: worstState(states), attention: !!busy || !!removing,
-      summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
-    },
-      rows.map((db) => h(Row, {
-        key: db.site, state: dbState(db), name: db.name || db.site,
+    function dbRow(db, name) {
+      return h(Row, {
+        key: db.site, state: dbState(db), name: name || db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
       }, ["stashnet", "index", "link"].includes(db.source) && h(Button, {
         size: "sm", variant: "secondary", onClick: () => setRemoving(db),
-      }, "Remove"))),
-      available.map((source) => h(Row, {
-        key: `add-${sourceKey(source)}`, state: "info", name: source.name,
+      }, "Remove"));
+    }
+    function addRow(source, name) {
+      return h(Row, {
+        key: `add-${sourceKey(source)}`, state: "info", name: name || source.name,
         sub: !source.connected ? `Set up ${source.host || source.site} under Settings → Metadata Providers to add it` :
           [source.index && `From ${indexName(source.index)}`, source.bytes && `${megabytes(source.bytes)} download`,
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
@@ -395,7 +395,39 @@
       }, h(Button, {
         size: "sm", variant: "primary", disabled: !source.connected || busy !== null,
         onClick: () => addSource(source),
-      }, busy === sourceKey(source) ? "Adding…" : "Add"))),
+      }, busy === sourceKey(source) ? "Adding…" : "Add"));
+    }
+    // StashDB, FansDB…: each site's databases together, added or not, female, male, other; the rest after
+    const local = rows.filter((db) => db.local);
+    const items = [
+      ...rows.filter((db) => !db.local).map((db) => ({ added: true, db, site: db.site, name: db.name || db.site,
+        own: db.source === "stashnet" })),
+      ...available.map((source) => ({ added: false, source, site: source.site, name: source.name,
+        own: !source.index })),
+    ];
+    const groups = [];
+    items.filter((item) => item.own).sort((a, b) => GENDER_ORDER(a.site) - GENDER_ORDER(b.site)).forEach((item) => {
+      const host = item.site.split("-")[0];
+      const name = item.name.split(" (")[0];
+      let group = groups.find((g) => g.host === host);
+      if (!group) groups.push(group = { host, name, items: [] });
+      const kind = item.name.slice(name.length).replace(/^ \((.*)\)$/, "$1");
+      group.items.push({ ...item, short: kind ? kind[0].toUpperCase() + kind.slice(1) : item.name });
+    });
+    groups.sort((a, b) => (a.host === "stashdb.org" ? -1 : b.host === "stashdb.org" ? 1 : a.name.localeCompare(b.name)));
+    const others = items.filter((item) => !item.own);
+    // closed: the worst state of its rows, and the databases in it
+    const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
+    return h(Fold, {
+      name: "Face databases", state: worstState(states), attention: !!busy || !!removing,
+      summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
+    },
+      local.map((db) => dbRow(db)),
+      groups.map((group) => h(React.Fragment, { key: group.host },
+        h("div", { className: "stashnet-group small text-muted" }, group.name),
+        group.items.map((item) => (item.added ? dbRow(item.db, item.short) : addRow(item.source, item.short))))),
+      others.length > 0 && h("div", { className: "stashnet-group small text-muted" }, "Other databases"),
+      others.map((item) => (item.added ? dbRow(item.db) : addRow(item.source))),
       indexes.map((index) => h(Row, {
         key: `index-${index.url}`, state: index.problem ? "warn" : "info", name: `Index: ${index.name}`,
         sub: index.problem ? `${index.url} · can't be reached right now` : index.url,
