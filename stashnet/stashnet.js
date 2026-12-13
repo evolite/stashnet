@@ -359,11 +359,11 @@
       options: [
         { value: "off", name: "Off" },
         { value: "databases", name: "Face databases only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
-          reads: "Reads nothing from your library: suggests from the face databases you add, with twice as many wrong suggestions." },
+          reads: "Nothing from your library: suggestions come only from the face databases you add, with twice as many wrong ones." },
         { value: "one", name: "One scene per performer", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 5 * c.performers,
-          reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
+          reads: "Each performer's profile picture and one scene where they're alone." },
         { value: "all", name: "All scenes and images", tag: "Needs a GPU", source: "files", good: "Best", time: "Slow", quality: 93, work: (c) => 45 * c.performers,
-          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network): about 9× the frames of One scene." },
+          reads: "Each performer's profile picture, up to 8 scenes and 12 images: about 9× the frames of One scene." },
       ],
     },
     {
@@ -374,11 +374,11 @@
       options: [
         { value: false, name: "Off" },
         { value: "quick", name: "Quick", tag: "For a CPU or NAS", source: "mixed", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
-          quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full: the fewest pictures, the smallest index. A moment is placed to within ~4 min." },
+          quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, every marker: the smallest index. A moment is found to within ~4 min." },
         { value: "fewer", name: "Fewer frames", recommended: true, tag: "For a CPU", source: "mixed", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
-          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full: about half the pictures of All frames. A moment is placed to within ~1 min." },
+          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, every marker: about half the pictures of All frames. A moment is found to within ~1 min." },
         { value: "all", name: "All frames", tag: "Needs a GPU", source: "mixed", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
-          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip: 3× the pictures of Quick, so a 3× larger index (~1.7 KB a picture). A moment is placed to within ~30 s." },
+          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip, every marker: 3× the pictures of Quick. A moment is found to within ~30 s." },
       ],
     },
     {
@@ -393,10 +393,10 @@
         // previews 32 right, from the files 38 (Accuracy)
         { value: "previews", name: "From Stash's previews", tag: "For a NAS", source: "previewsClips", quality: 53,
           good: "Good", time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of each scene's preview and each image's thumbnail, during the search update. Clips are read from their files, as their previews are only their first 30 s." },
+          reads: "5 frames of each scene and clip, and each image, during the search update." },
         { value: "files", name: "From your files", recommended: true, source: "files", quality: 63, good: "Better",
           time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of every scene and clip, and each image, read from your video and image files (on a NAS, over the network) during the search update." },
+          reads: "5 frames of each scene and clip, and each image, during the search update." },
       ],
     },
   ];
@@ -461,12 +461,13 @@
   // takes (against the slowest choice, for this library). Each bar starts where the choice above ended; the step a
   // choice adds is in colour when it's chosen, what it builds on is faint.
   // what a choice reads: nothing, only what Stash generated (previews, sprites, thumbnails), or your video files
+  // what a choice reads, said the same way for every feature: nothing, only what Stash generated, or your files
   const SOURCES = {
-    none: { text: "Reads no files", title: "Nothing is read from your library." },
-    generated: { text: "Stash's previews only", title: "Only what Stash generated: covers, previews and thumbnails. No video file is read." },
-    previewsClips: { text: "Previews + clip files", title: "Scenes from Stash's previews, images from thumbnails; clips from their video files." },
-    mixed: { text: "Sprites + clip files", title: "Scenes from Stash's sprites, images from thumbnails; clips from their video files." },
-    files: { text: "Reads video files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
+    none: { text: "Reads: no files", title: "Nothing is read from your library." },
+    generated: { text: "Reads: Stash's previews and thumbnails", title: "Only what Stash generated: covers, marker screenshots, previews and thumbnails. No video file is read." },
+    previewsClips: { text: "Reads: Stash's previews and thumbnails; clip files", title: "Scenes from Stash's previews, still images from thumbnails; clips from their video files, as their previews are only 30 s." },
+    mixed: { text: "Reads: Stash's sprites and thumbnails; clip files", title: "Scenes from Stash's sprites, still images from thumbnails, markers from their screenshots; clips from their video files." },
+    files: { text: "Reads: your video and image files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
   };
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
   function lanes(feature, counts) {
