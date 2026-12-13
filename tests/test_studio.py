@@ -281,9 +281,7 @@ try:
           "checks: what's read, and what couldn't be")
     _counts = by_id["text_pending"]["counts"]
     check(sum(c["read"] for c in _counts.values()) == 7 and sum(c["total"] for c in _counts.values()) == by_id["text_pending"]["total"]
-          and set(_counts) <= {"scene", "clip", "image"}, f"checks: read and total per kind, as the Tools page shows them ({_counts})")
-    check(_counts.get("clip", {}).get("total") == 1 and _counts.get("image", {}).get("total") == 1,
-          f"a clip (an image with a length) is counted apart from a still image ({_counts})")
+          and set(_counts) <= {"scene", "image"}, f"checks: read and total per kind, as the Tools page shows them ({_counts})")
 
     # Longest scene or clip (textMaxMinutes): longer ones aren't read, but text already read from them is kept
     _src = {"scene:1": ("a#1", "/v/a.mp4", 7200.0), "scene:2": ("b#1", "/v/b.mp4", 120.0),

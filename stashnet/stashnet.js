@@ -1052,7 +1052,6 @@
             ? `${number(ocr?.read)} / ${number(page.checks.text_pending.total)}` : number(ocr?.read) })),
       h(FoldCard, { title: "Info" },
         textReadRow(page, "Read scenes", "scene"),
-        textReadRow(page, "Read clips", "clip"),
         textReadRow(page, "Read images", "image")),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
         problemsRow(page, "text_failed", "Items whose text couldn't be read")));
