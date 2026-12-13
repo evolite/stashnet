@@ -106,6 +106,6 @@
 .stashnet-source { margin-top: 0.2rem; }
 .stashnet-source::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
   margin-right: 0.4rem; background: currentColor; }
-.stashnet-source.none, .stashnet-source.generated { color: #5ed3a0; }
-.stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
+.stashnet-source.none { color: #5ed3a0; }
+.stashnet-source.generated, .stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
 .stashnet-source.files { color: #f08a5d; }
