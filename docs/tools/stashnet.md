@@ -17,9 +17,9 @@ The page shows at once; its checks read the whole library and fill in their rows
 
 **Faces**, **Visual search** and **Text reading**, each with its choices and what they read. Under them, bars compare the choices: how good each is and how long its first update takes for your library, the chosen one in colour. Click a choice to save it; the feature folds to one line (**On**, **Off** or **Choose**), and clicking that line opens it again. A feature that's off reads nothing, loads no model and has no column below. Text reading needs Visual search: its text is read during that update. See [Configuration](../getting-started/configuration.md#features).
 
-## Stash tasks
+## Tasks
 
-While Stash runs or queues a task (a StashNet update, Generate, a scan), it's listed under the features with its progress and a **Stop** button, as in **Settings → Tasks**; the link under it opens that page, with the log. The card is gone when nothing runs, and the page checks again when a task ends.
+Under the features. **StashNet tasks** runs **Update face gallery** and **Update search index**, the same tasks as in **Settings → Tasks → Plugin Tasks**, for the features that are on. While Stash runs or queues a task (a StashNet update, Generate, a scan), it's listed below them with its progress and a **Stop** button, as in **Settings → Tasks**; the link opens that page, with the log. The page checks again when a task ends.
 
 ## General
 
@@ -62,7 +62,7 @@ StashNet uses the sprites, covers, thumbnails and screenshots Stash already made
 |---|---|
 | **Text read** | The scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads: **Update index** under Visual search reads them. |
 
-A button says **Queued** until the job is done; its progress is under **Stash tasks** at the top.
+A button says **Queued** until the job is done; its progress is under **Tasks** at the top.
 
 ## Items to fix
 

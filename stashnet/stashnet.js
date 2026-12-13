@@ -133,7 +133,7 @@
   // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. A finished
   // task reloads the page, as it may have changed what the checks count.
   const JOBS = "{ jobQueue { id status description progress subTasks } }";
-  function StashTasks({ onFinished }) {
+  function StashTasks({ onFinished, actions }) {
     const [jobs, setJobs] = React.useState([]);
     const seen = React.useRef(new Set());
     React.useEffect(() => {
@@ -158,8 +158,9 @@
       poll();
       return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
     }, [onFinished]);
-    if (!jobs.length) return null;
-    return h(Card, { title: "Stash tasks" },
+    if (!jobs.length && !actions) return null;
+    return h(Card, { title: "Tasks" },
+      actions,
       jobs.map((job) => {
         const percent = job.progress == null ? null : Math.round(job.progress * 100);
         const name = String(job.description).replace("Running plugin task: ", "");
@@ -736,7 +737,12 @@
 
     return h(React.Fragment, null,
       h(Features, { data, counts, save }),
-      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload })),
+      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload, actions: (facesOn || searchOn) &&
+        h(Row, { state: "info", name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+          facesOn && h(TaskButton, { label: "Update face gallery", job: jobs["Update face gallery"],
+            run: () => runTask("Update face gallery"), done: reload }),
+          searchOn && h(TaskButton, { label: "Update search index", job: jobs["Update search index"],
+            run: () => runTask("Update search index"), done: reload })) })),
       checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
       h(Heading, { className: "mt-4", text: "General", docs: "reference/configuration/" }),
       h(Card, null,
