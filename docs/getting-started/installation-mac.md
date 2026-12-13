@@ -135,7 +135,7 @@ Both paths use the same address. The default only works when Stash runs in Docke
 
 ### Generate Stash's pictures
 
-Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of decoding video. See [Your Stash library](stash-library.md).
+Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of decoding video and doesn't make its own; if Stash has made them already, skip this step. See [Your Stash library](stash-library.md).
 
 ### Build the face gallery and search index
 

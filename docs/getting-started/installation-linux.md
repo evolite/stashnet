@@ -480,7 +480,7 @@ numpy is installed into StashNet's folder the first time it runs, which needs in
 
 ## 3. Generate Stash's pictures
 
-Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of decoding video; see [Your Stash library](stash-library.md).
+Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of decoding video and doesn't make its own; if Stash has made them already, skip this step; see [Your Stash library](stash-library.md).
 
 ---
 

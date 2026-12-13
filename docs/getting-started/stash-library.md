@@ -1,6 +1,8 @@
 # Your Stash library
 
-StashNet reads the pictures Stash has already made, and decodes video only for the rest. Generate these with **Tasks → Generate**, and tick them under **Scan** too, so new files get them:
+StashNet doesn't make sprites, covers or thumbnails of its own: it reads the ones Stash has already made, and decodes video only for what's missing. If Stash has made them already, there's nothing to do.
+
+To make the missing ones, use Stash's own **Tasks → Generate** (it skips the ones that exist), and tick them under **Scan** too, so new files get them:
 
 | Generate | Used for | Without it |
 |---|---|---|
@@ -10,7 +12,7 @@ StashNet reads the pictures Stash has already made, and decodes video only for t
 | **Markers** (previews) | Visual search and duplicates read a marker's start from them. | Slower. |
 | **Marker screenshots** | A marker's first picture, also used by face learning. | A marker of a scene without a video file can't be read. |
 
-[Tools → StashNet](../tools/stashnet.md) shows what's missing and generates it.
+[Tools → StashNet](../tools/stashnet.md) shows how many are missing. Its **Generate missing** button starts that same Stash task for them; it's a Stash job, listed under **Settings → Tasks**.
 
 ## How each item is read
 

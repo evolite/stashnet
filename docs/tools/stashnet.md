@@ -25,7 +25,7 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | Row | What to do |
 |---|---|
 | **Face databases** | Your library, plus any external database. **Add** an [external source](../features/performer-identification.md#external-sources) (female StashDB and FansDB performers), or a database `.zip` or [index](../developers/database-format.md#index) by web address with **Add database**; an index lists its databases to **Add**, each with its version and date, and keeps them up to date. For a local `.zip`, the card says which folder to unzip it into. **Remove** deletes a database added by link or from an index, StashDB/FansDB, or an index with its databases, after you confirm. |
-| **Scene covers** | **Generate**, and **Turn on** for new scenes. |
+| **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
 | **Face gallery** | **Update faces**. |
@@ -34,11 +34,13 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 
 | Row | What to do |
 |---|---|
-| **Scrubber sprites** | **Generate**, and **Turn on**. The most important row. |
-| **Image thumbnails** | **Generate**, and **Turn on**. |
-| **Marker screenshots** | **Generate**, if you use markers. |
+| **Scrubber sprites** | **Generate missing**, and **Turn on**. The most important row. |
+| **Image thumbnails** | **Generate missing**, and **Turn on**. |
+| **Marker screenshots** | **Generate missing**, if you use markers. |
 | **Search index** | **Update index** once the rows above are **OK**. |
 | **Text read** | With **Read text in frames** on: the scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads. |
+
+StashNet uses the sprites, covers, thumbnails and screenshots Stash already made. **Generate missing** runs Stash's own Generate task for the ones that are missing only, and **Turn on** ticks the option under Stash's **Scan**, so new files get them; neither is a StashNet job.
 
 A button says **Queued** until the job is done; progress is under **Settings → Tasks**.
 

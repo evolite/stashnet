@@ -100,7 +100,7 @@
   }
 
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
-  function TaskButton({ label, run, primary, done, job }) {
+  function TaskButton({ label, run, primary, done, job, title }) {
     const [state, setState] = React.useState(null);
     const alive = React.useRef(true);
     React.useEffect(() => () => { alive.current = false; }, []);
@@ -119,6 +119,7 @@
       type: "button",
       className: `btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`,
       disabled: state === "Queued" || state === "Running",
+      title,
       onClick: () => follow(run),
     }, state || label);
   }
@@ -293,7 +294,8 @@
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
     const off = checks.scan_options ? checks.scan_options.items.map((item) => item.id) : [];
 
-    // a picture Stash generates: how many there are, whether Scan makes it for new files, and the two buttons
+    // a picture Stash generates: how many there are, whether Scan makes it for new files, and the two buttons.
+    // StashNet reads what Stash already made; the button runs Stash's own Generate task, for the missing ones only
     function generated(id, name, input, option) {
       const check = checks[id];
       if (!check) return null;
@@ -307,7 +309,10 @@
           type: "button", className: "btn btn-sm btn-primary",
           onClick: () => turnOnScanOption(option).then(reload),
         }, "Turn on"),
-        h(TaskButton, { label: "Generate", run: () => generate(input), done: reload }));
+        missing(check) && h(TaskButton, {
+          label: "Generate missing", run: () => generate(input), done: reload,
+          title: "Runs Stash's own Generate task for the ones that are missing. Ones Stash already made are kept and used as they are.",
+        }));
     }
 
     const countState = (check) => {
