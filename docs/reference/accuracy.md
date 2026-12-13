@@ -41,19 +41,19 @@ At the default threshold, reading 8 frames of a clip beats reading 1. The defaul
 
 ## Speed or accuracy
 
-What each **Face learning** setting ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)) gets right. 340 held-out scenes with a face, read as identify reads them: a moment counting double and 7 frames from the 12 s around it. Faces learned from these scenes were left out of every setting. 59,000 people: this library's 1,277 performers, female StashDB and FansDB.
+What each **Face learning** choice ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)) gets right. 340 held-out scenes with a face, read as identify reads them: a moment counting double and 7 frames from the 12 s around it. Faces learned from these scenes were left out of every setting. 59,000 people: this library's 1,277 performers, female StashDB and FansDB.
 
 | Face learning | Faces learned | Right | Wrong | No suggestion |
 |---|---|---|---|---|
-| `best` | 3,896 | 92.6% | 6.8% | 0.6% |
-| `fast` | 2,179 | 92.4% | 7.1% | 0.6% |
-| `instant` | 0 | 79.7% | 15.3% | 5.0% |
+| All scenes and images | 3,896 | 92.6% | 6.8% | 0.6% |
+| One scene per performer | 2,179 | 92.4% | 7.1% | 0.6% |
+| Face databases only | 0 | 79.7% | 15.3% | 5.0% |
 
 - **One scene each is nearly as good as all of them.** The faces from that one scene matter: with a single frame, a profile picture and StashDB's faces alone found 74%, with two faces from a scene added 91% (3,088 faces of the same library).
-- **With `instant`, a wrong performer on top is twice as likely.** StashDB's 1 to 3 posed faces per performer look less like your frames than faces from your own scenes do, and look-alikes among 59,000 people win more often. Raise the **Match threshold** for fewer, surer suggestions.
-- **Every scene here has a performer linked to StashDB or FansDB** (1,050 of 1,277 performers are linked or have a unique name there). A library with fewer links gets less from `instant`.
+- **With face databases only, a wrong performer on top is twice as likely.** StashDB's 1 to 3 posed faces per performer look less like your frames than faces from your own scenes do, and look-alikes among 59,000 people win more often. Raise the **Match threshold** for fewer, surer suggestions.
+- **Every scene here has a performer linked to StashDB or FansDB** (1,050 of 1,277 performers are linked or have a unique name there). A library with fewer links gets less from face databases only.
 
-`fast` was worked out from the faces `best` learned, keeping each performer's profile picture and the faces from the item `fast` picks. The script is `tests/eval_clip.py`.
+One scene per performer was worked out from the faces all scenes and images learned, keeping each performer's profile picture and the faces from the scene it picks. The script is `tests/eval_clip.py`.
 
 ## Search by your tags
 

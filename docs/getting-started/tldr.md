@@ -27,6 +27,8 @@ Leave the rest at their defaults ([Configuration](configuration.md)).
 
 Under **Face databases**, press **Add** next to StashDB (female) and FansDB (female) for suggestions of performers who aren't in your Stash. Each needs that site under **Settings → Metadata Providers**.
 
+Under **How should StashNet learn faces?**, choose how much of your library is read: it shows the time and accuracy of each for your library ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
+
 Work down [Tools → StashNet](../tools/stashnet.md) until no row you need says **Fix** or **Run**. The first updates take minutes on a GPU and hours on a CPU; later ones only read what's new.
 
 ## 5. Try it in the Playground (Stash → Settings → Tools → StashNet Playground)

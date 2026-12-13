@@ -102,7 +102,7 @@
   }
 
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
-  function TaskButton({ label, run, primary, done, job, title }) {
+  function TaskButton({ label, run, primary, done, job, title, disabled }) {
     const [state, setState] = React.useState(null);
     const alive = React.useRef(true);
     React.useEffect(() => () => { alive.current = false; }, []);
@@ -120,7 +120,7 @@
     return h("button", {
       type: "button",
       className: `btn btn-sm ${primary ? "btn-primary" : "btn-secondary"}`,
-      disabled: state === "Queued" || state === "Running",
+      disabled: disabled || state === "Queued" || state === "Running",
       title,
       onClick: () => follow(run),
     }, state || label);
@@ -248,7 +248,7 @@
 
     const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers, local: true },
       ...data.faces.external];
-    const notLearned = (db) => db.local && !db.performers && data.faces.learning === "instant";
+    const notLearned = (db) => db.local && !db.performers && ["databases", null].includes(data.faces.learning);
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
@@ -291,11 +291,84 @@
       }));
   }
 
-  // the faceLearning setting, as the Tools page says it
-  const LEARNING = { best: "Best: slowest, most accurate", fast: "Fast: one scene each, nearly as accurate",
-    instant: "Instant: face databases only, less accurate" };
+  // Face learning: how much of the library Update faces reads, saved as the faceLearning plugin setting.
+  // Times are worked out from the measured rates (Performance: 7.1 frames a second on 4 CPU cores, 74 on a GPU)
+  // and the frames each choice reads per performer; "right" is identify on 340 held-out scenes (Accuracy).
+  const LEARNING = [
+    { id: "databases", name: "Face databases only", tag: "For a NAS", frames: 0, right: 80,
+      rightText: "80% · twice as many wrong", value: "Face databases only",
+      reads: "Reads nothing from your library: suggests from the face databases added above, for your performers linked there or with a name only one entry has." },
+    { id: "one", name: "One scene per performer", tag: "Best on a CPU", frames: 5, right: 92, rightText: "92%",
+      value: "One scene per performer", reads: "Their profile picture and one scene where they're alone, else one image." },
+    { id: "all", name: "All scenes and images", frames: 45, right: 93, rightText: "93%",
+      value: "All scenes and images", reads: "Their profile picture, up to 8 scenes and 12 images." },
+  ];
+  const RATES = { cpu: 7.1, gpu: 74 };
+
+  function duration(seconds) {
+    if (seconds < 90) return "seconds";
+    if (seconds < 5400) return `~${Math.round(seconds / 60)} min`;
+    return `~${(seconds / 3600).toFixed(1)} h`;
+  }
+
+  async function saveLearning(mode) {
+    const { configuration } = await gql(`{ configuration { plugins(include: ["${PLUGIN}"]) } }`);
+    const current = (configuration.plugins || {})[PLUGIN] || {};
+    await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
+      { p: PLUGIN, i: { ...current, faceLearning: mode } });
+  }
+
+  function LearningPicker({ current, performers, onDone }) {
+    const [picked, setPicked] = React.useState(current);
+    const [saving, setSaving] = React.useState(null);
+    async function save() {
+      setSaving("Saving…");
+      try {
+        await saveLearning(picked);
+        await onDone();
+      } catch (error) {
+        setSaving(error.message);
+      }
+    }
+    const time = (choice) => {
+      if (!choice.frames) return "Seconds";
+      const frames = choice.frames * performers;
+      return `${duration(frames / RATES.cpu)} on 4 CPU cores · ${duration(frames / RATES.gpu)} on a GPU`;
+    };
+    const longest = Math.max(...LEARNING.map((choice) => choice.frames));
+    return h(Card, { title: "How should StashNet learn faces?", docs: "features/face-learning/#speed-or-accuracy" },
+      h("div", { className: "stashnet-picker" },
+        h("div", { className: "small text-muted" },
+          `Faster means fewer of your own scenes are read. Times are for your ${number(performers)} performers. You can change this later.`),
+        LEARNING.map((choice) => h("button", {
+          key: choice.id, type: "button", "aria-pressed": picked === choice.id,
+          className: `stashnet-choice${picked === choice.id ? " active" : ""}`, onClick: () => setPicked(choice.id),
+        },
+          h("span", { className: "stashnet-dot", "aria-hidden": true }),
+          h("span", null,
+            h("span", { className: "stashnet-choice-name" }, choice.name,
+              choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
+            h("span", { className: "small text-muted d-block" }, choice.reads),
+            h("span", { className: "stashnet-meters" },
+              h("span", null, h("span", { className: "small text-muted" }, "First update"),
+                h("span", { className: "stashnet-bar stashnet-bar-time" },
+                  h("i", { style: { width: `${Math.max(2, (100 * choice.frames) / longest)}%` } })),
+                h("span", { className: "small" }, time(choice))),
+              h("span", null, h("span", { className: "small text-muted" }, "Right performer"),
+                h("span", { className: "stashnet-bar stashnet-bar-right" }, h("i", { style: { width: `${choice.right}%` } })),
+                h("span", { className: "small" }, choice.rightText)))))),
+        h("div", { className: "stashnet-actions justify-content-end" },
+          saving && saving !== "Saving…" && h("span", { className: "small text-danger" }, saving),
+          current && h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: () => onDone(false) },
+            "Cancel"),
+          h("button", {
+            type: "button", className: "btn btn-sm btn-primary", disabled: !picked || saving === "Saving…",
+            onClick: save,
+          }, saving === "Saving…" ? saving : "Save"))));
+  }
 
   function Page({ data, jobs, reload }) {
+    const [picking, setPicking] = React.useState(false);
     // checks that couldn't be made are left out
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
@@ -334,16 +407,19 @@
     const problems = (id, name) => checks[id] && missing(checks[id]) > 0 &&
       h(ItemList, { state: "warn", name, check: checks[id] });
 
-    function update(id, name, task, feature, label, value, empty) {
+    function update(id, name, task, feature, label, value, empty, waiting) {
       const pending = checks[id] ? missing(checks[id]) : 0;
       const failed = !jobs[task] && data[feature].task_error;
       let state = "ok";
-      if (failed) state = "warn";
+      if (waiting) state = "info";
+      else if (failed) state = "warn";
       else if (pending || empty) state = "run";
-      return h(Row, {
-        state, name, value,
-        sub: failed ? `Last run failed: ${failed}` : pending > 0 && `${number(pending)} to read`,
-      }, h(TaskButton, { label, primary: pending > 0, job: jobs[task], run: () => runTask(task), done: reload }));
+      let sub = pending > 0 && `${number(pending)} to read`;
+      if (waiting) sub = waiting;
+      else if (failed) sub = `Last run failed: ${failed}`;
+      return h(Row, { state, name, value, sub }, h(TaskButton, {
+        label, primary: pending > 0, job: jobs[task], run: () => runTask(task), done: reload, disabled: !!waiting,
+      }));
     }
 
     const models = checks.ml_models;
@@ -363,6 +439,9 @@
     const noNumpy = data.faces.problem === "needs_numpy";
     const autoUpdate = data.faces.auto_update.on;
     const learning = data.faces.learning;
+    const choice = LEARNING.find((c) => c.id === learning);
+    const learnsNothing = !learning || learning === "databases";
+    const performers = checks.performer_pictures ? checks.performer_pictures.total : data.faces.performers;
     const search = data.search;
 
     return h(React.Fragment, null,
@@ -374,19 +453,29 @@
         h("section", null,
           h(Heading, { className: "mt-4", text: "Faces", docs: "features/face-learning/" }),
           h(Databases, { data, reload }),
+          (!learning || picking) && h(LearningPicker, {
+            current: learning, performers,
+            onDone: (saved = true) => { setPicking(false); return saved ? reload() : null; },
+          }),
           h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
+            h(Row, {
+              state: learning ? "ok" : "run", name: "Face learning", docs: "features/face-learning/#speed-or-accuracy",
+              value: choice ? choice.value : "Not chosen", sub: !learning && "Choose above before the first update",
+            }, h("button", {
+              type: "button", className: "btn btn-sm btn-secondary", disabled: !learning || picking,
+              onClick: () => setPicking(true),
+            }, "Change")),
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
-              `${number(data.faces.performers)} performers`, !data.faces.performers && learning !== "instant")),
+              learnsNothing ? "Not learned" : `${number(data.faces.performers)} performers`,
+              !data.faces.performers && !learnsNothing, !learning && "Waits for a face learning choice")),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
               count("images_with_performers", "Images with performers"),
-            h(Row, { state: "info", name: "Face learning", value: LEARNING[learning] || LEARNING.best,
-              docs: "features/face-learning/#speed-or-accuracy" }),
             h(Row, { state: "info", name: "Auto-update", value: autoUpdate ? "After every change" : "Off",
               docs: "features/face-learning/#auto-update" })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),

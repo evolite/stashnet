@@ -28,10 +28,10 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
-            built_at, learning: best|fast|instant, auto_update: {on, next_at}, task_error}, search: {problem, model,
+            built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
             pictures, marker, image, scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
   update_faces   updates the face gallery -> {performers, learned, new, failed}; reads as much of the library as
-            the faceLearning setting says (best, fast: one item per performer, instant: the external databases alone)
+            the faceLearning setting says (all, one item per performer, databases: the external databases alone)
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
@@ -168,13 +168,28 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
-# Face learning, speed against accuracy: how much of your library Update face gallery reads. best (up to MINE_SCENES
-# scenes and MINE_IMAGES images per performer), fast (their profile picture and one scene, else one image: ~9 times
-# less) or instant (nothing: the external databases alone, for a NAS or a slow CPU). Identify on 340 held-out scenes,
-# 8 frames: 92.6% right with best, 92.4% with fast, 79.7% with instant (docs, Accuracy; tests/eval_clip.py).
-LEARNING_MODES = ("best", "fast", "instant")
-FACE_LEARNING = os.environ.get("FACE_LEARNING", "best").strip().lower()
-FACE_LEARNING = FACE_LEARNING if FACE_LEARNING in LEARNING_MODES else "best"
+# Face learning, speed against accuracy: how much of your library Update face gallery reads. all (up to MINE_SCENES
+# scenes and MINE_IMAGES images per performer), one (their profile picture and one scene, else one image: ~9 times
+# less) or databases (nothing: the external databases alone, for a NAS or a slow CPU). Identify on 340 held-out
+# scenes, 8 frames: 92.6% right with all, 92.4% with one, 79.7% with databases (docs, Accuracy; tests/eval_clip.py).
+# Chosen on the Tools page (the faceLearning setting); until then nothing is read, unless faces were learned before.
+LEARNING_MODES = ("databases", "one", "all")
+FACE_LEARNING = os.environ.get("FACE_LEARNING", "").strip().lower()
+FACE_LEARNING = FACE_LEARNING if FACE_LEARNING in LEARNING_MODES else ""
+
+
+def learning(root):
+    """The face learning in effect: the setting, else "all" where faces were learned before it existed, else None
+    (not chosen yet: nothing is read)."""
+    if FACE_LEARNING:
+        return FACE_LEARNING
+    return "all" if people.read_json(os.path.join(root, "gallery", MANIFEST), {}).get("performers") else None
+
+
+def reads_nothing(root):
+    return learning(root) in (None, "databases")
+
+
 def cpu_limit(cgroup="/sys/fs/cgroup"):
     """The CPUs a container limit (docker --cpus, cgroup v2 or v1) allows, or None without one."""
     try:
@@ -306,7 +321,7 @@ def configure(stash):
         if mode in LEARNING_MODES:
             FACE_LEARNING = mode
         else:
-            log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {FACE_LEARNING}")
+            log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {FACE_LEARNING or 'none'}")
     if settings.get("readText") is not None:
         READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
     if setting_text(settings, "databaseUrls"):
@@ -1017,7 +1032,7 @@ def stable_order(pid, key):
     return hashlib.sha1(f"{pid}:{key}".encode(), usedforsecurity=False).hexdigest()
 
 
-def pick_items(items, refs, mined, names):
+def pick_items(items, refs, mined, names, mode="all"):
     """Per performer, the next items to examine (solo first), within the per-performer caps."""
     by_performer = {}
     for item in items:
@@ -1028,15 +1043,15 @@ def pick_items(items, refs, mined, names):
     for pid, candidates in by_performer.items():
         if len(refs.get(pid, [])) >= MAX_PER_PERFORMER:
             continue
-        for key, performer_ids, frames in items_for(pid, candidates, refs, set(mined.get(pid, []))):
+        for key, performer_ids, frames in items_for(pid, candidates, refs, set(mined.get(pid, [])), mode):
             picked.setdefault(key, (performer_ids, frames, set()))[2].add(pid)
     return picked
 
 
-def items_for(pid, candidates, refs, seen):
+def items_for(pid, candidates, refs, seen, mode="all"):
     """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
     profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
-    if FACE_LEARNING == "fast":
+    if mode == "one":
         if seen:
             return []
         scenes_left = images_left = 1
@@ -1044,9 +1059,9 @@ def items_for(pid, candidates, refs, seen):
         scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
         images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
     candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-    candidates.sort(key=lambda c: (len(c[1]) != 1, FACE_LEARNING == "fast" and not c[0].startswith("scene:"),
+    candidates.sort(key=lambda c: (len(c[1]) != 1, mode == "one" and not c[0].startswith("scene:"),
                                    stable_order(pid, c[0])))
-    if FACE_LEARNING == "fast":
+    if mode == "one":
         candidates = candidates[:1]
     chosen = []
     for candidate in candidates:
@@ -1161,13 +1176,13 @@ def add_diverse(existing, new, cap):
     return added
 
 
-def mine(stash, profile_rows, kept_rows, mined, names, errors):
+def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
     """Phase 2. Returns (new rows, failed items)."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
-    picked = pick_items(stash.tagged_items(), refs, mined, names)
+    picked = pick_items(stash.tagged_items(), refs, mined, names, mode)
     read, failed = read_picked(stash, picked, mined, errors)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
@@ -1841,7 +1856,7 @@ def ever_run(conn):
     root = data_dir(conn)
     external = os.path.join(root, "external")
     faces = os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
-        FACE_LEARNING == "instant" and os.path.isdir(external)
+        reads_nothing(root) and os.path.isdir(external)
         and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external)))
     return [task for task, done in ((FACE_TASK, faces),
                                     (SEARCH_TASK, os.path.exists(os.path.join(root, "search", "manifest.json"))))
@@ -1915,7 +1930,8 @@ def lower_priority():
 
 def update_gallery(conn):
     lower_priority()
-    if FACE_LEARNING != "instant" and not ml_reachable():
+    mode = learning(data_dir(conn))
+    if mode not in (None, "databases") and not ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
@@ -1924,7 +1940,7 @@ def update_gallery(conn):
     sites = subscribed_sources(gallery.root)
     subscribe(gallery.root, sites, connected_sites(stash, sites) if sites else set())
     performers = stash.performers()
-    if FACE_LEARNING == "instant":
+    if mode in (None, "databases"):
         return update_without_learning(gallery, performers)
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
@@ -1934,7 +1950,7 @@ def update_gallery(conn):
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
     errors = {}
-    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors) if LEARN_FROM_SCENES
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode) if LEARN_FROM_SCENES
                              else ([], 0))
     write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
     rows = profile_rows + kept_rows + new_rows
@@ -1951,13 +1967,13 @@ def update_gallery(conn):
 
 
 def update_without_learning(gallery, performers):
-    """Face learning: instant. Nothing of your library is read: faces learned before are kept as they are, and the
+    """Face learning: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
     people database is built again from them and the external databases."""
     faces = iter(gallery.vectors)
     gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
     built = build_index(gallery, performers, reuse=True)
     log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
-             "faces aren't learned from your library (Face learning: instant)")
+             "faces aren't learned from your library (Face learning: databases, or not chosen yet)")
     learned = [row for row in gallery.rows if row["face"]]
     return {"performers": len({row["id"] for row in learned}), "learned": len(learned), "new": 0, "failed": 0}
 
@@ -3687,7 +3703,7 @@ def text_checks(stash, conn):
 def face_update_checks(stash, gallery):
     """What the next "Update face gallery" would read (new profile pictures, scenes and images), picked the way the
     update picks it, and why the last one couldn't read some. Learning no faces, it reads nothing."""
-    if FACE_LEARNING == "instant":
+    if reads_nothing(gallery.root):
         return [check_result("faces_pending", 0, [], "info"), check_result("faces_failed", 0, [])]
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
@@ -3700,7 +3716,7 @@ def face_update_checks(stash, gallery):
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
     tagged = stash.tagged_items() if LEARN_FROM_SCENES else []
-    picked = pick_items(tagged, refs, mined, names)
+    picked = pick_items(tagged, refs, mined, names, learning(gallery.root))
 
     def as_item(key):
         kind, item_id = key.split(":", 1)
@@ -3756,7 +3772,7 @@ def performer_checks(stash, gallery):
         f"taggedImages: findImages(filter: {{per_page: 0}}, image_filter: {{{tagged}}}) {{ count }} }}")
     people_checks = [check_result("performer_faces", len(performers), without(learned), "info"),
                      check_result("performer_pictures", len(performers), without(pictured), "info")]
-    if FACE_LEARNING == "instant":  # nobody's face is learned on purpose: not worth listing
+    if reads_nothing(gallery.root):  # nobody's face is learned on purpose: not worth listing
         people_checks.pop(0)
     if not performers:  # nobody to learn: not a pass
         for entry in people_checks:
@@ -3822,7 +3838,7 @@ def health_checks(conn, gallery):
 
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
-             "learning": FACE_LEARNING, "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
+             "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
                  **dict.fromkeys(search.TYPES, 0), "ocr": {"on": READ_TEXT, "read": 0, "problem": None},
                  "task_error": None}

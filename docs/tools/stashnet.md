@@ -28,7 +28,9 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
-| **Face gallery** | **Update faces**. With **Face learning** set to `instant`, it reads nothing and only keeps the face databases up to date. |
+| **How should StashNet learn faces?** | Shown until you choose: pick one by its first-update time and accuracy, and **Save** ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)). |
+| **Face learning** | Your choice. **Change** shows the choices again. |
+| **Face gallery** | **Update faces**, once face learning is chosen. With **Face databases only**, it reads nothing and only keeps the face databases up to date. |
 
 ## Visual search
 

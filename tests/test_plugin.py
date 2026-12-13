@@ -39,6 +39,7 @@ sn.Stash, sn.ml_faces, sn.upscale_small, sn.ml_reachable = FakeStash, fake_ml, (
 DEFAULTS = (sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_SCENES)
 def reset():
     sn.ML_URL, sn.MODEL, sn.MATCH_THRESHOLD, sn.WORKERS, sn.LEARN_FROM_SCENES = DEFAULTS
+    sn.FACE_LEARNING = "all"  # these tests learn faces; a new install reads nothing until one is chosen
     sn.MATCH_THRESHOLD_CLIP = DEFAULTS[2]
 
 # settings: empty settings keep env/defaults; set values override them
@@ -161,33 +162,40 @@ check(r["new"] == 1 and len(mined) == 1 and mined[0]["id"] == "1", f"a tagged sc
 check(sn.refresh(conn)["new"] == 0, "an examined scene isn't read again")
 sn.Stash = FakeStash; sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 
-# Face learning: fast (one item per performer, a scene first, solo first), or instant (nothing read)
-SETTINGS.clear(); reset(); SETTINGS["faceLearning"] = " Fast "; sn.configure(FakeStash({}))
-check(sn.FACE_LEARNING == "fast", "the faceLearning setting is read, case and spaces ignored")
+# Face learning: one (one item per performer, a scene first, solo first), databases (nothing read), or not chosen
+sn.FACE_LEARNING = ""
+check(sn.learning(d) == "all" and sn.learning(tempfile.mkdtemp()) is None,
+      "not chosen: all where faces were learned before, else nothing is read")
+SETTINGS.clear(); reset(); SETTINGS["faceLearning"] = " One "; sn.configure(FakeStash({}))
+check(sn.FACE_LEARNING == "one" and sn.learning(d) == "one", "the faceLearning setting is read, case and spaces ignored")
 SETTINGS["faceLearning"] = "some"; sn.configure(FakeStash({}))
-check(sn.FACE_LEARNING == "fast", "an unknown faceLearning value keeps the last one")
+check(sn.FACE_LEARNING == "one", "an unknown faceLearning value keeps the last one")
 _items = [("image:1", ["1"], []), ("scene:2", ["1", "2"], []), ("scene:3", ["1"], []), ("image:4", ["1"], [])]
-check([c[0] for c in sn.items_for("1", _items, {"1": [1]}, set())] == ["scene:3"],
-      "fast: a single item, a scene where she's alone first")
-check([c[0] for c in sn.items_for("1", _items[:1] + _items[3:], {"1": [1]}, set())] in (["image:1"], ["image:4"]),
-      "fast: an image when she's in no scene")
-check(sn.items_for("1", _items, {"1": [1]}, {"image:1"}) == [], "fast: nothing more once an item was read for her")
-sn.FACE_LEARNING = "best"
-check(len(sn.items_for("1", _items, {"1": [1]}, set())) == 4, "best: every item within the caps")
-SETTINGS["faceLearning"] = "instant"; sn.configure(FakeStash({})); sn.Stash = FakeStash; sn.LEARN_FROM_SCENES = True
+check([c[0] for c in sn.items_for("1", _items, {"1": [1]}, set(), "one")] == ["scene:3"],
+      "one: a single item, a scene where she's alone first")
+check([c[0] for c in sn.items_for("1", _items[:1] + _items[3:], {"1": [1]}, set(), "one")] in (["image:1"], ["image:4"]),
+      "one: an image when she's in no scene")
+check(sn.items_for("1", _items, {"1": [1]}, {"image:1"}, "one") == [], "one: nothing more once an item was read for her")
+check(len(sn.items_for("1", _items, {"1": [1]}, set())) == 4, "all: every item within the caps")
+SETTINGS["faceLearning"] = "databases"; sn.configure(FakeStash({})); sn.Stash = FakeStash; sn.LEARN_FROM_SCENES = True
 _before = open(os.path.join(d, "gallery", "entries.jsonl")).read()
 _reads.clear(); sn.ml_faces = lambda image, min_score=0.7: (_reads.append(image), fake_ml(image, min_score))[1]
 sn.ml_reachable = lambda: False
 r = sn.refresh(conn)
-check(_reads == [] and r["new"] == 0 and r["performers"] == 2, f"instant: nothing read, not even the ML server needed ({r})")
-check(open(os.path.join(d, "gallery", "entries.jsonl")).read() == _before, "instant: faces learned before are kept")
-check(sn.health(conn)["faces"]["learning"] == "instant", "health says how faces are learned")
+check(_reads == [] and r["new"] == 0 and r["performers"] == 2, f"databases: nothing read, not even the ML server needed ({r})")
+check(open(os.path.join(d, "gallery", "entries.jsonl")).read() == _before, "databases: faces learned before are kept")
+check(sn.health(conn)["faces"]["learning"] == "databases", "health says how faces are learned")
+sn.FACE_LEARNING = ""; _fresh = {"Dir": tempfile.mkdtemp()}; _reads.clear()
+r = sn.refresh(_fresh)
+check(_reads == [] and r["performers"] == 0 and sn.health(_fresh)["faces"]["learning"] is None,
+      "not chosen, nothing learned before: the update reads nothing, and health says no choice is made")
+sn.FACE_LEARNING = "databases"
 _bare = {"Dir": tempfile.mkdtemp()}
-check(sn.FACE_TASK not in sn.ever_run(_bare), "instant: no face database yet, nothing for auto-update to keep up to date")
+check(sn.FACE_TASK not in sn.ever_run(_bare), "databases: no face database yet, nothing for auto-update to keep up to date")
 os.makedirs(os.path.join(sn.data_dir(_bare), "external", "stashdb.org"))
-check(sn.FACE_TASK in sn.ever_run(_bare), "instant: a face database added is enough for auto-update to keep it up to date")
+check(sn.FACE_TASK in sn.ever_run(_bare), "databases: a face database added is enough for auto-update to keep it up to date")
 sn.ml_faces, sn.ml_reachable = fake_ml, (lambda: True)
-SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.FACE_LEARNING = "best"; sn.LEARN_FROM_SCENES = False
+SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 
 # the gallery is a source folder like any external database
 _g = json.load(open(os.path.join(d, "gallery", "manifest.json")))

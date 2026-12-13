@@ -46,8 +46,8 @@ settings:
     description: Only suggest performers of these genders, comma-separated, e.g. FEMALE, TRANSGENDER_FEMALE. Others are FEMALE, MALE, TRANSGENDER_MALE, INTERSEX, NON_BINARY. People whose gender isn't known are always suggested. Empty suggests everyone.
     type: STRING
   faceLearning:
-    displayName: "Face learning: best, fast or instant"
-    description: "Speed against accuracy of performer suggestions. best (empty): slowest, most accurate, 93% right; reads up to 8 scenes and 12 images per performer (1,000 performers: ~1.8 h on 4 CPU cores, ~10 min on a GPU). fast: 9x faster, nearly as accurate, 92% right; one scene or image per performer (~12 min on 4 CPU cores). instant: reads nothing, 80% right and twice as many wrong suggestions; uses only the face databases you added (StashDB, FansDB). On a NAS or a slow CPU, use fast."
+    displayName: Face learning
+    description: "Chosen on Tools → StashNet, which shows the time and accuracy of each. databases - reads nothing, suggests from the face databases you added. one - one scene per performer. all - all their scenes and images. Empty - not chosen yet: nothing is read (faces learned before count as all)."
     type: STRING
   workers:
     displayName: Workers
