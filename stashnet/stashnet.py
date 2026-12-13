@@ -4351,10 +4351,12 @@ def text_checks(stash, conn):
         kind, item_id = code.split(":", 1)
         return {"type": kind, "id": item_id, **({"error": error} if error is not None else {})}
 
-    # per kind, like Visual search's indexed counts: {"scene": {"read", "total"}, "image": ...}
+    # per kind, like Visual search's indexed counts: {"scene": {"read", "total"}, "clip": ..., "image": ...}; a clip
+    # is an image with a video file (it has a length)
     pending, counts, left = check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"), {}, set(waiting)
-    for code in sources:
-        kind = counts.setdefault(code.split(":", 1)[0], {"read": 0, "total": 0})
+    for code, source in sources.items():
+        kind = code.split(":", 1)[0]
+        kind = counts.setdefault("clip" if kind == "image" and source[2] else kind, {"read": 0, "total": 0})
         kind["total"] += 1
         kind["read"] += code not in left
     pending["counts"] = counts
