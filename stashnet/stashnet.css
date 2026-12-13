@@ -1,7 +1,5 @@
 /* Layout only: colours, fonts and borders come from Stash and the user's theme. */
 .stashnet-page { max-width: 1180px; padding-bottom: 2rem; }
-.stashnet-help { margin-left: 0.4rem; font-size: 0.85em; opacity: 0.7; }
-.stashnet-help:hover { opacity: 1; }
 .stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
 .stashnet-version { font-size: 0.55em; font-weight: normal; }
 .stashnet-links { display: flex; gap: 1rem; }
@@ -9,6 +7,7 @@
 .stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
   padding: 0.5rem 0; overflow-wrap: anywhere; }
 .stashnet-card > * + * { border-top: 1px solid rgba(128, 128, 128, 0.25); }
+.stashnet-below { grid-column: 2 / -1; }
 .stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
 .stashnet-actions { display: flex; gap: 0.4rem; }
 .stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; }

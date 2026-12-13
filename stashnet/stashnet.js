@@ -76,12 +76,16 @@
       h(Link, { to }, toLabel),
       h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
 
-  function Row({ state, name, sub, value, docs, children }) {
+  // One line of a card: badge, name with its description under it, value, buttons. The ? to its docs ends the
+  // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.
+  function Row({ state, name, sub, value, docs, below, children }) {
+    const help = docs && h(Help, { docs, about: typeof name === "string" ? name : "this row" });
     return h("div", { className: "stashnet-row" },
       h("div", null, state && h(Badge, { state })),
-      h("div", null, name, docs && h(Help, { docs, about: typeof name === "string" ? name : "this row" }), sub && h("div", { className: "small text-muted" }, sub)),
+      h("div", null, name, !sub && help, sub && h("div", { className: "small text-muted" }, sub, help)),
       h("div", { className: "stashnet-value" }, value),
-      h("div", { className: "stashnet-actions" }, children));
+      h("div", { className: "stashnet-actions" }, children),
+      below && h("div", { className: "stashnet-below" }, below));
   }
 
   // "Saving…" while a change is saved, else what went wrong
@@ -105,7 +109,7 @@
   function Help({ docs, about }) {
     if (!docs) return null;
     return h("a", {
-      className: "stashnet-help", href: `${DOCS}${docs}`, target: "_blank", rel: "noopener",
+      href: `${DOCS}${docs}`, target: "_blank", rel: "noopener noreferrer",
       title: `Docs: ${about}`, "aria-label": `Docs: ${about}`,
     }, Icon && QUESTION ? h(Icon, { icon: QUESTION }) : "?");
   }
@@ -741,7 +745,7 @@
       state: unreachable || broken ? "warn" : "ok", value,
       docs: mlDocs(unreachable, broken),
       name: h("label", { htmlFor: "stashnet-ml-url", className: "mb-0" }, "ML server address"),
-      sub: h(React.Fragment, null,
+      below: h(React.Fragment, null,
         h("span", { className: "stashnet-inline-form" },
           h("input", {
             id: "stashnet-ml-url", className: "form-control form-control-sm text-input", value: url,
@@ -749,7 +753,7 @@
           }),
           h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: test, disabled: !url.trim() }, "Test"),
           h("button", { type: "button", className: `btn btn-sm ${changed ? "btn-primary" : "btn-secondary"}`, onClick: save, disabled: !changed }, "Save")),
-        h("span", { className: "d-block" }, note || (broken
+        h("span", { className: "d-block small text-muted" }, note || (broken
           ? models.items.map((item) => `${item.id}: ${item.error}`).join(" · ")
           : h(React.Fragment, null, "Immich ML or stashnet-ml · ",
             h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide"))))),
