@@ -621,26 +621,19 @@
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
     const [busy, setBusy] = React.useState(false);
-    async function flip(event) {
-      if (busy || event.target.closest("a")) return; // the ? opens the docs, it doesn't flip the switch
+    async function flip() {
       setBusy(true);
       try { await save({ [toggle.setting]: !on }); } finally { setBusy(false); }
     }
-    // a div, not a button, so the ? link can sit inside the box
     return h("div", { className: "stashnet-feature-toggle" },
-      h("div", { className: "stashnet-also small text-muted" }, "Also"),
-      h("div", {
-        role: "checkbox", tabIndex: 0, "aria-checked": on, "aria-disabled": busy,
-        className: `stashnet-choice${on ? " active" : ""}${busy ? " busy" : ""}`, onClick: flip,
-        onKeyDown: (event) => {
-          if (event.key !== " " && event.key !== "Enter") return;
-          event.preventDefault();
-          flip(event);
-        },
+      h("div", { className: "stashnet-also small text-muted" }, "Also", h(Help, { docs: toggle.docs, about: toggle.name })),
+      h("button", {
+        type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
+        className: `stashnet-choice${on ? " active" : ""}`, onClick: flip,
       },
         h("span", { className: "stashnet-dot", "aria-hidden": true }),
         h("span", null,
-          h("span", { className: "stashnet-choice-name" }, toggle.name, h(Help, { docs: toggle.docs, about: toggle.name }),
+          h("span", { className: "stashnet-choice-name" }, toggle.name,
             toggle.tag && h("span", { className: "badge badge-info ml-2" }, toggle.tag)),
           h("span", { className: "small text-muted d-block" }, toggle.sub(on)))));
   }
