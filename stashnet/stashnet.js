@@ -356,26 +356,26 @@
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
         { value: "off", name: "Off" },
-        { value: "databases", name: "Face databases only", tag: "For a NAS",
+        { value: "databases", name: "Face databases only", tag: "For a NAS", good: "Basic", time: "Nothing read",
           reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
-        { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", work: (c) => 5 * c.performers,
+        { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 5 * c.performers,
           reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", work: (c) => 45 * c.performers,
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 45 * c.performers,
           reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network)." },
       ],
     },
     {
       id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
-      quality: "Search quality",
+      quality: "Search quality", qualityFrom: 90,
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
-        { value: "quick", name: "Quick", tag: "For a CPU or NAS", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
+        { value: "quick", name: "Quick", tag: "For a CPU or NAS", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
           quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full. A moment is placed to within ~4 min." },
-        { value: "fewer", name: "Fewer frames", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
+        { value: "fewer", name: "Fewer frames", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
           quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full. A moment is placed to within ~1 min." },
-        { value: "all", name: "All frames", tag: "Needs a GPU", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+        { value: "all", name: "All frames", tag: "Needs a GPU", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
           quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip. A moment is placed to within ~30 s." },
       ],
     },
@@ -446,37 +446,37 @@
   }
 
   // One feature: its choices while it's not chosen or opened, else one line that opens it again.
-  // the choices side by side, one row each: how good (from 0 to 100%) and how long the first update takes
-  // (against the slowest choice, for this library), the chosen one highlighted
+  // beside each choice, two bars that flow down the list (a waterfall): how good it is and how long its first update
+  // takes (against the slowest choice, for this library). Each bar starts where the choice above ended; the step a
+  // choice adds is in colour when it's chosen, what it builds on is faint.
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
-  function Compare({ feature, value, counts }) {
-    const rows = feature.options.filter((o) => o.value !== false && o.value !== "off");
+  function lanes(feature, counts) {
+    const rows = feature.options.filter((o) => o.work || o.good);
     if (rows.length < 2) return null;
     const work = rows.map((o) => (o.work ? o.work(counts || TYPICAL) : 0));
     const most = Math.max(...work) || 1;
-    const quality = rows.some((o) => o.quality != null);
-    const bar = (share, label) => h("span", { className: "stashnet-meter-track", role: "img", "aria-label": label },
-      h("span", { className: "stashnet-meter-fill", style: { width: `${Math.max(share, share > 0 ? 2 : 0)}%` } }));
-    return h("div", { className: "stashnet-compare small",
-      style: { gridTemplateColumns: `max-content${quality ? " minmax(0, 1fr)" : ""} minmax(0, 1fr)` } },
-      h("span"), quality && h("span", { className: "text-muted" }, feature.quality),
-      h("span", { className: "text-muted" }, "First update"),
-      rows.flatMap((o, i) => {
-        const cls = value === o.value ? " active" : "";
-        const time = work[i] / most * 100;
-        return [
-          h("span", { key: `n${i}`, className: `stashnet-compare-name${cls}` }, o.name),
-          quality && h("span", { key: `q${i}`, className: `stashnet-compare-cell${cls}` },
-            o.quality == null ? h("span", { className: "text-muted" }, "–") : [
-              bar(o.quality, `${o.quality}%`), h("span", { key: "v", className: "stashnet-meter-value" }, `${o.quality}%`)]),
-          h("span", { key: `t${i}`, className: `stashnet-compare-cell${cls}` },
-            work[i] ? bar(time, time > 66 ? "slow" : time > 20 ? "medium" : "quick")
-              : h("span", { className: "text-muted" }, "nothing read")),
-        ];
-      }));
+    const from = feature.qualityFrom || 0;
+    const good = rows.map((o) => (o.quality == null ? null : (o.quality - from) / (100 - from)));
+    const result = new Map();
+    rows.forEach((o, i) => result.set(o.value, {
+      good: good[i], goodBefore: i && good[i - 1] != null ? good[i - 1] : 0, goodWord: o.good,
+      time: work[i] / most, timeBefore: i ? work[i - 1] / most : 0, timeWord: o.time,
+    }));
+    return result;
+  }
+
+  function Lane({ share, before, word, kind }) {
+    const scale = (x) => `${(x * 68).toFixed(1)}%`;
+    return h("span", { className: `stashnet-lane ${kind}` },
+      before > 0 && h("span", { className: "stashnet-lane-before", style: { width: scale(before) } }),
+      share > before && h("span", { className: "stashnet-lane-step",
+        style: { left: scale(before), width: scale(Math.max(share - before, 0.012)) } }),
+      h("span", { className: "stashnet-lane-word", style: { left: share > 0 ? `calc(${scale(share)} + 0.4rem)` : 0 } }, word));
   }
 
   function FeatureCard({ feature, value, needsOff, counts, onSave }) {
+    const flow = !needsOff && lanes(feature, counts);
+    const quality = feature.options.some((o) => o.quality != null);
     const [open, setOpen] = React.useState(false);
     const [note, setNote] = React.useState(null);
     const chosen = value !== null && value !== undefined;
@@ -502,7 +502,7 @@
         h("span", { className: "text-muted stashnet-feature-choice" }, on ? option?.name : "Not used"),
         h("span", { className: "text-muted", "aria-hidden": true }, "▾"));
     }
-    return h("section", { className: `stashnet-feature${chosen ? "" : " stashnet-feature-choose"}` },
+    return h("section", { className: `stashnet-feature${chosen ? "" : " stashnet-feature-choose"}${flow ? " stashnet-feature-wide" : ""}` },
       h("button", {
         type: "button", className: "stashnet-feature-head", "aria-expanded": true, disabled: !chosen,
         onClick: () => setOpen(false),
@@ -510,10 +510,14 @@
         chosen && h("span", { className: "text-muted", "aria-hidden": true }, "▴")),
       h("div", { className: "small text-muted" }, feature.gives, " ",
         h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs")),
-      h("div", { className: "stashnet-picker", role: "radiogroup", "aria-label": feature.name },
+      flow && h("div", { className: "stashnet-flow-legend small", "aria-hidden": true },
+        quality && h("span", null, h("i", { className: "good" }), feature.quality),
+        h("span", null, h("i", { className: "time" }), "First update")),
+      h("div", { className: `stashnet-picker${flow ? " stashnet-flow" : ""}`, role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
           const blocked = needsOff && choice.value !== false;
-          return h("button", {
+          const lane = flow && flow.get(choice.value);
+          const button = h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
             disabled: blocked || note === "Saving…",
             className: `stashnet-choice${value === choice.value ? " active" : ""}`, onClick: () => pick(choice),
@@ -526,8 +530,14 @@
                 blocked ? "Turn on Visual search first: text is read during its update."
                   : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
             ));
+          if (!flow) return button;
+          if (!lane) return h("div", { key: String(choice.value), className: "stashnet-flow-wide" }, button);
+          const cls = value === choice.value ? " active" : "";
+          return h(React.Fragment, { key: String(choice.value) }, button,
+            h("span", { className: `stashnet-flow-bars${cls}`, "aria-hidden": true },
+              quality && h(Lane, { share: lane.good || 0, before: lane.goodBefore, word: lane.goodWord, kind: "good" }),
+              h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
         })),
-      !needsOff && h(Compare, { feature, value, counts }),
       on && h("div", { className: "small text-muted" }, feature.note),
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }

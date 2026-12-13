@@ -85,13 +85,21 @@
   overflow: hidden; }
 .stashnet-progress i { display: block; height: 100%; background: var(--primary, #8b5cf6); transition: width 0.5s; }
 .stashnet-tasks-link { padding: 0.4rem 0; }
-.stashnet-compare { display: grid; grid-template-columns: max-content minmax(0, 1fr) minmax(0, 1fr); gap: 0.4rem 0.9rem;
-  align-items: center; margin-top: 0.25rem; padding: 0.6rem 0.75rem; border-radius: 0.5rem; background: rgba(128, 128, 128, 0.08); }
-.stashnet-compare-name { white-space: nowrap; color: var(--text-muted, #a39cbd); }
-.stashnet-compare-name.active { color: inherit; font-weight: 600; }
-.stashnet-compare-cell { display: grid; grid-template-columns: minmax(0, 1fr) 2.6rem; gap: 0.4rem; align-items: center; }
-.stashnet-compare-cell > .text-muted:only-child { grid-column: 1 / -1; }
-.stashnet-meter-track { height: 0.5rem; border-radius: 0.25rem; background: rgba(128, 128, 128, 0.22); overflow: hidden; }
-.stashnet-meter-fill { display: block; height: 100%; border-radius: 0.25rem; background: rgba(128, 128, 128, 0.7); }
-.stashnet-compare-cell.active .stashnet-meter-fill { background: var(--primary, #8b5cf6); }
-.stashnet-meter-value { text-align: right; font-variant-numeric: tabular-nums; }
+.stashnet-flow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; }
+.stashnet-flow-wide { grid-column: 1 / -1; }
+.stashnet-flow-legend { display: flex; justify-content: flex-end; gap: 0.9rem; color: var(--text-muted, #a39cbd); margin-bottom: -0.25rem; }
+.stashnet-flow-legend i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.3rem; }
+.stashnet-flow-legend i.good, .stashnet-flow-bars.active .stashnet-lane.good .stashnet-lane-step { background: var(--primary, #8b5cf6); }
+.stashnet-flow-legend i.time, .stashnet-flow-bars.active .stashnet-lane.time .stashnet-lane-step { background: #e76624; }
+.stashnet-flow-bars { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
+.stashnet-lane { position: relative; display: block; height: 1rem; }
+.stashnet-lane-before, .stashnet-lane-step { position: absolute; top: 0.25rem; height: 0.5rem; }
+.stashnet-lane-before { left: 0; background: rgba(128, 128, 128, 0.2); border-radius: 0.25rem 0 0 0.25rem; }
+.stashnet-lane-step { border-radius: 0 0.25rem 0.25rem 0; }
+.stashnet-lane-step:first-child { border-radius: 0.25rem; }
+.stashnet-lane.good .stashnet-lane-step { background: rgba(160, 150, 200, 0.45); }
+.stashnet-lane.time .stashnet-lane-step { background: rgba(231, 102, 36, 0.4); }
+.stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--text-muted, #a39cbd); }
+.stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
+.stashnet-feature-wide { grid-column: 1 / -1; }
+.stashnet-feature-wide .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
