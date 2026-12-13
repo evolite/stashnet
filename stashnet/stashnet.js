@@ -159,7 +159,7 @@
       return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
     }, [onFinished]);
     if (!jobs.length && !actions) return null;
-    return h(Card, { title: "Tasks" },
+    return h(Card, { title: "Tasks", docs: "tools/stashnet/#tasks" },
       actions,
       jobs.map((job) => {
         const percent = job.progress == null ? null : Math.round(job.progress * 100);
@@ -650,7 +650,8 @@
     const panel = FEATURES.find((f) => f.id === open);
     return h("div", { className: "stashnet-features" },
       h("div", { className: "stashnet-features-head" },
-        h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?"),
+        h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?",
+          h(Help, { docs: "tools/stashnet/#features", about: "Features" })),
         h("span", { className: "small text-muted" },
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },
@@ -728,7 +729,7 @@
     const auto = Math.max(1, Math.floor(data.cpus / 2));
     const set = (count) => save({ workers: count <= 0 ? "" : String(count) });
     return h(Row, {
-      state: "info", name: "Workers", docs: "getting-started/configuration/",
+      state: "info", name: "Workers", docs: "getting-started/configuration/#settings",
       sub: `Items read at once during updates. Stash can use ${number(data.cpus)} CPU cores.`,
     }, h("span", { className: "stashnet-stepper" },
       h("button", { type: "button", className: "btn btn-sm btn-secondary", "aria-label": "Fewer workers",
@@ -763,8 +764,8 @@
       if (!next.size) return;
       void save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
     }
-    return h(Card, { title: "Suggestions", docs: "reference/accuracy/" },
-      h(Row, { name: "Match threshold", sub: choices.find((t) => Math.abs(t.value - threshold) < 1e-6)?.text },
+    return h(Card, { title: "Suggestions", docs: "reference/accuracy/#thresholds" },
+      h(Row, { name: "Match threshold", docs: "getting-started/configuration/#choosing-a-match-threshold", sub: choices.find((t) => Math.abs(t.value - threshold) < 1e-6)?.text },
         h("span", { className: "stashnet-segments", role: "radiogroup", "aria-label": "Match threshold" },
           choices.map((t) => h("button", {
             key: t.value, type: "button", role: "radio", "aria-checked": Math.abs(t.value - threshold) < 1e-6,
@@ -772,7 +773,7 @@
             onClick: () => save({ matchThreshold: t.value }),
           }, t.name)))),
       h(Row, {
-        name: "Suggest genders",
+        name: "Suggest genders", docs: "getting-started/configuration/#settings",
         sub: h(React.Fragment, null, "People whose gender isn't known are always suggested.",
           h("span", { className: "stashnet-checks" }, GENDER_NAMES.map(([id, name]) => h("label", { key: id },
             h("input", { type: "checkbox", checked: picked.has(id), disabled: picked.has(id) && picked.size === 1,
@@ -884,7 +885,7 @@
               learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
               !data.faces.performers && !learnsNothing)),
           h(Suggestions, { data, save }),
-          h(Card, { title: "Info" },
+          h(Card, { title: "Info", docs: "tools/stashnet/#faces" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
@@ -898,11 +899,12 @@
             generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
             update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
-          h(Card, { title: "Info" },
+          h(Card, { title: "Info", docs: "tools/stashnet/#visual-search" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
             h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
-            search.learn_tags !== false && h(Row, { state: "info", name: "Indexed tags", value: number(search.learned_tags) })),
+            search.learn_tags !== false && h(Row, { state: "info", name: "Indexed tags", docs: "features/visual-search/#your-tags",
+              value: number(search.learned_tags) })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
@@ -912,7 +914,7 @@
           h(Card, null,
             update("text_pending", "Text read", "Read text", search.ocr?.task_error, "Read text",
               number(search.ocr?.read))),
-          h(Card, { title: "Items to fix", docs: "features/text-reading/" },
+          h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
             problems("text_failed", "Items whose text couldn't be read")))));
   }
 

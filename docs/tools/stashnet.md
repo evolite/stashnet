@@ -15,7 +15,7 @@ The page shows at once; its checks read the whole library and fill in their rows
 
 ## Features
 
-**Faces**, **Visual search** and **Text reading** in a row, each on one line: **On**, **Off** or **Choose**, and its choice. Click one to open its box underneath: its choices and what they read, and beside each choice two bars, how good it is and how long its first update takes for your library, each starting where the choice above ended. Click a choice to save it; the box closes, or on a new install the next feature without a choice opens. A feature that's off reads nothing, loads no model and has no column below. With Visual search off, the Text reading box says that studio guesses then use watermarks only. See [Configuration](../getting-started/configuration.md#features).
+**Faces**, **Visual search** and **Text reading** in a row, each on one line: **On**, **Off** or **Choose**, and its choice. Click one to open its box underneath: its choices and what they read, and beside each choice two bars, how good it is and how long its first update takes for your library, each starting where the choice above ended. Click a choice to save it; the box closes, or on a new install the next feature without a choice opens. A feature that's off reads nothing, loads no model and has no column below. With Visual search on, its box also has **Learn your tags** under **Also**, on by default: click it to turn it off or on ([Your tags](../features/visual-search.md#your-tags)). With Visual search off, the Text reading box says that studio guesses then use watermarks only. See [Configuration](../getting-started/configuration.md#features).
 
 ## Tasks
 
@@ -53,6 +53,7 @@ Under the features. **StashNet tasks** runs **Update face gallery**, **Update se
 | **Image thumbnails** | **Generate missing**, and **Turn on**. |
 | **Marker screenshots** | **Generate missing**, if you use markers. |
 | **Search index** | **Update index** once the rows above are **OK**. |
+| **Indexed scenes, markers, images, tags** | Under **Info**: what the index holds, and how many of your tags are learned (with **Learn your tags** on). |
 
 StashNet uses the sprites, covers, thumbnails and screenshots Stash already made. **Generate missing** runs Stash's own Generate task for the ones that are missing only, and **Turn on** ticks the option under Stash's **Scan**, so new files get them; neither is a StashNet job.
 

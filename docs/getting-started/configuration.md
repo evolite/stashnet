@@ -20,6 +20,7 @@ Until a feature is chosen it reads nothing. A library from before 0.18.0 starts 
 |---|---|---|---|
 | ML server address | General | `http://immich-ml:3003` | Immich ML or stashnet-ml. **Test** checks an address before you save it. On Windows and Mac, use `http://localhost:3003`. |
 | Auto-update | General | off | Runs the updates of the features that are on after you add or edit performers, scenes, images or markers, and once a day for new face databases; each only once you've run it yourself. See [Face Learning](../features/face-learning.md#auto-update). |
+| Learn your tags | Features → Visual search, under Also | on | Learns a search query for each of your tags at every **Update search index** that changed something, in a few seconds. Off, a search for a tag's name looks for what the words mean. See [Your tags](../features/visual-search.md#your-tags). Plugin setting `learnTags`: `true` or `false`. |
 | Workers | General | Auto: half the CPU cores Stash can use (in Docker, within its CPU limit) | Items read at once during updates, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Match threshold | Faces → Suggestions | More names (`0.25`) | **More names** or **Surer names** (`0.35`); a value set by hand shows as **Custom**. See [Choosing a match threshold](#choosing-a-match-threshold). |
 | Suggest genders | Faces → Suggestions | everyone | Only suggest the genders ticked. People whose gender isn't known are always suggested. |
