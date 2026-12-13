@@ -385,6 +385,14 @@
       accuracy: "reference/accuracy/#visual-search-levels", performance: "reference/performance/#first-updates",
       quality: "Search quality", qualityFrom: 90,
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
+      // a switch under the choices while the feature is on
+      toggle: {
+        setting: "learnTags", name: "Learn your tags", docs: "features/visual-search/#your-tags",
+        on: (data) => data.search?.learn_tags !== false,
+        sub: (on) => (on
+          ? "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update."
+          : "Off: a search for a tag's name looks for what the words mean."),
+      },
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
@@ -552,7 +560,7 @@
   }
 
   // the open feature's box, under the row: what it gives, its choices and the bars beside them
-  function FeaturePanel({ feature, value, searchOff, counts, onSave, onSaved }) {
+  function FeaturePanel({ feature, value, searchOff, counts, data, save, onSave, onSaved }) {
     const flow = lanes(feature, counts);
     const quality = feature.options.some((o) => o.quality != null);
     const [note, setNote] = React.useState(null);
@@ -601,9 +609,19 @@
               quality && h(Lane, { share: lane.good || 0, before: lane.goodBefore, word: lane.goodWord, kind: "good" }),
               h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
         })),
+      feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
       h("div", { className: "small text-muted" }, feature.note),
       searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote),
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
+  }
+
+  // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
+  function FeatureToggle({ toggle, data, save }) {
+    const on = toggle.on(data);
+    return h("div", { className: "stashnet-feature-toggle" },
+      h("div", null, toggle.name, h(Help, { docs: toggle.docs, about: toggle.name }),
+        h("div", { className: "small text-muted" }, toggle.sub(on))),
+      h(Switch, { label: toggle.name, on, onChange: (next) => save({ [toggle.setting]: next }) }));
   }
 
   function Features({ data, counts, save }) {
@@ -627,7 +645,7 @@
           onToggle: () => setOpen(open === feature.id ? null : feature.id),
         }))),
       panel && h(FeaturePanel, {
-        key: panel.id, feature: panel, value: chosen[panel.id], counts, onSave: choose,
+        key: panel.id, feature: panel, value: chosen[panel.id], counts, data, save, onSave: choose,
         searchOff: chosen.search === false, onSaved: () => setOpen(unchosen()),
       }),
       !done && counts && h("div", { className: "small text-muted" },
@@ -867,17 +885,10 @@
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
             update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
           h(Card, { title: "Info" },
-            h(Row, {
-              state: "info", name: "Learn your tags", docs: "features/visual-search/#your-tags",
-              value: search.learn_tags !== false && search.learned_tags > 0 ? `${number(search.learned_tags)} tags` : null,
-              sub: search.learn_tags === false
-                ? "Off: a search for a tag's name looks for what the words mean."
-                : "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update.",
-            }, h(Switch, { label: "Learn your tags", on: search.learn_tags !== false,
-              onChange: (on) => save({ learnTags: on }) })),
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
-            h(Row, { state: "info", name: "Indexed images", value: number(search.image) })),
+            h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
+            search.learn_tags !== false && h(Row, { state: "info", name: "Indexed tags", value: number(search.learned_tags) })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),

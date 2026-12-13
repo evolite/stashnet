@@ -35,7 +35,7 @@ On a real library, with a quarter of the items held out, it found tagged items o
 
 The model is unchanged: only how a search for a tag reads the index is learned. Only your own tags are learned, and only on your computer.
 
-It's on by default. Turn it off with **Learn your tags** under Visual search on Tools → StashNet: updates then skip it, and a tag's name is searched as words. What was learned is kept for when you turn it on again.
+It's on by default. Turn it off with **Learn your tags** in Visual search's box under Features on Tools → StashNet: updates then skip it, and a tag's name is searched as words. What was learned is kept for when you turn it on again.
 
 ### Your tag tree
 
