@@ -109,3 +109,7 @@
 .stashnet-source.none { color: #5ed3a0; }
 .stashnet-source.generated, .stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
 .stashnet-source.files { color: #f08a5d; }
+/* a fold-out box outside Features (Face databases): the box, then its ? */
+.stashnet-fold { display: flex; align-items: center; gap: 0.2rem; margin: 0.75rem 0 0.5rem; }
+.stashnet-fold .stashnet-feature-closed { flex: 1; min-width: 0; }
+.stashnet-add { align-items: center; }

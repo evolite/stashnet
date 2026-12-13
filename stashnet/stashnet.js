@@ -276,6 +276,7 @@
     const [note, setNote] = React.useState(null);
     const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
+    const [open, setOpen] = React.useState(false);
     const [sources, setSources] = React.useState([]);
     const [indexes, setIndexes] = React.useState([]);
     const loadSources = () => ask({ mode: "sources" })
@@ -334,7 +335,16 @@
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
-    return h(Card, { title: "Face databases", docs: "developers/database-format/#add-a-database" },
+    // closed: the worst state of its rows, and the databases in it; it opens by itself when one needs something
+    const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
+    const worst = ["warn", "run", "info", "ok"].find((state) => states.includes(state));
+    const shut = !open && worst !== "warn" && worst !== "run" && !note && !removing;
+    const head = h("div", { className: "stashnet-fold" }, h(FoldHead, {
+      badge: h(Badge, { state: worst }), name: "Face databases", open: !shut, onToggle: () => setOpen(shut),
+      summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
+    }), h(Help, { docs: "features/performer-identification/#external-sources", about: "Face databases" }));
+    if (shut) return head;
+    return h(React.Fragment, null, head, h(Card, null,
       rows.map((db) => h(Row, {
         key: db.site, state: dbState(db), name: db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
@@ -364,13 +374,14 @@
           onChange: (event) => setUrl(event.target.value),
         }),
         h("button", { className: "btn btn-sm btn-secondary", type: "submit", disabled: busy !== null },
-          busy === "link" ? "Adding…" : "Add database")),
+          busy === "link" ? "Adding…" : "Add database"),
+        h(Help, { docs: "developers/database-format/#add-a-database", about: "Add database" })),
       h("div", { className: "small text-muted pb-2" },
         "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
       h(Note, { note }),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
-      }));
+      })));
   }
 
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
@@ -555,6 +566,16 @@
   const handleText = (found) => (found.performer ? `${found.handle} (${found.performer.name})` : found.handle);
 
   // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
+  // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Face databases use it.
+  function FoldHead({ badge, name, summary, open, onToggle, attention }) {
+    return h("button", {
+      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
+      "aria-expanded": open, onClick: onToggle,
+    }, badge, h("span", { className: "stashnet-feature-name" }, name),
+      h("span", { className: "text-muted stashnet-feature-choice" }, summary),
+      h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
+  }
+
   function FeatureHead({ feature, value, open, onToggle }) {
     const chosen = value !== null && value !== undefined;
     const on = chosen && value !== false && value !== "off";
@@ -568,12 +589,7 @@
       badge = h(Badge, { state: "ok" }, "On");
       choice = option?.name;
     }
-    return h("button", {
-      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${chosen ? "" : " stashnet-feature-choose"}`,
-      "aria-expanded": open, onClick: onToggle,
-    }, badge, h("span", { className: "stashnet-feature-name" }, feature.name),
-      h("span", { className: "text-muted stashnet-feature-choice" }, choice),
-      h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
+    return h(FoldHead, { badge, name: feature.name, summary: choice, open, onToggle, attention: !chosen });
   }
 
   // the open feature's box, under the row: what it gives, its choices and the bars beside them
