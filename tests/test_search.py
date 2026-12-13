@@ -467,20 +467,20 @@ class Markers(sn.Stash):
 assert list(Markers().marker_sources()) == ["marker:2"], list(Markers().marker_sources())
 print("PASS a marker past the end of its video has nothing to read")
 
-# a long update stores what it has read every SEARCH_SAVE_SECONDS, not only every 500 items: on a CPU 500 scenes
+# a long update stores what it has read every SAVE_SECONDS, not only every 500 items: on a CPU 500 scenes
 # take hours, and a stopped update would otherwise keep nothing of them
 class SavingIndex:
     def __init__(self): self.saves = []
     def update(self, batch, drop=()): self.saves.append([item for item, _, _ in batch])
-saving, real_pictures, real_save = SavingIndex(), sn.search_pictures, sn.SEARCH_SAVE_SECONDS
+saving, real_pictures, real_save = SavingIndex(), sn.search_pictures, sn.SAVE_SECONDS
 sn.search_pictures = lambda stash, item, how, reuse=(): [(f"{item}#0", item, b"img")]
 real_vector, sn.ml_image_vector = sn.ml_image_vector, lambda image: np.zeros(4, np.float32)
 todo = [(f"scene:{n}", f"src{n}", None) for n in range(5)]
-sn.SEARCH_SAVE_SECONDS = 0
+sn.SAVE_SECONDS = 0
 sn.read_into_index(None, saving, todo)
 check(sorted(i for s in saving.saves for i in s) == sorted(t[0] for t in todo) and len(saving.saves) >= 2,
       f"with the save time passed, each item read is stored right away ({len(saving.saves)} saves)")
-saving.saves.clear(); sn.SEARCH_SAVE_SECONDS = 3600
+saving.saves.clear(); sn.SAVE_SECONDS = 3600
 sn.read_into_index(None, saving, todo)
 check(len([s for s in saving.saves if s]) == 1, "within the save time, the items are stored together at the end")
 
@@ -491,7 +491,7 @@ def slow_pictures(stash, item, how, reuse=()):
     if item == "scene:0":
         release.wait(10)
     return [(f"{item}#0", item, b"img")]
-sn.search_pictures, sn.SEARCH_SAVE_SECONDS, sn.SEARCH_SLOW_SECONDS = slow_pictures, 0, 0
+sn.search_pictures, sn.SAVE_SECONDS, sn.SEARCH_SLOW_SECONDS = slow_pictures, 0, 0
 sn.log = lambda level, msg: logged.append((level, msg))
 real_wait = sn.wait
 def wait_then_release(fs, timeout=None, return_when=None):
@@ -516,7 +516,7 @@ class BrokenIndex:
 reads = []
 def counted(stash, item, how, reuse=()):
     reads.append(item); time.sleep(0.01); return [(f"{item}#0", item, b"img")]
-sn.search_pictures, sn.SEARCH_SAVE_SECONDS = counted, 0
+sn.search_pictures, sn.SAVE_SECONDS = counted, 0
 many = [(f"image:{n}", f"src{n}", None) for n in range(400)]
 try:
     sn.read_into_index(None, BrokenIndex(), many); raised = False
@@ -527,7 +527,7 @@ check(raised and len(reads) < 100, f"a failing save stops the update at once ({l
 # the ML server going down stops the update after SEARCH_FAILS_IN_A_ROW, keeping what was read
 saving.saves.clear(); reads.clear()
 def down(image): raise ConnectionRefusedError("Connection refused")
-sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = counted, down, 3600
+sn.search_pictures, sn.ml_image_vector, sn.SAVE_SECONDS = counted, down, 3600
 added, failed, stopped = sn.read_into_index(None, saving, many)
 check(stopped and "Connection refused" in stopped and len(reads) < 100 and not any(lasting for *_, lasting in failed),
       f"the ML server down: the update stops ({len(reads)} of 400 read), nothing marked unreadable")
@@ -555,5 +555,5 @@ check(error == "ffmpeg timed out after 120 s" and not failed[0][3], "an ffmpeg t
 e1, l1 = sn.timed_out(error, None); e2, l2 = sn.timed_out(error, e1); e3, l3 = sn.timed_out(error, e2)
 check(not l1 and not l2 and l3 and e3.endswith("(3 updates in a row)"), f"three updates in a row: unreadable ({e3})")
 check(sn.timed_out("Connection refused", e2) == ("Connection refused", False), "other errors are always retried")
-sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = real_pictures, real_vector, real_save
+sn.search_pictures, sn.ml_image_vector, sn.SAVE_SECONDS = real_pictures, real_vector, real_save
 print("all search save tests passed")

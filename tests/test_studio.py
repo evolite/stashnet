@@ -126,10 +126,10 @@ try:
         sn.READ_TEXT = False
         check(sn.studio(alone, {})["problem"] == "ocr_off", "studio with both search and text off: ocr_off")
         sn.READ_TEXT = True
-        # saves every TEXT_SAVE_EVERY items, and stops when the ML server goes away, keeping what it read
+        # saves every SAVE_SECONDS (0 here: after each item), and stops when the ML server goes away, keeping what it read
         os.remove(os.path.join(own, sn.TEXT_FILE))
-        _every, _row, _ocr = sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text
-        sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.WORKERS = 2, 2, 1
+        _every, _row, _ocr = sn.SAVE_SECONDS, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text
+        sn.SAVE_SECONDS, sn.SEARCH_FAILS_IN_A_ROW, sn.WORKERS = 0, 2, 1
         saves = []
         sn.ml_text = lambda picture: _ocr(picture) if b"s1" in picture or b"s2" in picture or picture == sn.blank_picture() \
             else (_ for _ in ()).throw(OSError("ML down"))
@@ -140,7 +140,7 @@ try:
             check("Read text stopped" in str(e) and "kept" in str(e), f"too many failures in a row stop it ({e})")
         kept = sn.read_text_file(own)
         check(set(kept) == {"scene:1", "scene:2"} and saves, f"a stopped run keeps what it read, saved as it went ({sorted(kept)})")
-        sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text = _every, _row, _ocr
+        sn.SAVE_SECONDS, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text = _every, _row, _ocr
     finally:
         sn.VISUAL_SEARCH = _search
         shutil.rmtree(alone["Dir"], ignore_errors=True)

@@ -1,6 +1,6 @@
 # Face Learning
 
-StashNet learns each performer's face from their profile picture and the scenes and images they're added to. Run **Update faces** in [Tools → StashNet](../tools/stashnet.md) (the **Update face gallery** task). Each run reads only what's new.
+StashNet learns each performer's face from their profile picture and the scenes and images they're added to. Run **Update faces** in [Tools → StashNet](../tools/stashnet.md) (the **Update face gallery** task). Each run reads only what's new. What a run has read is saved every 5 minutes, so a stopped run's next one reads only the rest.
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**: pick a performer to see whether their learned faces find them.
 

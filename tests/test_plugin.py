@@ -847,3 +847,55 @@ try:
           "the tasks: Update face gallery, Update search index and Read text (update_text, a capability)")
 except ImportError:
     print("SKIP stashnet.yml parse (no PyYAML)")
+
+# a face update saves what it has read every SAVE_SECONDS, appending only what's new; a stopped one leaves it, and
+# the next reads only the rest, with the same results as reading everything
+_rd = tempfile.mkdtemp()
+_picked = {f"scene:{i}": (["1"], [(f"/v{i}.mp4", 1.0)], {"1"}) for i in range(5)}
+_reads, _was = [], (sn.read_item, sn.SAVE_SECONDS, sn.WORKERS)
+def _face_read(stash, frames):
+    _reads.append(frames[0][0])
+    if frames[0][0] == "/v3.mp4" and _down:
+        raise OSError("ML down")
+    i = int(frames[0][0][2])
+    return [[([0, 0, 90, 120, 10800, 0.9], numpy.full(4, i + 1, numpy.float32))]]
+sn.read_item, sn.SAVE_SECONDS, sn.WORKERS = _face_read, 0, 1
+try:
+    _down = True
+    _r1 = sn.Reading(_rd, "")
+    _read1, _failed1 = sn.read_picked(None, _picked, {}, {}, "", _r1)
+    check(_failed1 == 1 and len(_read1) == 4 and os.path.exists(os.path.join(_rd, "reading.jsonl")),
+          "a face update that fails partway keeps what it read in reading.jsonl")
+    _size = os.path.getsize(os.path.join(_rd, "reading.f32"))
+    check(_size == 4 * 4 * 4, f"each save appends only the new faces ({_size} bytes for 4 faces of 4 numbers)")
+    with open(os.path.join(_rd, "reading.jsonl"), "a") as _f:
+        _f.write('{"key": "scene:9", "spec": [], "dim": 4, "boxes"')  # a save cut off halfway
+    _down, _reads[:] = False, []
+    _r2 = sn.Reading(_rd, "")
+    _mined = {}
+    _read2, _failed2 = sn.read_picked(None, _picked, _mined, {}, "", _r2)
+    check(_reads == ["/v3.mp4"] and _failed2 == 0 and len(_read2) == 5,
+          f"the next update reads only what wasn't read; a cut-off line is ignored ({_reads})")
+    check(sorted(_mined["1"]) == [f"scene:{i}" for i in range(5)], "items taken from the saved read count as examined")
+    _fresh, _ = sn.read_picked(None, _picked, {}, {}, "")
+    check([(k, t, w, [[(list(b), e.tolist()) for b, e in fr] for fr in f]) for k, t, w, f in _read2]
+          == [(k, t, w, [[(list(b), e.tolist()) for b, e in fr] for fr in f]) for k, t, w, f in _fresh],
+          "faces taken from the saved read are the same as faces read again, in the same order")
+    _moved = dict(_picked, **{"scene:0": (["1"], [("/v0.mp4", 2.0)], {"1"})})
+    _reads[:] = []
+    sn.read_picked(None, _moved, {}, {}, "", sn.Reading(_rd, ""))
+    check(_reads == ["/v0.mp4"], f"an item whose frames changed is read again ({_reads})")
+    _reads[:] = []
+    sn.read_picked(None, _picked, {}, {}, "", sn.Reading(_rd, sn.PREVIEW_MARK))
+    check(len(_reads) == 5, "another Faces choice reads everything again (the saved read is of other pictures)")
+    _r3 = sn.Reading(_rd, sn.PREVIEW_MARK)
+    _r3.remove()
+    check(not os.path.exists(os.path.join(_rd, "reading.jsonl")) and not os.path.exists(os.path.join(_rd, "reading.f32")),
+          "the saved read is removed once the gallery is saved")
+    sn.SAVE_SECONDS = 3600
+    _r4 = sn.Reading(_rd, "")
+    sn.read_picked(None, {"scene:1": _picked["scene:1"]}, {}, {}, "", _r4)
+    check(os.path.exists(os.path.join(_rd, "reading.jsonl")), "what's still unsaved is saved when the reading ends")
+finally:
+    sn.read_item, sn.SAVE_SECONDS, sn.WORKERS = _was
+    shutil.rmtree(_rd)

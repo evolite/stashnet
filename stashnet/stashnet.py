@@ -165,7 +165,6 @@ OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxRes
                        "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
 TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
 TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
-TEXT_SAVE_EVERY = 200  # Read text saves what it read this often (items), so a stopped run keeps it
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
 # at 0.35 gets 73% (wrong one 3.5%), and suggests someone for 5% of faces of performers who aren't in Stash.
@@ -175,7 +174,7 @@ TEXT_SAVE_EVERY = 200  # Read text saves what it read this often (items), so a s
 MATCH_THRESHOLD = env("FACE_MATCH_THRESHOLD", "0.25")
 MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
 CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
-SEARCH_SAVE_SECONDS = 300  # Update search index stores what it has read at least this often
+SAVE_SECONDS = 300  # every update (faces, search index, text) stores what it has read at least this often
 SEARCH_SLOW_SECONDS = 600  # an item read for longer than this is named in the log, once
 SEARCH_FAILS_IN_A_ROW = 20  # items failing in a row (not for good) that stop an update: the ML server is down
 SEARCH_TIMEOUTS = 3  # updates in a row an item times out in before it waits until it changes (failed.json)
@@ -1365,7 +1364,7 @@ def add_diverse(existing, new, cap):
     return added
 
 
-def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
+def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all", reading=None):
     """Phase 2. Returns (new rows, failed items)."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
@@ -1374,7 +1373,7 @@ def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
     # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
     picked = pick_items(stash.tagged_items(previews=False) if mode == "all" else stash.tagged_items(),
                         refs, mined, names, mode)
-    read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else PREVIEW_MARK)
+    read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else PREVIEW_MARK, reading)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
     for key, tagged, wanted, frames in read:
@@ -1399,29 +1398,126 @@ def write_errors(path, errors):
     os.replace(path + PART, path)
 
 
-def read_picked(stash, picked, mined, errors, mark=""):
+READING = "reading"  # <data>/gallery/reading.jsonl and .f32: faces read by an update that hasn't finished yet
+
+
+class Reading:
+    """The faces an update has read so far, appended every SAVE_SECONDS: a stopped or failed update leaves them, and
+    the next one takes an item from here instead of reading it again, when the frames it would read are the same.
+    Each save appends only what was read since the last (reading.f32: the embeddings; reading.jsonl: a header, then
+    one line per item, written after its embeddings so a cut-off save loses only its own items). Removed once the
+    gallery is saved. The learning that follows reads everything as before, so the faces learned don't change."""
+
+    def __init__(self, folder, mark):
+        self.base, self.header = os.path.join(folder, READING), {"rules": RULES, "model": MODEL, "mark": mark}
+        self.saved, self.pending, self.at = {}, [], time.time()
+        try:
+            self.saved = self.load()
+        except (OSError, ValueError, KeyError):
+            self.saved = {}
+        if not self.saved:
+            self.remove()
+
+    def load(self):
+        """The items saved, up to the first one a cut-off save left incomplete; both files are cut back to there,
+        so what's appended next follows whole items."""
+        with open(self.base + ".jsonl", "rb") as f:
+            raw = f.read().split(b"\n")[:-1]  # what follows the last newline is incomplete
+        try:
+            header = json.loads(raw[0]) if raw else None
+        except ValueError:
+            header = None
+        if header != self.header:
+            return {}
+        vectors, out = np.fromfile(self.base + ".f32", "<f4"), {}
+        lines_end, at = len(raw[0]) + 1, 0
+        for line in raw[1:]:
+            try:
+                item = json.loads(line)
+                size = sum(len(boxes) for boxes in item["boxes"]) * item["dim"]
+            except (ValueError, KeyError, TypeError):
+                break
+            if at + size > len(vectors):
+                break
+            embs = iter(vectors[at:at + size].reshape(-1, item["dim"]) if size else [])
+            out[item["key"]] = (item["spec"], [[(list(box), next(embs)) for box in boxes] for boxes in item["boxes"]])
+            at, lines_end = at + size, lines_end + len(line) + 1
+        os.truncate(self.base + ".jsonl", lines_end)
+        os.truncate(self.base + ".f32", at * 4)
+        return out
+
+    @staticmethod
+    def spec(frames):
+        """What an item's frames are, to tell whether a saved read still stands."""
+        return [[path, None if at is None else float(at), isinstance(at, PreviewAt)] for path, at in frames]
+
+    def get(self, key, frames):
+        saved = self.saved.get(key)
+        return saved[1] if saved and saved[0] == self.spec(frames) else None
+
+    def add(self, key, frames, faces):
+        self.pending.append((key, self.spec(frames), faces))
+        if time.time() - self.at >= SAVE_SECONDS:
+            self.flush()
+
+    def flush(self):
+        self.at = time.time()
+        if not self.pending:
+            return
+        os.makedirs(os.path.dirname(self.base), exist_ok=True)
+        new = not os.path.exists(self.base + ".jsonl")
+        embs = [np.asarray(emb, "<f4") for _, _, faces in self.pending for frame in faces for _, emb in frame]
+        with open(self.base + ".f32", "wb" if new else "ab") as f:
+            for emb in embs:
+                f.write(emb.tobytes())
+        lines = [json.dumps(self.header)] if new else []
+        for key, spec, faces in self.pending:
+            dims = [len(emb) for frame in faces for _, emb in frame]
+            lines.append(json.dumps({"key": key, "spec": spec, "dim": dims[0] if dims else 0,
+                                     "boxes": [[list(box) for box, _ in frame] for frame in faces]}))
+        with open(self.base + ".jsonl", "a") as f:
+            f.write("".join(line + "\n" for line in lines))
+        self.pending = []
+
+    def remove(self):
+        for ext in (".jsonl", ".f32"):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(self.base + ext)
+
+
+def read_picked(stash, picked, mined, errors, mark="", reading=None):
     """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for
-    (its key and `mark`: PREVIEW_MARK when read from what Stash generated). Returns ([(key, tagged, wanted, frames)],
-    failed items)."""
+    (its key and `mark`: PREVIEW_MARK when read from what Stash generated). An item `reading` (a Reading) already
+    has is taken from it. Returns ([(key, tagged, wanted, frames)], failed items)."""
     def work(entry):
         key, (tagged, frames, wanted) = entry
         return key, tagged, wanted, read_item(stash, frames)
 
     read, failed = [], 0
     with ThreadPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(work, entry) for entry in picked.items()]
-        for n, future in enumerate(futures):
-            log("p", 0.2 + 0.8 * n / max(len(futures), 1))
-            try:
-                key, tagged, wanted, frames = future.result()
-            except Exception as e:
-                failed += 1
-                errors[list(picked)[n]] = str(e)[:200]
-                log("w", f"{list(picked)[n]}: {e}")
-                continue
-            read.append((key, tagged, wanted, frames))
-            for pid in wanted:
-                mined.setdefault(pid, []).append(key + mark)
+        futures = []
+        for key, (tagged, frames, wanted) in picked.items():
+            saved = reading.get(key, frames) if reading else None
+            futures.append((key, tagged, wanted, saved) if saved is not None
+                           else pool.submit(work, (key, (tagged, frames, wanted))))
+        try:
+            for n, future in enumerate(futures):
+                log("p", 0.2 + 0.8 * n / max(len(futures), 1))
+                try:
+                    key, tagged, wanted, faces = future if isinstance(future, tuple) else future.result()
+                except Exception as e:
+                    failed += 1
+                    errors[list(picked)[n]] = str(e)[:200]
+                    log("w", f"{list(picked)[n]}: {e}")
+                    continue
+                read.append((key, tagged, wanted, faces))
+                if reading and not isinstance(future, tuple):
+                    reading.add(key, picked[key][1], faces)
+                for pid in wanted:
+                    mined.setdefault(pid, []).append(key + mark)
+        finally:
+            if reading:
+                reading.flush()  # an update that fails here keeps what it read
     return read, failed
 
 
@@ -2159,11 +2255,13 @@ def update_gallery(conn):
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
     errors = {}
-    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode) if LEARN_FROM_SCENES
-                             else ([], 0))
+    reading = Reading(gallery.dir, "" if mode == "all" else PREVIEW_MARK)
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading)
+                             if LEARN_FROM_SCENES else ([], 0))
     write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
+    reading.remove()  # the gallery has it all now
     built = build_index(gallery, performers, reuse=True)
     log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
@@ -2542,7 +2640,7 @@ def read_text(stash, folder, on_save=None):
     """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json: a video from one picture
     averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is. Only
     the text is kept; the studio mode matches it (text.py). With nothing new it asks Stash for its scenes and images,
-    compares, and writes nothing. Saves every TEXT_SAVE_EVERY items (on_save after each), so a stopped run keeps
+    compares, and writes nothing. Saves every SAVE_SECONDS (on_save after each), so a stopped run keeps
     what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
     Returns {read: items whose text is stored, new: read now, failed: to retry, unreadable: waiting until they change}."""
     started = time.time()
@@ -2584,7 +2682,7 @@ def read_text(stash, folder, on_save=None):
 def read_texts(stash, todo, keys, items, folder, on_save):
     """read_text's reading: each item of `todo` into `items`, several at once, in order. Returns ({code: {src,
     version, error, lasting}} of those that failed, items read, why it stopped early or None)."""
-    failed, done, in_a_row, stopped = {}, 0, 0, None
+    failed, done, in_a_row, stopped, saved = {}, 0, 0, None, time.time()
     pool = ThreadPoolExecutor(WORKERS)
     try:
         futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
@@ -2603,7 +2701,8 @@ def read_texts(stash, todo, keys, items, folder, on_save):
                     break
             if (n + 1) * 100 // len(todo) > n * 100 // len(todo):  # Stash's progress bar, at most 100 steps
                 log("p", (n + 1) / len(todo))
-            if n % TEXT_SAVE_EVERY == TEXT_SAVE_EVERY - 1:  # a long first read keeps what it has if it is stopped
+            if time.time() - saved >= SAVE_SECONDS:  # a long first read keeps what it has if it is stopped
+                saved = time.time()
                 write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
                 if on_save:
                     on_save()
@@ -2805,7 +2904,7 @@ class IndexReader:
 
     def save_now_and_then(self):
         # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
-        if len(self.batch) >= 500 or (self.batch and time.time() - self.saved >= SEARCH_SAVE_SECONDS):
+        if len(self.batch) >= 500 or (self.batch and time.time() - self.saved >= SAVE_SECONDS):
             self.save()
 
     def save(self):
