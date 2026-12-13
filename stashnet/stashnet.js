@@ -248,7 +248,7 @@
 
     const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers, local: true },
       ...data.faces.external];
-    const notLearned = (db) => db.local && !db.performers && data.faces.learn === "none";
+    const notLearned = (db) => db.local && !db.performers && data.faces.learning === "instant";
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
@@ -291,8 +291,9 @@
       }));
   }
 
-  // the learnFaces setting, as the Tools page says it
-  const LEARN = { all: "Your scenes and images", one: "One scene or image each", none: "Face databases only" };
+  // the faceLearning setting, as the Tools page says it
+  const LEARNING = { best: "Best: slowest, most accurate", fast: "Fast: one scene each, nearly as accurate",
+    instant: "Instant: face databases only, less accurate" };
 
   function Page({ data, jobs, reload }) {
     // checks that couldn't be made are left out
@@ -361,7 +362,7 @@
     }
     const noNumpy = data.faces.problem === "needs_numpy";
     const autoUpdate = data.faces.auto_update.on;
-    const learn = data.faces.learn;
+    const learning = data.faces.learning;
     const search = data.search;
 
     return h(React.Fragment, null,
@@ -378,14 +379,14 @@
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
-              `${number(data.faces.performers)} performers`, !data.faces.performers && learn !== "none")),
+              `${number(data.faces.performers)} performers`, !data.faces.performers && learning !== "instant")),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
               count("images_with_performers", "Images with performers"),
-            h(Row, { state: "info", name: "Learn faces from", value: LEARN[learn] || LEARN.all,
-              docs: "features/face-learning/#how-much-is-read" }),
+            h(Row, { state: "info", name: "Face learning", value: LEARNING[learning] || LEARNING.best,
+              docs: "features/face-learning/#speed-or-accuracy" }),
             h(Row, { state: "info", name: "Auto-update", value: autoUpdate ? "After every change" : "Off",
               docs: "features/face-learning/#auto-update" })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),

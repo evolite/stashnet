@@ -13,7 +13,7 @@ ui:
     - stashnet.css
 tasks:
   - name: Update face gallery
-    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions, and update the face databases you added. "Learn faces from" says how much it reads. Only new items are read again. Needs an ML server (Immich ML or stashnet-ml).
+    description: Learn what each performer's face looks like, from their profile picture and the scenes and images they're added to, for performer suggestions, and update the face databases you added. "Face learning" says how much it reads. Only new items are read again. Needs an ML server (Immich ML or stashnet-ml).
     defaultArgs:
       mode: update_faces
   - name: Update search index
@@ -45,9 +45,9 @@ settings:
     displayName: Suggest genders
     description: Only suggest performers of these genders, comma-separated, e.g. FEMALE, TRANSGENDER_FEMALE. Others are FEMALE, MALE, TRANSGENDER_MALE, INTERSEX, NON_BINARY. People whose gender isn't known are always suggested. Empty suggests everyone.
     type: STRING
-  learnFaces:
-    displayName: Learn faces from
-    description: How much of your library Update face gallery reads. all (empty) - up to 8 scenes and 12 images per performer, most accurate. one - their profile picture and one scene or image each, about a ninth of the work. none - nothing, performers are suggested from the face databases you added (StashDB, FansDB) alone, for a NAS or a slow CPU. Faces learned before are kept.
+  faceLearning:
+    displayName: "Face learning: best, fast or instant"
+    description: "Speed against accuracy of performer suggestions. best (empty): slowest, most accurate, 93% right; reads up to 8 scenes and 12 images per performer (1,000 performers: ~1.8 h on 4 CPU cores, ~10 min on a GPU). fast: 9x faster, nearly as accurate, 92% right; one scene or image per performer (~12 min on 4 CPU cores). instant: reads nothing, 80% right and twice as many wrong suggestions; uses only the face databases you added (StashDB, FansDB). On a NAS or a slow CPU, use fast."
     type: STRING
   workers:
     displayName: Workers

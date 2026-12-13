@@ -1,17 +1,18 @@
-"""Who's on screen, the way identify asks: 8 frames of a held-out scene, for each "Learn faces from" setting
-(needs Stash, the ML server, numpy, ffmpeg and a face gallery built with "all").
+"""Who's on screen, the way identify asks: 8 frames of a held-out scene, for each "Face learning" setting
+(needs Stash, the ML server, numpy, ffmpeg and a face gallery built with "best").
 
 Picks scenes with performers at random and holds them out: whatever the gallery learned from them is left out of
 every setting, so a scene never recognises itself. For each, a moment between 20% and 80% of the scene is "on
 screen" (it counts double) and 7 more frames come from the 12 s around it, as identify reads them. Each face on
 screen is followed through the frames; the suggestion that scores best over all faces is the answer.
 
-  all   profile pictures and everything the gallery learned (Update face gallery today)
-  one   profile pictures and the faces learned from the one item "one" picks (a scene where they're alone first)
-  none  no gallery: the external databases alone (StashDB and FansDB), linked to your performers by Stash ID or name
+  best     profile pictures and everything the gallery learned
+  fast     profile pictures and the faces learned from the one item "fast" picks (a scene where they're alone first)
+  instant  no gallery: the external databases alone (StashDB and FansDB), linked to your performers by Stash ID or
+           name
 
 Right = the answer is one of the scene's performers; wrong = it's someone else; none = no suggestion reaches the
-threshold. "linked" counts only scenes with a performer on StashDB or FansDB, the only ones "none" can name.
+threshold. "linked" counts only scenes with a performer on StashDB or FansDB, the only ones "instant" can name.
 
 Run: python tests/eval_clip.py [scenes] ; env STASH_URL (http://localhost:9999), STASH_CONFIG (for its api_key),
 FACE_ML_URL (http://127.0.0.1:3003), FACE_DB (StashNet data folder), PATH_MAP ("/data=/host/data;/x=/y": the
@@ -70,8 +71,8 @@ random.shuffle(scenes)
 held = [s for s in scenes if any(p["id"] in {e["id"] for e, _ in faces} | linked for p in s["performers"])][:N]
 held_keys = {f"scene:{s['id']}" for s in held}
 
-# what "one" would pick for each performer among the items left: the order of sn.items_for with LEARN_FACES "one"
-sn.LEARN_FACES = "one"
+# what "fast" would pick for each performer among the items left: the order of sn.items_for with FACE_LEARNING "fast"
+sn.FACE_LEARNING = "fast"
 items = [i for i in sn.Stash.tagged_items(type("S", (), {"query": lambda self, q: gql(q)})())
          if i[0] not in held_keys]
 by_performer = {}
@@ -88,14 +89,14 @@ def keep(setting, e):
         return True
     if e["url"] in held_keys:
         return False
-    return setting == "all" or one_pick.get(e["id"]) == e["url"]
+    return setting == "best" or one_pick.get(e["id"]) == e["url"]
 
 
 def build(setting):
-    """A data folder for one setting: its gallery (none: no gallery) next to the real external databases."""
+    """A data folder for one setting: its gallery (instant: no gallery) next to the real external databases."""
     d = tempfile.mkdtemp()
     os.symlink(os.path.join(DATA, "external"), os.path.join(d, "external"))
-    if setting != "none":
+    if setting != "instant":
         kept = sorted(((e, v) for e, v in faces if keep(setting, e)), key=lambda f: str(f[0]["id"]))
         g = os.path.join(d, "gallery")
         os.makedirs(g)
@@ -109,7 +110,7 @@ def build(setting):
         json.dump({"format": 1, "model": meta["model"], "dim": meta["dim"], "site": "local", "performers": len(rows),
                    "faces": len(kept), "updated_at": 0}, open(os.path.join(g, "manifest.json"), "w"))
     manifest = people.build(np, d, meta["model"], THRESHOLD, performers)
-    learned = sum(1 for e, _ in faces if keep(setting, e)) if setting != "none" else 0
+    learned = sum(1 for e, _ in faces if keep(setting, e)) if setting != "instant" else 0
     return d, people.Index(np, d, manifest), learned
 
 
@@ -149,7 +150,7 @@ with ThreadPoolExecutor(8) as pool:
     read_scenes = [r for r in pool.map(read, held) if any(r[1])]
 print(f"{len(read_scenes)} scenes with a face", file=sys.stderr)
 
-for setting in ("all", "one", "none"):
+for setting in ("best", "fast", "instant"):
     d, index, learned = build(setting)
     for label, subset in (("all scenes", read_scenes),
                           ("linked", [r for r in read_scenes if any(p["id"] in linked for p in r[0]["performers"])])):
@@ -158,7 +159,7 @@ for setting in ("all", "one", "none"):
             best = answer(index, frames)
             tagged = {p["id"] for p in scene["performers"]}
             res["none" if best is None else "right" if best[1] in tagged else "wrong"] += 1
-        print(f"{setting:4s} {label:10s} ({len(subset)} scenes, {learned} faces learned, "
+        print(f"{setting:7s} {label:10s} ({len(subset)} scenes, {learned} faces learned, "
               f"{index.manifest['people']} people): "
               + ", ".join(f"{k} {100 * v / max(len(subset), 1):.1f}%" for k, v in res.items()))
     del index

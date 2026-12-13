@@ -31,7 +31,7 @@ RAM is for the ML server running on the CPU, with its models loaded. With an AMD
 
 ## GPU
 
-A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU a large library can take a day or more. Visual search benefits most. For faces on a NAS or a slow CPU, set **Learn faces from** to `one` or `none` ([How much is read](../features/face-learning.md#how-much-is-read)).
+A GPU is optional. How long the first update takes depends on your library size. With a GPU it's minutes for most libraries. On a CPU a large library can take a day or more. Visual search benefits most. For faces on a NAS or a slow CPU, set **Face learning** to `fast`: 9 times faster, nearly as accurate ([Speed or accuracy](../features/face-learning.md#speed-or-accuracy)).
 
 **First update, face gallery**
 

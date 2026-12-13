@@ -28,7 +28,7 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Performers with a picture** | Give performers a profile picture. |
 | **Scenes with performers** | Add performers to scenes. |
-| **Face gallery** | **Update faces**. With **Learn faces from** set to `none`, it reads nothing and only keeps the face databases up to date. |
+| **Face gallery** | **Update faces**. With **Face learning** set to `instant`, it reads nothing and only keeps the face databases up to date. |
 
 ## Visual search
 
