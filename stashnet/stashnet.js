@@ -120,8 +120,22 @@
   }
   const Heading = ({ text, docs, className }) => h("h5", { className }, text, h(Help, { docs, about: text }));
   // one part of the page: a heading, then its cards (each with an h6 title)
+  // the section a fold is in, so "Steps" of Faces and of Visual search remember their state apart
+  const SectionName = React.createContext("");
   const Section = ({ title, docs, children }) => h("section", { className: "stashnet-section" },
-    h(Heading, { text: title, docs }), children);
+    h(Heading, { text: title, docs }), h(SectionName.Provider, { value: title }, children));
+
+  // whether a fold was last left open, kept in the browser (localStorage) across reloads
+  function useRemembered(key) {
+    const [open, setOpen] = React.useState(() => {
+      try { return window.localStorage.getItem(key) === "open"; } catch (e) { return false; }
+    });
+    const remember = (next) => {
+      setOpen(next);
+      try { window.localStorage.setItem(key, next ? "open" : "closed"); } catch (e) { /* private mode: not kept */ }
+    };
+    return [open, remember];
+  }
 
   function Card({ title, docs, children }) {
     const rows = React.Children.toArray(children);
@@ -135,11 +149,13 @@
   const worstState = (states) => ["warn", "run", "info", "ok"].find((state) => states.includes(state)) || "ok";
   const needsYou = (state) => state === "warn" || state === "run";
 
-  // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens on a
-  // click, or while you work in it (`attention`: adding or removing a database). One whose rows say Fix or Run is
-  // marked, not opened: checks answer seconds after the page draws, and opening then would move the page.
+  // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens and
+  // closes on a click and stays as you last left it; it's also open while you work in it (`attention`: adding or
+  // removing a database). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
+  // seconds after the page draws, and opening then would move the page.
   function Fold({ name, state, summary, attention, children }) {
-    const [open, setOpen] = React.useState(false);
+    const section = React.useContext(SectionName);
+    const [open, setOpen] = useRemembered(`stashnet-fold:${section}/${name}`);
     const shown = open || attention;
     return h("div", { className: "stashnet-fold" },
       // closed, Info rows (fine, only telling) count as OK: the badge says Fix or Run, or OK

@@ -20,6 +20,7 @@ const registered = [];
 const api = {
   React: { createElement: () => null, useState: (v) => [typeof v === "function" ? v() : v, () => {}],
            useEffect: () => {}, useRef: (v) => ({ current: v }), useCallback: (f) => f, useMemo: (f) => f(),
+           createContext: (v) => ({ Provider: "Provider", value: v }), useContext: (c) => c.value,
            Fragment: "Fragment" },
   libraries: { ReactRouterDOM: { Link: () => null }, Bootstrap: {} },
   components: {},
