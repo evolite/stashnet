@@ -387,7 +387,7 @@
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
       // a switch under the choices while the feature is on
       toggle: {
-        setting: "learnTags", name: "Learn your tags", docs: "features/visual-search/#your-tags",
+        setting: "learnTags", name: "Learn your tags", tag: "A few seconds an update",
         on: (data) => data.search?.learn_tags !== false,
         sub: (on) => (on
           ? "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update."
@@ -616,12 +616,26 @@
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
+  // drawn like a choice, but with a checkbox and a dashed edge, under an "Also" line: it's added to the choice above,
+  // not one of them
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
+    const [busy, setBusy] = React.useState(false);
+    async function flip() {
+      setBusy(true);
+      try { await save({ [toggle.setting]: !on }); } finally { setBusy(false); }
+    }
     return h("div", { className: "stashnet-feature-toggle" },
-      h("div", null, toggle.name, h(Help, { docs: toggle.docs, about: toggle.name }),
-        h("div", { className: "small text-muted" }, toggle.sub(on))),
-      h(Switch, { label: toggle.name, on, onChange: (next) => save({ [toggle.setting]: next }) }));
+      h("div", { className: "stashnet-also small text-muted" }, "Also"),
+      h("button", {
+        type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
+        className: `stashnet-choice stashnet-choice-extra${on ? " active" : ""}`, onClick: flip,
+      },
+        h("span", { className: "stashnet-check", "aria-hidden": true }, on ? "✓" : ""),
+        h("span", null,
+          h("span", { className: "stashnet-choice-name" }, toggle.name,
+            toggle.tag && h("span", { className: "badge badge-info ml-2" }, toggle.tag)),
+          h("span", { className: "small text-muted d-block" }, toggle.sub(on)))));
   }
 
   function Features({ data, counts, save }) {

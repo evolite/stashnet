@@ -102,8 +102,13 @@
 .stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--text-muted, #a39cbd); }
 .stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
 .stashnet-feature-closed.open { border-color: var(--primary, #8b5cf6); background: rgba(128, 128, 128, 0.12); }
-.stashnet-feature-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem; align-items: center;
-  padding: 0.5rem 0; border-top: 1px solid rgba(128, 128, 128, 0.25); border-bottom: 1px solid rgba(128, 128, 128, 0.25); }
+.stashnet-feature-toggle { padding: 0 0 0.5rem; }
+.stashnet-also { text-transform: uppercase; letter-spacing: 0.05em; margin: 0.25rem 0 0.4rem; }
+.stashnet-choice-extra { border-style: dashed; }
+.stashnet-choice-extra.active { border-style: solid; }
+.stashnet-check { width: 0.9rem; height: 0.9rem; margin-top: 0.2rem; border-radius: 3px; border: 2px solid rgba(128, 128, 128, 0.6);
+  display: flex; align-items: center; justify-content: center; font-size: 0.65rem; line-height: 1; color: #fff; }
+.stashnet-choice.active .stashnet-check { border-color: var(--primary, #8b5cf6); background: var(--primary, #8b5cf6); }
 .stashnet-feature-panel .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .stashnet-source { margin-top: 0.2rem; }
 .stashnet-source::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
