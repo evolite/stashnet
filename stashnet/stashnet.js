@@ -391,12 +391,12 @@
         // text takes ~2 s a scene or image on 4 CPU cores; its time is against Visual search's All frames (1.9
         // pictures a second), as it's read during that update. Studio named: 60 scenes with a known studio, from
         // previews 32 right, from the files 38 (Accuracy)
-        { value: "previews", name: "From Stash's previews", tag: "For a NAS", source: "previewsClips", quality: 53,
+        { value: "previews", name: "Previews", tag: "For a NAS", source: "previewsClips", quality: 53,
           good: "Good", time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of each scene and clip, and each image, during the search update." },
-        { value: "files", name: "From your files", recommended: true, source: "files", quality: 63, good: "Better",
+          reads: "5 frames of each scene and clip, and each image, at 640 px: small watermarks are missed more often. Read during the search update." },
+        { value: "files", name: "Full size", recommended: true, source: "files", quality: 63, good: "Better",
           time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of each scene and clip, and each image, during the search update." },
+          reads: "5 frames of each scene and clip, and each image, at full size: the most studios named. Read during the search update." },
       ],
     },
   ];

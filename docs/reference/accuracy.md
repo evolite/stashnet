@@ -57,19 +57,21 @@ One scene per performer was worked out from the faces all scenes and images lear
 
 ### Previews or files
 
-![Faces learned from Stash's previews or from the files, right performer on top and faces learned from the library: one scene per performer from previews 91.5% with 479 faces, from files 92.4% with 906; all scenes and images from previews 92.9% with 1,331, from files 92.1% with 2,723. Half the faces, right as often.](../accuracy-sources.svg)
+![Faces learned from Stash's previews or from the files, with no face databases, right and wrong performer on top: one scene per performer from previews 91.2% right and 6.2% wrong, from files 93.2% and 3.5%; all scenes and images from previews 92.9% and 4.7%, from files 93.2% and 4.7%.](../accuracy-sources.svg)
 
-Faces learned again from each source with the same code, the same 340 held-out scenes and identify reading them from the files. **Previews** is what Stash generated: covers, marker screenshots, scene preview videos (640×360, 12 short parts across the scene), clip previews and image thumbnails. **Files** is the video and image files.
+Faces learned again from each source with the same code, then the same 340 held-out scenes identified, read from their files. **Previews** is what Stash generated: covers, marker screenshots, scene preview videos (640×360, 12 short parts across the scene), clip previews and image thumbnails. **Files** is the video and image files. No face databases: with StashDB's faces next to them, they hide what faces from your library are worth (the same runs with them gave 91.5% to 92.9% right whatever was read).
 
-| Faces | Learned from | Faces from your library | Right | Wrong |
-|---|---|---|---|---|
-| One scene per performer | previews | 479 | 91.5% | 7.9% |
-| One scene per performer | files | 906 | 92.4% | 7.1% |
-| All scenes and images | previews | 1,331 | 92.9% | 6.5% |
-| All scenes and images | files | 2,723 | 92.1% | 7.4% |
+| Faces | Learned from | Faces from your library | Performers with one | Right | Wrong |
+|---|---|---|---|---|---|
+| One scene per performer | previews | 479 | 297 of 660 | 91.2% | 6.2% |
+| One scene per performer | files | 794 | 436 of 878 | 93.2% | 3.5% |
+| All scenes and images | previews | 1,331 | 402 of 660 | 92.9% | 4.7% |
+| All scenes and images | files | 2,467 | 585 of 878 | 93.2% | 4.7% |
 
-- **Previews give half the faces, and name the right performer as often.** A 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs; those that pass are enough, as a performer's profile picture and the face databases carry most of it. One scene is 0.3 points here: the differences are within what chance moves.
-- **So One scene per performer reads previews,** and reads no video file at all where Stash made them. **All scenes and images** reads the files.
+- **From previews, one scene each costs 2 points and doubles the wrong suggestions** (3.5% to 6.2%): a 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs, and a performer left with only their profile picture loses more often to a look-alike.
+- **All scenes and images from previews is about as good as from the files,** with half the faces: many scenes make up for small faces.
+- **Performers with one** counts performers in a scene or image that got at least one face from your library. Fewer are counted from previews, as clips without a preview were left out of that run.
+- **So One scene per performer reads previews** to keep a NAS from reading its files, at that cost; **All scenes and images** reads the files.
 
 The script is `tests/eval_sources.py`.
 
@@ -100,7 +102,7 @@ Reading the text in frames, on 60 scenes with a known studio (at most 2 per stud
 - **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
 - **Performer names** are read in 7 of 60 scenes, mostly fan-site handles. **Tag names** in 2 of 60.
 - **A clip site as studio:** of 300 clips stored with a clip-hosting site as studio, 42 (14%) showed a real studio's watermark.
-- **From Stash's previews:** another 60 scenes (46 studios) read both ways: from the files 38 right, 6 wrong, 16 nothing; from the scene previews 32 right, 6 wrong, 22 nothing. 30 right both ways, 8 only from the files, 2 only from the previews. Wrong here is any studio but the scene's or its parent, so a sister studio counts as wrong. The script is `tests/eval_text_sources.py`.
+- **Previews:** another 60 scenes (46 studios) read both ways: from the files 38 right, 6 wrong, 16 nothing; from the scene previews 32 right, 6 wrong, 22 nothing. 30 right both ways, 8 only from the files, 2 only from the previews. Wrong here is any studio but the scene's or its parent, so a sister studio counts as wrong. The script is `tests/eval_text_sources.py`.
 
 The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
 
