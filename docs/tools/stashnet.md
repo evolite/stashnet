@@ -49,6 +49,7 @@ Under the features. **StashNet tasks** runs **Update face gallery**, **Update se
 
 | Row | What to do |
 |---|---|
+| **Indexes** | The search indexes: for now only your library's, with how many items it holds. |
 | **Scrubber sprites** | **Generate missing**, and **Turn on**. The most important row. |
 | **Image thumbnails** | **Generate missing**, and **Turn on**. |
 | **Marker screenshots** | **Generate missing**, if you use markers. |
