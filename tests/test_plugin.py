@@ -8,6 +8,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "stashnet"))
 import numpy
 import stashnet as sn
+REAL_STASH = sn.Stash
 sn.np = numpy
 
 random.seed(1)
@@ -219,7 +220,25 @@ check(_reads == [] and r["new"] == 0, f"Faces off: the update reads nothing ({r}
 check(sn.build_search(conn) == {"off": True}, "Visual search off: the update reads nothing")
 check(sn.ever_run(conn) == [], "auto-update runs no feature that's off")
 SETTINGS.update(visualSearch=True, readText=True); sn.configure(FakeStash({})); sn.apply_features(_new)
-check(sn.features(_new)["text"] is True and sn.READ_TEXT is True, "Text reading on with Visual search on")
+check(sn.features(_new)["text"] == "files" and sn.READ_TEXT == "files", "Text reading on (true) reads the files")
+SETTINGS.update(readText="previews"); sn.configure(FakeStash({})); sn.apply_features(_new)
+check(sn.features(_new)["text"] == "previews", "Text reading from Stash's previews")
+check([sn.text_choice(v) for v in (True, "files", " Previews ", False, "nope")] == ["files", "files", "previews", False, False],
+      "readText: true or files, previews, else off")
+
+class _TextStash:
+    def query(self, q):
+        return {"findScenes": {"scenes": [
+                    {"id": "1", "paths": {"preview": "http://s/p1.mp4"}, "files": [{"path": "/v/1.mp4", "duration": 600, "size": 5}]}]},
+                "findImages": {"images": [
+                    {"id": "2", "paths": {"thumbnail": "http://s/t2.jpg"}, "visual_files": [{"path": "/i/2.jpg", "size": 3}]},
+                    {"id": "3", "paths": {"thumbnail": "http://s/t3.jpg"}, "visual_files": [{"path": "/c/3.mp4", "duration": 20, "size": 4}]}]}}
+_got = REAL_STASH.text_sources(_TextStash())
+check(_got["scene:1"][1] == ("http://s/p1.mp4", "preview") and _got["image:2"][1] == ("http://s/t2.jpg", "thumbnail")
+      and _got["image:3"][1] == "/c/3.mp4" and _got["scene:1"][0].endswith("#preview"),
+      "from previews: a scene's preview, a still's thumbnail, a clip's file; the src says so")
+SETTINGS.update(readText=True); sn.configure(FakeStash({})); sn.apply_features(_new)
+check(REAL_STASH.text_sources(_TextStash())["scene:1"][1] == "/v/1.mp4", "from files: the scene's file")
 check(sn.features(_new)["search"] == "all" and sn.SEARCH_LEVEL == "all", "visualSearch true is the level all")
 SETTINGS.update(visualSearch=" Quick "); sn.configure(FakeStash({})); sn.apply_features(_new)
 check(sn.SEARCH_LEVEL == "quick" and sn.level_mark() == "#quick", "a visual search level is read, and marks the src")

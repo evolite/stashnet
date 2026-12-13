@@ -100,6 +100,7 @@ Reading the text in frames, on 60 scenes with a known studio (at most 2 per stud
 - **Studio from the text:** five frames averaged name the right studio in 39 of 60, wrong in 0. Adding the look where no watermark was read gives 50 of 60 right.
 - **Performer names** are read in 7 of 60 scenes, mostly fan-site handles. **Tag names** in 2 of 60.
 - **A clip site as studio:** of 300 clips stored with a clip-hosting site as studio, 42 (14%) showed a real studio's watermark.
+- **From Stash's previews:** another 60 scenes (46 studios) read both ways: from the files 38 right, 6 wrong, 16 nothing; from the scene previews 32 right, 6 wrong, 22 nothing. 30 right both ways, 8 only from the files, 2 only from the previews. Wrong here is any studio but the scene's or its parent, so a sister studio counts as wrong. The script is `tests/eval_text_sources.py`.
 
 The full write-up is in [Text Reading (OCR)](../features/text-reading.md).
 

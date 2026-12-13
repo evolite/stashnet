@@ -19,9 +19,20 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
     - **Fill in missing studios.** Apply the sure guesses of [`studio`](../developers/plugin-api.md#studio), and show the rest for a click.
     - **Check new scrapes.** When a scraper sets a studio, compare it with the one on screen.
 
+## Previews or files
+
+Chosen under **Text reading** at the top of [Tools → StashNet](../tools/stashnet.md).
+
+| Text reading | Reads | Studio named right (60 scenes) |
+|---|---|---|
+| **From Stash's previews** | each scene's preview (640×360), each still's thumbnail; clips from their files | 32 |
+| **From your files** | the video and image files, at up to 1280 px | 38 |
+
+Previews name a studio less often, not more wrongly (6 wrong either way): small watermarks go unread at 640×360. On a NAS, **From Stash's previews** reads no scene or image file over the network. Clips are read from their files with both, as a clip's preview is only its first 30 s. A change of choice reads every scene and still image again. Measured: [Accuracy](../reference/accuracy.md#text-in-frames).
+
 ## How it works
 
-1. **Frames are collected:** five keyframes of a scene or clip, from start to end, at up to 1280 px wide. A still image is read as it is.
+1. **Frames are collected:** five keyframes of a scene or clip, from start to end, at up to 1280 px wide (from a scene's preview with **From Stash's previews**). A still image is read as it is (its thumbnail).
 2. **Averaged into one picture:** the picture blurs, but a watermark in a corner stays sharp, so one OCR call reads it.
 3. **Read one by one** only if that names no studio, which finds captions and title cards too.
 4. **Only the text is kept,** and nothing is read again until the file changes.

@@ -105,5 +105,5 @@
 .stashnet-feature-panel .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 .stashnet-source { font-weight: 500; border: 1px solid currentColor; background: transparent; }
 .stashnet-source.none, .stashnet-source.generated { color: #5ed3a0; }
-.stashnet-source.mixed { color: #e8b44a; }
+.stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
 .stashnet-source.files { color: #f08a5d; }

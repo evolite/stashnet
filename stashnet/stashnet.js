@@ -387,10 +387,14 @@
       options: [
         { value: false, name: "Off" },
         // text takes ~2 s a scene or image on 4 CPU cores; its time is against Visual search's All frames (1.9
-        // pictures a second), as it's read during that update. Studio named: 39 of 60 scenes (Accuracy)
-        { value: true, name: "On", recommended: true, source: "files", quality: 65, good: "Good", time: "Adds to search",
-          timeShare: (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9)),
-          reads: "5 frames of every scene and clip, and each image, read from your video and image files (on a NAS, over the network) during the search update: names the right studio in 2 of 3 scenes." },
+        // pictures a second), as it's read during that update. Studio named: 60 scenes with a known studio, from
+        // previews 32 right, from the files 38 (Accuracy)
+        { value: "previews", name: "From Stash's previews", tag: "For a NAS", source: "previewsClips", quality: 53,
+          good: "Good", time: "Adds to search", timeShare: textTime,
+          reads: "5 frames of each scene's preview and each image's thumbnail, during the search update. Clips are read from their files, as their previews are only their first 30 s." },
+        { value: "files", name: "From your files", recommended: true, source: "files", quality: 63, good: "Better",
+          time: "Adds to search", timeShare: textTime,
+          reads: "5 frames of every scene and clip, and each image, read from your video and image files (on a NAS, over the network) during the search update." },
       ],
     },
   ];
@@ -458,9 +462,11 @@
   const SOURCES = {
     none: { text: "Reads no files", title: "Nothing is read from your library." },
     generated: { text: "Stash's previews only", title: "Only what Stash generated: covers, previews and thumbnails. No video file is read." },
+    previewsClips: { text: "Previews + clip files", title: "Scenes from Stash's previews, images from thumbnails; clips from their video files." },
     mixed: { text: "Sprites + clip files", title: "Scenes from Stash's sprites, images from thumbnails; clips from their video files." },
     files: { text: "Reads video files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
   };
+  const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
   function lanes(feature, counts) {
     const rows = feature.options.filter((o) => o.work || o.good);
@@ -762,7 +768,7 @@
     const learning = features.faces;
     const facesOn = !!learning && learning !== "off";
     const searchOn = !!features.search;
-    const textOn = features.text === true;
+    const textOn = !!features.text;
     const learnsNothing = learning === "databases";
     const counts = checks.library?.counts;
     const search = data.search;

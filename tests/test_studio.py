@@ -127,6 +127,14 @@ try:
     failed = json.load(open(os.path.join(folder, sn.TEXT_FAILED_FILE)))
     check(failed["scene:9"]["src"] == "/v/broken.mp4#1#1", "an unreadable file waits in text-failed.json")
 
+    class Getter:
+        def get(self, url): return b"jpg|" + url.encode()
+    seen = []
+    original_ml = sn.ml_text
+    sn.ml_text = lambda picture: seen.append(picture) or ["BRAZZERS.COM"]
+    got = sn.read_item_text(("t", ("http://s/t.jpg", "thumbnail"), None), None, Getter())
+    sn.ml_text = original_ml
+    check(got["frames"] == "image" and seen == [b"jpg|http://s/t.jpg"], "a still's thumbnail is downloaded and read as it is")
     reads.clear()
     check(sn.read_text(FakeStash(), folder) == 0 and reads == [], "a second update reads nothing again")
     SOURCES["scene:2"] = ("/v/s2.mp4#2#1", "/v/s2.mp4", 600.0)

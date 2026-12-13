@@ -199,7 +199,7 @@ def reads_nothing(root):
 
 
 # The Visual search and Text reading features once chosen (visualSearch: a level of SEARCH_LEVELS or False; readText:
-# True or False), else None. A library with a search index from before they could be chosen has Visual search at
+# "files", "previews" or False), else None. A library with a search index from before they could be chosen has Visual search at
 # "all" and Text reading as it was.
 VISUAL_SEARCH = None
 READ_TEXT_CHOSEN = "FACE_READ_TEXT" in os.environ
@@ -276,7 +276,15 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
     env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
-READ_TEXT = os.environ.get("FACE_READ_TEXT", "").lower() in ("1", "true", "yes", "on")
+def text_choice(value):
+    """The readText setting: "files" (true counts as files), "previews", or False for off."""
+    value = str(value).strip().lower()
+    if value in ("1", "true", "yes", "on", "files"):
+        return "files"
+    return "previews" if value == "previews" else False
+
+
+READ_TEXT = text_choice(os.environ.get("FACE_READ_TEXT", ""))
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
@@ -367,7 +375,7 @@ def configure(stash):
         else:
             log("w", f"Face learning: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {FACE_LEARNING or 'none'}")
     if settings.get("readText") is not None:
-        READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
+        READ_TEXT = text_choice(settings["readText"])
         READ_TEXT_CHOSEN = True
     if settings.get("visualSearch") is not None:
         VISUAL_SEARCH = search_choice(settings["visualSearch"])
@@ -478,18 +486,27 @@ class Stash:
 
     def text_sources(self):
         """What text is read from, per scene and image with a file: {"scene:3" / "image:2": (src, path, duration
-        or None for a still)}; src changes when the file does."""
-        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { path duration size } } } "
-                          "findImages(filter: {per_page: -1}) { images { id visual_files { "
+        or None for a still)}; src changes when the file does, and with the Text reading choice. With "previews",
+        a scene is read from its preview and a still from its thumbnail (path: (url, "preview" or "thumbnail"),
+        read_item_text downloads it); a clip from its file, as its preview is only its first 30 s."""
+        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { preview } files { path duration "
+                          "size } } } findImages(filter: {per_page: -1}) { images { id paths { thumbnail } visual_files { "
                           "... on ImageFile { path size } ... on VideoFile { path duration size } } } } }")
+        previews = READ_TEXT == "previews"
         out = {}
         for kind, rows, field in (("scene", data["findScenes"]["scenes"], "files"),
                                   ("image", data["findImages"]["images"], "visual_files")):
             for row in rows:
                 f = (row.get(field) or [None])[0] or {}
-                if f.get("path") and (kind == "image" or f.get("duration")):
-                    out[f"{kind}:{row['id']}"] = (f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"],
-                                                  f.get("duration") or None)
+                if not (f.get("path") and (kind == "image" or f.get("duration"))):
+                    continue
+                src, path = f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"]
+                paths = row.get("paths") or {}
+                if previews and kind == "scene" and paths.get("preview"):
+                    src, path = src + "#preview", (paths["preview"], "preview")
+                elif previews and kind == "image" and not f.get("duration") and paths.get("thumbnail"):
+                    src, path = src + "#thumbnail", (paths["thumbnail"], "thumbnail")
+                out[f"{kind}:{row['id']}"] = (src, path, f.get("duration") or None)
         return out
 
     def studios(self):
@@ -2439,7 +2456,7 @@ def read_text(stash, folder):
         log("i", f"text: {len(items)} items up to date, {len(todo)} to read")
         failed, done = {}, 0
         with ThreadPoolExecutor(WORKERS) as pool:
-            futures = [pool.submit(read_item_text, source, keys) for _, source in todo]
+            futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
             for n, future in enumerate(futures):
                 code, (src, _, _) = todo[n]
                 try:
@@ -2464,10 +2481,25 @@ def read_text(stash, folder):
     return done
 
 
-def read_item_text(source, keys):
+def read_item_text(source, keys, stash=None):
     """{text, frames} of one scene or image: frames is "mean", "single" (the mean named no studio, so each frame
-    was read too) or "image"."""
+    was read too) or "image". A preview or thumbnail (path: (url, kind)) is downloaded from Stash first."""
     _, path, duration = source
+    if isinstance(path, tuple):
+        url, kind = path
+        data = stash.get(url)
+        if not data:
+            raise Unreadable(f"Stash has no {kind}")
+        if kind == "thumbnail":
+            with ML_SEARCH_SLOTS:
+                return {"text": ml_text(data), "frames": "image"}
+        f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+        try:
+            with f:
+                f.write(data)
+            return read_item_text((None, f.name, video_length(f.name)), keys)
+        finally:
+            os.unlink(f.name)
     if not duration:
         picture = extract_frame(path, None)
         with ML_SEARCH_SLOTS:
@@ -4032,7 +4064,7 @@ def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
-                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": READ_TEXT, "read": 0, "problem": None},
+                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None},
                  "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
               "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
@@ -4102,7 +4134,7 @@ def apply_features(root):
     """Text is read only while Text reading is on, and Visual search too: it's read during that update. The search
     index is read at the chosen level."""
     global READ_TEXT, SEARCH_LEVEL
-    READ_TEXT = text_feature(root) is True
+    READ_TEXT = text_feature(root) or False
     SEARCH_LEVEL = search_feature(root) or "all"
 
 
