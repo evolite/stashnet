@@ -405,7 +405,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `checks` | optional | `true` adds [`checks`](#checks) to the response; a list of check ids, only the checks made with those (faster: Tools → StashNet asks for each column's at once). |
+| `checks` | optional | `true` adds [`checks`](#checks) to the response; a list of check ids, only the checks made with those (faster: Tools → StashNet asks for each column's at once; StashNet 0.18.0 and later). |
 
 **Response**
 
@@ -415,13 +415,13 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   version,
   capabilities,   // see Capabilities
   ml_url,         // where StashNet looks for the ML server
-  features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read
+  features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read (0.18.0 and later)
     faces,        // 'off', 'databases', 'one', 'previews' or 'all'
     search,       // 'quick', 'fewer', 'all' or false
     text,         // 'previews', 'files' or false; false while search is
   },
-  workers, cpus,  // items read at once during updates, and the CPU cores Stash can use
-  match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone
+  workers, cpus,  // items read at once during updates, and the CPU cores Stash can use (0.18.0 and later)
+  match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone (0.18.0 and later)
   faces: {
     problem,      // why performer suggestions don't work, or null
     performers,   // performers with a learned face
@@ -430,7 +430,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
                   // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
-    learning,     // the same as features.faces
+    learning,     // the same as features.faces (0.18.0 and later)
     auto_update,  // { on, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
   },
@@ -471,7 +471,7 @@ Find a check by `id`. `feature` is `faces`, `search` or `null` (both). `status` 
 | `marker_screenshots` | Markers with a screenshot file. Items: `{type, id, scene}`. |
 | `markers_past_end` | Markers that start before their video ends. Items: `{type, id, scene}`. |
 | `scene_covers` | Scenes with a cover. |
-| `scene_previews` | Scenes with a preview video, looked up in Stash's generated folder. |
+| `scene_previews` | Scenes with a preview video, looked up in Stash's generated folder. StashNet 0.18.0 and later, as are `clip_previews` and `library`. |
 | `clip_previews` | Clips (videos shown as images) with a preview video. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
@@ -520,7 +520,7 @@ No arguments.
 
 ## check_ml
 
-Whether an ML server answers at an address, before it's saved as the ML server address. Works without numpy.
+Whether an ML server answers at an address, before it's saved as the ML server address. Works without numpy. StashNet 0.18.0 and later.
 
 ```js
 await ask({ mode: 'check_ml', url: 'http://gpu-box:3003' });   // { reachable: true, problem: null }
