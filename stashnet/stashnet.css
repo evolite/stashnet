@@ -101,5 +101,5 @@
 .stashnet-lane.time .stashnet-lane-step { background: rgba(231, 102, 36, 0.4); }
 .stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--text-muted, #a39cbd); }
 .stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
-.stashnet-feature-wide { grid-column: 1 / -1; }
-.stashnet-feature-wide .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.stashnet-feature-closed.open { border-color: var(--primary, #8b5cf6); background: rgba(128, 128, 128, 0.12); }
+.stashnet-feature-panel .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }

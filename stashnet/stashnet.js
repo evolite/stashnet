@@ -474,40 +474,40 @@
       h("span", { className: "stashnet-lane-word", style: { left: share > 0 ? `calc(${scale(share)} + 0.4rem)` : 0 } }, word));
   }
 
-  function FeatureCard({ feature, value, needsOff, counts, onSave }) {
-    const flow = !needsOff && lanes(feature, counts);
-    const quality = feature.options.some((o) => o.quality != null);
-    const [open, setOpen] = React.useState(false);
-    const [note, setNote] = React.useState(null);
+  // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
+  function FeatureHead({ feature, value, open, onToggle }) {
     const chosen = value !== null && value !== undefined;
     const on = chosen && value !== false && value !== "off";
     const option = feature.options.find((o) => o.value === value);
     const badge = !chosen ? h(Badge, { state: "warn" }, "Choose") : on ? h(Badge, { state: "ok" }, "On")
       : h(Badge, { state: "info" }, "Off");
+    return h("button", {
+      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${chosen ? "" : " stashnet-feature-choose"}`,
+      "aria-expanded": open, onClick: onToggle,
+    }, badge, h("span", { className: "stashnet-feature-name" }, feature.name),
+      h("span", { className: "text-muted stashnet-feature-choice" }, !chosen ? "Not chosen yet" : on ? option?.name : "Not used"),
+      h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
+  }
+
+  // the open feature's box, under the row: what it gives, its choices and the bars beside them
+  function FeaturePanel({ feature, value, needsOff, counts, onSave, onSaved }) {
+    const flow = !needsOff && lanes(feature, counts);
+    const quality = feature.options.some((o) => o.quality != null);
+    const [note, setNote] = React.useState(null);
+    const chosen = value !== null && value !== undefined;
+    const on = chosen && value !== false && value !== "off";
     async function pick(choice) {
       setNote("Saving…");
       try {
         await onSave(feature, choice.value);
         setNote(null);
-        setOpen(false);
+        onSaved();
       } catch (error) {
         setNote(error.message);
       }
     }
-    if (chosen && !open) {
-      return h("button", {
-        type: "button", className: "stashnet-feature stashnet-feature-closed", "aria-expanded": false,
-        onClick: () => setOpen(true),
-      }, badge, h("span", { className: "stashnet-feature-name" }, feature.name),
-        h("span", { className: "text-muted stashnet-feature-choice" }, on ? option?.name : "Not used"),
-        h("span", { className: "text-muted", "aria-hidden": true }, "▾"));
-    }
-    return h("section", { className: `stashnet-feature${chosen ? "" : " stashnet-feature-choose"}${flow ? " stashnet-feature-wide" : ""}` },
-      h("button", {
-        type: "button", className: "stashnet-feature-head", "aria-expanded": true, disabled: !chosen,
-        onClick: () => setOpen(false),
-      }, badge, h("span", { className: "stashnet-feature-name h5 mb-0" }, feature.name),
-        chosen && h("span", { className: "text-muted", "aria-hidden": true }, "▴")),
+    return h("section", { className: "stashnet-feature stashnet-feature-panel" },
+      h("div", { className: "stashnet-feature-name h5 mb-0" }, feature.name),
       h("div", { className: "small text-muted" }, feature.gives, " ",
         h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs")),
       flow && h("div", { className: "stashnet-flow-legend small", "aria-hidden": true },
@@ -550,19 +550,27 @@
       await save(changes);
     }
     const done = FEATURES.every((f) => chosen[f.id] !== null && chosen[f.id] !== undefined);
+    const unchosen = () => FEATURES.find((f) => chosen[f.id] === null || chosen[f.id] === undefined)?.id || null;
+    // one box open at a time; a new install opens the first feature without a choice, and the next after each save
+    const [open, setOpen] = React.useState(unchosen);
+    const panel = FEATURES.find((f) => f.id === open);
     return h("div", { className: "stashnet-features" },
       h("div", { className: "stashnet-features-head" },
         h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?"),
         h("span", { className: "small text-muted" },
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },
-        FEATURES.map((feature) => h(FeatureCard, {
-          key: feature.id, feature, value: chosen[feature.id], counts, onSave: choose,
-          needsOff: feature.needs && !chosen[feature.needs],
+        FEATURES.map((feature) => h(FeatureHead, {
+          key: feature.id, feature, value: chosen[feature.id], open: open === feature.id,
+          onToggle: () => setOpen(open === feature.id ? null : feature.id),
         }))),
+      panel && h(FeaturePanel, {
+        key: panel.id, feature: panel, value: chosen[panel.id], counts, onSave: choose,
+        needsOff: panel.needs && !chosen[panel.needs], onSaved: () => setOpen(unchosen()),
+      }),
       !done && counts && h("div", { className: "small text-muted" },
         `Times are for your library: ${number(counts.performers)} performers, ${number(counts.scenes)} scenes, `
-        + `${number(counts.images)} images. A choice is saved when you click it; click a feature again to change it.`));
+        + `${number(counts.images)} images. A choice is saved when you click it; click a feature to change it.`));
   }
 
   // A switch that saves one plugin setting when it's clicked.

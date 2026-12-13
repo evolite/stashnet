@@ -28,7 +28,7 @@ Add every performer in a scene to it, so each face can be placed. Why faces from
 
 ## Speed or accuracy
 
-Before the first update, choose how much StashNet reads under **Faces**, at the top of [Tools → StashNet](../tools/stashnet.md). Bars under the choices compare how often each names the right performer and how long its first update takes, for your number of performers. Click **Faces** again to change it. Until a choice is made, nothing is read; **Off** turns faces off altogether.
+Before the first update, choose how much StashNet reads under **Faces**, at the top of [Tools → StashNet](../tools/stashnet.md). Bars beside the choices compare how often each names the right performer and how long its first update takes, for your number of performers. Click **Faces** to open them again and change it. Until a choice is made, nothing is read; **Off** turns faces off altogether.
 
 | Faces | First update, 1,000 performers, 4 CPU cores | Right performer | Read per performer |
 |---|---|---|---|
