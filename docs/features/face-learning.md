@@ -34,7 +34,7 @@ Before the first update, choose how much StashNet reads under **Faces**, at the 
 |---|---|---|---|
 | **Face databases only** | seconds | 80%, twice as many wrong | nothing |
 | **One scene per performer** | ~12 min | 91.5% | profile picture and one scene (where they're alone first), else one image, from the previews Stash made |
-| **All scenes and images** | ~1.8 h (GPU: ~10 min); not for a CPU | 92% | profile picture, up to 8 scenes and 12 images, from the video and image files |
+| **All scenes and images** | GPU: ~10 min | 92% | profile picture, up to 8 scenes and 12 images, from the video and image files |
 
 On a NAS or a CPU, choose **One scene per performer**. It reads only what Stash generated: a scene's cover, marker screenshots and preview video, a clip's preview and a still image's thumbnail, all in Stash's generated folder. **All scenes and images** reads the video and image files themselves, at full size: on a NAS, over the network. A scene, clip or image Stash made no preview or thumbnail for is read from its file at every choice, so generate them first ([Your Stash library](../getting-started/stash-library.md)). With **Face databases only**, suggestions come only from the face databases you added ([external sources](performer-identification.md#external-sources)): your performers are named when Stash links them to StashDB or FansDB, or when exactly one entry there has their name or alias. Performers on neither site, and male performers, aren't suggested. Measured with 8 frames on held-out scenes: [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 

@@ -360,9 +360,9 @@
         { value: "databases", name: "Face databases only", tag: "For a NAS",
           reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
         { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", work: (c) => 5 * c.performers,
-          reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read. 91.5% right." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", work: (c) => 45 * c.performers,
-          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network). Not for a CPU: it takes hours. 92% right." },
+          reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read." },
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", gpu: true, work: (c) => 45 * c.performers,
+          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network)." },
       ],
     },
     {
@@ -402,6 +402,7 @@
     if (!counts) return "Time depends on your library";
     const work = option.work(counts);
     const rate = RATES[feature.id];
+    if (option.gpu) return `First update: ${duration(work / rate.gpu)} on a GPU`;
     return `First update: ${duration(work / rate.cpu)} on 4 CPU cores, ${duration(work / rate.gpu)} on a GPU`;
   }
 

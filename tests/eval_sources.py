@@ -66,7 +66,13 @@ images = stash.query(f"{{ findImages(filter: {{per_page: -1}}, image_filter: {{{
 scenes = [s for s in scenes if s["files"] and s["files"][0].get("duration")]
 random.seed(1)
 random.shuffle(scenes)
-held = [s for s in scenes if any(p["id"] in pictured | linked for p in s["performers"])][:N]
+held = scenes[:N]  # every kind of scene: GROUP splits them by what else the performers can be found from
+
+
+def group(scene):
+    """What a scene's performers can be found from besides faces learned from your library."""
+    ids = {p["id"] for p in scene["performers"]}
+    return "on StashDB/FansDB" if ids & linked else "profile picture only" if ids & pictured else "library only"
 held_ids = {s["id"] for s in held}
 
 
@@ -138,7 +144,8 @@ def learn(source):
     root = tempfile.mkdtemp()
     d = os.path.join(root, sn.DATA_DIR)
     os.makedirs(d)
-    os.symlink(os.path.join(DATA, "external"), os.path.join(d, "external"))
+    if not os.environ.get("NO_EXTERNAL"):  # NO_EXTERNAL=1: your library alone, no StashDB or FansDB
+        os.symlink(os.path.join(DATA, "external"), os.path.join(d, "external"))
     Stash.tagged_items = lambda self, previews=True: scene_items(source) + image_items(source)
     sn.Stash = Stash
     sn.FACE_LEARNING = MODE
@@ -194,10 +201,18 @@ print(f"{len(read_scenes)} scenes with a face", file=sys.stderr)
 for source in ("preview", "original"):
     root, index, result, took, coverage = learn(source)
     res = {"right": 0, "wrong": 0, "none": 0}
+    groups = {}
     for scene, frames in read_scenes:
         best = answer(index, frames)
         tagged = {p["id"] for p in scene["performers"]}
-        res["none" if best is None else "right" if best[1] in tagged else "wrong"] += 1
+        outcome = "none" if best is None else "right" if best[1] in tagged else "wrong"
+        res[outcome] += 1
+        g = groups.setdefault(group(scene), {"scenes": 0, "right": 0})
+        g["scenes"] += 1
+        g["right"] += outcome == "right"
+    print(f"{MODE} from {source:8s} by group: " + "; ".join(
+        f"{k}: {v['right']}/{v['scenes']} right ({100 * v['right'] / v['scenes']:.0f}%)" for k, v in sorted(groups.items())),
+        flush=True)
     print(f"{MODE} from {source:8s} ({len(read_scenes)} scenes; learned {result}; {took / 60:.1f} min): "
           + ", ".join(f"{k} {100 * v / max(len(read_scenes), 1):.1f}%" for k, v in res.items())
           + f"; coverage {coverage}", flush=True)
