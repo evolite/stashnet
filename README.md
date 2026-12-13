@@ -6,13 +6,11 @@
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
-<img src="docs/readme.svg" alt="StashNet reads the scenes, clips and images in your Stash library and answers: who's that, where's the red dress, what else looks like this, and do I have this twice" width="100%">
+<img src="docs/features.svg" alt="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API." width="100%">
 
 ## What it does
 
 StashNet enables three features for Stash through an [easy to use API](https://evolite.github.io/stashnet/developers/plugin-api/):
-
-<img src="docs/features.svg" alt="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API." width="100%">
 
 1. **Facial Recognition: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
 2. **Visual Search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
