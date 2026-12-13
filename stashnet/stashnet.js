@@ -153,9 +153,9 @@
         }
         if (alive) timer = setTimeout(poll, seen.current.size ? 2000 : 5000);
       }
-      const now = () => { clearTimeout(timer); poll(); };
+      const now = () => { clearTimeout(timer); void poll(); };
       window.addEventListener(JOB_STARTED, now);
-      poll();
+      void poll();
       return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
     }, [onFinished]);
     if (!jobs.length && !actions) return null;
@@ -170,7 +170,7 @@
             percent != null && h("span", { className: "stashnet-progress", "aria-hidden": true },
               h("i", { style: { width: `${percent}%` } })),
             (job.subTasks || []).slice(-1).join("") || (job.status === "READY" ? "Waiting" : null)),
-          value: job.status === "STOPPING" ? "Stopping…" : percent != null ? `${percent}%` : job.status === "READY" ? "Queued" : "Running",
+          value: jobValue(job, percent),
         }, job.status !== "STOPPING" && h("button", {
           type: "button", className: "btn btn-sm btn-secondary",
           onClick: () => gql("mutation($id: ID!) { stopJob(job_id: $id) }", { id: job.id }).catch(() => {}),
@@ -178,6 +178,13 @@
       }),
       h("div", { className: "small text-muted stashnet-tasks-link" },
         h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks")));
+  }
+
+  // a Stash task's state, for its row
+  function jobValue(job, percent) {
+    if (job.status === "STOPPING") return "Stopping…";
+    if (percent != null) return `${percent}%`;
+    return job.status === "READY" ? "Queued" : "Running";
   }
 
   const PATHS = { scene: "scenes", image: "images", performer: "performers" };

@@ -273,11 +273,11 @@ check(sn.image_frames({"paths": {"thumbnail": "http://s/t.jpg"}}, {"path": "/i.j
 check(all(isinstance(t, sn.PreviewAt) for _, t in sn.image_frames({"paths": {"preview": "http://s/c.webm"}},
                                                                 {"path": "/c.mp4", "duration": 30})), "a clip: its preview")
 import subprocess as _sp
-_mp4 = tempfile.mktemp(suffix=".mp4")
+_fd, _mp4 = tempfile.mkstemp(suffix=".mp4"); os.close(_fd)
 import shutil as _shutil
 if not _shutil.which("ffmpeg"):
     print("SKIP reading frames from a preview: ffmpeg isn't installed")
-elif _sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=4:r=5", "-pix_fmt", "yuv420p", _mp4]).returncode == 0:
+elif _sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=4:r=5", "-pix_fmt", "yuv420p", "-y", _mp4]).returncode == 0:
     class _PreviewStash:
         asked = []
         def get(self, url): self.asked.append(url); return open(_mp4, "rb").read()
