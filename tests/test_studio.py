@@ -1,4 +1,4 @@
-"""Offline test of reading text during Update search index and of the studio mode, with Stash, ffmpeg and the ML
+"""Offline test of the Read text task and of the studio and text modes, with Stash, ffmpeg and the ML
 server faked. Run: python3 tests/test_studio.py (needs numpy)."""
 import json, os, shutil, sys, tempfile
 
@@ -89,12 +89,62 @@ check(zlib.decompress(mean[41:41 + struct.unpack(">I", mean[33:37])[0]])[1] == 1
 
 sn.Stash = FakeStash
 sn.text_frames, sn.mean_png, sn.png, sn.extract_frame, sn.ml_text = fake_frames, fake_mean, fake_png, fake_extract, fake_ocr
+sn.ml_reachable = lambda: True
 
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 folder = os.path.join(tmp, "stashnet", "search")
 try:
     sn.READ_TEXT = False
-    check(sn.read_text(FakeStash(), folder) is None, "Read text off: nothing is read, text_read is null")
+    check(sn.build_text(conn) == {"off": True} and not os.path.exists(os.path.join(folder, sn.TEXT_FILE)),
+          "Read text with Text reading off: nothing is read")
+
+    # Text reading without Visual search: Read text makes the folder, text and studio work from the text alone
+    alone = {"Dir": tempfile.mkdtemp()}
+    _search, sn.VISUAL_SEARCH, sn.READ_TEXT = sn.VISUAL_SEARCH, False, True
+    try:
+        check(sn.studio(alone, {})["problem"] == "nothing_read", "studio, search off, nothing read yet: nothing_read")
+        logged = []
+        sn.log = lambda level, msg: logged.append((level, msg))
+        r = sn.run_task(alone, "update_text", sn.build_text)
+        sn.log = lambda level, msg: None
+        own = os.path.join(sn.data_dir(alone), "search")
+        check(r == {"read": 6, "new": 6, "failed": 0, "unreadable": 1}
+              and os.path.exists(os.path.join(own, sn.TEXT_FILE)) and not os.path.exists(os.path.join(own, sn.MANIFEST)),
+              f"update_text reads the text without a search index, into a search folder of its own ({r})")
+        check(("i", f"StashNet {sn.VERSION}: Read text started") in logged and any(level == "p" for level, _ in logged),
+              "the log names the version when it starts, and Stash is told its progress")
+        check(sn.text_mode(alone, {"query": "vixen"})["items"], "the text mode works without a search index")
+        out = sn.studio(alone, {})
+        found = {f"{e['type']}:{e['id']}": e for e in out["items"]}
+        check(out["problem"] is None and found["scene:1"]["guess"]["how"] == "watermark"
+              and found["scene:1"]["look"] is None and "scene:3" not in found,
+              "studio with Visual search off: watermarks alone guess, no look, no error")
+        check(sn.studio(alone, {"item": {"type": "scene", "id": "3"}})["items"][0]["guess"] is None,
+              "studio with search off: an item without a watermark has no guess")
+        check(sn.studio(alone, {"item": {"type": "scene", "id": "77"}})["problem"] == "not_read",
+              "studio with search off: an item not read is not_read")
+        sn.READ_TEXT = False
+        check(sn.studio(alone, {})["problem"] == "ocr_off", "studio with both search and text off: ocr_off")
+        sn.READ_TEXT = True
+        # saves every TEXT_SAVE_EVERY items, and stops when the ML server goes away, keeping what it read
+        os.remove(os.path.join(own, sn.TEXT_FILE))
+        _every, _row, _ocr = sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text
+        sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.WORKERS = 2, 2, 1
+        saves = []
+        sn.ml_text = lambda picture: _ocr(picture) if b"s1" in picture or b"s2" in picture or picture == sn.blank_picture() \
+            else (_ for _ in ()).throw(OSError("ML down"))
+        try:
+            sn.read_text(FakeStash(), own, on_save=lambda: saves.append(1))
+            check(False, "a run where everything fails stops")
+        except RuntimeError as e:
+            check("Read text stopped" in str(e) and "kept" in str(e), f"too many failures in a row stop it ({e})")
+        kept = sn.read_text_file(own)
+        check(set(kept) == {"scene:1", "scene:2"} and saves, f"a stopped run keeps what it read, saved as it went ({sorted(kept)})")
+        sn.TEXT_SAVE_EVERY, sn.SEARCH_FAILS_IN_A_ROW, sn.ml_text = _every, _row, _ocr
+    finally:
+        sn.VISUAL_SEARCH = _search
+        shutil.rmtree(alone["Dir"], ignore_errors=True)
+    sn.READ_TEXT = False
     check(sn.studio(conn, {})["problem"] == "index_empty", "no search index: index_empty")
 
     index = search.Index(np, os.path.join(tmp, "stashnet"), sn.CLIP_MODEL)
@@ -116,7 +166,7 @@ try:
           "an item that isn't in the search index: not_indexed")
     sn.READ_TEXT = True
 
-    read = sn.read_text(FakeStash(), folder)
+    read = sn.read_text(FakeStash(), folder)["new"]
     stored = sn.read_text_file(folder)
     check(read == 6 and "scene:9" not in stored, f"text read from every readable item ({read})")
     check(stored["scene:2"]["frames"] == "mean" and ("frame", "/v/s2.mp4") not in reads,
@@ -136,13 +186,24 @@ try:
     sn.ml_text = original_ml
     check(got["frames"] == "image" and seen == [b"jpg|http://s/t.jpg"], "a still's thumbnail is downloaded and read as it is")
     reads.clear()
-    check(sn.read_text(FakeStash(), folder) == 0 and reads == [], "a second update reads nothing again")
+    written = os.path.getmtime(os.path.join(folder, sn.TEXT_FILE))
+    sn.ml_text = lambda picture: (_ for _ in ()).throw(AssertionError("the model was asked"))
+    check(sn.read_text(FakeStash(), folder)["new"] == 0 and reads == []
+          and os.path.getmtime(os.path.join(folder, sn.TEXT_FILE)) == written,
+          "a second run reads nothing again, asks no model and writes nothing")
+    sn.ml_text = fake_ocr
     SOURCES["scene:2"] = ("/v/s2.mp4#2#1", "/v/s2.mp4", 600.0)
-    check(sn.read_text(FakeStash(), folder) == 1 and ("mean", "/v/s2.mp4") in reads, "a changed file is read again")
-    original = sn.ml_text
+    check(sn.read_text(FakeStash(), folder)["new"] == 1 and ("mean", "/v/s2.mp4") in reads, "a changed file is read again")
+    SOURCES["scene:2"] = ("/v/s2.mp4#3#1", "/v/s2.mp4", 600.0)
     sn.ml_text = lambda picture: (_ for _ in ()).throw(OSError("ML down"))
-    check(sn.read_text(FakeStash(), folder) is None, "ML server down: the update goes on, text_read is null")
-    sn.ml_text = original
+    try:
+        sn.read_text(FakeStash(), folder)
+        check(False, "the OCR model doesn't run: Read text fails")
+    except RuntimeError as e:
+        check("OCR model" in str(e) and sn.read_text_file(folder)["scene:1"],
+              f"the OCR model doesn't run: Read text fails, the text read before is kept ({e})")
+    sn.ml_text = fake_ocr
+    check(sn.read_text(FakeStash(), folder)["new"] == 1, "and reads it once the model runs")
 
     out = sn.studio(conn, {})
     found = {f"{e['type']}:{e['id']}": e for e in out["items"]}
@@ -218,6 +279,27 @@ try:
     by_id = {c["id"]: c for c in checks}
     check(by_id["text_pending"]["ok"] == 7 and by_id["text_failed"]["items"][0]["id"] == "9",
           "checks: what's read, and what couldn't be")
+
+    # every update step costs what changed: Read text with nothing new, and with one new item, on 20,000 items
+    import time
+    big = {f"{'scene' if n % 2 else 'image'}:{n}": (f"/v/{n}.mp4#1#1", "/v/s3.mp4", 600.0) for n in range(20000)}
+    class BigStash(FakeStash):
+        def text_sources(self): return dict(big)
+    many = os.path.join(tmp, "many")
+    sn.write_json_file(os.path.join(many, sn.TEXT_FILE), {"rules": sn.text.RULES, "items": {
+        code: {"src": src, "text": ["SOME WORDS"], "frames": "mean"} for code, (src, _, _) in big.items()}})
+    sn.save_text(many, sn.read_text_file(many), {}, {})
+    reads.clear()
+    started = time.perf_counter()
+    r = sn.read_text(BigStash(), many)
+    noop = time.perf_counter() - started
+    check(r["new"] == 0 and reads == [] and noop < 2, f"nothing new on 20,000 items: nothing read, {noop:.2f} s")
+    big["scene:20001"] = ("/v/new.mp4#1#1", "/v/s2.mp4", 600.0)
+    started = time.perf_counter()
+    r = sn.read_text(BigStash(), many)
+    one = time.perf_counter() - started
+    check(r["new"] == 1 and r["read"] == 20001 and one < 3, f"one new item on 20,000: only it is read, {one:.2f} s")
+    print(f"TIMING Read text on 20,000 items, Stash and OCR faked: no-op {noop:.3f} s, one new item {one:.3f} s")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)  # Windows: the index is still memory-mapped
 print("all studio tests passed")

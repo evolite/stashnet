@@ -359,7 +359,7 @@
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
   // off reads nothing and loads no model. A choice's `work` is what its first update reads for this library (frames
   // or pictures), compared between choices; `quality` is measured (Accuracy).
-  // Text reading's first update against Visual search's All frames: ~2 s a scene or image, 1.9 pictures a second
+  // Text reading's first Read text against Visual search's All frames: ~2 s a scene or image, 1.9 pictures a second
   const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const FEATURES = [
     {
@@ -397,22 +397,23 @@
       ],
     },
     {
-      id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/", needs: "search",
+      id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/",
       accuracy: "reference/accuracy/#text-in-frames", performance: "reference/performance/#text-reading",
       gives: "Reads watermarks, website addresses and handles; suggests studios.",
       quality: "Studio named",
-      note: "Read during Update search index. On AMD GPUs the text model needs ~3 GB more GPU memory.",
+      note: "Read by its own task, Read text. On AMD GPUs the text model needs ~3 GB more GPU memory.",
+      searchOffNote: "With Visual search off, studio guesses use watermarks only.",
       options: [
         { value: false, name: "Off" },
-        // text takes ~2 s a scene or image on 4 CPU cores; its time is against Visual search's All frames (1.9
-        // pictures a second), as it's read during that update. Studio named: 60 scenes with a known studio, from
-        // previews 32 right, from the files 38 (Accuracy)
+        // text takes ~2 s a scene or image on 4 CPU cores; its time is drawn against Visual search's All frames
+        // (1.9 pictures a second), so the two features' bars compare. Studio named: 60 scenes with a known studio,
+        // from previews 32 right, from the files 38 (Accuracy)
         { value: "previews", name: "Previews", tag: "For a NAS", source: "previewsClips", quality: 53,
-          good: "Good", time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of each scene and clip, and each image, at 640 px: small watermarks are missed more often. Read during the search update." },
+          good: "Good", time: "~2 s an item", timeShare: textTime,
+          reads: "5 frames of each scene and clip, and each image, at 640 px: small watermarks are missed more often." },
         { value: "files", name: "Full size", recommended: true, source: "files", quality: 63, good: "Better",
-          time: "Adds to search", timeShare: textTime,
-          reads: "5 frames of each scene and clip, and each image, at full size: the most studios named. Read during the search update." },
+          time: "~2 s an item", timeShare: textTime,
+          reads: "5 frames of each scene and clip, and each image, at full size: the most studios named." },
       ],
     },
   ];
@@ -428,7 +429,8 @@
   function checkGroups(features) {
     const faceIds = FACE_CHECKS.filter((id) => id !== "ml_models");
     const searchIds = SEARCH_CHECKS.filter((id) => id !== "ml_models");
-    return [GENERAL_CHECKS, features.faces !== "off" && faceIds, features.search !== false && searchIds].filter(Boolean);
+    return [GENERAL_CHECKS, features.faces !== "off" && faceIds, features.search !== false && searchIds,
+      !!features.text && TEXT_CHECKS].filter(Boolean);
   }
 
   // `data` with the checks `ids` from a health answer; a model that doesn't run is a problem only checks can find
@@ -446,10 +448,11 @@
     "performer_faces",
     "performer_pictures", "scenes_with_performers", "images_with_performers"];
   const SEARCH_CHECKS = ["ml_models", "scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
-    "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"];
+    "search_pending", "search_failed", "search_unreadable"];
+  const TEXT_CHECKS = ["text_pending", "text_failed"];
   const RECHECK = {
     mlUrl: ["ml_models"], faceLearning: FACE_CHECKS, visualSearch: SEARCH_CHECKS,
-    readText: ["ml_models", "text_pending", "text_failed"],
+    readText: ["ml_models", ...TEXT_CHECKS],
   };
 
   // health as it will be once the saved settings are read, until the next health answer comes
@@ -512,8 +515,7 @@
   }
 
   // what a choice reads, under its name
-  function choiceReads(choice, blocked) {
-    if (blocked) return "Turn on Visual search first: text is read during its update.";
+  function choiceReads(choice) {
     if (choice.value === false || choice.value === "off") return "Nothing is read or loaded.";
     return choice.reads;
   }
@@ -549,8 +551,8 @@
   }
 
   // the open feature's box, under the row: what it gives, its choices and the bars beside them
-  function FeaturePanel({ feature, value, needsOff, counts, onSave, onSaved }) {
-    const flow = !needsOff && lanes(feature, counts);
+  function FeaturePanel({ feature, value, searchOff, counts, onSave, onSaved }) {
+    const flow = lanes(feature, counts);
     const quality = feature.options.some((o) => o.quality != null);
     const [note, setNote] = React.useState(null);
     async function pick(choice) {
@@ -574,11 +576,10 @@
         h("span", null, h("i", { className: "time" }), "First update")),
       h("div", { className: `stashnet-picker${flow ? " stashnet-flow" : ""}`, role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
-          const blocked = needsOff && choice.value !== false;
           const lane = flow?.get(choice.value);
           const button = h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
-            disabled: blocked || note === "Saving…",
+            disabled: note === "Saving…",
             className: `stashnet-choice${value === choice.value ? " active" : ""}`, onClick: () => pick(choice),
           },
             h("span", { className: "stashnet-dot", "aria-hidden": true }),
@@ -587,8 +588,8 @@
                 choice.recommended && h("span", { className: "badge badge-success ml-2" }, "Recommended"),
                 choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
               h("span", { className: "small text-muted d-block" },
-                choiceReads(choice, blocked)),
-              !blocked && choice.source && h("span", { className: `small d-block stashnet-source ${choice.source}`,
+                choiceReads(choice)),
+              choice.source && h("span", { className: `small d-block stashnet-source ${choice.source}`,
                 title: SOURCES[choice.source].title }, SOURCES[choice.source].text),
             ));
           if (!flow) return button;
@@ -600,15 +601,14 @@
               h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
         })),
       h("div", { className: "small text-muted" }, feature.note),
+      searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote),
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }
 
   function Features({ data, counts, save }) {
     const chosen = data.features || {};
     async function choose(feature, value) {
-      const changes = { [feature.setting]: value };
-      if (feature.id === "search" && value === false) changes.readText = false;  // text is read during that update
-      await save(changes);
+      await save({ [feature.setting]: value });
     }
     const done = FEATURES.every((f) => chosen[f.id] !== null && chosen[f.id] !== undefined);
     const unchosen = () => FEATURES.find((f) => chosen[f.id] === null || chosen[f.id] === undefined)?.id || null;
@@ -627,7 +627,7 @@
         }))),
       panel && h(FeaturePanel, {
         key: panel.id, feature: panel, value: chosen[panel.id], counts, onSave: choose,
-        needsOff: panel.needs && !chosen[panel.needs], onSaved: () => setOpen(unchosen()),
+        searchOff: chosen.search === false, onSaved: () => setOpen(unchosen()),
       }),
       !done && counts && h("div", { className: "small text-muted" },
         `Times are for your library: ${number(counts.performers)} performers, ${number(counts.scenes)} scenes, `
@@ -787,9 +787,9 @@
     const problems = (id, name) => checks[id] && missing(checks[id]) > 0 &&
       h(ItemList, { state: "warn", name, check: checks[id] });
 
-    function update(id, name, task, feature, label, value, empty, waiting) {
+    function update(id, name, task, error, label, value, empty, waiting) {
       const pending = checks[id] ? missing(checks[id]) : 0;
-      const failed = !jobs[task] && data[feature].task_error;
+      const failed = !jobs[task] && error;
       let state = "ok";
       if (waiting) state = "info";
       else if (failed) state = "warn";
@@ -816,12 +816,14 @@
 
     return h(React.Fragment, null,
       h(Features, { data, counts, save }),
-      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload, actions: (facesOn || searchOn) &&
+      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload, actions: (facesOn || searchOn || textOn) &&
         h(Row, { state: "info", name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
           facesOn && h(TaskButton, { label: "Update face gallery", job: jobs["Update face gallery"],
             run: () => runTask("Update face gallery"), done: reload }),
           searchOn && h(TaskButton, { label: "Update search index", job: jobs["Update search index"],
-            run: () => runTask("Update search index"), done: reload })) })),
+            run: () => runTask("Update search index"), done: reload }),
+          textOn && h(TaskButton, { label: "Read text", job: jobs["Read text"],
+            run: () => runTask("Read text"), done: reload })) })),
       checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
       h(Heading, { className: "mt-4", text: "General", docs: "getting-started/configuration/" }),
       h(Card, null,
@@ -845,7 +847,7 @@
               generated("clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             !learnsNothing && count("scenes_with_performers", "Scenes with performers"),
-            update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
+            update("faces_pending", "Face gallery", "Update face gallery", data.faces.task_error, "Update faces",
               learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
               !data.faces.performers && !learnsNothing)),
           h(Suggestions, { data, save }),
@@ -862,7 +864,7 @@
             generated("scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
             generated("image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
-            update("search_pending", "Search index", "Update search index", "search", "Update index")),
+            update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
           h(Card, { title: "Info" },
             h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
             h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
@@ -874,13 +876,8 @@
         textOn && h("section", null,
           h(Heading, { className: "mt-4", text: "Text reading", docs: "features/text-reading/" }),
           h(Card, null,
-            h(Row, {
-              state: checks.text_pending && missing(checks.text_pending) > 0 ? "run" : "ok", name: "Text read",
-              value: number(search.ocr?.read),
-              sub: checks.text_pending && missing(checks.text_pending) > 0
-                ? `${number(missing(checks.text_pending))} to read: Update index under Visual search reads them`
-                : "Read during Update index, under Visual search",
-            })),
+            update("text_pending", "Text read", "Read text", search.ocr?.task_error, "Read text",
+              number(search.ocr?.read))),
           h(Card, { title: "Items to fix", docs: "features/text-reading/" },
             problems("text_failed", "Items whose text couldn't be read")))));
   }
@@ -959,8 +956,8 @@
     ocr_off: "Text reading is off: turn it on under Features on Tools → StashNet",
     faces_off: "Faces is off: turn it on under Features on Tools → StashNet",
     search_off: "Visual search is off: turn it on under Features on Tools → StashNet",
-    nothing_read: "No text read yet: run Update search index",
-    not_read: "Added or changed since the last index update: run Update search index",
+    nothing_read: "No text read yet: run Read text",
+    not_read: "Added or changed since text was last read: run Read text",
     ocr_model: "The ML server can't run the OCR model",
   };
   const explain = (problem) => PROBLEMS[problem] || problem;
@@ -1234,6 +1231,7 @@
         if (problem) issues.push([name, explain(problem)]);
         if (error) issues.push([task, `Last run failed: ${error}`]);
       });
+    if (data.search.ocr?.task_error) issues.push(["Read text", `Last run failed: ${data.search.ocr.task_error}`]);
     return h(Card, null,
       issues.length
         ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub, docs: "reference/troubleshooting/" },

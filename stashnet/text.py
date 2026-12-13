@@ -1,6 +1,6 @@
 """Text burned into frames, matched to studios and performers (the `studio` mode, issue #29).
 
-Update search index reads the text of each scene and clip once (OCR, from one picture averaged over five
+The task "Read text" reads the text of each scene and clip once (OCR, from one picture averaged over five
 frames) and of each still image, and stores it raw in <data>/search/text.json. Matching happens when `studio` is
 called, so a renamed studio or a new alias needs no new read.
 

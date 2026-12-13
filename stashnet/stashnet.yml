@@ -17,9 +17,13 @@ tasks:
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: "Visual search: learns what each scene, marker and image looks like, and with Text reading on, reads the text in them. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    description: "Visual search: learns what each scene, marker and image looks like. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_search
+  - name: Read text
+    description: "Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    defaultArgs:
+      mode: update_text
 hooks:
   - name: Auto-update
     description: "Runs the updates of the features that are on, after edits and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."

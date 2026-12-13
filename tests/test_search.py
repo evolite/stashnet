@@ -76,9 +76,14 @@ check(search.parse_key("scene:7@75.0") == ("scene", "7", 75.0) and search.parse_
 tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}
 try:
     check(sn.search_text(conn, {"text": "beach"})["problem"] == "index_empty", "search before a build: index_empty")
+    _text, _ml_text = sn.READ_TEXT, sn.ml_text
+    sn.READ_TEXT, sn.ml_text = "files", (lambda picture: (_ for _ in ()).throw(AssertionError("text read")))
     r = sn.build_search(conn)
+    sn.READ_TEXT, sn.ml_text = _text, _ml_text
     check(r["pictures"] == 12 and r["new"] == 12 and (r["marker"], r["image"], r["scene"]) == (2, 3, 2),
           f"build reads 2 markers, 3 thumbnails, 3 decoded frames and 4 sprite tiles ({r})")
+    check("text_read" not in r and not os.path.exists(os.path.join(sn.data_dir(conn), "search", sn.TEXT_FILE)),
+          "Update search index reads no text, even with Text reading on: Read text does")
     check(sorted(k for k in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).keys() if k.startswith("scene:8@"))
           == ["scene:8@15.0", "scene:8@25.0", "scene:8@35.0", "scene:8@5.0"], "sprite tiles keyed at their cue's middle")
     reads.clear()

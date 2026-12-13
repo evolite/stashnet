@@ -38,6 +38,8 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
             enough items (learned.py)
+  update_text    reads the text in new and changed scenes and images (OCR) into search/text.json, for the studio and
+            text modes -> {read, new, failed, unreadable}; needs Text reading on, not Visual search
   sources   {} -> {problem, indexes: [{url, name, problem}], sources: [{site, name, performers, bytes, genders,
             added, connected, index, version, updated_at}]}: the databases that can be added: the external sources
             (StashDB, FansDB; index null) and those of each database index added
@@ -47,9 +49,9 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
   remove_database  {site} or {index} -> {problem}: removes a database added by link or from an index, or an external
             source, with its files; or an index with its databases. faces.external says which can be removed (source
             "link", "index" or "stashnet")
-  (hook)    args.hookContext from Stash: with the autoUpdate setting, any edit queues "Update face gallery" and
-            "Update search index", each once it has been run by hand; edits while they run queue them once more after.
-            health queues them when they haven't run for a day
+  (hook)    args.hookContext from Stash: with the autoUpdate setting, any edit queues "Update face gallery",
+            "Update search index" and "Read text" (after the search index), each once it has been run by hand; edits
+            while they run queue them once more after. health queues them when they haven't run for a day
 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
@@ -61,6 +63,7 @@ not_connected and sources_unreachable (external sources), index_unreachable, dat
 
 import base64
 import collections
+import contextlib
 import functools
 import hashlib
 import io
@@ -97,7 +100,7 @@ API = 1  # reported by health; raised when a change breaks callers
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
-                "sources", "add_database", "remove_database", "studio", "text", "check_ml"]
+                "sources", "add_database", "remove_database", "studio", "text", "check_ml", "update_text"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -162,6 +165,7 @@ OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxRes
                        "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
 TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
 TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
+TEXT_SAVE_EVERY = 200  # Read text saves what it read this often (items), so a stopped run keeps it
 # Matching compares faces with each performer's average face. Measured on 395 held-out tagged items: a single
 # frame at 0.40 names the right performer 67% of the time (wrong one 5%); averaging CLIP_FRAMES frames of a clip
 # at 0.35 gets 73% (wrong one 3.5%), and suggests someone for 5% of faces of performers who aren't in Stash.
@@ -227,8 +231,7 @@ def search_feature(root):
 
 
 def text_feature(root):
-    if search_feature(root) is False:
-        return False
+    """Text reading's choice; it doesn't need Visual search (it has its own task, Read text)."""
     if READ_TEXT_CHOSEN:
         return READ_TEXT
     return False if os.path.exists(os.path.join(root, "search", MANIFEST)) else None
@@ -293,6 +296,8 @@ READ_TEXT = text_choice(os.environ.get("FACE_READ_TEXT", ""))
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
+TEXT_TASK = "Read text"  # auto-update queues it after SEARCH_TASK has ended, not beside it
+TASKS = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK, "update_text": TEXT_TASK}
 AUTO_STALE = 20 * 60  # updates queued or last heard from this long ago are taken as dead (killed, cancelled)
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
@@ -2046,24 +2051,36 @@ def ever_run(conn):
         reads_nothing(root) and os.path.isdir(external)
         and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external))))
     searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", MANIFEST))
-    return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching)) if done]
+    # Read text leaves text.json, as Update search index did before 0.19.0 with Text reading on: either counts
+    reading = bool(text_feature(root)) and os.path.exists(os.path.join(root, "search", TEXT_FILE))
+    return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching), (TEXT_TASK, reading)) if done]
+
+
+def queue_task(conn, task):
+    """Queues a StashNet task in Stash; returns whether it was."""
+    try:
+        Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
+                          {"p": PLUGIN_ID, "t": task})
+    except Exception as e:
+        log("w", f"auto-update couldn't start {task}: {e}")
+        return False
+    log("i", f"auto-update: queued {task}")
+    return True
 
 
 def queue_updates(conn, state, now):
-    """Queues the updates that have been run before; under auto_state. Returns whether any was queued."""
+    """Queues the updates that have been run before; under auto_state. Returns whether any was queued. Read text
+    waits for Update search index to end (`then`), as both read the library and use the ML server."""
     tasks = ever_run(conn)
     if not tasks:
         return False
-    queued = []
-    for task in tasks:
-        try:
-            Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
-                              {"p": PLUGIN_ID, "t": task})
-            queued.append(task)
-            log("i", f"auto-update: queued {task}")
-        except Exception as e:
-            log("w", f"auto-update couldn't start {task}: {e}")
-    state["round"], state["again"] = ({"at": now, "left": queued} if queued else None), False
+    later = [TEXT_TASK] if TEXT_TASK in tasks and SEARCH_TASK in tasks else []
+    queued = [task for task in tasks if task not in later and queue_task(conn, task)]
+    if SEARCH_TASK not in queued:  # the search update couldn't be queued: Read text needn't wait for it
+        queued += [task for task in later if queue_task(conn, task)]
+        later = []
+    state["round"] = {"at": now, "left": queued + later, "then": later} if queued else None
+    state["again"] = False
     return bool(queued)
 
 
@@ -2098,6 +2115,9 @@ def update_ended(conn, task):
         if task not in (round_.get("left") or []):
             return
         round_["left"] = [t for t in round_["left"] if t != task]
+        if task == SEARCH_TASK and round_.get("then"):  # Read text, waiting for the search update to end
+            round_["left"] = [t for t in round_["left"] if t not in round_["then"] or queue_task(conn, t)]
+            round_["then"] = []
         state["round"] = round_
         if not round_["left"] and state.get("again") and AUTO_UPDATE:
             queue_updates(conn, state, now)
@@ -2467,7 +2487,7 @@ def update_search(conn):
         with auto_state(conn) as state:
             state["duplicate_groups"] = groups
     return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
-            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index), "text_read": read_text(stash, index.dir)}
+            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index)}
 
 
 def learn_tags(stash, index):
@@ -2493,50 +2513,110 @@ def learn_tags(stash, index):
     return len(names)
 
 
-def read_text(stash, folder):
-    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json, with "Read text in
-    frames" on: a video from one picture averaged over TEXT_FRAMES, and only if that names no studio from each of
-    those frames; a still as it is. Only the text is kept; the studio mode matches it (text.py). Part of Update
-    search index; a failure doesn't fail the update. Returns the items read, None when off or after a failure."""
+def build_text(conn):
+    """Task "Read text": reads the text in new and changed scenes and images (read_text). It needs Text reading on,
+    not Visual search; the text still goes in <data>/search (created if there's no search index). One at a time."""
+    lower_priority()
     if not READ_TEXT:
-        return None
+        log("i", "Text reading is off (Tools → StashNet): nothing to read")
+        return {"off": True}
+    folder = os.path.join(data_dir(conn), "search")
+    with text_lock(folder):
+        return read_text(Stash(conn), folder, on_save=lambda: beat(conn))
+
+
+@contextlib.contextmanager
+def text_lock(folder):
+    """Held while Read text runs: a second one at the same time would read everything twice. Raises RuntimeError
+    when another holds it."""
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "text.lock"), "a+") as f:
+        try:
+            filelock.lock(f, blocking=False)
+        except OSError:
+            raise RuntimeError("Read text is already running") from None
+        yield  # closing the file releases the lock
+
+
+def read_text(stash, folder, on_save=None):
+    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json: a video from one picture
+    averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is. Only
+    the text is kept; the studio mode matches it (text.py). With nothing new it asks Stash for its scenes and images,
+    compares, and writes nothing. Saves every TEXT_SAVE_EVERY items (on_save after each), so a stopped run keeps
+    what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
+    Returns {read: items whose text is stored, new: read now, failed: to retry, unreadable: waiting until they change}."""
     started = time.time()
+    sources = stash.text_sources()
+    stored = read_text_file(folder)
+    items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
+    lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+    waiting = {code: entry for code, entry in lasting.items()
+               if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
+    todo = [(code, source) for code, source in sources.items() if code not in items and code not in waiting]
+    skipped = f"; {len(waiting)} unreadable items skipped until they change (text-failed.json)" if waiting else ""
+    log("i", f"text: {len(items)} items up to date, {len(todo)} to read{skipped}")
+    if not todo:
+        retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
+        if len(items) != len(stored) or waiting != lasting or retry or not os.path.exists(os.path.join(folder, TEXT_FILE)):
+            save_text(folder, items, waiting, {})  # items gone from Stash are dropped
+        return {"read": len(items), "new": 0, "failed": 0, "unreadable": len(waiting)}
+    if not ml_reachable():
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     try:
         ml_text(blank_picture())  # the model runs at all, before reading the whole library
-        sources = stash.text_sources()
-        stored = read_text_file(folder)
-        items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
-        lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
-        waiting = {code: entry for code, entry in lasting.items()
-                   if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
-        todo = [(code, source) for code, source in sources.items() if code not in items and code not in waiting]
-        keys, _ = text.studio_keys(stash.studios(), text.host_set())
-        log("i", f"text: {len(items)} items up to date, {len(todo)} to read")
-        failed, done = {}, 0
-        with ThreadPoolExecutor(WORKERS) as pool:
-            futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
-            for n, future in enumerate(futures):
-                code, (src, _, _) = todo[n]
-                try:
-                    items[code] = {"src": src, **future.result()}
-                    done += 1
-                except Exception as e:
-                    failed[code] = {"src": src, "version": VERSION, "error": str(e)[:200],
-                                    "lasting": isinstance(e, Unreadable)}
-                    log("w", f"text: {code}: {e}")
-                if n % 200 == 199:  # a long first read keeps what it has if it is stopped
-                    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
-        write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
-        write_json_file(os.path.join(folder, TEXT_FAILED_FILE),
-                        {**waiting, **{code: {k: v for k, v in entry.items() if k != "lasting"}
-                                       for code, entry in failed.items() if entry["lasting"]}})
-        write_errors(os.path.join(folder, TEXT_RETRY_FILE),
-                     {code: entry["error"] for code, entry in failed.items() if not entry["lasting"]})
     except Exception as e:
-        log("w", f"text: not read ({e}); the studio mode uses the text read before")
-        return None
-    log("i", f"text: read {done} items in {time.time() - started:.0f} s, {len(failed)} failed")
-    return done
+        raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
+    keys, _ = text.studio_keys(stash.studios(), text.host_set())
+    failed, done, stopped = read_texts(stash, todo, keys, items, folder, on_save)
+    save_text(folder, items, {**waiting, **{code: {k: v for k, v in entry.items() if k != "lasting"}
+                                            for code, entry in failed.items() if entry["lasting"]}},
+              {code: entry["error"] for code, entry in failed.items() if not entry["lasting"]})
+    retry = sum(1 for entry in failed.values() if not entry["lasting"])
+    unreadable = len(waiting) + len(failed) - retry
+    if stopped:
+        raise RuntimeError(f"Read text stopped: {stopped}. What it read is kept; check that the ML server and Stash "
+                           "are up, then run it again")
+    log("i", f"text: read {done} items in {time.time() - started:.0f} s; {retry} failed and will be retried next "
+             f"time, {unreadable} unreadable until they change")
+    return {"read": len(items), "new": done, "failed": retry, "unreadable": unreadable}
+
+
+def read_texts(stash, todo, keys, items, folder, on_save):
+    """read_text's reading: each item of `todo` into `items`, several at once, in order. Returns ({code: {src,
+    version, error, lasting}} of those that failed, items read, why it stopped early or None)."""
+    failed, done, in_a_row, stopped = {}, 0, 0, None
+    pool = ThreadPoolExecutor(WORKERS)
+    try:
+        futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
+        for n, future in enumerate(futures):
+            code, (src, _, _) = todo[n]
+            try:
+                items[code] = {"src": src, **future.result()}
+                done, in_a_row = done + 1, 0
+            except Exception as e:
+                lasting = isinstance(e, Unreadable)
+                failed[code] = {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": lasting}
+                log("w", f"text: {code}: {e}")
+                in_a_row = 0 if lasting else in_a_row + 1
+                if in_a_row >= SEARCH_FAILS_IN_A_ROW:
+                    stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+                    break
+            if (n + 1) * 100 // len(todo) > n * 100 // len(todo):  # Stash's progress bar, at most 100 steps
+                log("p", (n + 1) / len(todo))
+            if n % TEXT_SAVE_EVERY == TEXT_SAVE_EVERY - 1:  # a long first read keeps what it has if it is stopped
+                write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+                if on_save:
+                    on_save()
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # stopped: don't read the rest first
+    return failed, done, stopped
+
+
+def save_text(folder, items, unreadable, retry):
+    """Writes text.json, text-failed.json ({code: {src, version, error}}) and text-retry.json ({code: error})."""
+    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+    write_json_file(os.path.join(folder, TEXT_FAILED_FILE), unreadable)
+    write_errors(os.path.join(folder, TEXT_RETRY_FILE), retry)
 
 
 def read_item_text(source, keys, stash=None):
@@ -3515,17 +3595,22 @@ def code_order(code):
 def studio(conn, args):
     """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
     handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
-    of the items that look most alike (the look). With Read text in frames off, or before an item's text is read,
-    the look alone answers. See text.py; changes nothing in Stash."""
+    of the items that look most alike (the look). With Text reading off, or before an item's text is read, the look
+    alone answers; with Visual search off (the look needs its index), the watermarks alone. See text.py; changes
+    nothing in Stash."""
     item, which, types, limit = studio_args(args)
-    index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    if not len(index):
+    root = data_dir(conn)
+    read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
+    looks = search_feature(root) is not False
+    index = search.Index(np, root, CLIP_MODEL) if looks else None
+    if not looks and not read:
+        return {"problem": "nothing_read" if READ_TEXT else "ocr_off", "read": 0, "items": []}
+    if looks and not len(index) and not read:
         return {"problem": "index_empty", "read": 0, "items": []}
-    read = read_text_file(index.dir) if READ_TEXT else {}
-    indexed = set(index.sources())
+    indexed = set(index.sources()) if looks else set()
     code = f"{item['type']}:{item['id']}" if item else None
     if code and code not in indexed and code not in read:
-        return {"problem": "not_indexed", "read": len(read), "items": []}
+        return {"problem": "not_indexed" if looks else "not_read", "read": len(read), "items": []}
     universe = [code] if code else sorted(
         (c for c in indexed | set(read) if c.split(":")[0] in types),
         key=code_order)
@@ -3538,7 +3623,7 @@ def studio(conn, args):
     found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
     chosen = [code] if code else studio_chosen(which, found, stored, studios, host_ids)
     report = StudioReport(stash, studios, host_ids, stored, read, found)
-    report.seen = item_looks(index, chosen, stored, host_ids)
+    report.seen = item_looks(index, chosen, stored, host_ids) if indexed else {}
     report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
     out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
     out.sort(key=guess_order)
@@ -3633,7 +3718,7 @@ TEXT_NAMES = ("studio", "performer")
 
 def text_mode(conn, args):
     """{item?, query?, names?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, text, found, handles}]}:
-    the text read in scenes and images (Read text in frames), one item's, those whose text contains `query`
+    the text read in scenes and images (Text reading), one item's, those whose text contains `query`
     (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
     stored text is used, so it answers in about a second for a whole library."""
     item, query = item_arg(args, "text"), query_arg(args)
@@ -4067,7 +4152,7 @@ def search_index_checks(stash, conn):
 
 
 def text_checks(stash, conn):
-    """With "Read text in frames" on: the scenes and images the next update reads text from, and those it couldn't."""
+    """With Text reading on: the scenes and images the next Read text reads, and those it couldn't."""
     folder = os.path.join(data_dir(conn), "search")
     sources, read = stash.text_sources(), read_text_file(folder)
     failed = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
@@ -4193,7 +4278,8 @@ CHECK_FEATURES = {
                      "performer_faces", "performer_pictures",
                      "scenes_with_performers", "images_with_performers"), "faces"),
     **dict.fromkeys(("scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
-                     "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"), "search"),
+                     "search_pending", "search_failed", "search_unreadable"), "search"),
+    **dict.fromkeys(("text_pending", "text_failed"), "text"),
 }
 
 
@@ -4249,7 +4335,7 @@ def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
-                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None},
+                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None, "task_error": None},
                  "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
               "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
@@ -4290,7 +4376,8 @@ def last_update_at(state):
 def fill_search_health(conn, gallery, searching, face_problem, errors):
     """Fills health's search part; the ML server being away (`face_problem`) is search's problem too."""
     searching.update(search_health(conn), task_error=errors.get("update_search"))
-    searching["ocr"]["read"] = len(read_text_file(os.path.join(data_dir(conn), "search")))
+    searching["ocr"].update(read=len(read_text_file(os.path.join(data_dir(conn), "search"))),
+                            task_error=errors.get("update_text"))
     if search_feature(gallery.root) is False:
         searching["problem"] = "search_off"
     elif face_problem == "ml_unreachable":
@@ -4328,8 +4415,8 @@ BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 
 
 def apply_features(root):
-    """Text is read only while Text reading is on, and Visual search too: it's read during that update. The search
-    index is read at the chosen level."""
+    """Text is read only while Text reading is on (Visual search needn't be). The search index is read at the
+    chosen level."""
     global READ_TEXT, SEARCH_LEVEL
     READ_TEXT = text_feature(root) or False
     SEARCH_LEVEL = search_feature(root) or "all"
@@ -4370,8 +4457,8 @@ def empty_answer(mode, args, problem):
 def run_task(conn, mode, run):
     """A task's error only reaches Stash's log, so keep the last one for health to show, until a run succeeds."""
     error = None
-    log("i", f"StashNet {VERSION}: {({'update_faces': FACE_TASK, 'update_search': SEARCH_TASK}).get(mode, mode)} started")
-    if mode in ("update_faces", "update_search"):
+    log("i", f"StashNet {VERSION}: {TASKS.get(mode, mode)} started")
+    if mode in TASKS:
         beat(conn)
     try:
         return run(conn)
@@ -4382,7 +4469,7 @@ def run_task(conn, mode, run):
         with auto_state(conn) as state:
             errors = {key: value for key, value in (state.get("errors") or {}).items() if key != mode}
             state["errors"] = {**errors, mode: error} if error else errors
-        task = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK}.get(mode)
+        task = TASKS.get(mode)
         if task:
             update_ended(conn, task)
 
@@ -4404,6 +4491,7 @@ def main():
         handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
                     "health": lambda: health(conn, args),
                     "update_search": lambda: run_task(conn, mode, build_search),
+                    "update_text": lambda: run_task(conn, mode, build_text),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),

@@ -214,8 +214,10 @@ check(sn.features(_new) == {"faces": None, "search": "all", "text": False},
       "a search index from before: Visual search on, Text reading as its setting was (off)")
 SETTINGS.clear(); reset(); SETTINGS.update(visualSearch=False, readText=True, faceLearning="off"); sn.configure(FakeStash({}))
 sn.apply_features(_new)
-check(sn.features(_new) == {"faces": "off", "search": False, "text": False} and sn.READ_TEXT is False,
-      "Text reading is off while Visual search is off: text is read during its update")
+check(sn.features(_new) == {"faces": "off", "search": False, "text": "files"} and sn.READ_TEXT == "files",
+      "Text reading stays on with Visual search off: it has its own task")
+check(sn.text_feature(_new) == "files" and sn.feature_off(_new, "text") is None and sn.feature_off(_new, "studio") is None,
+      "text_feature with search off: Text reading as chosen; the text and studio modes aren't turned off")
 check(sn.feature_off(_new, "identify") == "faces_off" and sn.feature_off(_new, "similar") == "search_off"
       and sn.feature_off(_new, "health") is None, "a mode of a feature that's off answers why")
 check(sn.empty_answer("identify", {}, "faces_off") == {"problem": "faces_off", "faces": [], "frames": 0},
@@ -744,6 +746,41 @@ SETTINGS.clear(); SETTINGS["autoUpdateHours"] = 6; sn.AUTO_UPDATE = False; sn.co
 check(sn.AUTO_UPDATE is True, "the old autoUpdateHours setting turns it on")
 SETTINGS.clear(); SETTINGS.update(autoUpdate=False, autoUpdateHours=6); sn.configure(TaskStash({}))
 check(sn.AUTO_UPDATE is False, "the new setting wins over the old one")
+shutil.rmtree(tmp, ignore_errors=True)
+
+# auto-update and Read text: queued once run by hand (text.json), after Update search index has ended, not beside it
+_text = (sn.READ_TEXT, sn.READ_TEXT_CHOSEN, sn.VISUAL_SEARCH)
+sn.READ_TEXT, sn.READ_TEXT_CHOSEN, sn.VISUAL_SEARCH, sn.AUTO_UPDATE = "files", True, "all", True
+tmp = tempfile.mkdtemp(); conn = {"Dir": tmp}; root = sn.data_dir(conn); TaskStash.queued.clear()
+ran("gallery", sn.MANIFEST); ran("search", sn.MANIFEST)
+check(sn.TEXT_TASK not in sn.ever_run(conn) and sn.hook(conn)["queued"]
+      and TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK], "Read text never run: auto-update doesn't queue it")
+sn.update_ended(conn, sn.FACE_TASK); sn.update_ended(conn, sn.SEARCH_TASK); TaskStash.queued.clear()
+open(os.path.join(root, "search", sn.TEXT_FILE), "w").write(
+    json.dumps({"rules": 1, "items": {"scene:1": {"src": "a", "text": []}}}))
+check(sn.ever_run(conn) == [sn.FACE_TASK, sn.SEARCH_TASK, sn.TEXT_TASK],
+      "migration: a text.json with items, from when Update search index read text, counts as run by hand")
+check(sn.hook(conn)["queued"] and TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK]
+      and state()["round"]["left"] == [sn.FACE_TASK, sn.SEARCH_TASK, sn.TEXT_TASK],
+      "an edit queues faces and search; Read text waits in the round")
+sn.run_task(conn, "update_faces", lambda c: {})
+check(TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK], "the face update ending doesn't start Read text")
+sn.run_task(conn, "update_search", lambda c: {})
+check(TaskStash.queued == [sn.FACE_TASK, sn.SEARCH_TASK, sn.TEXT_TASK] and state()["round"]["left"] == [sn.TEXT_TASK],
+      "Update search index ended: Read text is queued after it")
+check(not sn.hook(conn)["queued"] and state()["again"], "an edit while Read text runs is remembered")
+sn.run_task(conn, "update_text", lambda c: {})
+check(TaskStash.queued[3:] == [sn.FACE_TASK, sn.SEARCH_TASK] and state()["round"]["left"] == [sn.FACE_TASK, sn.SEARCH_TASK, sn.TEXT_TASK],
+      "Read text was the last: the edits made meanwhile queue the round again, Read text after search")
+sn.run_task(conn, "update_faces", lambda c: {}); sn.run_task(conn, "update_search", lambda c: {})
+sn.run_task(conn, "update_text", lambda c: {}); TaskStash.queued.clear()
+sn.VISUAL_SEARCH = False
+check(sn.ever_run(conn) == [sn.FACE_TASK, sn.TEXT_TASK] and sn.hook(conn)["queued"]
+      and TaskStash.queued == [sn.FACE_TASK, sn.TEXT_TASK], "Visual search off: Read text is queued at once")
+sn.update_ended(conn, sn.FACE_TASK); sn.update_ended(conn, sn.TEXT_TASK)
+sn.READ_TEXT = False
+check(sn.TEXT_TASK not in sn.ever_run(conn), "Text reading off: Read text isn't queued")
+sn.READ_TEXT, sn.READ_TEXT_CHOSEN, sn.VISUAL_SEARCH = _text
 sn.Stash, sn.AUTO_UPDATE = _stash, _auto
 SETTINGS.clear(); shutil.rmtree(tmp, ignore_errors=True)
 
@@ -760,6 +797,12 @@ with sn.auto_state({"Dir": tmp}) as state:
 sn.run_task({"Dir": tmp}, "index", lambda conn: {})
 with sn.auto_state({"Dir": tmp}) as state:
     check(state["errors"] == {}, "and dropped once it succeeds")
+try:
+    sn.run_task({"Dir": tmp}, "update_text", _fail)
+except RuntimeError:
+    pass
+check(sn.health({"Dir": tmp})["search"]["ocr"]["task_error"] == "Immich ML isn't reachable",
+      "a failed Read text: health says why under search.ocr.task_error")
 shutil.rmtree(tmp, ignore_errors=True)
 
 # Stash refuses to load the plugin when its yml doesn't parse (e.g. an unquoted ": " in a description)
@@ -799,5 +842,8 @@ try:
     manifest = yaml.safe_load(open(os.path.join(ROOT, "stashnet", "stashnet.yml")))
     check(manifest["name"] == "StashNet" and all(t.get("description") for t in manifest["tasks"]),
           "stashnet.yml parses, every task described")
+    modes = {t["name"]: t["defaultArgs"]["mode"] for t in manifest["tasks"]}
+    check(modes == {task: mode for mode, task in sn.TASKS.items()} and "update_text" in sn.CAPABILITIES,
+          "the tasks: Update face gallery, Update search index and Read text (update_text, a capability)")
 except ImportError:
     print("SKIP stashnet.yml parse (no PyYAML)")
