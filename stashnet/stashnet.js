@@ -364,7 +364,7 @@
           reads: "Each performer's profile picture and one scene where they're alone." },
         { value: "previews", name: "All scenes and images", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 45 * c.performers,
           reads: "Each performer's profile picture, up to 8 scenes and 12 images, at 640 px: about 9× the frames of One scene." },
-        { value: "all", name: "All, full size", tag: "Needs a GPU", source: "files", good: "Best", time: "Slow", quality: 93.2, work: (c) => 45 * c.performers,
+        { value: "all", name: "All, full size", tag: "For local files", source: "files", good: "Best", time: "Slow", quality: 93.2, work: (c) => 45 * c.performers,
           reads: "Each performer's profile picture, up to 8 scenes and 12 images, at full size: twice the faces of All scenes and images, about as often right." },
       ],
     },
