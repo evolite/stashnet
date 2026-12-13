@@ -27,7 +27,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved
-  health    {checks?} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
+  health    {checks?: true or [check ids], only those} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
             search: bool|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
             built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
@@ -3853,8 +3853,9 @@ CHECK_FEATURES = {
 }
 
 
-def health_checks(conn, gallery):
-    """health's `checks`, one entry per check. A group that fails reports "unknown" instead of failing health."""
+def health_checks(conn, gallery, only=None):
+    """health's `checks`, one entry per check; with `only` (check ids), just the groups that make one of those. A group
+    that fails reports "unknown" instead of failing health."""
     stash = Stash(conn)
     faces_on, search_on = learning(gallery.root) != "off", search_feature(gallery.root) is not False
     out = []
@@ -3871,6 +3872,8 @@ def health_checks(conn, gallery):
             (("scan_options",), lambda: scan_option_checks(stash)),
             (("library",), lambda: library_counts(stash)),
             *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if READ_TEXT else ())):
+        if only is not None and not set(names) & only:
+            continue
         try:
             out += run()
         except Exception as e:
@@ -3934,7 +3937,8 @@ def health(conn, args=None):
     if learning(gallery.root) == "off":
         faces["problem"] = "faces_off"
     if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
-        add_health_checks(result, conn, gallery)
+        checks = (args or {}).get("checks")
+        add_health_checks(result, conn, gallery, set(checks) if isinstance(checks, list) else None)
     return result
 
 
@@ -3954,8 +3958,8 @@ def faces_problem(index, performers):
     return None
 
 
-def add_health_checks(result, conn, gallery):
-    result["checks"] = health_checks(conn, gallery)
+def add_health_checks(result, conn, gallery, only=None):
+    result["checks"] = health_checks(conn, gallery, only)
     # only the checks try the models, so only they can say one doesn't run
     for check in result["checks"]:
         for model in check["items"] if check["id"] == "ml_models" else []:

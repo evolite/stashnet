@@ -405,7 +405,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `checks` | optional | `true` adds [`checks`](#checks) to the response. |
+| `checks` | optional | `true` adds [`checks`](#checks) to the response; a list of check ids, only the checks made with those (faster: Tools → StashNet asks for each column's at once). |
 
 **Response**
 

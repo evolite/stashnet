@@ -4,7 +4,7 @@ StashNet's health check: what works, what's missing, and a button for each step 
 
 ![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 
-The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
+The page shows at once; its checks read the whole library and fill in their rows over the next seconds (**Checking…** until then). The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
 
 | Badge | Meaning |
 |---|---|
@@ -16,6 +16,10 @@ The first check downloads the ML server's models (2.4 GB), so it can take a few 
 ## Features
 
 **Faces**, **Visual search** and **Text reading**, each with its choices, what it reads and its first update's time for your library. Click a choice to save it; the feature folds to one line (**On**, **Off** or **Choose**), and clicking that line opens it again. A feature that's off reads nothing, loads no model and has no column below. Text reading needs Visual search: its text is read during that update. See [Configuration](../getting-started/configuration.md#features).
+
+## Stash tasks
+
+While Stash runs or queues a task (a StashNet update, Generate, a scan), it's listed under the features with its progress and a **Stop** button, as in **Settings → Tasks**; the link under it opens that page, with the log. The card is gone when nothing runs, and the page checks again when a task ends.
 
 ## General
 
@@ -57,7 +61,7 @@ StashNet uses the sprites, covers, thumbnails and screenshots Stash already made
 |---|---|
 | **Text read** | The scenes and images whose text is read for [Text Reading](../features/text-reading.md), and how many the next update reads: **Update index** under Visual search reads them. |
 
-A button says **Queued** until the job is done; progress is under **Settings → Tasks**.
+A button says **Queued** until the job is done; its progress is under **Stash tasks** at the top.
 
 ## Items to fix
 

@@ -25,7 +25,7 @@
 
   const RUN = "mutation($a: Map) { runPluginOperation(plugin_id: \"stashnet\", args: $a) }";
   const ask = (args) => gql(RUN, { a: args }).then((data) => data.runPluginOperation);
-  const health = () => ask({ mode: "health", checks: true });
+  const health = (checks) => ask(checks ? { mode: "health", checks } : { mode: "health" });
 
   // the jobs of StashNet's own tasks that are queued or running, by task name
   const runningTasks = () => gql("{ jobQueue { id description } }").then(({ jobQueue }) => Object.fromEntries(
@@ -46,6 +46,10 @@
       v: { ...defaults, scan: { ...defaults.scan, [option]: true } },
     });
   }
+
+  // a job was started here: the Stash tasks card looks at once instead of at its next poll
+  const JOB_STARTED = "stashnet-job-started";
+  const jobStarted = (id) => { window.dispatchEvent(new Event(JOB_STARTED)); return id; };
 
   async function waitForJob(id, alive) {
     while (alive.current) {
@@ -110,7 +114,7 @@
     async function follow(start, label = "Queued") {
       setState(label);
       try {
-        await waitForJob(await start(), alive);
+        await waitForJob(jobStarted(await start()), alive);
         if (alive.current) await done();
         if (alive.current) setState(null);
       } catch (error) {
@@ -124,6 +128,55 @@
       title,
       onClick: () => follow(run),
     }, state || label);
+  }
+
+  // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. A finished
+  // task reloads the page, as it may have changed what the checks count.
+  const JOBS = "{ jobQueue { id status description progress subTasks } }";
+  function StashTasks({ onFinished }) {
+    const [jobs, setJobs] = React.useState([]);
+    const seen = React.useRef(new Set());
+    React.useEffect(() => {
+      let alive = true;
+      let timer;
+      async function poll() {
+        try {
+          const { jobQueue } = await gql(JOBS);
+          if (!alive) return;
+          const now = jobQueue || [];
+          const ids = new Set(now.map((job) => job.id));
+          if ([...seen.current].some((id) => !ids.has(id))) onFinished();
+          seen.current = ids;
+          setJobs(now);
+        } catch (error) {
+          // the card stays as it was; the next poll tries again
+        }
+        if (alive) timer = setTimeout(poll, seen.current.size ? 2000 : 5000);
+      }
+      const now = () => { clearTimeout(timer); poll(); };
+      window.addEventListener(JOB_STARTED, now);
+      poll();
+      return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
+    }, [onFinished]);
+    if (!jobs.length) return null;
+    return h(Card, { title: "Stash tasks" },
+      jobs.map((job) => {
+        const percent = job.progress == null ? null : Math.round(job.progress * 100);
+        const name = String(job.description).replace("Running plugin task: ", "");
+        return h(Row, {
+          key: job.id, state: job.status === "RUNNING" ? "run" : "info", name,
+          sub: h(React.Fragment, null,
+            percent != null && h("span", { className: "stashnet-progress", "aria-hidden": true },
+              h("i", { style: { width: `${percent}%` } })),
+            (job.subTasks || []).slice(-1).join("") || (job.status === "READY" ? "Waiting" : null)),
+          value: job.status === "STOPPING" ? "Stopping…" : percent != null ? `${percent}%` : job.status === "READY" ? "Queued" : "Running",
+        }, job.status !== "STOPPING" && h("button", {
+          type: "button", className: "btn btn-sm btn-secondary",
+          onClick: () => gql("mutation($id: ID!) { stopJob(job_id: $id) }", { id: job.id }).catch(() => {}),
+        }, "Stop"));
+      }),
+      h("div", { className: "small text-muted stashnet-tasks-link" },
+        h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks")));
   }
 
   const PATHS = { scene: "scenes", image: "images", performer: "performers" };
@@ -353,6 +406,47 @@
     return (configuration.plugins || {})[PLUGIN] || {};
   }
 
+  // the checks of each column, asked for at once: General's, and those of each feature that's on
+  const GENERAL_CHECKS = ["ml_models", "scan_options", "library"];
+  function checkGroups(features) {
+    const faceIds = FACE_CHECKS.filter((id) => id !== "ml_models");
+    const searchIds = SEARCH_CHECKS.filter((id) => id !== "ml_models");
+    return [GENERAL_CHECKS, features.faces !== "off" && faceIds, features.search !== false && searchIds].filter(Boolean);
+  }
+
+  // `data` with the checks `ids` from a health answer; a model that doesn't run is a problem only checks can find
+  function withChecks(data, answer, ids) {
+    const next = { ...data, checks: [...(data.checks || []).filter((c) => !ids.includes(c.id)), ...(answer.checks || [])] };
+    if (ids.includes("ml_models")) {
+      next.faces = { ...next.faces, problem: answer.faces.problem };
+      next.search = { ...next.search, problem: answer.search.problem, ocr: answer.search.ocr };
+    }
+    return next;
+  }
+
+  // the checks a setting changes: health makes only these again after it's saved
+  const FACE_CHECKS = ["ml_models", "faces_pending", "faces_failed", "scene_covers", "performer_faces",
+    "performer_pictures", "scenes_with_performers", "images_with_performers"];
+  const SEARCH_CHECKS = ["ml_models", "scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
+    "search_pending", "search_failed", "search_unreadable", "text_pending", "text_failed"];
+  const RECHECK = {
+    mlUrl: ["ml_models"], faceLearning: FACE_CHECKS, visualSearch: SEARCH_CHECKS,
+    readText: ["ml_models", "text_pending", "text_failed"],
+  };
+
+  // health as it will be once the saved settings are read, until the next health answer comes
+  function showSaved(data, changes) {
+    const next = { ...data, features: { ...data.features }, faces: { ...data.faces } };
+    if ("faceLearning" in changes) next.features.faces = changes.faceLearning;
+    if ("visualSearch" in changes) next.features.search = changes.visualSearch;
+    if ("readText" in changes) next.features.text = changes.readText;
+    if ("matchThreshold" in changes) next.match_threshold = changes.matchThreshold;
+    if ("suggestGenders" in changes) next.suggest_genders = changes.suggestGenders ? changes.suggestGenders.split(",") : [];
+    if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate };
+    if ("mlUrl" in changes) next.ml_url = changes.mlUrl;
+    return next;
+  }
+
   // saves plugin settings, keeping the others: Stash replaces them all at once
   async function saveSettings(changes) {
     const current = await pluginSettings();
@@ -417,13 +511,12 @@
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }
 
-  function Features({ data, counts, reload }) {
+  function Features({ data, counts, save }) {
     const chosen = data.features || {};
-    async function save(feature, value) {
+    async function choose(feature, value) {
       const changes = { [feature.setting]: value };
       if (feature.id === "search" && value === false) changes.readText = false;  // text is read during that update
-      await saveSettings(changes);
-      await reload();
+      await save(changes);
     }
     const done = FEATURES.every((f) => chosen[f.id] !== null && chosen[f.id] !== undefined);
     return h("div", { className: "stashnet-features" },
@@ -433,7 +526,7 @@
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },
         FEATURES.map((feature) => h(FeatureCard, {
-          key: feature.id, feature, value: chosen[feature.id], counts, onSave: save,
+          key: feature.id, feature, value: chosen[feature.id], counts, onSave: choose,
           needsOff: feature.needs && chosen[feature.needs] !== true,
         }))),
       !done && counts && h("div", { className: "small text-muted" },
@@ -452,7 +545,7 @@
   }
 
   // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
-  function MlServer({ data, models, reload }) {
+  function MlServer({ data, models, save: saveSetting }) {
     const [url, setUrl] = React.useState(data.ml_url);
     const [note, setNote] = React.useState(null);
     const unreachable = data.faces.problem === "ml_unreachable";
@@ -470,9 +563,8 @@
     async function save() {
       setNote("Saving…");
       try {
-        await saveSettings({ mlUrl: url.trim() });
+        await saveSetting({ mlUrl: url.trim() });
         setNote(null);
-        await reload();
       } catch (error) {
         setNote(error.message);
       }
@@ -499,10 +591,10 @@
   }
 
   // Items read at once during updates: Auto is half the cores Stash can use.
-  function Workers({ data, settings, reload }) {
+  function Workers({ data, settings, save }) {
     const saved = Number(settings.workers) || 0;
     const auto = Math.max(1, Math.floor(data.cpus / 2));
-    const set = async (count) => { await saveSettings({ workers: count <= 0 ? "" : String(count) }); await reload(); };
+    const set = (count) => save({ workers: count <= 0 ? "" : String(count) });
     return h(Row, {
       state: "info", name: "Workers", docs: "reference/configuration/",
       sub: `Items read at once during updates. Stash can use ${number(data.cpus)} CPU cores.`,
@@ -522,11 +614,11 @@
   const GENDER_NAMES = [["FEMALE", "Female"], ["TRANSGENDER_FEMALE", "Trans female"], ["MALE", "Male"],
     ["TRANSGENDER_MALE", "Trans male"], ["NON_BINARY", "Non-binary"], ["INTERSEX", "Intersex"]];
 
-  function Suggestions({ data, reload }) {
+  function Suggestions({ data, save: saveSetting }) {
     const [note, setNote] = React.useState(null);
     const save = async (changes) => {
       setNote("Saving…");
-      try { await saveSettings(changes); await reload(); setNote(null); } catch (e) { setNote(e.message); }
+      try { await saveSetting(changes); setNote(null); } catch (e) { setNote(e.message); }
     };
     const threshold = data.match_threshold;
     const choices = THRESHOLDS.some((t) => Math.abs(t.value - threshold) < 1e-6) ? THRESHOLDS
@@ -557,7 +649,7 @@
       note && h("div", { className: `small ${note === "Saving…" ? "text-muted" : "text-danger"}` }, note));
   }
 
-  function Page({ data, settings, jobs, reload }) {
+  function Page({ data, settings, jobs, reload, save, checking }) {
     // checks that couldn't be made are left out
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
@@ -604,6 +696,7 @@
       else if (failed) state = "warn";
       else if (pending || empty) state = "run";
       let sub = pending > 0 && `${number(pending)} to read`;
+      if (!checks[id] && checking && !failed) { state = "info"; sub = "Checking…"; }
       if (waiting) sub = waiting;
       else if (failed) sub = `Last run failed: ${failed}`;
       return h(Row, { state, name, value, sub }, h(TaskButton, {
@@ -622,18 +715,20 @@
     const search = data.search;
 
     return h(React.Fragment, null,
-      h(Features, { data, counts, reload }),
+      h(Features, { data, counts, save }),
+      h("div", { className: "mt-3" }, h(StashTasks, { onFinished: reload })),
+      checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
       h(Heading, { className: "mt-4", text: "General", docs: "reference/configuration/" }),
       h(Card, null,
-        h(MlServer, { data, models: checks.ml_models, reload }),
+        h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
         h(Row, {
           state: "info", name: "Auto-update", docs: "features/face-learning/#auto-update",
           sub: "Updates the features that are on after you add or edit something, and once a day.",
         }, h(Switch, { label: "Auto-update", on: data.faces.auto_update.on,
-          onChange: async (on) => { await saveSettings({ autoUpdate: on }); await reload(); } })),
-        h(Workers, { data, settings, reload })),
+          onChange: (on) => save({ autoUpdate: on }) })),
+        h(Workers, { data, settings, save })),
       !noNumpy && h("div", { className: "stashnet-columns" },
         facesOn && h("section", null,
           h(Heading, { className: "mt-4", text: "Faces", docs: "features/face-learning/" }),
@@ -645,7 +740,7 @@
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
               learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
               !data.faces.performers && !learnsNothing)),
-          h(Suggestions, { data, reload }),
+          h(Suggestions, { data, save }),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
@@ -687,14 +782,42 @@
     const [error, setError] = React.useState(null);
     const [jobs, setJobs] = React.useState({});
     const [settings, setSettings] = React.useState({});
-    const reload = React.useCallback(
-      () => Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({}))]).then(
-        ([result, running, saved]) => { setData(result); setJobs(running); setSettings(saved); setError(null); },
-        (e) => setError(e.message)), []);
+    const latest = React.useRef(0);
+    const [checking, setChecking] = React.useState(0);
+    // health without checks draws the page in about a second; the checks, which read the whole library, come
+    // after, one request per column at once, each filling its rows when it answers
+    const reload = React.useCallback(() => {
+      const asked = ++latest.current;  // an answer to an older reload, still under way, is dropped
+      return Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({}))]).then(
+        ([result, running, saved]) => {
+          if (asked !== latest.current) return null;
+          setData((current) => ({ ...result, checks: current?.checks || [] }));
+          setJobs(running); setSettings(saved); setError(null);
+          const groups = checkGroups(result.features || {});
+          setChecking(groups.length);
+          return Promise.all(groups.map((ids) => health(ids).then((answer) => {
+            if (asked !== latest.current) return;
+            setData((current) => withChecks(current, answer, ids));
+          }, () => {}).finally(() => { if (asked === latest.current) setChecking((n) => n - 1); })));
+        },
+        (e) => { if (asked === latest.current) setError(e.message); });
+    }, []);
     React.useEffect(() => { reload(); }, [reload]);
+    // a setting shows as saved at once; only the checks it changes are made again, in the background
+    const save = React.useCallback(async (changes) => {
+      await saveSettings(changes);
+      setSettings((current) => ({ ...current, ...changes }));
+      setData((current) => showSaved(current, changes));
+      const ids = [...new Set(Object.keys(changes).flatMap((key) => RECHECK[key] || []))];
+      if (!ids.length) return;
+      const asked = ++latest.current;
+      health(ids).then((result) => {
+        if (asked === latest.current) setData((current) => withChecks({ ...result, checks: current.checks }, result, ids));
+      }, () => {});
+    }, []);
 
     let body = h("p", { className: "text-muted" }, "Checking your library…");
-    if (data) body = h(Page, { data, settings, jobs, reload });
+    if (data) body = h(Page, { data, settings, jobs, reload, save, checking: checking > 0 });
     if (error) {
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));

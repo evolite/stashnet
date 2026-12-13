@@ -298,6 +298,8 @@ json.dump({"scene:9": "no frame"}, open(os.path.join(d, "gallery", "retry.json")
 json.dump({"scene:1": "ml timed out"}, open(os.path.join(d, "search", "retry.json"), "w"))
 def _broken(b): raise RuntimeError("model missing")
 sn.ml_image_vector = _broken
+_only = {c["id"] for c in sn.health(conn, {"checks": ["scene_covers", "scan_options"]})["checks"]}
+check(_only == {"scene_covers", "scan_options"}, f"checks: a list makes just those groups ({_only})")
 again = {c["id"]: c for c in sn.health(conn, {"checks": True})["checks"]}
 check(again["faces_failed"]["items"] == [{"type": "scene", "id": "9", "error": "no frame"}]
       and again["search_failed"]["items"] == [{"type": "scene", "id": "1", "error": "ml timed out"}],
