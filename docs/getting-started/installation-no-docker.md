@@ -64,4 +64,6 @@ Then continue with the plugin steps of your system's guide: [Windows](installati
 
 **It runs on the CPU although there's a GPU.** The window or log says what it runs on at start (`running on ...`). On Windows, update the graphics driver. `--device gpu` makes it stop with an error instead of falling back to the CPU.
 
+**It closes without a message on Windows** (often with an integrated GPU such as Intel UHD Graphics, while StashGifs or a search sends many requests). Update to stashnet-ml 0.3.3 or later: older versions could crash in DirectML when two models ran at once. If it still closes, start it with `--device cpu` and [open an issue](https://github.com/evolite/stashnet/issues) with your GPU and the "Application Error" entry from Windows Event Viewer.
+
 **I already have Immich ML's models.** `stashnet-ml --models-dir <Immich ML cache folder>` uses them without downloading again.
