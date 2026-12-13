@@ -12,7 +12,7 @@
 
 StashNet enables three features for Stash through an [easy to use API](https://evolite.github.io/stashnet/developers/plugin-api/):
 
-1. **Facial Recognition: "Who's that?"** Pause on a face and it names the performer, right [83% of the time](https://evolite.github.io/stashnet/reference/accuracy/#thresholds).
+1. **Facial Recognition: "Who's that?"** Pause on a face and it names the performer, right [91% of the time](https://evolite.github.io/stashnet/reference/accuracy/#speed-or-accuracy).
 2. **Visual Search: "Show me scenes on a beach, with a cap and glasses."** No tags needed, down to the moment in a scene. Searching one of your tags finds untagged items that look like it.
 3. **Text Reading (OCR): "Which studio made this, and whose account is that?"** It reads watermarks, website addresses and handles on screen, and suggests a studio for scenes without one.
 

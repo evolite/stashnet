@@ -10,7 +10,7 @@ StashNet enables three features for Stash through an [easy to use API](developer
 
 ## 1. Facial Recognition
 
-Pause on a face and it names the performer, right [83% of the time](reference/accuracy.md#thresholds). [Learn more](features/performer-identification.md)
+Pause on a face and it names the performer, right [91% of the time](reference/accuracy.md#speed-or-accuracy). [Learn more](features/performer-identification.md)
 
 ![How a face is learned and matched: StashNet learns each performer's face from your library, then compares the faces in a frame and the frames around it with them, and suggests the closest](identify.svg)
 
