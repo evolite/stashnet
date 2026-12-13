@@ -367,16 +367,17 @@
     },
     {
       id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
+      quality: "Search quality",
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
         { value: "quick", name: "Quick", tag: "For a CPU or NAS", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
-          reads: "9 moments of each scene, up to 2 frames of a clip, markers in full: 95% of the search quality; a moment is placed to within ~4 min." },
+          quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, markers in full. A moment is placed to within ~4 min." },
         { value: "fewer", name: "Fewer frames", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
-          reads: "27 moments of each scene, up to 3 frames of a clip, markers in full: 97% of the search quality; a moment is placed to within ~1 min." },
-        { value: "all", name: "All frames", tag: "Best with a GPU", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
-          reads: "81 moments of each scene, up to 8 frames of a clip: the best search; a moment is placed to within ~30 s." },
+          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, markers in full. A moment is placed to within ~1 min." },
+        { value: "all", name: "All frames", tag: "Needs a GPU", gpu: true, work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip. A moment is placed to within ~30 s." },
       ],
     },
     {
@@ -461,6 +462,15 @@
   }
 
   // One feature: its choices while it's not chosen or opened, else one line that opens it again.
+  // a choice's accuracy as a bar: the label, the bar from 0 to 100%, and the number
+  function Meter({ label, value }) {
+    return h("span", { className: "stashnet-meter small", title: `${label}: ${value}%` },
+      h("span", { className: "text-muted" }, label),
+      h("span", { className: "stashnet-meter-track", "aria-hidden": true },
+        h("span", { className: "stashnet-meter-fill", style: { width: `${value}%` } })),
+      h("span", { className: "stashnet-meter-value" }, `${value}%`));
+  }
+
   function FeatureCard({ feature, value, needsOff, counts, onSave }) {
     const [open, setOpen] = React.useState(false);
     const [note, setNote] = React.useState(null);
@@ -511,6 +521,7 @@
               h("span", { className: "small text-muted d-block" },
                 blocked ? "Turn on Visual search first: text is read during its update."
                   : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
+              !blocked && choice.quality != null && h(Meter, { label: feature.quality, value: choice.quality }),
               !blocked && time && h("span", { className: "small d-block" }, time)));
         })),
       on && h("div", { className: "small text-muted" }, feature.note),
