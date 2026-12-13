@@ -24,6 +24,7 @@ EPOCHS = 30
 BATCH = 256
 RATE = 1e-3
 VECTORS, META = "learned.npy", "learned.json"
+PART = ".part"  # a file being written, renamed into place when done
 
 
 def train(np, X, Y, seed=0):
@@ -40,15 +41,15 @@ def train(np, X, Y, seed=0):
     b = np.zeros(Y.shape[1], np.float32)
     share = Y.mean(0)
     weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
-    mW, vW, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
+    m_w, v_w, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
     for _ in range(EPOCHS):  # Adam
         for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
             t += 1
             grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
-            gW, gb = Z[idx].T @ grad + L2 * W, grad.sum(0)
-            mW, vW = 0.9 * mW + 0.1 * gW, 0.999 * vW + 0.001 * gW ** 2
+            g_w, gb = Z[idx].T @ grad + L2 * W, grad.sum(0)
+            m_w, v_w = 0.9 * m_w + 0.1 * g_w, 0.999 * v_w + 0.001 * g_w ** 2
             mb, vb = 0.9 * mb + 0.1 * gb, 0.999 * vb + 0.001 * gb ** 2
-            W -= RATE * (mW / (1 - 0.9 ** t)) / (np.sqrt(vW / (1 - 0.999 ** t)) + 1e-8)
+            W -= RATE * (m_w / (1 - 0.9 ** t)) / (np.sqrt(v_w / (1 - 0.999 ** t)) + 1e-8)
             b -= RATE * (mb / (1 - 0.9 ** t)) / (np.sqrt(vb / (1 - 0.999 ** t)) + 1e-8)
     Q = P @ W  # (x - mu) P W + b = x Q + (b - mu Q)
     return Q.T.copy(), (b - mu @ Q).astype(np.float32)
@@ -115,18 +116,18 @@ def stamp(tags, aliases, sources):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
-def save(np, search_dir, model, names, Q, bias, counts, aliases=None, stamp=None):
+def save(np, search_dir, model, names, weights, bias, counts, aliases=None, stamp=None):
     aliases = aliases or {}
     os.makedirs(search_dir, exist_ok=True)
-    rows = np.concatenate([np.asarray(Q, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
-    with open(os.path.join(search_dir, VECTORS + ".part"), "wb") as f:
+    rows = np.concatenate([np.asarray(weights, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
+    with open(os.path.join(search_dir, VECTORS + PART), "wb") as f:
         np.save(f, rows)
-    os.replace(os.path.join(search_dir, VECTORS + ".part"), os.path.join(search_dir, VECTORS))
+    os.replace(os.path.join(search_dir, VECTORS + PART), os.path.join(search_dir, VECTORS))
     meta = {"model": model, "trained_at": int(time.time()), "stamp": stamp,
             "tags": [{"name": n, "aliases": list(aliases.get(n, [])), "items": c} for n, c in zip(names, counts)]}
-    with open(os.path.join(search_dir, META + ".part"), "w") as f:
+    with open(os.path.join(search_dir, META + PART), "w") as f:
         json.dump(meta, f)
-    os.replace(os.path.join(search_dir, META + ".part"), os.path.join(search_dir, META))
+    os.replace(os.path.join(search_dir, META + PART), os.path.join(search_dir, META))
 
 
 def key(text):

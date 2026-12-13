@@ -205,8 +205,14 @@ class Segment:
             # a scene's frame stored before scenes named theirs: named as they are now, by its src (file, size and
             # rules) and second, so a change of visual search level keeps it
             at = self.at[row]
-            picture = pic or (item["src"] if math.isnan(at) else
-                              f"{item['src']}@{round(float(at), 1)}" if item["key"].startswith("scene:") else None)
+            if pic:
+                picture = pic
+            elif math.isnan(at):
+                picture = item["src"]
+            elif item["key"].startswith("scene:"):
+                picture = f"{item['src']}@{round(float(at), 1)}"
+            else:
+                picture = None
             if picture:
                 yield picture, row
 

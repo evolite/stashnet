@@ -101,6 +101,9 @@ CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "healt
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
+SCENE_KEY = "scene:"
+PART = ".part"  # a file being written, renamed into place when done
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 ONE_FRAME = ("-frames:v", "1")
 LIST_SPLIT = re.compile(r"[\s,]+")
 
@@ -220,7 +223,7 @@ def search_choice(value):
 def search_feature(root):
     if VISUAL_SEARCH is not None:
         return VISUAL_SEARCH
-    return "all" if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
+    return "all" if os.path.exists(os.path.join(root, "search", MANIFEST)) else None
 
 
 def text_feature(root):
@@ -228,7 +231,7 @@ def text_feature(root):
         return False
     if READ_TEXT_CHOSEN:
         return READ_TEXT
-    return False if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
+    return False if os.path.exists(os.path.join(root, "search", MANIFEST)) else None
 
 
 def features(root):
@@ -820,7 +823,7 @@ def scene_search_times(duration):
     return search_times(0, duration, SCENE_FRAME_EVERY, SCENE_FRAMES)
 
 
-PIL_SIGNATURES = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM")
+PIL_SIGNATURES = (b"\xff\xd8\xff", PNG_SIGNATURE, b"GIF87a", b"GIF89a", b"BM")
 
 
 class Unreadable(RuntimeError):
@@ -970,7 +973,7 @@ def png(frame):
 
     height, width = frame.shape[:2]
     rows = np.concatenate([np.zeros((height, 1), np.uint8), frame.reshape(height, width * 3)], axis=1)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    return (PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
 
 
@@ -1112,9 +1115,9 @@ class Gallery:
                     "updated_at": time.time(), "rules": RULES, "digest": digest}
         os.makedirs(self.dir, exist_ok=True)
         for name, data in (*files, (MANIFEST, json.dumps(manifest).encode())):  # manifest last
-            with open(os.path.join(self.dir, name + ".part"), "wb") as f:
+            with open(os.path.join(self.dir, name + PART), "wb") as f:
                 f.write(data)
-            os.replace(os.path.join(self.dir, name + ".part"), os.path.join(self.dir, name))
+            os.replace(os.path.join(self.dir, name + PART), os.path.join(self.dir, name))
         # keep this object in step with the files: the people database is built from them right after an update
         self.rows, self.vectors, self.mined = entries, vectors, mined
         self.rules, self.updated_at = RULES, manifest["updated_at"]
@@ -1184,16 +1187,16 @@ def items_for(pid, candidates, refs, seen, mode="all"):
             return []
         scenes_left = images_left = 1
     else:
-        scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
+        scenes_left = MINE_SCENES - sum(k.startswith(SCENE_KEY) for k in seen)
         images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
     candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-    candidates.sort(key=lambda c: (len(c[1]) != 1, mode == "one" and not c[0].startswith("scene:"),
+    candidates.sort(key=lambda c: (len(c[1]) != 1, mode == "one" and not c[0].startswith(SCENE_KEY),
                                    stable_order(pid, c[0])))
     if mode == "one":
         candidates = candidates[:1]
     chosen = []
     for candidate in candidates:
-        if candidate[0].startswith("scene:") and scenes_left > 0:
+        if candidate[0].startswith(SCENE_KEY) and scenes_left > 0:
             scenes_left -= 1
         elif candidate[0].startswith(IMAGE_KEY) and images_left > 0:
             images_left -= 1
@@ -1350,9 +1353,9 @@ def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
 def write_errors(path, errors):
     """{item: error} of what the last update failed to read and will try again, for health's checks."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(f"{path}.part", "w") as f:
+    with open(path + PART, "w") as f:
         json.dump(errors, f)
-    os.replace(f"{path}.part", path)
+    os.replace(path + PART, path)
 
 
 def read_picked(stash, picked, mined, errors, mark=""):
@@ -2006,7 +2009,7 @@ def ever_run(conn):
     faces = learning(root) != "off" and (os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
         reads_nothing(root) and os.path.isdir(external)
         and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external))))
-    searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", "manifest.json"))
+    searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", MANIFEST))
     return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching)) if done]
 
 
@@ -2396,9 +2399,9 @@ def update_search(conn):
     unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
                                 for item, src, error, lasting in failed if lasting}}
     os.makedirs(index.dir, exist_ok=True)
-    with open(os.path.join(index.dir, FAILED_FILE + ".part"), "w") as f:
+    with open(os.path.join(index.dir, FAILED_FILE + PART), "w") as f:
         json.dump(unreadable, f)
-    os.replace(os.path.join(index.dir, FAILED_FILE + ".part"), os.path.join(index.dir, FAILED_FILE))
+    os.replace(os.path.join(index.dir, FAILED_FILE + PART), os.path.join(index.dir, FAILED_FILE))
     write_errors(os.path.join(index.dir, RETRY_FILE), {item: error for item, _, error, lasting in failed if not lasting})
     retry = sum(1 for *_, lasting in failed if not lasting)
     if stopped:
@@ -2582,7 +2585,10 @@ def timed_out(error, last):
     if not error.startswith("ffmpeg timed out"):
         return error, False
     m = re.search(r"\((\d+) updates in a row\)$", last or "")
-    times = (int(m.group(1)) if m else 1 if (last or "").startswith("ffmpeg timed out") else 0) + 1
+    if m:
+        times = int(m.group(1)) + 1
+    else:
+        times = 2 if (last or "").startswith("ffmpeg timed out") else 1
     return f"{error} ({times} updates in a row)", times >= SEARCH_TIMEOUTS
 
 
@@ -2644,7 +2650,7 @@ def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
                     done += 1
                     if done % 50 == 0:
                         log("p", done / len(todo))
-                for n, at in list(started.items()):
+                for n, at in list(started.items()):  # a copy: workers add to `started` meanwhile
                     if n not in named and time.time() - at >= SEARCH_SLOW_SECONDS:
                         named.add(n)
                         log("w", f"search index: {todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
@@ -3401,6 +3407,12 @@ STUDIO_TYPES = ("scene", "image")
 STUDIO_WHICH = ("missing", "differs", "all")
 
 
+def code_order(code):
+    """Sorts item codes ("scene:12") by type, then by id as a number."""
+    kind, _, item_id = code.partition(":")
+    return kind, int(item_id) if item_id.isdigit() else 0
+
+
 def studio(conn, args):
     """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
     handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
@@ -3427,7 +3439,7 @@ def studio(conn, args):
         return {"problem": "not_indexed", "read": len(read), "items": []}
     universe = [code] if code else sorted(
         (c for c in indexed | set(read) if c.split(":")[0] in types),
-        key=lambda c: (c.split(":")[0], int(c.split(":")[1]) if c.split(":")[1].isdigit() else 0))
+        key=code_order)
     stash = Stash(conn)
     studios = {str(s["id"]): s for s in stash.studios()}
     hosts = text.host_set(args.get("hosts"))
@@ -3944,7 +3956,7 @@ def blank_picture(side=64):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
     rows = (b"\x00" + b"\x80" * side) * side
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0))
+    return (PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
@@ -4171,8 +4183,8 @@ def empty_answer(mode, args, problem):
              "studio": ("items",), "text": ("items",)}
     if mode not in empty:
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
-    frames = {"frames": 0} if mode == "identify" else {"tag": None} if mode == "search" else \
-        {"read": 0} if mode in ("studio", "text") else {}
+    frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}}
+    frames = frames.get(mode, {})
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
 

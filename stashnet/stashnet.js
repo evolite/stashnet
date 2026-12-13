@@ -110,7 +110,7 @@
     const [state, setState] = React.useState(null);
     const alive = React.useRef(true);
     React.useEffect(() => () => { alive.current = false; }, []);
-    React.useEffect(() => { if (job) follow(() => job, "Running"); }, [job]);
+    React.useEffect(() => { if (job) void follow(() => job, "Running"); }, [job]);
     async function follow(start, label = "Queued") {
       setState(label);
       try {
@@ -264,7 +264,7 @@
     const loadSources = () => ask({ mode: "sources" })
       .then((result) => { setSources(result.sources || []); setIndexes(result.indexes || []); })
       .catch(() => { setSources([]); setIndexes([]); });
-    React.useEffect(() => { loadSources(); }, []);
+    React.useEffect(() => { void loadSources(); }, []);
 
     async function run(key, args, done) {
       setBusy(key);
@@ -284,7 +284,7 @@
     }
     function addLink(event) {
       event.preventDefault();
-      run("link", { mode: "add_database", url: url.trim() }, (result) => {
+      void run("link", { mode: "add_database", url: url.trim() }, (result) => {
         setUrl("");
         setNote(result.index
           ? `Added the index ${result.index.name}: ${number(result.index.databases)} databases to choose from.`
@@ -292,7 +292,7 @@
       });
     }
     function addSource(source) {
-      run(sourceKey(source), { mode: "add_database", source: source.site, index: source.index || undefined }, (result) =>
+      void run(sourceKey(source), { mode: "add_database", source: source.site, index: source.index || undefined }, (result) =>
         setNote(`Added ${source.name}: ${number(result.performers)} people.`));
     }
     async function remove(db) {
@@ -310,12 +310,16 @@
     const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers, local: true },
       ...data.faces.external];
     const notLearned = (db) => db.local && !db.performers && ["databases", null].includes(data.faces.learning);
+    const dbState = (db) => {
+      if (db.performers) return "ok";
+      return notLearned(db) ? "info" : "run";
+    };
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
     return h(Card, { title: "Face databases", docs: "developers/database-format/#add-a-database" },
       rows.map((db) => h(Row, {
-        key: db.site, state: db.performers ? "ok" : (notLearned(db) ? "info" : "run"), name: db.name || db.site,
+        key: db.site, state: dbState(db), name: db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
       }, ["stashnet", "index", "link"].includes(db.source) && h("button", {
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
@@ -416,7 +420,7 @@
 
   async function pluginSettings() {
     const { configuration } = await gql(`{ configuration { plugins(include: ["${PLUGIN}"]) } }`);
-    return (configuration.plugins || {})[PLUGIN] || {};
+    return configuration.plugins?.[PLUGIN] || {};
   }
 
   // the checks of each column, asked for at once: General's, and those of each feature that's on
@@ -507,18 +511,40 @@
       h("span", { className: "stashnet-lane-word", style: { left: share > 0 ? `calc(${scale(share)} + 0.4rem)` : 0 } }, word));
   }
 
+  // what a choice reads, under its name
+  function choiceReads(choice, blocked) {
+    if (blocked) return "Turn on Visual search first: text is read during its update.";
+    if (choice.value === false || choice.value === "off") return "Nothing is read or loaded.";
+    return choice.reads;
+  }
+
+  function mlDocs(unreachable, broken) {
+    if (unreachable) return "reference/troubleshooting/#the-ml-server-isnt-reachable";
+    return broken ? "reference/troubleshooting/#a-model-doesnt-load" : null;
+  }
+
+  // a handle read in an item, with the performer it belongs to
+  const handleText = (found) => (found.performer ? `${found.handle} (${found.performer.name})` : found.handle);
+
   // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
   function FeatureHead({ feature, value, open, onToggle }) {
     const chosen = value !== null && value !== undefined;
     const on = chosen && value !== false && value !== "off";
     const option = feature.options.find((o) => o.value === value);
-    const badge = !chosen ? h(Badge, { state: "warn" }, "Choose") : on ? h(Badge, { state: "ok" }, "On")
-      : h(Badge, { state: "info" }, "Off");
+    let badge = h(Badge, { state: "info" }, "Off");
+    let choice = "Not used";
+    if (!chosen) {
+      badge = h(Badge, { state: "warn" }, "Choose");
+      choice = "Not chosen yet";
+    } else if (on) {
+      badge = h(Badge, { state: "ok" }, "On");
+      choice = option?.name;
+    }
     return h("button", {
       type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${chosen ? "" : " stashnet-feature-choose"}`,
       "aria-expanded": open, onClick: onToggle,
     }, badge, h("span", { className: "stashnet-feature-name" }, feature.name),
-      h("span", { className: "text-muted stashnet-feature-choice" }, !chosen ? "Not chosen yet" : on ? option?.name : "Not used"),
+      h("span", { className: "text-muted stashnet-feature-choice" }, choice),
       h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
   }
 
@@ -549,7 +575,7 @@
       h("div", { className: `stashnet-picker${flow ? " stashnet-flow" : ""}`, role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
           const blocked = needsOff && choice.value !== false;
-          const lane = flow && flow.get(choice.value);
+          const lane = flow?.get(choice.value);
           const button = h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
             disabled: blocked || note === "Saving…",
@@ -561,8 +587,7 @@
                 choice.recommended && h("span", { className: "badge badge-success ml-2" }, "Recommended"),
                 choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
               h("span", { className: "small text-muted d-block" },
-                blocked ? "Turn on Visual search first: text is read during its update."
-                  : choice.value === false || choice.value === "off" ? "Nothing is read or loaded." : choice.reads),
+                choiceReads(choice, blocked)),
               !blocked && choice.source && h("span", { className: `small d-block stashnet-source ${choice.source}`,
                 title: SOURCES[choice.source].title }, SOURCES[choice.source].text),
             ));
@@ -647,8 +672,7 @@
     const changed = url.trim() !== data.ml_url;
     return h(Row, {
       state: unreachable || broken ? "warn" : "ok", value,
-      docs: unreachable ? "reference/troubleshooting/#the-ml-server-isnt-reachable"
-        : broken ? "reference/troubleshooting/#a-model-doesnt-load" : null,
+      docs: mlDocs(unreachable, broken),
       name: h("label", { htmlFor: "stashnet-ml-url", className: "mb-0" }, "ML server address"),
       sub: h(React.Fragment, null,
         h("span", { className: "stashnet-inline-form" },
@@ -704,10 +728,10 @@
       const next = new Set(picked);
       if (next.has(id)) next.delete(id); else next.add(id);
       if (!next.size) return;
-      save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
+      void save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
     }
     return h(Card, { title: "Suggestions", docs: "reference/accuracy/" },
-      h(Row, { name: "Match threshold", sub: (choices.find((t) => Math.abs(t.value - threshold) < 1e-6) || {}).text },
+      h(Row, { name: "Match threshold", sub: choices.find((t) => Math.abs(t.value - threshold) < 1e-6)?.text },
         h("span", { className: "stashnet-segments", role: "radiogroup", "aria-label": "Match threshold" },
           choices.map((t) => h("button", {
             key: t.value, type: "button", role: "radio", "aria-checked": Math.abs(t.value - threshold) < 1e-6,
@@ -906,7 +930,7 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground", version: data && data.version }), body);
+    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
@@ -1089,7 +1113,7 @@
     if (result.items && result.items[0]?.found) { // text
       const entry = result.items[0];
       const named = entry.found.map((found) => `${found.kind} ${found.name}`)
-        .concat(entry.handles.map((found) => `${found.host || "@"} ${found.handle}${found.performer ? ` (${found.performer.name})` : ""}`));
+        .concat(entry.handles.map((found) => `${found.host || "@"} ${handleText(found)}`));
       return h("div", null,
         h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
         named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
@@ -1106,7 +1130,7 @@
         entry.studio && h("p", { className: "small text-muted" },
           `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
         entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles
-          .map((found) => `${found.handle}${found.performer ? ` (${found.performer.name})` : ""}`).join(", ")),
+          .map(handleText).join(", ")),
         h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
     }
     if (result.copies) {
@@ -1315,7 +1339,7 @@
 
     React.useEffect(() => {
       if (unusable || !start || starts[start] !== undefined) return;
-      newest(start).catch(() => null).then((found) => setStarts((all) => ({ ...all, [start]: found })));
+      void newest(start).catch(() => null).then((found) => setStarts((all) => ({ ...all, [start]: found })));
     }, [unusable, start]);
 
     const output = runOutput(run, tab);
@@ -1329,7 +1353,7 @@
         reset();
         setWithin((all) => SEARCHED.map(([each]) => each).filter((each) => (each === type) !== all.includes(each)));
       };
-      const submit = () => { if (!blocked) test(); };
+      const submit = () => { if (!blocked) void test(); };
       const typed = (value) => { reset(); setText(value); };
       input = searchInput(text, within, submit, typed, toggle);
     } else if (types) {
@@ -1339,7 +1363,7 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
-      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet", version: state && state.version }), top,
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
