@@ -6,7 +6,7 @@
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b></p>
 
-<img src="docs/features.svg" alt="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API." width="100%">
+<img src="docs/readme.svg" alt="StashNet enables three features for Stash: facial recognition names who's on screen, visual search finds a scene by describing it, and text reading (OCR) reads what's written on screen. All three are available through one easy to use API." width="100%">
 
 ## What it does
 
