@@ -362,8 +362,10 @@
           reads: "Nothing from your library: suggestions come only from the face databases you add, with twice as many wrong ones." },
         { value: "one", name: "One scene per performer", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 5 * c.performers,
           reads: "Each performer's profile picture and one scene where they're alone." },
-        { value: "all", name: "All scenes and images", tag: "Needs a GPU", source: "files", good: "Best", time: "Slow", quality: 93, work: (c) => 45 * c.performers,
-          reads: "Each performer's profile picture, up to 8 scenes and 12 images: about 9× the frames of One scene." },
+        { value: "previews", name: "All scenes and images", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 45 * c.performers,
+          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at 640 px: about 9× the frames of One scene." },
+        { value: "all", name: "All, full size", tag: "Needs a GPU", source: "files", good: "Best", time: "Slow", quality: 93.2, work: (c) => 45 * c.performers,
+          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at full size: twice the faces of All scenes and images, about as often right." },
       ],
     },
     {
@@ -772,6 +774,7 @@
     const searchOn = !!features.search;
     const textOn = !!features.text;
     const learnsNothing = learning === "databases";
+    const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     const counts = checks.library?.counts;
     const search = data.search;
 
@@ -801,8 +804,8 @@
           h(Databases, { data, reload }),
           h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
             !learnsNothing && generated("scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
-            learning === "one" && generated("scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
-            learning === "one" && checks.clip_previews?.total > 0 &&
+            readsPreviews && generated("scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
+            readsPreviews && checks.clip_previews?.total > 0 &&
               generated("clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             !learnsNothing && count("scenes_with_performers", "Scenes with performers"),

@@ -177,17 +177,19 @@ MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
 # Face learning, speed against accuracy: how much of your library Update face gallery reads. all (up to MINE_SCENES
-# scenes and MINE_IMAGES images per performer), one (their profile picture and one scene, else one image: ~9 times
-# less) or databases (nothing: the external databases alone, for a NAS or a slow CPU). Identify on 340 held-out
-# scenes, 8 frames: 92.6% right with all, 92.4% with one, 79.7% with databases (docs, Accuracy; tests/eval_clip.py).
+# scenes and MINE_IMAGES images per performer, from the files), previews (as many, from what Stash generated), one
+# (their profile picture and one scene, else one image, from what Stash generated: ~9 times less) or databases
+# (nothing: the external databases alone). Identify on 340 held-out scenes, 8 frames, no face databases: 93.2% right
+# with all, 92.9% with previews, 91.2% with one (docs, Accuracy; tests/eval_sources.py).
 # Chosen on the Tools page (the faceLearning setting); until then nothing is read, unless faces were learned before.
-LEARNING_MODES = ("off", "databases", "one", "all")
+LEARNING_MODES = ("off", "databases", "one", "previews", "all")
+PREVIEW_MARK = "~preview"  # an item in mined.json read from what Stash generated: "all" reads its file again
 FACE_LEARNING = os.environ.get("FACE_LEARNING", "").strip().lower()
 FACE_LEARNING = FACE_LEARNING if FACE_LEARNING in LEARNING_MODES else ""
 
 
 def learning(root):
-    """The Faces feature: the setting (off, databases, one, all), else "all" where faces were learned before it
+    """The Faces feature: the setting (off, databases, one, previews, all), else "all" where faces were learned before it
     existed, else None (not chosen yet: nothing is read)."""
     if FACE_LEARNING:
         return FACE_LEARNING
@@ -1174,6 +1176,9 @@ def pick_items(items, refs, mined, names, mode="all"):
 def items_for(pid, candidates, refs, seen, mode="all"):
     """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
     profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
+    # an item read from what Stash generated counts as seen, except for "all", which reads the files
+    seen = ({k for k in seen if not k.endswith(PREVIEW_MARK)} if mode == "all"
+            else {k.removesuffix(PREVIEW_MARK) for k in seen})
     if mode == "one":
         if seen:
             return []
@@ -1325,7 +1330,7 @@ def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
     # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
     picked = pick_items(stash.tagged_items(previews=False) if mode == "all" else stash.tagged_items(),
                         refs, mined, names, mode)
-    read, failed = read_picked(stash, picked, mined, errors)
+    read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else PREVIEW_MARK)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
     for key, tagged, wanted, frames in read:
@@ -1350,9 +1355,10 @@ def write_errors(path, errors):
     os.replace(f"{path}.part", path)
 
 
-def read_picked(stash, picked, mined, errors):
-    """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for.
-    Returns ([(key, tagged, wanted, frames)], failed items)."""
+def read_picked(stash, picked, mined, errors, mark=""):
+    """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for
+    (its key and `mark`: PREVIEW_MARK when read from what Stash generated). Returns ([(key, tagged, wanted, frames)],
+    failed items)."""
     def work(entry):
         key, (tagged, frames, wanted) = entry
         return key, tagged, wanted, read_item(stash, frames)
@@ -1371,7 +1377,7 @@ def read_picked(stash, picked, mined, errors):
                 continue
             read.append((key, tagged, wanted, frames))
             for pid in wanted:
-                mined.setdefault(pid, []).append(key)
+                mined.setdefault(pid, []).append(key + mark)
     return read, failed
 
 

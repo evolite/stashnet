@@ -71,7 +71,7 @@ Faces learned again from each source with the same code, then the same 340 held-
 - **From previews, one scene each costs 2 points and doubles the wrong suggestions** (3.5% to 6.2%): a 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs, and a performer left with only their profile picture loses more often to a look-alike.
 - **All scenes and images from previews is about as good as from the files,** with half the faces: many scenes make up for small faces.
 - **Performers with one** counts performers in a scene or image that got at least one face from your library. Fewer are counted from previews, as clips without a preview were left out of that run.
-- **So One scene per performer reads previews** to keep a NAS from reading its files, at that cost; **All scenes and images** reads the files.
+- **So One scene per performer and All scenes and images read previews,** to keep a NAS from reading its files; **All, full size** reads the files.
 
 The script is `tests/eval_sources.py`.
 

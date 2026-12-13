@@ -179,6 +179,12 @@ check([c[0] for c in sn.items_for("1", _items[:1] + _items[3:], {"1": [1]}, set(
       "one: an image when she's in no scene")
 check(sn.items_for("1", _items, {"1": [1]}, {"image:1"}, "one") == [], "one: nothing more once an item was read for her")
 check(len(sn.items_for("1", _items, {"1": [1]}, set())) == 4, "all: every item within the caps")
+check(len(sn.items_for("1", _items, {"1": [1]}, set(), "previews")) == 4, "previews: every item within the caps, as all")
+check(sn.items_for("1", _items, {"1": [1]}, {"scene:3" + sn.PREVIEW_MARK}, "one") == [],
+      "an item read from Stash's previews counts as read for one")
+check("scene:3" in [c[0] for c in sn.items_for("1", _items, {"1": [1]}, {"scene:3" + sn.PREVIEW_MARK}, "all")]
+      and "scene:3" not in [c[0] for c in sn.items_for("1", _items, {"1": [1]}, {"scene:3" + sn.PREVIEW_MARK}, "previews")],
+      "all, full size, reads again what was read from previews; previews doesn't")
 SETTINGS["faceLearning"] = "databases"; sn.configure(FakeStash({})); sn.Stash = FakeStash; sn.LEARN_FROM_SCENES = True
 _before = open(os.path.join(d, "gallery", "entries.jsonl")).read()
 _reads.clear(); sn.ml_faces = lambda image, min_score=0.7: (_reads.append(image), fake_ml(image, min_score))[1]
