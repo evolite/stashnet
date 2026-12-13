@@ -120,7 +120,13 @@ check(own.get("5", {}).get("ids") == {"stashdb.org": "s-cat"} and sum(1 for r in
 check(own.get("6", {}).get("ids") == {"my-db": "g1"}, "no gallery: an alias joins too")
 check("2" not in own and m2["local"] == 5, "no gallery: a performer on no source has no row")
 os.rename(_g, os.path.join(db, "gallery"))
+_files = [f for f in os.listdir(f"{db}/index") if f.startswith("centroids")]
+check(_files == [m2["centroids"]] or (os.name == "nt" and m2["centroids"] in _files and len(_files) == 2),
+      f"a rebuild while an index is open writes new centroids; the old file goes once it's closed ({_files})")
 
 del idx  # Windows can't delete the memory-mapped centroids while the index is open
 import gc; gc.collect()
+m3 = people.build(np, db, "buffalo_l", 0.25, local)
+check(sorted(f for f in os.listdir(f"{db}/index") if f.startswith("centroids")) == [m3["centroids"]],
+      "with no index open, a rebuild leaves only its own centroids")
 shutil.rmtree(db, ignore_errors=True)

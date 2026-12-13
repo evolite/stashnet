@@ -10,10 +10,11 @@ Each person appears once. Joins:
 Index, in <data>/index/ (written files first, manifest last):
   people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
                  endpoints: {site: graphql url}, faces}
-  centroids.f32  each person's unit-length average face over all their faces, same order
+  centroids-<n>.f32  each person's unit-length average face over all their faces, same order; a new name for
+                 each build (manifest "centroids"), since Windows can't replace a file that a reader has mapped
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
-  manifest.json  {format, model, dim, people, built_at, sources: {source: faces}, built_from: {gallery: its
-                 updated_at, sites: {site: updated_at}}, stamp?}
+  manifest.json  {format, model, dim, people, built_at, centroids, sources: {source: faces}, built_from:
+                 {gallery: its updated_at, sites: {site: updated_at}}, stamp?}
 
 """
 
@@ -191,7 +192,8 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
     manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "local": len(local_rows), "sources": sources, "built_from": built_from(db_dir, model),
+                "centroids": f"centroids-{time.time_ns()}.f32", "local": len(local_rows), "sources": sources,
+                "built_from": built_from(db_dir, model),
                 **({"stamp": stamp} if stamp else {})}
     write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
     return manifest
@@ -297,9 +299,11 @@ def make_person(nodes, members):
 
 
 def write_index(out, matrix, people, local_rows, manifest):
-    """Writes the index files, each through a temporary file, the manifest last."""
+    """Writes the index files, each through a temporary file, the manifest last. The centroids go to a new file
+    each time (Windows can't replace one that is open in an Index); older ones are removed when nothing has them
+    open, else by a later build."""
     os.makedirs(out, exist_ok=True)
-    for name, write in (("centroids.f32", lambda f: matrix.tofile(f)),
+    for name, write in ((manifest["centroids"], lambda f: matrix.tofile(f)),
                         ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
                         (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
@@ -307,6 +311,12 @@ def write_index(out, matrix, people, local_rows, manifest):
         with open(tmp, "wb") as f:
             write(f)
         os.replace(tmp, os.path.join(out, name))
+    for name in os.listdir(out):
+        if re.fullmatch(r"centroids(-\d+)?\.f32", name) and name != manifest["centroids"]:
+            try:
+                os.remove(os.path.join(out, name))
+            except OSError:
+                pass  # still open in an Index (Windows)
 
 
 def gallery_version(db_dir, model):
@@ -341,7 +351,8 @@ class Index:
         self.np, self.manifest = np, manifest
         out = os.path.join(db_dir, "index")
         n, dim = manifest["people"], manifest["dim"]
-        self.centroids = np.memmap(os.path.join(out, "centroids.f32"), np.float32, "r", shape=(n, dim))
+        self.centroids = np.memmap(os.path.join(out, manifest.get("centroids", "centroids.f32")), np.float32, "r",
+                                   shape=(n, dim))
         with open(os.path.join(out, "people.jsonl"), "rb") as f:
             self.lines = f.read().split(b"\n", n)[:n]
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
