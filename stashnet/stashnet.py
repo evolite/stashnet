@@ -4231,6 +4231,24 @@ def missing_file(source):
     return path if path and not os.path.exists(path) else None
 
 
+def search_totals(stash, stored, sources):
+    """What a full index holds, for Info's "indexed / total": the markers, images and scenes the update reads, and
+    the tags on enough indexed items to be learned (None with Learn your tags off, or when Stash didn't answer)."""
+    totals = {kind: 0 for kind in search.TYPES}
+    for item in sources:
+        kind = item.split(":", 1)[0]
+        if kind in totals:
+            totals[kind] += 1
+    totals["tags"] = None
+    if LEARN_TAGS:
+        try:
+            tags, _ = stash.item_tags()
+            totals["tags"] = len(learned.learnable([tags[item] for item in stored if item in tags]))
+        except Exception as e:
+            log("w", f"learned tags: couldn't count your tags ({e})")
+    return totals
+
+
 def search_index_checks(stash, conn):
     """What the next "Update search index" would read, and what it skips as unreadable."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
@@ -4252,7 +4270,9 @@ def search_index_checks(stash, conn):
         gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
         return f"File is missing: {gone}" if gone else error
 
-    return [check_result("search_pending", len(sources), [as_item(item) for item in waiting], "info"),
+    pending = check_result("search_pending", len(sources), [as_item(item) for item in waiting], "info")
+    pending["counts"] = search_totals(stash, stored, sources)
+    return [pending,
             check_result("search_failed", len(sources),
                          [{**as_item(item), "error": why(item, retry[item])} for item in waiting if item in retry]),
             check_result("search_unreadable", len(sources),

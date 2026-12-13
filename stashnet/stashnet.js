@@ -847,6 +847,12 @@
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     const counts = checks.library?.counts;
     const search = data.search;
+    // what the index holds against what it would hold when full: OK when full, info while an update has more to do
+    const indexed = (name, n, kind, docs) => {
+      const total = checks.search_pending?.counts?.[kind];
+      if (total == null) return h(Row, { state: "info", name, docs, value: number(n) });
+      return h(Row, { state: n >= total ? "ok" : "info", name, docs, value: `${number(n)} / ${number(total)}` });
+    };
 
     return h(React.Fragment, null,
       h(Features, { data, counts, save }),
@@ -900,11 +906,10 @@
             generated("marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
             update("search_pending", "Search index", "Update search index", search.task_error, "Update index")),
           h(Card, { title: "Info", docs: "tools/stashnet/#visual-search" },
-            h(Row, { state: "info", name: "Indexed scenes", value: number(search.scene) }),
-            h(Row, { state: "info", name: "Indexed markers", value: number(search.marker) }),
-            h(Row, { state: "info", name: "Indexed images", value: number(search.image) }),
-            search.learn_tags !== false && h(Row, { state: "info", name: "Indexed tags", docs: "features/visual-search/#your-tags",
-              value: number(search.learned_tags) })),
+            indexed("Indexed scenes", search.scene, "scene"),
+            indexed("Indexed markers", search.marker, "marker"),
+            indexed("Indexed images", search.image, "image"),
+            search.learn_tags !== false && indexed("Indexed tags", search.learned_tags, "tags", "features/visual-search/#your-tags")),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#visual-search-finds-nothing" },
             problems("markers_past_end", "Markers starting after their video ends"),
             problems("search_unreadable", "Items that can't be read"),
