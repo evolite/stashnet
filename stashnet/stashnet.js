@@ -246,15 +246,16 @@
       }
     }
 
-    const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers },
+    const rows = [{ site: "Your library", name: "Your library", performers: data.faces.performers, local: true },
       ...data.faces.external];
+    const notLearned = (db) => db.local && !db.performers && data.faces.learn === "none";
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
     return h(Card, { title: "Face databases", docs: "developers/database-format/#add-a-database" },
       rows.map((db) => h(Row, {
-        key: db.site, state: db.performers ? "ok" : "run", name: db.name || db.site, sub: versionLine(db),
-        value: `${number(db.performers)} performers`,
+        key: db.site, state: db.performers ? "ok" : (notLearned(db) ? "info" : "run"), name: db.name || db.site,
+        sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
       }, ["stashnet", "index", "link"].includes(db.source) && h("button", {
         className: "btn btn-sm btn-secondary", type: "button", onClick: () => setRemoving(db),
       }, "Remove"))),
@@ -289,6 +290,9 @@
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
       }));
   }
+
+  // the learnFaces setting, as the Tools page says it
+  const LEARN = { all: "Your scenes and images", one: "One scene or image each", none: "Face databases only" };
 
   function Page({ data, jobs, reload }) {
     // checks that couldn't be made are left out
@@ -357,6 +361,7 @@
     }
     const noNumpy = data.faces.problem === "needs_numpy";
     const autoUpdate = data.faces.auto_update.on;
+    const learn = data.faces.learn;
     const search = data.search;
 
     return h(React.Fragment, null,
@@ -373,12 +378,14 @@
             count("performer_pictures", "Performers with a picture", "No performers yet"),
             count("scenes_with_performers", "Scenes with performers"),
             update("faces_pending", "Face gallery", "Update face gallery", "faces", "Update faces",
-              `${number(data.faces.performers)} performers`, !data.faces.performers)),
+              `${number(data.faces.performers)} performers`, !data.faces.performers && learn !== "none")),
           h(Card, { title: "Info" },
             checks.performer_faces && missing(checks.performer_faces) > 0 &&
               h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
             checks.images_with_performers && checks.images_with_performers.total > 0 &&
               count("images_with_performers", "Images with performers"),
+            h(Row, { state: "info", name: "Learn faces from", value: LEARN[learn] || LEARN.all,
+              docs: "features/face-learning/#how-much-is-read" }),
             h(Row, { state: "info", name: "Auto-update", value: autoUpdate ? "After every change" : "Off",
               docs: "features/face-learning/#auto-update" })),
           h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#no-faces-learned" }, problems("faces_failed", "Items the face gallery couldn't read"))),
@@ -439,7 +446,7 @@
     ml_unreachable: "The ML server isn't reachable",
     faces_model: "The ML server can't run the face model",
     search_model: "The ML server can't run the search model",
-    gallery_empty: "No faces learned yet: run Update face gallery",
+    gallery_empty: "No faces yet: run Update face gallery, or add a face database",
     index_empty: "Nothing is indexed yet: run Update search index",
     unreadable: "No picture can be read from this item",
     not_indexed: "Added since the last index update: run Update search index",

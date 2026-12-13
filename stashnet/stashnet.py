@@ -28,9 +28,10 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   health    {checks?} -> {api, version, capabilities, ml_url, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
-            built_at, auto_update: {on, next_at}, task_error}, search: {problem, model, pictures, marker, image,
-            scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
-  update_faces   updates the face gallery -> {performers, learned, new, failed}
+            built_at, learn: all|one|none, auto_update: {on, next_at}, task_error}, search: {problem, model,
+            pictures, marker, image, scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
+  update_faces   updates the face gallery -> {performers, learned, new, failed}; reads as much of the library as
+            the learnFaces setting says (all, one item per performer, or none: the external databases alone)
   update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
             screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
             scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
@@ -167,6 +168,13 @@ MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
 MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
+# How much of your library Update face gallery reads: all (up to MINE_SCENES scenes and MINE_IMAGES images per
+# performer), one (their profile picture and one scene, else one image) or none (nothing: the external databases
+# alone, for a NAS or a slow CPU). Identify on 340 held-out scenes, 8 frames: 92.6% right with all, 92.4% with one,
+# 79.7% with StashDB and FansDB alone (docs, Accuracy; tests/eval_clip.py).
+LEARN_MODES = ("all", "one", "none")
+LEARN_FACES = os.environ.get("FACE_LEARN", "all").strip().lower()
+LEARN_FACES = LEARN_FACES if LEARN_FACES in LEARN_MODES else "all"
 def cpu_limit(cgroup="/sys/fs/cgroup"):
     """The CPUs a container limit (docker --cpus, cgroup v2 or v1) allows, or None without one."""
     try:
@@ -275,7 +283,7 @@ SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
 def configure(stash):
     """Plugin settings (Stash → Settings → Plugins → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, LEGACY_SOURCES, \
-        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, LEARN_FACES
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -293,6 +301,12 @@ def configure(stash):
         AUTO_UPDATE = settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
     elif settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
         AUTO_UPDATE = float(settings["autoUpdateHours"]) > 0
+    if setting_text(settings, "learnFaces"):
+        mode = setting_text(settings, "learnFaces").lower()
+        if mode in LEARN_MODES:
+            LEARN_FACES = mode
+        else:
+            log("w", f"Learn faces from: {mode!r} isn't one of {', '.join(LEARN_MODES)}; using {LEARN_FACES}")
     if settings.get("readText") is not None:
         READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
     if setting_text(settings, "databaseUrls"):
@@ -1021,11 +1035,19 @@ def pick_items(items, refs, mined, names):
 
 def items_for(pid, candidates, refs, seen):
     """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
-    profile picture starts from solo items only."""
-    scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
-    images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
+    profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
+    if LEARN_FACES == "one":
+        if seen:
+            return []
+        scenes_left = images_left = 1
+    else:
+        scenes_left = MINE_SCENES - sum(k.startswith("scene:") for k in seen)
+        images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
     candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-    candidates.sort(key=lambda c: (len(c[1]) != 1, stable_order(pid, c[0])))
+    candidates.sort(key=lambda c: (len(c[1]) != 1, LEARN_FACES == "one" and not c[0].startswith("scene:"),
+                                   stable_order(pid, c[0])))
+    if LEARN_FACES == "one":
+        candidates = candidates[:1]
     chosen = []
     for candidate in candidates:
         if candidate[0].startswith("scene:") and scenes_left > 0:
@@ -1814,11 +1836,16 @@ def update_due(state, now):
 
 def ever_run(conn):
     """The updates that have been run before (each has to be run by hand once): what an auto-update may queue.
-    Read from the files they leave, without numpy, as a bulk edit runs one hook per item."""
+    Read from the files they leave, without numpy, as a bulk edit runs one hook per item. Learning no faces, the
+    face update reads nothing and takes seconds: an external database added is enough to keep it up to date."""
     root = data_dir(conn)
-    return [task for task, path in ((FACE_TASK, os.path.join(root, "gallery", MANIFEST)),
-                                    (SEARCH_TASK, os.path.join(root, "search", "manifest.json")))
-            if os.path.exists(path)]
+    external = os.path.join(root, "external")
+    faces = os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
+        LEARN_FACES == "none" and os.path.isdir(external)
+        and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external)))
+    return [task for task, done in ((FACE_TASK, faces),
+                                    (SEARCH_TASK, os.path.exists(os.path.join(root, "search", "manifest.json"))))
+            if done]
 
 
 def queue_updates(conn, state, now):
@@ -1888,7 +1915,7 @@ def lower_priority():
 
 def update_gallery(conn):
     lower_priority()
-    if not ml_reachable():
+    if LEARN_FACES != "none" and not ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     stash, gallery = Stash(conn), Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
@@ -1897,6 +1924,8 @@ def update_gallery(conn):
     sites = subscribed_sources(gallery.root)
     subscribe(gallery.root, sites, connected_sites(stash, sites) if sites else set())
     performers = stash.performers()
+    if LEARN_FACES == "none":
+        return update_without_learning(gallery, performers)
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
     mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
@@ -1919,6 +1948,18 @@ def update_gallery(conn):
     log("i", f"face gallery: {performers_with_face} performers · {faces} faces "
              f"({len(new_rows)} new from scenes/images{retry})")
     return {"performers": performers_with_face, "learned": faces, "new": len(new_rows), "failed": failed}
+
+
+def update_without_learning(gallery, performers):
+    """Learn faces from: none. Nothing of your library is read: faces learned before are kept as they are, and the
+    people database is built again from them and the external databases."""
+    faces = iter(gallery.vectors)
+    gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
+    built = build_index(gallery, performers, reuse=True)
+    log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
+             "faces aren't learned from your library (Learn faces from: none)")
+    learned = [row for row in gallery.rows if row["face"]]
+    return {"performers": len({row["id"] for row in learned}), "learned": len(learned), "new": 0, "failed": 0}
 
 
 def parse_item(item):
@@ -3645,7 +3686,9 @@ def text_checks(stash, conn):
 
 def face_update_checks(stash, gallery):
     """What the next "Update face gallery" would read (new profile pictures, scenes and images), picked the way the
-    update picks it, and why the last one couldn't read some."""
+    update picks it, and why the last one couldn't read some. Learning no faces, it reads nothing."""
+    if LEARN_FACES == "none":
+        return [check_result("faces_pending", 0, [], "info"), check_result("faces_failed", 0, [])]
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     known = {row["key"]: row["url"] for row in gallery.rows}
@@ -3713,6 +3756,8 @@ def performer_checks(stash, gallery):
         f"taggedImages: findImages(filter: {{per_page: 0}}, image_filter: {{{tagged}}}) {{ count }} }}")
     people_checks = [check_result("performer_faces", len(performers), without(learned), "info"),
                      check_result("performer_pictures", len(performers), without(pictured), "info")]
+    if LEARN_FACES == "none":  # nobody's face is learned on purpose: not worth listing
+        people_checks.pop(0)
     if not performers:  # nobody to learn: not a pass
         for entry in people_checks:
             entry["status"] = "warn"
@@ -3777,7 +3822,7 @@ def health_checks(conn, gallery):
 
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
-             "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
+             "learn": LEARN_FACES, "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
                  **dict.fromkeys(search.TYPES, 0), "ocr": {"on": READ_TEXT, "read": 0, "problem": None},
                  "task_error": None}

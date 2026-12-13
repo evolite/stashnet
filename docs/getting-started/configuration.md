@@ -9,6 +9,7 @@ In **Stash → Settings → Plugins → StashNet**. An empty setting uses the de
 | ML server address | `http://immich-ml:3003` | Address of the ML server: Immich ML or stashnet-ml. |
 | Match threshold | `0.25` | Lowest similarity (0–1) for a suggestion. Raise it to about `0.40` for fewer, surer names. |
 | Suggest genders | everyone | Only suggest these genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY`. People whose gender isn't known are always suggested. |
+| Learn faces from | `all` | How much of your library *Update face gallery* reads: `all` (up to 8 scenes and 12 images per performer), `one` (their profile picture and one scene or image each, a ninth of the work) or `none` (nothing: suggestions come from the face databases you added). For a NAS or a slow CPU. See [Face Learning](../features/face-learning.md#how-much-is-read). |
 | Workers | `0` (half the CPU cores Stash can use; in Docker, within its CPU limit) | Items read at once during *Update face gallery* and *Update search index*, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Read text in frames (OCR) | off | While updating the search index, also reads the text in scenes and images (watermarks, website addresses, account handles), for [Text Reading](../features/text-reading.md), and watermarks for [studios](../features/text-reading.md#studios). Needs the OCR model on the ML server: about 3 GB on Immich ML with ROCm. |
 | Auto-update | off | Runs Update face gallery and Update search index after you add or edit performers, scenes, images or markers, and once a day for new external sources; each only once you've run it yourself. See [Face Learning](../features/face-learning.md#auto-update). |
@@ -34,6 +35,7 @@ Set in Stash's environment; a setting in Stash wins.
 | `FACE_ML_URL` | ML server address |
 | `FACE_MATCH_THRESHOLD` | Match threshold |
 | `FACE_SUGGEST_GENDERS` | Suggest genders |
+| `FACE_LEARN` | Learn faces from (`all`, `one` or `none`) |
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE` | Auto-update (`true`) |
 | `FACE_READ_TEXT` | Read text in frames (`true`) |

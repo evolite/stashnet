@@ -26,15 +26,29 @@ Once a performer has reached those limits, later scenes aren't read for them, an
 
 Add every performer in a scene to it, so each face can be placed. Why faces from scenes match better: [Accuracy](../reference/accuracy.md#faces-per-performer).
 
+## How much is read
+
+**Learn faces from** (Settings → Plugins → StashNet) trades accuracy for the time the first update takes, for a NAS or a slow CPU:
+
+| Setting | Read per performer | 1,000 performers, 4 CPU cores | Right performer |
+|---|---|---|---|
+| `all` (default) | profile picture, up to 8 scenes and 12 images | ~1.8 h | 93% |
+| `one` | profile picture and one scene (where they're alone first), else one image | ~12 min | 92% |
+| `none` | nothing | seconds | 80% |
+
+With `none`, suggestions come only from the face databases you added ([external sources](performer-identification.md#external-sources)): your performers are named when Stash links them to StashDB or FansDB, or when exactly one entry there has their name or alias. Performers on neither site, and male performers, aren't suggested. Measured with 8 frames on held-out scenes: [Accuracy](../reference/accuracy.md#how-much-is-read).
+
+Faces learned before are kept when you switch to `one` or `none`. Switching back to `all` reads only what wasn't read yet.
+
 ## Add faces yourself
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`. A new name adds a new person.
-- **[External sources](performer-identification.md#external-sources):** StashDB and FansDB, female performers.
+- **[External sources](performer-identification.md#external-sources):** StashDB and FansDB, female performers. Enough on their own with **Learn faces from** set to `none` ([How much is read](#how-much-is-read)).
 - **Premade databases:** paste the web address of a `.zip` or an index (which keeps its databases up to date) under **Add database** in [Tools → StashNet](../tools/stashnet.md), and remove it there with **Remove**; or unzip a local one into `<stash config>/stashnet/external/<name>/` ([Database Format](../developers/database-format.md)).
 
 ## Auto-update
 
-**Auto-update** runs **Update face gallery** and **Update search index** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. Each runs only once you've run it yourself the first time, as a first run can take hours.
+**Auto-update** runs **Update face gallery** and **Update search index** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. Each runs only once you've run it yourself the first time, as a first run can take hours. With **Learn faces from** set to `none`, a face database you added is enough, as the face update then reads nothing.
 
 - **Bulk edits run it twice at most:** edits made while it runs queue one more round when it ends.
 - **Only what changed is read.** With nothing new, an update takes seconds.

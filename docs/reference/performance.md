@@ -25,7 +25,7 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 - **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
 - **Identify and search** are timed end to end, from Stash to Immich ML.
 - **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
-- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers.
+- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers. Set **Learn faces from** to `one` or `none` there.
 
 ## First updates
 
@@ -38,7 +38,7 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 ![Search index, how long the first update takes, worked out from the measured rates: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
 
-- **Face gallery:** about 45 frames per performer: 1 for their picture, 4 for each of up to 8 scenes, and up to 12 images.
+- **Face gallery:** about 45 frames per performer: 1 for their picture, 4 for each of up to 8 scenes, and up to 12 images. With **Learn faces from** set to `one`, about 5: 1,000 performers take ~12 min on 4 CPU cores. With `none`, nothing is read ([How much is read](../features/face-learning.md#how-much-is-read)).
 - **Search index:** On a large library, ffmpeg decoding of marker and clip frames adds hours; scenes with a scrubber sprite need none (see [Your Stash library](../getting-started/stash-library.md)).
 
 An interrupted update carries on where it stopped.

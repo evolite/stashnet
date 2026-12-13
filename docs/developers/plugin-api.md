@@ -423,6 +423,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     external,     // [{ site, name, performers, source, version, updated_at }]: source is 'stashnet' (StashDB/FansDB),
                   // 'index', 'link' or 'folder'; version is the index's, updated_at the database's (Unix time)
     built_at,     // face gallery's last update (Unix time), or null
+    learn,        // the Learn faces from setting: 'all', 'one' or 'none' (StashNet 0.18.0 and later)
     auto_update,  // { on, next_at }, see Auto-update
     task_error,   // why the last face update failed, until one succeeds
   },

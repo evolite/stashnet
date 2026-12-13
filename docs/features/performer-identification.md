@@ -2,7 +2,7 @@
 
 Names the people in a frame, an image or a whole scene: your performers and, with [external sources](#external-sources) on, female StashDB and FansDB performers who aren't in your Stash yet.
 
-**Needs:** the ML server and a face gallery (**Tasks → StashNet: Update face gallery**).
+**Needs:** the ML server, and a face gallery (**Tasks → StashNet: Update face gallery**) or a face database ([external sources](#external-sources)). On a NAS or a slow CPU, the face databases alone are enough: [How much is read](face-learning.md#how-much-is-read).
 
 **Try it:** [StashNet Playground](../tools/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
 
@@ -54,6 +54,8 @@ Face databases of female StashDB and FansDB performers, updated weekly: 1 to 3 f
 | FansDB (female) | ~9,400 | ~11 MB |
 
 Each update downloads a database only when it has changed; **Auto-update** keeps them current.
+
+Your performers linked to StashDB or FansDB in Stash, or with a name or alias only one entry there has, are suggested as yours from these faces, even when StashNet learns no faces from your library (**Learn faces from**: `none`).
 
 !!! info "Personal, non-commercial use"
     The databases and the `buffalo_l` face model are for personal, non-commercial use. To have a performer removed, [open an issue](https://github.com/evolite/stashnet/issues) with their StashDB or FansDB ID.

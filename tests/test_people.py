@@ -97,6 +97,24 @@ _moved = os.path.join(db, "fansdb.cc.off"); os.rename(os.path.join(db, "external
 check(people.index_state(db, "buffalo_l", 0)[1], "a removed source makes it stale (its people mustn't be suggested)")
 os.rename(_moved, os.path.join(db, "external", "fansdb.cc"))
 check(not people.index_state(db, "buffalo_l", 0)[1], "with the source back it's fresh again")
+# no gallery (faces not learned from your library): your performers still own their external entries
+_g = os.path.join(db, "gallery.off"); os.rename(os.path.join(db, "gallery"), _g)
+bare = [*local, {"id": "4", "name": "bea", "alias_list": [], "stash_ids": []},
+        {"id": "5", "name": "Cat", "alias_list": [], "stash_ids": []},
+        {"id": "6", "name": "Nobody", "alias_list": ["Gus"], "stash_ids": []}]
+m2 = people.build(np, db, "buffalo_l", 0.25, bare)
+rows2 = [json.loads(l) for l in open(f"{db}/index/people.jsonl")]
+own = {r["local_id"]: r for r in rows2 if r["local_id"]}
+check(own.get("1", {}).get("ids") == {"stashdb.org": "s-ann"} and own.get("3", {}).get("ids") == {"fansdb.cc": "f-dee"},
+      f"no gallery: a Stash ID link makes the external entry yours ({sorted(own)})")
+check(own.get("4", {}).get("ids") == {"stashdb.org": "s-bea", "fansdb.cc": "f-bea"},
+      "no gallery: a unique name makes the entry yours, with what it joined by face")
+check(own.get("5", {}).get("ids") == {"stashdb.org": "s-cat"} and sum(1 for r in rows2 if r["name"] == "Cat") == 2,
+      "no gallery: a name joins one entry, not a same-named stranger of another source")
+check(own.get("6", {}).get("ids") == {"my-db": "g1"}, "no gallery: an alias joins too")
+check("2" not in own and m2["local"] == 5, "no gallery: a performer on no source has no row")
+os.rename(_g, os.path.join(db, "gallery"))
+
 del idx  # Windows can't delete the memory-mapped centroids while the index is open
 import gc; gc.collect()
 shutil.rmtree(db, ignore_errors=True)

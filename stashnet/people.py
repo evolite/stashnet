@@ -5,6 +5,7 @@ Each person appears once. Joins:
   1. Stash IDs: your performer linked to an entry of a source (same endpoint and ID) is that entry.
   2. Name or alias (normalized) plus faces agreeing at the match threshold: an unlinked entry joins your performer,
      or entries of two sources join. A person never holds two IDs from the same source.
+  3. Your performer without faces or a Stash ID link: the one entry of a source with their name or alias.
 
 Index, in <data>/index/ (written files first, manifest last):
   people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
@@ -144,21 +145,22 @@ def unit(np, v):
     return v / n if n else v
 
 
-def gallery_nodes(np, db_dir, model, local_performers):
+def gallery_nodes(np, db_dir, model, local_performers, dim=None):
     """Nodes of your gallery (<data>/gallery/, a source folder like any other): your performers, plus people from
     the faces/ drop folder (ids "folder:<name>") as their own source. Performers without faces of their own still
-    take part when Stash links them to an external entry, so that link wins over any name join."""
+    take part, so a Stash ID link or a unique name makes an external entry theirs; `dim` (the external databases')
+    stands in when there is no gallery, as when faces aren't learned from your library."""
     path = os.path.join(db_dir, "gallery")
     manifest = read_json(os.path.join(path, MANIFEST), {})
     loaded = load_site(np, path, manifest) if manifest.get("model") == model and manifest.get("performers") else []
     by_id = {p["id"]: p for p in local_performers}
     nodes = [n for n in loaded if name_gallery_node(n, by_id)]
     have = {n.key for n in nodes if n.site == "local"}
-    dim = manifest.get("dim")
+    dim = manifest.get("dim") or dim
     if dim:
         nodes += [Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
                        None, None, np.zeros(dim, np.float32), 0, p.get("gender") or None)
-                  for p in local_performers if p["id"] not in have and p.get("stash_ids")]
+                  for p in local_performers if p["id"] not in have]
     return nodes
 
 
@@ -184,6 +186,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     groups = Groups(nodes)
     link_stash_ids(groups, nodes, local_performers, endpoints)
     link_names(np, groups, nodes, threshold)
+    link_faceless(groups, nodes)
     people, vectors, local_rows = make_people(np, nodes, groups, totals)
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
@@ -195,11 +198,12 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
 
 def load_nodes(np, db_dir, model, local_performers):
     """Every person from the gallery and each external database: (nodes, faces per source, endpoint -> site)."""
-    nodes = gallery_nodes(np, db_dir, model, local_performers)
+    sites = site_dirs(db_dir, model)
+    nodes = gallery_nodes(np, db_dir, model, local_performers, next((m["dim"] for _, m in sites), None))
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
                "folder": sum(n.faces for n in nodes if n.site == "folder")}
     endpoints = {}
-    for path, manifest in site_dirs(db_dir, model):
+    for path, manifest in sites:
         site_nodes = load_site(np, path, manifest)
         nodes += site_nodes
         sources[manifest["site"]] = sum(n.faces for n in site_nodes)
@@ -235,6 +239,25 @@ def link_names(np, groups, nodes, threshold):
         for score, a, b in pairs:
             if score >= threshold:
                 groups.union(a, b)
+
+
+def link_faceless(groups, nodes):
+    """Step 3: your performer without a face (none learned, or faces not learned from your library) and without a
+    Stash ID link joins the entry with their name or alias, when a source (StashDB first) has only one."""
+    by_name = {}
+    for i, n in enumerate(nodes):
+        if n.site != "local":
+            for name in {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}:
+                by_name.setdefault((n.site, name), set()).add(i)
+    sites = {n.site for n in nodes} - {"local", "folder"}
+    for i, n in enumerate(nodes):
+        if n.site != "local" or n.faces or len(groups.sources[groups.find(i)]) > 1:
+            continue
+        names = {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}
+        for site in sorted(sites, key=lambda s: s != "stashdb.org"):
+            found = set().union(*(by_name.get((site, name), set()) for name in names))
+            if len(found) == 1 and groups.union(i, found.pop()):
+                break  # one entry: two sources' entries of the same name join only when their faces agree
 
 
 def make_people(np, nodes, groups, totals):
