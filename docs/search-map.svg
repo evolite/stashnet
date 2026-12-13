@@ -10,6 +10,7 @@
     .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#3dcc91}
   </style>
   
+  <rect x="1" y="1" width="1158" height="468" rx="14" fill="#202b33" stroke="#394b59"/>
   <text class="h" x="24" y="44">How words find pictures</text>
   <g transform="translate(0 30)">
 <text x="24" y="40" class="k" fill="#3dcc91" text-anchor="start">EVERY STILL IS A DOT · alike = close together</text>
