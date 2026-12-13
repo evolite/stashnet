@@ -228,4 +228,31 @@ def idle_memory():
     b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>')
     svg("idle-memory.svg", W, H, "The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the face models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a face suggestion loads the face models, waiting about 1 to 2 seconds.", b)
 
-model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory()
+# Faces learned from previews or files: two panels of bars per row, right performer (from zero) and faces learned
+def sources():
+    rows = [("One scene · previews", 91.5, 479, True), ("One scene · files", 92.4, 906, False),
+            ("All · previews", 92.9, 1331, False), ("All · files", 92.1, 2723, False)]
+    W, L, top, bh, gap = 760, 190, 74, 22, 16
+    p1, p2 = (L, 470), (510, 720)  # x ranges of the two panels
+    b = [f'<text x="20" y="26" class="t">Faces learned from previews or files</text>',
+         f'<text x="{p1[0]}" y="{top-18}" class="m s">right performer on top</text>',
+         f'<text x="{p2[0]}" y="{top-18}" class="m s">faces learned from the library</text>']
+    bottom = top + 4 * (bh + gap) - gap
+    for v in (0, 50, 100):
+        x = p1[0] + (p1[1] - p1[0]) * v / 100
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v}%</text>')
+    for v in (0, 1500, 3000):
+        x = p2[0] + (p2[1] - p2[0]) * v / 3000
+        b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{bottom+4}" stroke="{GRID}"/><text x="{x}" y="{bottom+20}" class="m s" text-anchor="middle">{v:,}</text>')
+    for i, (name, right, learned, chosen) in enumerate(rows):
+        y = top + i * (bh + gap)
+        colour = S1 if "previews" in name else DIM
+        b.append(f'<text x="{L-12}" y="{y+16}" text-anchor="end" class="{"b" if chosen else "m"}">{name}</text>')
+        for (x0, x1), v, most, text in ((p1, right, 100, f"{right}%"), (p2, learned, 3000, f"{learned:,}")):
+            w = (x1 - x0) * v / most
+            b.append(f'<path d="M{x0} {y} H{x0+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{x0} Z" fill="{colour}"/>')
+            b.append(f'<text x="{x0+w+6}" y="{y+16}" class="{"b" if chosen else "m"} s">{text}</text>')
+    b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">340 held-out scenes · previews in colour · half the faces, right as often</text>')
+    svg("accuracy-sources.svg", W, bottom + 56, "Faces learned from Stash's previews or from the files, right performer on top and faces learned from the library: one scene per performer from previews 91.5% with 479 faces, from files 92.4% with 906; all scenes and images from previews 92.9% with 1,331, from files 92.1% with 2,723. Half the faces, right as often.", b)
+
+model(); faces(); tags(); thresholds(); performance(); speed(); first_update(); idle_memory(); sources()

@@ -197,12 +197,16 @@ class Segment:
         return {"type": kind, "id": item_id, **({} if math.isnan(at) else {"at": at})}
 
     def group_pictures(self, g):
-        """(picture, row) of group g's rows that name what they are: a frame's pic, a single picture's src."""
+        """(picture, row) of group g's rows: a frame's pic, a single picture's src, else the frame's key."""
         item = self.items()[g]
         a = int(self.starts[g])
         pics = item.get("pics") or [None] * int(self.ends[g] - a)
         for row, pic in enumerate(pics, a):
-            picture = pic or (item["src"] if math.isnan(self.at[row]) else None)
+            # a scene's frame stored before scenes named theirs: named as they are now, by its src (file, size and
+            # rules) and second, so a change of visual search level keeps it
+            at = self.at[row]
+            picture = pic or (item["src"] if math.isnan(at) else
+                              f"{item['src']}@{round(float(at), 1)}" if item["key"].startswith("scene:") else None)
             if picture:
                 yield picture, row
 

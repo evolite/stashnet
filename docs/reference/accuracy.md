@@ -55,6 +55,24 @@ What each **Faces** choice ([Speed or accuracy](../features/face-learning.md#spe
 
 One scene per performer was worked out from the faces all scenes and images learned, keeping each performer's profile picture and the faces from the scene it picks. The script is `tests/eval_clip.py`.
 
+### Previews or files
+
+![Faces learned from Stash's previews or from the files, right performer on top and faces learned from the library: one scene per performer from previews 91.5% with 479 faces, from files 92.4% with 906; all scenes and images from previews 92.9% with 1,331, from files 92.1% with 2,723. Half the faces, right as often.](../accuracy-sources.svg)
+
+Faces learned again from each source with the same code, the same 340 held-out scenes and identify reading them from the files. **Previews** is what Stash generated: covers, marker screenshots, scene preview videos (640×360, 12 short parts across the scene), clip previews and image thumbnails. **Files** is the video and image files.
+
+| Faces | Learned from | Faces from your library | Right | Wrong |
+|---|---|---|---|---|
+| One scene per performer | previews | 479 | 91.5% | 7.9% |
+| One scene per performer | files | 906 | 92.4% | 7.1% |
+| All scenes and images | previews | 1,331 | 92.9% | 6.5% |
+| All scenes and images | files | 2,723 | 92.1% | 7.4% |
+
+- **Previews give half the faces, and name the right performer as often.** A 640×360 frame has smaller faces, so fewer pass the size and sharpness a learned face needs; those that pass are enough, as a performer's profile picture and the face databases carry most of it. One scene is 0.3 points here: the differences are within what chance moves.
+- **So One scene per performer reads previews,** and reads no video file at all where Stash made them. **All scenes and images** reads the files.
+
+The script is `tests/eval_sources.py`.
+
 ## Search by your tags
 
 ![Search for a tag, average precision on held-out items, tag's name against learned: 30–59 tagged items 0.07 to 0.21; 60–119 0.06 to 0.16; 120–249 0.07 to 0.20; 250–499 0.09 to 0.31; 500–999 0.14 to 0.38; 1,000 or more 0.31 to 0.57.](../accuracy-tags.svg)

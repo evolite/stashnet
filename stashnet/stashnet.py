@@ -28,7 +28,7 @@ Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a 
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved
   health    {checks?: true or [check ids], only those} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
-            search: bool|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
+            search: quick|fewer|all|false|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
             external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
             built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
             pictures, marker, image, scene, built_at, learned_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
@@ -132,6 +132,11 @@ MARKER_LENGTH = 20  # also the length of Stash's marker preview, which a marker'
 # Bump when the way markers and clips are read changes: they are read again (pictures already in the index that are
 # read the same way keep their vectors).
 CLIP_RULES = 1
+# Visual search levels (Tools → StashNet): every how-many-th sprite tile of a scene is read, and the most frames of
+# a clip. Markers are read in full at every level. Measured on 158k pictures (Accuracy): fewer reads 77k with 97% of
+# the tag search quality, quick 51k with 95%; a scene's moment is placed to ~1 min and ~4 min instead of 26 s.
+SEARCH_LEVELS = {"all": (1, CLIP_SEARCH_FRAMES[1]), "fewer": (3, 3), "quick": (9, 2)}
+SEARCH_LEVEL = "all"
 # The model sees 384 px, so frames for search are decoded with their short side at most SEARCH_SIDE (faces need
 # more: FACE_SCALE). Measured on a 1080p file: ~15% less ffmpeg CPU and faster Immich ML calls than 1280 px.
 SEARCH_SIDE = 448
@@ -193,16 +198,27 @@ def reads_nothing(root):
     return learning(root) in (None, "off", "databases")
 
 
-# The Visual search and Text reading features: True or False once chosen (visualSearch, readText), else None. A
-# library with a search index from before they could be chosen has Visual search on and Text reading as it was.
+# The Visual search and Text reading features once chosen (visualSearch: a level of SEARCH_LEVELS or False; readText:
+# True or False), else None. A library with a search index from before they could be chosen has Visual search at
+# "all" and Text reading as it was.
 VISUAL_SEARCH = None
 READ_TEXT_CHOSEN = "FACE_READ_TEXT" in os.environ
+
+
+def search_choice(value):
+    """The visualSearch setting: a level (quick, fewer, all), or False for off; true counts as all."""
+    text = str(value).strip().lower()
+    if value is True or text == "true":
+        return "all"
+    if text in SEARCH_LEVELS:
+        return text
+    return False
 
 
 def search_feature(root):
     if VISUAL_SEARCH is not None:
         return VISUAL_SEARCH
-    return True if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
+    return "all" if os.path.exists(os.path.join(root, "search", "manifest.json")) else None
 
 
 def text_feature(root):
@@ -354,7 +370,7 @@ def configure(stash):
         READ_TEXT = settings["readText"] is True or str(settings["readText"]).lower() == "true"
         READ_TEXT_CHOSEN = True
     if settings.get("visualSearch") is not None:
-        VISUAL_SEARCH = settings["visualSearch"] is True or str(settings["visualSearch"]).lower() == "true"
+        VISUAL_SEARCH = search_choice(settings["visualSearch"])
     if setting_text(settings, "databaseUrls"):
         LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     if setting_text(settings, "suggestGenders"):
@@ -412,31 +428,30 @@ class Stash:
             "findPerformers"
         ]["performers"]
 
-    def tagged_items(self):
-        """Scenes and images with at least one performer: [(item key, [performer ids], [(path, seconds|None)])]."""
+    def tagged_items(self, previews=True):
+        """Scenes and images with at least one performer: [(item key, [performer ids], [(path, seconds|None)])].
+        With `previews`, frames come from what Stash generated (scene_frames, image_frames), else the files."""
         has_performers = "performer_count: {value: 0, modifier: GREATER_THAN}"
         scenes = self.query(
             f"{{ findScenes(filter: {{per_page: -1}}, scene_filter: {{{has_performers}}}) "
-            "{ scenes { id performers { id } paths { screenshot } scene_markers { screenshot } files { path duration } } } }"
+            "{ scenes { id performers { id } paths { screenshot preview } scene_markers { screenshot } "
+            "files { path duration } } } }"
         )["findScenes"]["scenes"]
         images = self.query(
             f"{{ findImages(filter: {{per_page: -1}}, image_filter: {{{has_performers}}}) "
-            "{ images { id performers { id } visual_files { ... on ImageFile { path } "
+            "{ images { id performers { id } paths { thumbnail preview } visual_files { ... on ImageFile { path } "
             "... on VideoFile { path duration } } } } }"
         )["findImages"]["images"]
         items = []
         for s in scenes:
             f = (s.get("files") or [None])[0]
             if f and f.get("duration"):
-                frames = scene_frames(s, f)
+                frames = scene_frames(s, f, previews)
                 items.append((f"scene:{s['id']}", [p["id"] for p in s["performers"]], frames))
         for i in images:
             f = (i.get("visual_files") or [None])[0]
             if f and f.get("path"):
-                if f.get("duration"):
-                    frames = [(f["path"], round(f["duration"] * frac, 1)) for frac in MINE_FRAMES]
-                else:
-                    frames = [(f["path"], None)]
+                frames = image_frames(i, f, previews)
                 items.append((f"image:{i['id']}", [p["id"] for p in i["performers"]], frames))
         return items
 
@@ -526,7 +541,7 @@ class Stash:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
             if f.get("path") and f.get("duration"):
-                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}",
+                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}{level_mark()}",
                                                 ("clip", None, None, f["path"], f.get("size"), 0.0, f["duration"]))
             elif thumb:
                 out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
@@ -542,9 +557,16 @@ class Stash:
             f = (s.get("files") or [None])[0]
             if f and f.get("path") and f.get("duration"):
                 paths = s.get("paths") or {}
-                out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}",
-                                           ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"]))
+                out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}{level_mark()}",
+                                           ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"],
+                                            f.get("size")))
         return out
+
+
+def level_mark():
+    """What a scene's or clip's src adds for the visual search level: nothing at all, so a change of level reads
+    them again, and an index from before levels stays as it is."""
+    return "" if SEARCH_LEVEL == "all" else f"#{SEARCH_LEVEL}"
 
 
 def marker_end(m, start, duration):
@@ -561,15 +583,58 @@ def spread(values, count):
     return [values[round(i * (len(values) - 1) / max(count - 1, 1))] for i in range(count)]
 
 
-def scene_frames(scene, file):
-    """Frames to read from a scene: Stash's own full-size images first (cover, marker screenshots: no decoding),
-    then keyframes from the video only for what's still missing to reach len(MINE_FRAMES)."""
-    cover = (scene.get("paths") or {}).get("screenshot")
+def scene_frames(scene, file, previews=True):
+    """Frames to read from a scene, all from what Stash generated when it has: its full-size cover and marker
+    screenshots, then frames of its preview video (12 short parts across the scene) for what's still missing to
+    reach len(MINE_FRAMES); the video file only when Stash made no preview. Learning from the previews names the
+    right performer as often as from the files (Accuracy), and doesn't read the files: on a NAS, over the network."""
+    paths = scene.get("paths") or {}
+    cover = paths.get("screenshot")
     markers = [m["screenshot"] for m in scene.get("scene_markers") or [] if m.get("screenshot")]
     stored = ([cover] if cover else []) + spread(markers, len(MINE_FRAMES))
-    missing = max(len(MINE_FRAMES) + 1 - len(stored), 0)
-    decoded = [(file["path"], round(file["duration"] * frac, 1)) for frac in spread(MINE_FRAMES, missing)]
+    missing = spread(MINE_FRAMES, max(len(MINE_FRAMES) + 1 - len(stored), 0))
+    if previews and paths.get("preview"):
+        decoded = [(paths["preview"], PreviewAt(frac)) for frac in missing]
+    else:
+        decoded = [(file["path"], round(file["duration"] * frac, 1)) for frac in missing]
     return [(url, None) for url in stored] + decoded
+
+
+def image_frames(image, file, previews=True):
+    """Frames to read from an image: a clip's preview (else its file), a still image's thumbnail (else its file:
+    a still image no bigger than the thumbnail has none, and Stash serves the file itself)."""
+    paths = image.get("paths") if previews else {}
+    paths = paths or {}
+    if file.get("duration"):
+        if paths.get("preview"):
+            return [(paths["preview"], PreviewAt(frac)) for frac in MINE_FRAMES]
+        return [(file["path"], round(file["duration"] * frac, 1)) for frac in MINE_FRAMES]
+    return [(paths["thumbnail"], None)] if paths.get("thumbnail") else [(file["path"], None)]
+
+
+class PreviewAt(float):
+    """Where in a preview video a frame is, as a share of its length: known once the preview is downloaded."""
+
+
+def preview_frame_files(stash, frames):
+    """{preview url: its file} for the previews `frames` read from, downloaded once each; the caller removes them."""
+    files = {}
+    for url, at in frames:
+        if isinstance(at, PreviewAt) and url not in files:
+            f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+            with f:
+                f.write(stash.get(url))
+            files[url] = f.name
+    return files
+
+
+def video_length(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         capture_output=True, text=True, timeout=60)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise Unreadable(out.stderr.strip()[:200] or "not a video") from None
 
 
 def vtt_cues(text):
@@ -615,15 +680,23 @@ def search_pictures(stash, item, how, reuse=()):
         return [(item, None, extract_frame(how[1], how[2], SEARCH_SCALE))]
     if kind == "clip":
         return clip_pictures(stash, item, how, reuse)
-    _, sprite, vtt, path, duration = how
+    _, sprite, vtt, path, duration, *size = how
+    step = SEARCH_LEVELS[SEARCH_LEVEL][0]
+    # a moment of a scene is named by its file and second: what an index from before names it by (Index.pictures)
+    name = f"{path}#{size[0] if size else None}#{SCENE_RULES}@"
     if sprite and vtt:
         try:
             cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
             if cues:
-                return [(f"{item}@{at}", None, tile) for at, tile in sprite_tiles(stash.get(sprite), cues)]
+                tiles = sprite_tiles(stash.get(sprite), cues)[step // 2::step]
+                return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else tile)
+                        for at, tile in tiles]
         except Exception as e:
             log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
-    return [(f"{item}@{at}", None, extract_frame(path, at, SEARCH_SCALE)) for at in scene_search_times(duration)]
+    times = scene_search_times(duration)
+    times = spread(times, -(-len(times) // step))
+    return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else extract_frame(path, at, SEARCH_SCALE))
+            for at in times]
 
 
 def clip_pictures(stash, item, how, reuse=()):
@@ -649,6 +722,8 @@ def clip_frames_over(stash, item, preview, path, start, end):
     """[(second, jpeg)] spread from `start` to `end`: the first MARKER_LENGTH seconds from the marker's preview when
     there is a usable one, the rest from the video."""
     times = search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES)
+    if not item.startswith("marker:"):  # picked from the full schedule: a change of level keeps what it still reads
+        times = spread(times, SEARCH_LEVELS[SEARCH_LEVEL][1])
     frames, rest = [], start
     if preview:
         try:
@@ -1109,14 +1184,31 @@ def items_for(pid, candidates, refs, seen, mode="all"):
 def read_item(stash, frames):
     """Learnable faces per frame: [[(box, emb), ...], ...] (frames are kept in memory for the second learning
     pass). Raises if every frame failed."""
-    result, errors = [], []
-    for path, seconds in frames:
-        try:
-            image = stash.get(path) if path.startswith(("http://", "https://")) else extract_frame(path, seconds)
-            faces = ml_faces(image)
-            result.append([(box, emb) for box, emb in faces if learnable(box)])
-        except Exception as e:
-            errors.append(str(e))
+    result, errors, lengths = [], [], {}
+    try:
+        previews = preview_frame_files(stash, frames)
+    except Exception as e:
+        previews, errors = {}, [f"preview: {e}"]
+    try:
+        for path, seconds in frames:
+            try:
+                if isinstance(seconds, PreviewAt):
+                    if path not in previews:
+                        continue
+                    local = previews[path]
+                    lengths[local] = lengths.get(local) or video_length(local)
+                    image = extract_frame(local, round(lengths[local] * seconds, 2))
+                elif path.startswith(("http://", "https://")):
+                    image = stash.get(path)
+                else:
+                    image = extract_frame(path, seconds)
+                faces = ml_faces(image)
+                result.append([(box, emb) for box, emb in faces if learnable(box)])
+            except Exception as e:
+                errors.append(str(e))
+    finally:
+        for local in previews.values():
+            os.unlink(local)
     if errors and not result:
         raise RuntimeError(errors[0])
     return result
@@ -1213,7 +1305,9 @@ def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all"):
     for row, emb in profile_rows + kept_rows:
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
-    picked = pick_items(stash.tagged_items(), refs, mined, names, mode)
+    # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
+    picked = pick_items(stash.tagged_items(previews=False) if mode == "all" else stash.tagged_items(),
+                        refs, mined, names, mode)
     read, failed = read_picked(stash, picked, mined, errors)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
@@ -2244,9 +2338,10 @@ def scenes_with_new_sprite(stash, index, sources, stored):
         src, how = sources.get(item, (None, None))
         if count > SCENE_FRAMES[1] or src is None or stored.get(item) != src or how[0] != "sprite":
             continue
-        _, sprite, vtt, _, _ = how
+        _, sprite, vtt, *_ = how
         try:
-            if sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))) > count:
+            step = SEARCH_LEVELS[SEARCH_LEVEL][0]  # the tiles the level reads, not the sprite's all
+            if sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count:
                 found.add(item)
         except Exception:
             pass  # no sprite yet
@@ -3971,9 +4066,11 @@ BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 
 
 def apply_features(root):
-    """Text is read only while Text reading is on, and Visual search too: it's read during that update."""
-    global READ_TEXT
+    """Text is read only while Text reading is on, and Visual search too: it's read during that update. The search
+    index is read at the chosen level."""
+    global READ_TEXT, SEARCH_LEVEL
     READ_TEXT = text_feature(root) is True
+    SEARCH_LEVEL = search_feature(root) or "all"
 
 
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),

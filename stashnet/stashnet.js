@@ -359,20 +359,24 @@
         { value: "off", name: "Off" },
         { value: "databases", name: "Face databases only", tag: "For a NAS",
           reads: "Reads nothing from your library: suggests from the face databases you add, 80% right, twice as many wrong." },
-        { value: "one", name: "One scene per performer", tag: "Best on a CPU", work: (c) => 5 * c.performers,
-          reads: "Their profile picture and one scene where they're alone: 92% right." },
-        { value: "all", name: "All scenes and images", work: (c) => 45 * c.performers,
-          reads: "Their profile picture, up to 8 scenes and 12 images: 93% right." },
+        { value: "one", name: "One scene per performer", tag: "For a CPU or NAS", work: (c) => 5 * c.performers,
+          reads: "Their profile picture and one scene where they're alone, from the previews Stash made: no video file is read. 91.5% right." },
+        { value: "all", name: "All scenes and images", tag: "Needs a GPU", work: (c) => 45 * c.performers,
+          reads: "Their profile picture, up to 8 scenes and 12 images, read from your video and image files (on a NAS, over the network). Not for a CPU: it takes hours. 92% right." },
       ],
     },
     {
       id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
-      note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read.",
+      note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
-        { value: true, name: "On", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
-          reads: "Every scene, marker and image." },
+        { value: "quick", name: "Quick", tag: "For a CPU or NAS", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
+          reads: "9 moments of each scene, up to 2 frames of a clip, markers in full: 95% of the search quality; a moment is placed to within ~4 min." },
+        { value: "fewer", name: "Fewer frames", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
+          reads: "27 moments of each scene, up to 3 frames of a clip, markers in full: 97% of the search quality; a moment is placed to within ~1 min." },
+        { value: "all", name: "All frames", tag: "Best with a GPU", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+          reads: "81 moments of each scene, up to 8 frames of a clip: the best search; a moment is placed to within ~30 s." },
       ],
     },
     {
@@ -527,7 +531,7 @@
       h("div", { className: "stashnet-features-grid" },
         FEATURES.map((feature) => h(FeatureCard, {
           key: feature.id, feature, value: chosen[feature.id], counts, onSave: choose,
-          needsOff: feature.needs && chosen[feature.needs] !== true,
+          needsOff: feature.needs && !chosen[feature.needs],
         }))),
       !done && counts && h("div", { className: "small text-muted" },
         `Times are for your library: ${number(counts.performers)} performers, ${number(counts.scenes)} scenes, `
@@ -708,7 +712,7 @@
     const features = data.features || {};
     const learning = features.faces;
     const facesOn = !!learning && learning !== "off";
-    const searchOn = features.search === true;
+    const searchOn = !!features.search;
     const textOn = features.text === true;
     const learnsNothing = learning === "databases";
     const counts = checks.library?.counts;

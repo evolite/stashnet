@@ -25,7 +25,7 @@ How fast StashNet runs with a GPU, and on CPU alone. How it got this fast: [Spee
 - **Measured** with Immich ML v3.4 on a Ryzen 7 3700X (4 or 8 cores) and a Radeon RX 9070 XT.
 - **Identify and search** are timed end to end, from Stash to Immich ML.
 - **Workers:** the default is half the CPU cores Stash can use (in Docker, within its CPU limit). More workers speed up CPU index updates by ~40%, but takes more of the machine.
-- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers. Choose **One scene per performer** or **Face databases only** for face learning there.
+- **NAS CPUs** (Ryzen V1500B, Celeron) manage ~half these numbers. Choose **One scene per performer** or **Face databases only** for faces, and **Quick** for visual search, there.
 
 ## First updates
 

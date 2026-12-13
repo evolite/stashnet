@@ -153,7 +153,24 @@ try:
                                                          "http://s/scene/9/vtt/thumbs", "/v/1.mp4", 150))
     check([k for k, _, _ in pics] == ["scene:9@25.0", "scene:9@75.0", "scene:9@125.0"], "a broken sprite falls back to frames")
     sn.sprite_tiles = fake_tiles
+
+    # levels: every 3rd or 9th tile of a scene, named by key so a change of level keeps the tiles it still reads
+    how = ("sprite", "http://s/scene/9/vtt/sprite", "http://s/scene/9/vtt/thumbs", "/v/1.mp4", 150)
+    full = sn.search_pictures(FakeStash({}), "scene:9", how)
+    sn.SEARCH_LEVEL = "fewer"
+    fewer = sn.search_pictures(FakeStash({}), "scene:9", how, reuse={full[1][1]: "v"})
+    check([k for k, _, _ in fewer] == [k for k, _, _ in full][1::3] and all(p.startswith("/v/1.mp4#") for _, p, _ in fewer),
+          f"fewer: every 3rd tile, each named by its file and second ({len(full)} tiles, {len(fewer)} read)")
+    check(fewer[0][2] is None and all(b for _, _, b in fewer[1:]), "a tile read before isn't read again")
+    check(sn.level_mark() == "#fewer" and all(src.endswith("#fewer") for k, (src, _) in sn.Stash.search_sources(FakeStash({})).items()
+                                                  if k.startswith("scene:")),
+          "a scene's src names the level, so a change of level reads it again")
+    sn.SEARCH_LEVEL = "all"
+    stored = {p for p in sn.search.Index(np, sn.data_dir(conn), sn.CLIP_MODEL).pictures()}
+    check(any("#2@" in p for p in stored),
+          "scene tiles are stored named by their file and second, so a change of level reuses them")
 finally:
+    sn.SEARCH_LEVEL = "all"
     shutil.rmtree(tmp, ignore_errors=True)
 
 # failures: an unreadable item waits until it changes (or StashNet's version does); others are retried
@@ -328,14 +345,14 @@ try:
     idx = search.Index(np, root, sn.CLIP_MODEL)
     found = idx.rank(CONCEPT["beach"])
     check(len(idx) == 3 and found[0] == {**found[0], "type": "scene", "id": "3", "at": 15.0}
-          and idx.sources() == {"scene:3": "s3", "image:4": "t4"} and set(idx.pictures()) == {"/v/3#1@15.0", "t4"},
+          and idx.sources() == {"scene:3": "s3", "image:4": "t4"} and set(idx.pictures()) == {"/v/3#1@15.0", "t4", "s3@5.0"},
           f"a format-1 index is read as it is ({found})")
     idx.update([])
     check(not {"vectors.f16", "entries.jsonl"} & set(os.listdir(folder))
           and json.load(open(os.path.join(folder, "manifest.json")))["format"] == search.FORMAT,
           "the next update converts it to segments")
     idx = search.Index(np, root, sn.CLIP_MODEL)
-    check(len(idx) == 3 and idx.rank(CONCEPT["beach"])[0]["at"] == 15.0 and set(idx.pictures()) == {"/v/3#1@15.0", "t4"},
+    check(len(idx) == 3 and idx.rank(CONCEPT["beach"])[0]["at"] == 15.0 and set(idx.pictures()) == {"/v/3#1@15.0", "t4", "s3@5.0"},
           "converted, it ranks and remembers its pictures the same")
 
     for n in range(100, 160):  # updates of one item each: segments are merged as they pile up

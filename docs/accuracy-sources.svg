@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 236" width="760" height="236" role="img" aria-label="Faces learned from Stash's previews or from the files, right performer on top and faces learned from the library: one scene per performer from previews 91.5% with 479 faces, from files 92.4% with 906; all scenes and images from previews 92.9% with 1,331, from files 92.1% with 2,723. Half the faces, right as often.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="236" rx="10" fill="#110F1A"/>
+<text x="190" y="56" class="m s">right performer on top</text>
+<text x="510" y="56" class="m s">faces learned from the library</text>
+<line x1="190.0" y1="68" x2="190.0" y2="214" stroke="#322C4A"/><text x="190.0" y="230" class="m s" text-anchor="middle">0%</text>
+<line x1="330.0" y1="68" x2="330.0" y2="214" stroke="#322C4A"/><text x="330.0" y="230" class="m s" text-anchor="middle">50%</text>
+<line x1="470.0" y1="68" x2="470.0" y2="214" stroke="#322C4A"/><text x="470.0" y="230" class="m s" text-anchor="middle">100%</text>
+<line x1="510.0" y1="68" x2="510.0" y2="214" stroke="#322C4A"/><text x="510.0" y="230" class="m s" text-anchor="middle">0</text>
+<line x1="615.0" y1="68" x2="615.0" y2="214" stroke="#322C4A"/><text x="615.0" y="230" class="m s" text-anchor="middle">1,500</text>
+<line x1="720.0" y1="68" x2="720.0" y2="214" stroke="#322C4A"/><text x="720.0" y="230" class="m s" text-anchor="middle">3,000</text>
+<text x="178" y="90" text-anchor="end" class="b">One scene · previews</text>
+<path d="M190 74 H442.2 a4 4 0 0 1 4 4 V92 a4 4 0 0 1 -4 4 H190 Z" fill="#9887ef"/>
+<text x="452.2" y="90" class="b s">91.5%</text>
+<path d="M510 74 H539.53 a4 4 0 0 1 4 4 V92 a4 4 0 0 1 -4 4 H510 Z" fill="#9887ef"/>
+<text x="549.53" y="90" class="b s">479</text>
+<text x="178" y="128" text-anchor="end" class="m">One scene · files</text>
+<path d="M190 112 H444.72 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<text x="454.72" y="128" class="m s">92.4%</text>
+<path d="M510 112 H569.42 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H510 Z" fill="#4A4363"/>
+<text x="579.42" y="128" class="m s">906</text>
+<text x="178" y="166" text-anchor="end" class="m">All · previews</text>
+<path d="M190 150 H446.12 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H190 Z" fill="#9887ef"/>
+<text x="456.12" y="166" class="m s">92.9%</text>
+<path d="M510 150 H599.17 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H510 Z" fill="#9887ef"/>
+<text x="609.17" y="166" class="m s">1,331</text>
+<text x="178" y="204" text-anchor="end" class="m">All · files</text>
+<path d="M190 188 H443.88 a4 4 0 0 1 4 4 V206 a4 4 0 0 1 -4 4 H190 Z" fill="#4A4363"/>
+<text x="453.88" y="204" class="m s">92.1%</text>
+<path d="M510 188 H696.61 a4 4 0 0 1 4 4 V206 a4 4 0 0 1 -4 4 H510 Z" fill="#4A4363"/>
+<text x="706.61" y="204" class="m s">2,723</text>
+<text x="740" y="254" class="m s" text-anchor="end">340 held-out scenes · previews in colour · half the faces, right as often</text>
+</svg>

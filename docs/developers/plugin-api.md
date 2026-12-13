@@ -417,7 +417,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
   ml_url,         // where StashNet looks for the ML server
   features: {     // what's turned on under Features on Tools → StashNet; null: not chosen yet, so nothing is read
     faces,        // 'off', 'databases', 'one' or 'all'
-    search,       // true or false
+    search,       // 'quick', 'fewer', 'all' or false
     text,         // true or false; false while search is
   },
   workers, cpus,  // items read at once during updates, and the CPU cores Stash can use

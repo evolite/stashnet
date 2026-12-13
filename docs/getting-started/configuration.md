@@ -9,7 +9,7 @@ Chosen first, under **Features** at the top of the page. A feature that's off re
 | Feature | Choices | Plugin setting |
 |---|---|---|
 | Faces | **Off**, **Face databases only** (reads nothing, suggests from the face databases you add), **One scene per performer**, **All scenes and images**. See [Speed or accuracy](../features/face-learning.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one` or `all` |
-| Visual search | **Off** or **On**. | `visualSearch` |
+| Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
 | Text reading | **Off** or **On**; needs Visual search, as text is read during its update. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Text Reading](../features/text-reading.md). | `readText` |
 
 Until a feature is chosen it reads nothing. A library from before 0.18.0 starts with what it had: faces learned count as **All scenes and images**, a search index as Visual search on, and Text reading as it was.

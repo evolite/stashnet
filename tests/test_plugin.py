@@ -29,7 +29,7 @@ class FakeStash:
     def performers(self):
         return [{"id": "1", "name": "Ann", "image_path": "http://s/performer/1/image?t=a", "gender": "FEMALE"},
                 {"id": "2", "name": "Bea", "image_path": "http://s/performer/2/image?t=b"}]
-    def tagged_items(self): raise AssertionError("scene learning must be skipped when LEARN_FROM_SCENES is off")
+    def tagged_items(self, previews=True): raise AssertionError("scene learning must be skipped when LEARN_FROM_SCENES is off")
 
 WHO = {b"1": "ann", b"2": "bea"}
 def fake_ml(image, min_score=0.7):
@@ -154,7 +154,7 @@ check(_peak[0] == 7, f"identify reads all 7 clip frames at once, independent of 
 
 # learning from tagged content: a solo scene of Ann adds a verified face of hers
 class MiningStash(FakeStash):
-    def tagged_items(self): return [("scene:7", ["1"], [("http://s/frame/ann/0", None), ("http://s/frame/zed/1", None)])]
+    def tagged_items(self, previews=True): return [("scene:7", ["1"], [("http://s/frame/ann/0", None), ("http://s/frame/zed/1", None)])]
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.Stash = MiningStash
 r = sn.refresh(conn)
 rows = [json.loads(l) for l in open(os.path.join(d, "gallery", "entries.jsonl"))]
@@ -203,7 +203,7 @@ _new = tempfile.mkdtemp()
 sn.FACE_LEARNING = ""
 check(sn.features(_new) == {"faces": None, "search": None, "text": None}, "a new install has no feature chosen")
 os.makedirs(os.path.join(_new, "search")); open(os.path.join(_new, "search", "manifest.json"), "w").write("{}")
-check(sn.features(_new) == {"faces": None, "search": True, "text": False},
+check(sn.features(_new) == {"faces": None, "search": "all", "text": False},
       "a search index from before: Visual search on, Text reading as its setting was (off)")
 SETTINGS.clear(); reset(); SETTINGS.update(visualSearch=False, readText=True, faceLearning="off"); sn.configure(FakeStash({}))
 sn.apply_features(_new)
@@ -220,6 +220,11 @@ check(sn.build_search(conn) == {"off": True}, "Visual search off: the update rea
 check(sn.ever_run(conn) == [], "auto-update runs no feature that's off")
 SETTINGS.update(visualSearch=True, readText=True); sn.configure(FakeStash({})); sn.apply_features(_new)
 check(sn.features(_new)["text"] is True and sn.READ_TEXT is True, "Text reading on with Visual search on")
+check(sn.features(_new)["search"] == "all" and sn.SEARCH_LEVEL == "all", "visualSearch true is the level all")
+SETTINGS.update(visualSearch=" Quick "); sn.configure(FakeStash({})); sn.apply_features(_new)
+check(sn.SEARCH_LEVEL == "quick" and sn.level_mark() == "#quick", "a visual search level is read, and marks the src")
+SETTINGS.update(visualSearch="all"); sn.configure(FakeStash({})); sn.apply_features(_new)
+check(sn.level_mark() == "", "level all leaves the src as before levels: nothing is read again")
 sn.ml_faces = fake_ml
 SETTINGS.clear(); reset(); sn.configure(FakeStash({})); sn.LEARN_FROM_SCENES = False
 check(sn.check_ml({"url": "ftp://x"}) == {"reachable": False, "problem": "not_a_url"}, "check_ml: an address needs http(s)")
@@ -227,6 +232,35 @@ _asked = []; _was = sn.ml_reachable; sn.ml_reachable = lambda url=None: (_asked.
 check(sn.check_ml({"url": " http://box:3003/ "}) == {"reachable": False, "problem": None} and _asked == ["http://box:3003/"],
       "check_ml: asks the address given, not the saved one")
 sn.ml_reachable = _was
+
+# faces are learned from what Stash generated: previews, thumbnails; the file only when Stash made none
+_scene = {"paths": {"screenshot": "http://s/cover", "preview": "http://s/preview.mp4"}, "scene_markers": []}
+_f = sn.scene_frames(_scene, {"path": "/v.mp4", "duration": 100})
+check(_f[0] == ("http://s/cover", None) and len(_f) == 5 and all(u == "http://s/preview.mp4" and isinstance(t, sn.PreviewAt)
+                                                                  for u, t in _f[1:]), "a scene: its cover, then frames of its preview")
+_f = sn.scene_frames({"paths": {"screenshot": "http://s/cover"}}, {"path": "/v.mp4", "duration": 100})
+check([u for u, _ in _f[1:]] == ["/v.mp4"] * 4, "a scene without a preview: frames of its file")
+check([u for u, _ in sn.scene_frames(_scene, {"path": "/v.mp4", "duration": 100}, previews=False)[1:]] == ["/v.mp4"] * 4
+      and sn.image_frames({"paths": {"thumbnail": "http://s/t.jpg"}}, {"path": "/i.jpg"}, previews=False) == [("/i.jpg", None)],
+      "all scenes and images: the files themselves")
+check(sn.image_frames({"paths": {"thumbnail": "http://s/t.jpg"}}, {"path": "/i.jpg"}) == [("http://s/t.jpg", None)],
+      "a still image: its thumbnail")
+check(all(isinstance(t, sn.PreviewAt) for _, t in sn.image_frames({"paths": {"preview": "http://s/c.webm"}},
+                                                                {"path": "/c.mp4", "duration": 30})), "a clip: its preview")
+import subprocess as _sp
+_mp4 = tempfile.mktemp(suffix=".mp4")
+if _sp.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=320x180:d=4:r=5", "-pix_fmt", "yuv420p", _mp4]).returncode == 0:
+    class _PreviewStash:
+        asked = []
+        def get(self, url): self.asked.append(url); return open(_mp4, "rb").read()
+    _seen = []; _was = sn.ml_faces
+    sn.ml_faces = lambda image, min_score=0.7: (_seen.append(image[:3]), [])[1]
+    _ps = _PreviewStash()
+    sn.read_item(_ps, [("http://s/p.mp4", sn.PreviewAt(f)) for f in (0.2, 0.5, 0.8)])
+    check(_ps.asked == ["http://s/p.mp4"] and len(_seen) == 3 and all(x == b"\xff\xd8\xff" for x in _seen),
+          "a preview is downloaded once, and a frame read at each share of its length")
+    sn.ml_faces = _was
+    os.unlink(_mp4)
 
 # the gallery is a source folder like any external database
 _g = json.load(open(os.path.join(d, "gallery", "manifest.json")))
@@ -269,7 +303,7 @@ class CheckStash(FakeStash):
     def performers(self):
         return super().performers() + [{"id": "3", "name": "Cat", "image_path": "http://s/performer/3/image?default=true"}]
     def search_sources(self): return {"scene:1": ("a", ("url", "a")), "marker:5": ("b", ("url", "b"))}
-    def tagged_items(self): return [("scene:9", ["1"], [])]
+    def tagged_items(self, previews=True): return [("scene:9", ["1"], [])]
 
 _real_vector, _real_faces = sn.ml_image_vector, sn.ml_faces
 sn.ml_image_vector, sn.ml_faces = (lambda b: None), (lambda b, min_score=0.7: [])
