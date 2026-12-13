@@ -1,3 +1,4 @@
+import time
 import json
 """Offline test of the StashNet plugin: settings, rebuild, identify, health, drop folder, premade databases.
 Run: python3 tests/test_plugin.py (needs numpy)."""
@@ -589,8 +590,12 @@ check(len(TaskStash.queued) == 4 and not state()["round"]["left"], "no edits mea
 check(not sn.start_update_if_due(conn), "health: just updated, nothing is due")
 with sn.auto_state(conn) as st: st["round"]["at"] -= sn.AUTO_DAILY
 check(sn.start_update_if_due(conn) and len(TaskStash.queued) == 6, "with no edits, health runs them once a day")
-with sn.auto_state(conn) as st: st["round"]["at"] -= sn.AUTO_STALE
-check(sn.hook(conn)["queued"] and len(TaskStash.queued) == 8, "updates queued long ago that never ended are taken as dead")
+with sn.auto_state(conn) as st: st["round"]["at"] -= sn.AUTO_STALE; st["beat"] = time.time() - 60
+check(not sn.hook(conn)["queued"] and len(TaskStash.queued) == 6,
+      "queued long ago, but one of them beat a minute ago: still running")
+with sn.auto_state(conn) as st: st["beat"] -= sn.AUTO_STALE
+check(sn.hook(conn)["queued"] and len(TaskStash.queued) == 8,
+      "queued long ago and not heard from since (killed or cancelled): taken as dead")
 sn.run_task(conn, "update_faces", lambda c: {}); sn.run_task(conn, "update_search", lambda c: {})
 sn.AUTO_UPDATE = False
 with sn.auto_state(conn) as st: st["round"]["left"], st["again"] = [sn.FACE_TASK], True

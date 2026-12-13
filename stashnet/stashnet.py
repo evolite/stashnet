@@ -161,6 +161,8 @@ MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
 CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
 SEARCH_SAVE_SECONDS = 300  # Update search index stores what it has read at least this often
 SEARCH_SLOW_SECONDS = 600  # an item read for longer than this is named in the log, once
+SEARCH_FAILS_IN_A_ROW = 20  # items failing in a row (not for good) that stop an update: the ML server is down
+SEARCH_TIMEOUTS = 3  # updates in a row an item times out in before it waits until it changes (failed.json)
 MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
@@ -211,7 +213,7 @@ READ_TEXT = os.environ.get("FACE_READ_TEXT", "").lower() in ("1", "true", "yes",
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new external databases)
 FACE_TASK = "Update face gallery"
 SEARCH_TASK = "Update search index"
-AUTO_STALE = 12 * 3600  # an update started this long ago without finishing is taken as dead
+AUTO_STALE = 20 * 60  # updates queued or last heard from this long ago are taken as dead (killed, cancelled)
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
 # the frame on screen was picked by the user, so it counts this many times; the other frames come from the
@@ -1784,9 +1786,16 @@ class auto_state:
 
 
 def in_flight(state, now):
-    """Whether updates auto-update queued are waiting or running (taken as dead after AUTO_STALE)."""
+    """Whether updates auto-update queued are waiting or running: taken as dead AUTO_STALE after they were queued
+    or a running one was last heard from (it beats at its start and at each save), as a killed task never ends."""
     round_ = state.get("round") or {}
-    return bool(round_.get("left")) and now - (round_.get("at") or 0) < AUTO_STALE
+    return bool(round_.get("left")) and now - max(round_.get("at") or 0, state.get("beat") or 0) < AUTO_STALE
+
+
+def beat(conn):
+    """A running update is alive: auto-update doesn't take its round as dead."""
+    with auto_state(conn) as state:
+        state["beat"] = time.time()
 
 
 def update_due(state, now):
@@ -2148,8 +2157,13 @@ def update_search(conn):
     log("i", f"search index: {len(stored) - len(stale)} items up to date, {len(todo)} items to read{skipped}")
     started = time.time()
     reuse = index.pictures(set(stale))  # a re-read item keeps the vectors of pictures it still has
-    index.update([], drop=stale)
-    added, failed = read_into_index(stash, index, todo, reuse)
+    reading = {item for item, _, _ in todo}
+    index.update([], drop=[item for item in stale if item not in reading])  # gone, or waiting until they change
+    added, failed, stopped = read_into_index(stash, index, todo, reuse, on_save=lambda: beat(conn),
+                                             drop=[item for item in stale if item in reading])
+    before = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
+    failed = [(item, src, *timed_out(error, before.get(item))) if not lasting else (item, src, error, lasting)
+              for item, src, error, lasting in failed]
     unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
                                 for item, src, error, lasting in failed if lasting}}
     os.makedirs(index.dir, exist_ok=True)
@@ -2158,6 +2172,9 @@ def update_search(conn):
     os.replace(os.path.join(index.dir, FAILED_FILE + ".part"), os.path.join(index.dir, FAILED_FILE))
     write_errors(os.path.join(index.dir, RETRY_FILE), {item: error for item, _, error, lasting in failed if not lasting})
     retry = sum(1 for *_, lasting in failed if not lasting)
+    if stopped:
+        raise RuntimeError(f"Update search index stopped: {stopped}. What it read is kept; check that the ML server "
+                           "and Stash are up, then run it again")
     log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
              f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
              f"{len(unreadable)} unreadable until they change)")
@@ -2314,57 +2331,88 @@ def kind_vectors(index, kind):
     return _RUN["vectors"][kind]
 
 
-def read_into_index(stash, index, todo, reuse=None):
-    """Reads each item of `todo` into the index, storing them now and then; returns (pictures added, [(item, src,
-    error, lasting)] of the items that failed: lasting when the item can't be read as it is). A picture in `reuse`
-    ({picture: vector}) keeps its vector."""
-    reuse = reuse or {}
+def timed_out(error, last):
+    """(error, lasting) of an item that failed to read again: an ffmpeg timeout counts the updates in a row it timed
+    out in (from `last`, its error the update before), and after SEARCH_TIMEOUTS it waits until the item changes,
+    so a file that hangs ffmpeg doesn't cost minutes of every update."""
+    if not error.startswith("ffmpeg timed out"):
+        return error, False
+    m = re.search(r"\((\d+) updates in a row\)$", last or "")
+    times = (int(m.group(1)) if m else 1 if (last or "").startswith("ffmpeg timed out") else 0) + 1
+    return f"{error} ({times} updates in a row)", times >= SEARCH_TIMEOUTS
 
+
+def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
+    """Reads each item of `todo` into the index, storing them now and then; returns (pictures added, [(item, src,
+    error, lasting)] of the items that failed: lasting when the item can't be read as it is, stopped: why it
+    stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in `drop` (stored
+    before, changed since) keeps its old entry until its new one is stored, or it fails to read for good."""
+    reuse, drop = reuse or {}, set(drop)
     started = {}
 
     def read(n):
         item, _, how = todo[n]
         started[n] = time.time()
         out = []
-        for key, picture, image in search_pictures(stash, item, how, reuse):
-            if image is None:
-                vector = reuse[picture]
-            else:
-                with ML_SEARCH_SLOTS:
-                    vector = ml_image_vector(image)
-            out.append((key, vector, picture))
+        try:
+            for key, picture, image in search_pictures(stash, item, how, reuse):
+                if image is None:
+                    vector = reuse[picture]
+                else:
+                    with ML_SEARCH_SLOTS:
+                        vector = ml_image_vector(image)
+                out.append((key, vector, picture))
+        except subprocess.TimeoutExpired as e:
+            raise TimeoutError(f"ffmpeg timed out after {e.timeout:.0f} s") from None
         return out
+
+    def save(batch, gone):
+        index.update(batch, drop=[item for item in gone if item in drop])
+        if on_save:
+            on_save()
 
     # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
     # thousands the other workers read meanwhile
-    failed, added, batch, saved, done, named = [], 0, [], time.time(), 0, set()
+    failed, added, batch, gone, saved, done, named, in_a_row, stopped = [], 0, [], [], time.time(), 0, set(), 0, None
     with ThreadPoolExecutor(WORKERS) as pool:
         pending = {pool.submit(read, n): n for n in range(len(todo))}
-        while pending:
-            finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
-            for future in finished:
-                n = pending.pop(future)
-                started.pop(n, None)
-                try:
-                    new = future.result()
-                    batch.append((todo[n][0], todo[n][1], new))
-                    added += len(new)
-                except Exception as e:
-                    failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
-                    log("w", f"search index: {todo[n][0]}: {e}")
-                done += 1
-                if done % 50 == 0:
-                    log("p", done / len(todo))
-            for n, at in list(started.items()):
-                if n not in named and time.time() - at >= SEARCH_SLOW_SECONDS:
-                    named.add(n)
-                    log("w", f"search index: {todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
-            # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
-            if len(batch) >= 500 or (batch and time.time() - saved >= SEARCH_SAVE_SECONDS):
-                index.update(batch)
-                batch, saved = [], time.time()
-    index.update(batch)  # also turns a format-1 index into segments
-    return added, failed
+        try:
+            while pending and not stopped:
+                finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    n = pending.pop(future)
+                    started.pop(n, None)
+                    try:
+                        new = future.result()
+                        batch.append((todo[n][0], todo[n][1], new))
+                        gone.append(todo[n][0])
+                        added += len(new)
+                        in_a_row = 0
+                    except Exception as e:
+                        lasting = isinstance(e, Unreadable)
+                        failed.append((todo[n][0], todo[n][1], str(e)[:200], lasting))
+                        log("w", f"search index: {todo[n][0]}: {e}")
+                        if lasting:
+                            gone.append(todo[n][0])
+                        in_a_row = 0 if lasting else in_a_row + 1
+                        if in_a_row >= SEARCH_FAILS_IN_A_ROW:  # the ML server or Stash is down: don't read on
+                            stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+                    done += 1
+                    if done % 50 == 0:
+                        log("p", done / len(todo))
+                for n, at in list(started.items()):
+                    if n not in named and time.time() - at >= SEARCH_SLOW_SECONDS:
+                        named.add(n)
+                        log("w", f"search index: {todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
+                # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
+                if len(batch) >= 500 or (batch and time.time() - saved >= SEARCH_SAVE_SECONDS):
+                    save(batch, gone)
+                    batch, gone, saved = [], [], time.time()
+        finally:
+            # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
+            pool.shutdown(wait=False, cancel_futures=True)
+    save(batch, gone)  # also turns a format-1 index into segments
+    return added, failed, stopped
 
 
 DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
@@ -3788,6 +3836,8 @@ def without_numpy(mode, args):
 def run_task(conn, mode, run):
     """A task's error only reaches Stash's log, so keep the last one for health to show, until a run succeeds."""
     error = None
+    if mode in ("update_faces", "update_search"):
+        beat(conn)
     try:
         return run(conn)
     except Exception as e:

@@ -39,7 +39,7 @@ StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run, with
 
 `index_empty`: run **Update index**. One update runs at a time.
 
-Items that fail are retried on the next update. Unreadable files are listed with the reason in `<stash config>/stashnet/search/failed.json`.
+Items that fail are retried on the next update, and a changed item keeps its old entry until it's read again. Unreadable files, and files that made ffmpeg time out 3 updates in a row, are listed with the reason in `<stash config>/stashnet/search/failed.json` and skipped until they change.
 
 ## The search index update seems stuck
 
@@ -47,6 +47,8 @@ Items that fail are retried on the next update. Unreadable files are listed with
 - **The Tools page counts what's saved,** every 5 minutes. Markers come first, then images, then scenes, so the scene count stays at 0 until the markers and images are done.
 - **Stopping keeps what's saved,** and the next update carries on from there. Before 0.17.1 it saved only every 500 items, which on a CPU could take hours, so a stopped update often kept nothing.
 - **One item taking over 10 minutes is named in the log** as a warning. Items are saved as they finish, so one slow item doesn't hold back the rest.
+- **It stops by itself when 20 items in a row fail,** such as when the ML server is down, with the last error in the log and on the Tools page. What it read is kept.
+- **Cancelling it is safe:** auto-update takes a cancelled update as ended within 20 minutes.
 - **A GPU** makes the first update minutes instead of a day ([Requirements](../getting-started/requirements.md#gpu)).
 
 ## Text search finds nothing

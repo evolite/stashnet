@@ -1,5 +1,6 @@
 """Offline test of visual search: the index (search.py) and the plugin's index/search/similar modes, with Immich ML
 and Stash faked. Run: python3 tests/test_search.py (needs numpy)."""
+import time
 import base64, os, shutil, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -484,5 +485,53 @@ first = [i for s in saving.saves for i in s]
 check(first[-1] == "scene:0" and sorted(first) == sorted(t[0] for t in todo),
       "the other items are stored before the slow one finishes")
 check(any(level == "w" and "scene:0" in msg for level, msg in logged), "the slow item is named in the log")
+
+# a save that fails ends the update at once: the queued items aren't all read first
+import subprocess as _sp
+class BrokenIndex:
+    def update(self, batch, drop=()):
+        if batch: raise OSError("No space left on device")
+reads = []
+def counted(stash, item, how, reuse=()):
+    reads.append(item); time.sleep(0.01); return [(f"{item}#0", item, b"img")]
+sn.search_pictures, sn.SEARCH_SAVE_SECONDS = counted, 0
+many = [(f"image:{n}", f"src{n}", None) for n in range(400)]
+try:
+    sn.read_into_index(None, BrokenIndex(), many); raised = False
+except OSError:
+    raised = True
+check(raised and len(reads) < 100, f"a failing save stops the update at once ({len(reads)} of 400 read)")
+
+# the ML server going down stops the update after SEARCH_FAILS_IN_A_ROW, keeping what was read
+saving.saves.clear(); reads.clear()
+def down(image): raise ConnectionRefusedError("Connection refused")
+sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = counted, down, 3600
+added, failed, stopped = sn.read_into_index(None, saving, many)
+check(stopped and "Connection refused" in stopped and len(reads) < 100 and not any(lasting for *_, lasting in failed),
+      f"the ML server down: the update stops ({len(reads)} of 400 read), nothing marked unreadable")
+
+# a changed item keeps its old entry until its new one is stored; one read for good is dropped
+saving.saves.clear(); sn.ml_image_vector = lambda image: np.zeros(4, np.float32)
+class DropIndex:
+    def __init__(self): self.drops = []
+    def update(self, batch, drop=()): self.drops += list(drop)
+def some_fail(stash, item, how, reuse=()):
+    if item == "scene:1": raise ConnectionError("Stash went away")
+    if item == "scene:2": raise sn.Unreadable("not a video")
+    return [(f"{item}#0", item, b"img")]
+sn.search_pictures, dropping = some_fail, DropIndex()
+sn.read_into_index(None, dropping, todo, drop=["scene:0", "scene:1", "scene:2"])
+check(sorted(dropping.drops) == ["scene:0", "scene:2"],
+      f"old entries go when replaced or unreadable, not when a read may pass next time ({dropping.drops})")
+
+# an ffmpeg timeout counts the updates in a row; after SEARCH_TIMEOUTS the item waits until it changes
+def hangs(stash, item, how, reuse=()): raise _sp.TimeoutExpired(["ffmpeg"], 120)
+sn.search_pictures = hangs
+_, failed, _ = sn.read_into_index(None, saving, todo[:1])
+error = failed[0][2]
+check(error == "ffmpeg timed out after 120 s" and not failed[0][3], "an ffmpeg timeout is named and retried")
+e1, l1 = sn.timed_out(error, None); e2, l2 = sn.timed_out(error, e1); e3, l3 = sn.timed_out(error, e2)
+check(not l1 and not l2 and l3 and e3.endswith("(3 updates in a row)"), f"three updates in a row: unreadable ({e3})")
+check(sn.timed_out("Connection refused", e2) == ("Connection refused", False), "other errors are always retried")
 sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = real_pictures, real_vector, real_save
 print("all search save tests passed")
