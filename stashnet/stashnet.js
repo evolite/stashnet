@@ -616,8 +616,7 @@
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
-  // drawn like a choice, but with a checkbox and a dashed edge, under an "Also" line: it's added to the choice above,
-  // not one of them
+  // drawn like a choice, under an "Also" line: it's added to the choice above, not one of them
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
     const [busy, setBusy] = React.useState(false);
@@ -629,9 +628,9 @@
       h("div", { className: "stashnet-also small text-muted" }, "Also"),
       h("button", {
         type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
-        className: `stashnet-choice stashnet-choice-extra${on ? " active" : ""}`, onClick: flip,
+        className: `stashnet-choice${on ? " active" : ""}`, onClick: flip,
       },
-        h("span", { className: "stashnet-check", "aria-hidden": true }, on ? "✓" : ""),
+        h("span", { className: "stashnet-dot", "aria-hidden": true }),
         h("span", null,
           h("span", { className: "stashnet-choice-name" }, toggle.name,
             toggle.tag && h("span", { className: "badge badge-info ml-2" }, toggle.tag)),
