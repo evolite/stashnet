@@ -47,7 +47,7 @@ The script is `tests/eval_sources.py`.
 
 ![Match threshold and frames read, right performer found against wrong performer on top: 0.25 with 8 frames (default) 83% and 8%; 0.25 with 1 frame 79% and 14%; 0.35 with 8 frames 73% and 3.5%; 0.40 with 1 frame 67% and 5%.](../accuracy-thresholds.svg)
 
-Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. Up and to the left is better.
+Measured on 340 held-out scenes with a face, read as identify reads them, with the default **Faces** choice (one scene per performer, from Stash's previews) and StashDB and FansDB next to it: 59,472 people. The same scenes as [Speed or accuracy](#speed-or-accuracy), but with the face databases, as most libraries run it: so the default scores 91.5% here and 91.2% in that table. Up and to the left is better.
 
 Not in the chart: how often a performer who isn't in Stash still gets a suggestion. An earlier test (December 12, before the **Faces** choices) found 34% at the default, 71% with 1 frame, and 5% at `0.35` with 8 frames.
 
