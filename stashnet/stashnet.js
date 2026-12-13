@@ -353,6 +353,7 @@
   const FEATURES = [
     {
       id: "faces", setting: "faceLearning", name: "Faces", docs: "features/face-learning/#speed-or-accuracy",
+      accuracy: "reference/accuracy/#speed-or-accuracy", performance: "reference/performance/#first-updates",
       quality: "Right performer", qualityFrom: 70,
       gives: "Who's on screen: names the performers in a frame, a scene or an image.",
       note: "Face model: 1–2 GB of RAM, ~1 GB of GPU memory.",
@@ -370,6 +371,7 @@
     },
     {
       id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
+      accuracy: "reference/accuracy/#visual-search-levels", performance: "reference/performance/#first-updates",
       quality: "Search quality", qualityFrom: 90,
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
@@ -385,6 +387,7 @@
     },
     {
       id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/", needs: "search",
+      accuracy: "reference/accuracy/#text-in-frames", performance: "reference/performance/#text-reading",
       gives: "Reads watermarks, website addresses and handles; suggests studios.",
       quality: "Studio named",
       note: "Read during Update search index. On AMD GPUs the text model needs ~3 GB more GPU memory.",
@@ -530,7 +533,9 @@
     return h("section", { className: "stashnet-feature stashnet-feature-panel" },
       h("div", { className: "stashnet-feature-name h5 mb-0" }, feature.name),
       h("div", { className: "small text-muted" }, feature.gives, " ",
-        h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs")),
+        h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs"), " · ",
+        h("a", { href: `${DOCS}${feature.accuracy}`, target: "_blank", rel: "noopener" }, "Accuracy"), " · ",
+        h("a", { href: `${DOCS}${feature.performance}`, target: "_blank", rel: "noopener" }, "Performance")),
       flow && h("div", { className: "stashnet-flow-legend small", "aria-hidden": true },
         quality && h("span", null, h("i", { className: "good" }), feature.quality),
         h("span", null, h("i", { className: "time" }), "First update")),

@@ -80,6 +80,20 @@ Faces learned again from each source with the same code, then the same 340 held-
 
 The script is `tests/eval_sources.py`.
 
+## Visual search levels
+
+What each **Visual search** choice ([Speed or quality](../features/content-indexing.md#speed-or-quality)) keeps: the index of this library thinned to each level, against All frames.
+
+| Level | Pictures | Tag search (average precision) | Search quality | Known duplicate clip pairs found |
+|---|---|---|---|---|
+| Quick | 51,000 | 0.248 | 95% | 30 of 31 |
+| Fewer frames | 77,000 | 0.254 | 97% | 31 of 31 |
+| All frames | 158,000 | 0.262 | 100% | 31 of 31 |
+
+- **Tag search** is average precision on 2,731 held-out items; **search quality** is that against All frames.
+- **What's lost is mostly where in a scene a moment is:** to within ~30 s with All frames, ~1 min with Fewer frames, ~4 min with Quick.
+- **Markers are read in full** at every level: thinning them cost the most quality, and they're 11% of the pictures.
+
 ## Search by your tags
 
 ![Search for a tag, average precision on held-out items, tag's name against learned: 30–59 tagged items 0.07 to 0.21; 60–119 0.06 to 0.16; 120–249 0.07 to 0.20; 250–499 0.09 to 0.31; 500–999 0.14 to 0.38; 1,000 or more 0.31 to 0.57.](../accuracy-tags.svg)
