@@ -390,7 +390,7 @@
         // pictures a second), as it's read during that update. Studio named: 39 of 60 scenes (Accuracy)
         { value: true, name: "On", recommended: true, quality: 65, good: "Good", time: "Adds to search",
           timeShare: (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9)),
-          reads: "5 frames of every scene and clip, and each image, during the search update: names the right studio in 2 of 3 scenes." },
+          reads: "5 frames of every scene and clip, and each image, read from your video and image files (on a NAS, over the network) during the search update: names the right studio in 2 of 3 scenes." },
       ],
     },
   ];
