@@ -2633,17 +2633,43 @@ def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
     error, lasting)] of the items that failed: lasting when the item can't be read as it is, stopped: why it
     stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in `drop` (stored
     before, changed since) keeps its old entry until its new one is stored, or it fails to read for good."""
-    reuse, drop = reuse or {}, set(drop)
-    started = {}
+    reader = IndexReader(stash, index, todo, reuse, on_save, drop)
+    # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
+    # thousands the other workers read meanwhile
+    with ThreadPoolExecutor(WORKERS) as pool:
+        pending = {pool.submit(reader.read, n): n for n in range(len(todo))}
+        try:
+            while pending and not reader.stopped:
+                finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    reader.finished(pending.pop(future), future)
+                reader.name_slow()
+                reader.save_now_and_then()
+        finally:
+            # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
+            pool.shutdown(wait=False, cancel_futures=True)
+    reader.save()  # also turns a format-1 index into segments
+    return reader.added, reader.failed, reader.stopped
 
-    def read(n):
-        item, _, how = todo[n]
-        started[n] = time.time()
+
+class IndexReader:
+    """read_into_index's work: reading items (in worker threads), and keeping what finished until it's saved."""
+
+    def __init__(self, stash, index, todo, reuse, on_save, drop):
+        self.stash, self.index, self.todo, self.on_save = stash, index, todo, on_save
+        self.reuse, self.drop = reuse or {}, set(drop)
+        self.started = {}  # item number: when a worker started reading it
+        self.failed, self.added, self.batch, self.gone, self.saved = [], 0, [], [], time.time()
+        self.done, self.named, self.in_a_row, self.stopped = 0, set(), 0, None
+
+    def read(self, n):
+        item, _, how = self.todo[n]
+        self.started[n] = time.time()
         out = []
         try:
-            for key, picture, image in search_pictures(stash, item, how, reuse):
+            for key, picture, image in search_pictures(self.stash, item, how, self.reuse):
                 if image is None:
-                    vector = reuse[picture]
+                    vector = self.reuse[picture]
                 else:
                     with ML_SEARCH_SLOTS:
                         vector = ml_image_vector(image)
@@ -2652,53 +2678,48 @@ def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
             raise TimeoutError(f"ffmpeg timed out after {e.timeout:.0f} s") from None
         return out
 
-    def save(batch, gone):
-        index.update(batch, drop=[item for item in gone if item in drop])
-        if on_save:
-            on_save()
-
-    # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
-    # thousands the other workers read meanwhile
-    failed, added, batch, gone, saved, done, named, in_a_row, stopped = [], 0, [], [], time.time(), 0, set(), 0, None
-    with ThreadPoolExecutor(WORKERS) as pool:
-        pending = {pool.submit(read, n): n for n in range(len(todo))}
+    def finished(self, n, future):
+        item, src, _ = self.todo[n]
+        self.started.pop(n, None)
         try:
-            while pending and not stopped:
-                finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
-                for future in finished:
-                    n = pending.pop(future)
-                    started.pop(n, None)
-                    try:
-                        new = future.result()
-                        batch.append((todo[n][0], todo[n][1], new))
-                        gone.append(todo[n][0])
-                        added += len(new)
-                        in_a_row = 0
-                    except Exception as e:
-                        lasting = isinstance(e, Unreadable)
-                        failed.append((todo[n][0], todo[n][1], str(e)[:200], lasting))
-                        log("w", f"search index: {todo[n][0]}: {e}")
-                        if lasting:
-                            gone.append(todo[n][0])
-                        in_a_row = 0 if lasting else in_a_row + 1
-                        if in_a_row >= SEARCH_FAILS_IN_A_ROW:  # the ML server or Stash is down: don't read on
-                            stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
-                    done += 1
-                    if done % 50 == 0:
-                        log("p", done / len(todo))
-                for n, at in list(started.items()):  # a copy: workers add to `started` meanwhile
-                    if n not in named and time.time() - at >= SEARCH_SLOW_SECONDS:
-                        named.add(n)
-                        log("w", f"search index: {todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
-                # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
-                if len(batch) >= 500 or (batch and time.time() - saved >= SEARCH_SAVE_SECONDS):
-                    save(batch, gone)
-                    batch, gone, saved = [], [], time.time()
-        finally:
-            # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
-            pool.shutdown(wait=False, cancel_futures=True)
-    save(batch, gone)  # also turns a format-1 index into segments
-    return added, failed, stopped
+            new = future.result()
+            self.batch.append((item, src, new))
+            self.gone.append(item)
+            self.added += len(new)
+            self.in_a_row = 0
+        except Exception as e:
+            self.failed_one(item, src, e)
+        self.done += 1
+        if self.done % 50 == 0:
+            log("p", self.done / len(self.todo))
+
+    def failed_one(self, item, src, e):
+        lasting = isinstance(e, Unreadable)
+        self.failed.append((item, src, str(e)[:200], lasting))
+        log("w", f"search index: {item}: {e}")
+        if lasting:
+            self.gone.append(item)
+        self.in_a_row = 0 if lasting else self.in_a_row + 1
+        if self.in_a_row >= SEARCH_FAILS_IN_A_ROW:  # the ML server or Stash is down: don't read on
+            self.stopped = f"{self.in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+
+    def name_slow(self):
+        """Logs each item that has been read for SEARCH_SLOW_SECONDS, once."""
+        for n, at in list(self.started.items()):  # a copy: workers add to `started` meanwhile
+            if n not in self.named and time.time() - at >= SEARCH_SLOW_SECONDS:
+                self.named.add(n)
+                log("w", f"search index: {self.todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
+
+    def save_now_and_then(self):
+        # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
+        if len(self.batch) >= 500 or (self.batch and time.time() - self.saved >= SEARCH_SAVE_SECONDS):
+            self.save()
+
+    def save(self):
+        self.index.update(self.batch, drop=[item for item in self.gone if item in self.drop])
+        if self.on_save:
+            self.on_save()
+        self.batch, self.gone, self.saved = [], [], time.time()
 
 
 DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
@@ -3107,63 +3128,92 @@ def lookalike_pairs(index, items, of, against, saved=None):
     none of them is in the index. With `saved` (a file), the pairs are kept there with what the index read of each
     item, and the next run compares only new and changed items with the rest: a minute less per update on 16,000
     items, as comparing everything with everything is most of the work."""
-    keys, vectors = [], []
-    for kind in sorted({k.split(":")[0] for k in of | against}):
-        found, vecs = kind_vectors(index, kind)
-        rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
-        keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
-        vectors.append(vecs[rows])
+    keys, vectors = indexed_vectors(index, items, of | against)
     rows_of = np.array([n for n, k in enumerate(keys) if k in of], np.int64)
     rows_against = np.array([n for n, k in enumerate(keys) if k in against], np.int64)
     if not len(rows_of) or not len(rows_against):
         return []
-    vectors = np.concatenate(vectors)
-    order = sorted(range(len(keys)), key=lambda n: _order(*keys[n].split(":")))
-    rank = np.argsort(np.array(order))  # rank[row]: the row's place in key order
-    by_rank = [keys[n] for n in order]
-    marker = np.array([items[k]["type"] == "marker" for k in by_rank])
-
-    def between(rows_a, rows_b):
-        out = set()
-        if not len(rows_a) or not len(rows_b):
-            return out
-        others = vectors[rows_b].T
-        for start in range(0, len(rows_a), 2000):
-            chunk = rows_a[start:start + 2000]
-            a, b = np.nonzero(vectors[chunk] @ others > DUPLICATE_LOOK)
-            ra, rb = rank[chunk[a]], rank[rows_b[b]]
-            lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
-            keep = lo != hi
-            for x, y in zip(lo[keep].tolist(), hi[keep].tolist()):
-                if not ((marker[x] or marker[y]) and same_video(items[by_rank[x]], items[by_rank[y]])):
-                    out.add((by_rank[x], by_rank[y]))
-        return out
-
-    stamps = {}
-    if saved:
-        sources = _RUN.setdefault("sources", None) if _RUN is not None else None
-        if sources is None:
-            sources = index.sources()
-            if _RUN is not None:
-                _RUN["sources"] = sources
-        stamps = {k: sources.get(k) for k in keys}
+    look = Lookalikes(np.concatenate(vectors), keys, items)
+    sources = index_sources(index) if saved else {}
+    stamps = {k: sources.get(k) for k in keys} if saved else {}
     before = people.read_json(saved, {}) if saved else {}
     if before.get("look") == DUPLICATE_LOOK and isinstance(before.get("stamps"), dict):
         same = {k for k in keys if k in before["stamps"] and before["stamps"][k] == stamps[k]}
         new = np.array([n for n, k in enumerate(keys) if k not in same], np.int64)
         pairs = {(a, b) for a, b in before.get("pairs") or [] if a in same and b in same
                  and ((a in of and b in against) or (a in against and b in of))}
-        pairs |= between(np.intersect1d(rows_of, new), rows_against) | between(rows_of, np.intersect1d(rows_against, new))
+        pairs |= look.between(np.intersect1d(rows_of, new), rows_against)
+        pairs |= look.between(rows_of, np.intersect1d(rows_against, new))
     else:
-        pairs = between(rows_of, rows_against)
+        pairs = look.between(rows_of, rows_against)
     pairs = sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
-    if saved and (before.get("stamps") != stamps or before.get("pairs") != [list(p) for p in pairs]
-                  or before.get("look") != DUPLICATE_LOOK):
-        os.makedirs(os.path.dirname(saved), exist_ok=True)
-        with open(saved + ".tmp", "w") as f:
-            json.dump({"look": DUPLICATE_LOOK, "stamps": stamps, "pairs": pairs}, f)
-        os.replace(saved + ".tmp", saved)
+    if saved:
+        save_lookalikes(saved, before, stamps, pairs)
     return [tuple(p) for p in pairs]
+
+
+def indexed_vectors(index, items, codes):
+    """(keys, [vectors per type]) of the `items` that are in the search index, for the types in `codes`."""
+    keys, vectors = [], []
+    for kind in sorted({k.split(":")[0] for k in codes}):
+        found, vecs = kind_vectors(index, kind)
+        rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
+        keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
+        vectors.append(vecs[rows])
+    return keys, vectors
+
+
+def index_sources(index):
+    """index.sources(), read once per run."""
+    if _RUN is None:
+        return index.sources()
+    if _RUN.get("sources") is None:
+        _RUN["sources"] = index.sources()
+    return _RUN["sources"]
+
+
+def save_lookalikes(saved, before, stamps, pairs):
+    """Saves lookalike_pairs' pairs and stamps, when they changed."""
+    if (before.get("stamps") == stamps and before.get("pairs") == [list(p) for p in pairs]
+            and before.get("look") == DUPLICATE_LOOK):
+        return
+    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    with open(saved + ".tmp", "w") as f:
+        json.dump({"look": DUPLICATE_LOOK, "stamps": stamps, "pairs": pairs}, f)
+    os.replace(saved + ".tmp", saved)
+
+
+class Lookalikes:
+    """Search-index vectors of items (`keys`), compared to find the pairs that look alike."""
+
+    def __init__(self, vectors, keys, items):
+        self.vectors, self.items = vectors, items
+        order = sorted(range(len(keys)), key=lambda n: _order(*keys[n].split(":")))
+        self.rank = np.argsort(np.array(order))  # rank[row]: the row's place in key order
+        self.by_rank = [keys[n] for n in order]
+        self.marker = np.array([items[k]["type"] == "marker" for k in self.by_rank])
+
+    def between(self, rows_a, rows_b):
+        """{(key, key)} of rows in `rows_a` and `rows_b` that look alike, lower key first; a marker and the scene
+        (or marker) of the same video don't count."""
+        out = set()
+        if not len(rows_a) or not len(rows_b):
+            return out
+        others = self.vectors[rows_b].T
+        for start in range(0, len(rows_a), 2000):
+            chunk = rows_a[start:start + 2000]
+            a, b = np.nonzero(self.vectors[chunk] @ others > DUPLICATE_LOOK)
+            ra, rb = self.rank[chunk[a]], self.rank[rows_b[b]]
+            lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
+            keep = lo != hi
+            out.update(self.pairs(lo[keep].tolist(), hi[keep].tolist()))
+        return out
+
+    def pairs(self, lows, highs):
+        for x, y in zip(lows, highs):
+            first, second = self.by_rank[x], self.by_rank[y]
+            if not ((self.marker[x] or self.marker[y]) and same_video(self.items[first], self.items[second])):
+                yield first, second
 
 
 def clip_cache_key(f):
@@ -3454,17 +3504,7 @@ def studio(conn, args):
     handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
     of the items that look most alike (the look). With Read text in frames off, or before an item's text is read,
     the look alone answers. See text.py; changes nothing in Stash."""
-    item = parse_item(args.get("item")) if args.get("item") is not None else None
-    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
-        raise ValueError("studio's item is a scene or an image: {type: scene|image, id} or its Stash link")
-    which = args.get("which") or "missing"
-    if which not in STUDIO_WHICH:
-        raise ValueError(f"which takes missing, differs or all, not {which!r}")
-    types = args.get("types") or STUDIO_TYPES
-    types = types if isinstance(types, (list, tuple)) else [types]
-    if any(t not in STUDIO_TYPES for t in types):
-        raise ValueError(f"studio's types are scene and image, not {[t for t in types if t not in STUDIO_TYPES][0]!r}")
-    limit = int(args["limit"]) if args.get("limit") else None
+    item, which, types, limit = studio_args(args)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "read": 0, "items": []}
@@ -3482,41 +3522,97 @@ def studio(conn, args):
     keys, host_ids = text.studio_keys(studios.values(), hosts)
     sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
     stored = stash.item_studios()
-    found = {c: text.watermarks((read.get(c) or {}).get("text"), keys, sizes) for c in universe}
-    if code:
-        chosen = [code]
-    elif which == "missing":
-        chosen = [c for c in found if stored.get(c) is None or stored[c] in host_ids]
-    elif which == "differs":
-        chosen = [c for c in found if found[c] and stored.get(c) is not None
-                  and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}]
-    else:
-        chosen = list(found)
-    seen = item_looks(index, chosen, stored, host_ids)
-    plain_hosts = {h for h in hosts if not h.isdigit()}
-    handles = {c: text.handles((read.get(c) or {}).get("text"), plain_hosts) for c in chosen}
-    people_found = stash.performer_urls() if any(handles.values()) else []
-    performers = text.performer_handles(people_found)
-    names = {str(p["id"]): p["name"] for p in people_found}
-    out = []
-    for c in chosen:
-        mark = found[c][0][0] if found[c] else None
-        guess = text.combine(mark, seen.get(c))
-        if which == "missing" and not code and guess is None:
-            continue
-        kind, item_id = c.split(":", 1)
-        out.append({"type": kind, "id": item_id,
-                    "studio": studio_entry(stored.get(c), studios, host_ids),
-                    "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
-                    "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found[c]],
-                    "look": seen.get(c) and {"id": seen[c][0], "name": studio_name(seen[c][0], studios),
-                                             "share": seen[c][1]},
-                    "handles": [{**h, "performer": performer_entry(performers.get(text.normalise(h["handle"])), names)}
-                                for h in handles[c]],
-                    "text": (read.get(c) or {}).get("text") or []})
-    out.sort(key=lambda e: (not (e["guess"] or {}).get("sure"), (e["guess"] or {}).get("how") != "watermark",
-                            e["guess"] is None, -((e["guess"] or {}).get("share") or 0)))
+    found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
+    chosen = [code] if code else studio_chosen(which, found, stored, studios, host_ids)
+    report = StudioReport(stash, studios, host_ids, stored, read, found)
+    report.seen = item_looks(index, chosen, stored, host_ids)
+    report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
+    out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
+    out.sort(key=guess_order)
     return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def read_words(read, code):
+    """The text read in an item, from read_text_file()'s {code: {text}}; None before it's read."""
+    return (read.get(code) or {}).get("text")
+
+
+def studio_args(args):
+    """studio()'s arguments, checked: (item or None, which, types, limit or None)."""
+    item = item_arg(args, "studio")
+    which = args.get("which") or "missing"
+    if which not in STUDIO_WHICH:
+        raise ValueError(f"which takes missing, differs or all, not {which!r}")
+    types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "studio's types are scene and image")
+    return item, which, types, limit_arg(args)
+
+
+def item_arg(args, mode):
+    """A scene or image given as `item`, or None."""
+    item = parse_item(args.get("item")) if args.get("item") is not None else None
+    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
+        raise ValueError(f"{mode}'s item is a scene or an image: {{type: scene|image, id}} or its Stash link")
+    return item
+
+
+def list_arg(args, key, allowed, default, message):
+    """A list argument (one value counts as a list of it), each value one of `allowed`."""
+    values = args.get(key) or default
+    values = values if isinstance(values, (list, tuple)) else [values]
+    wrong = [v for v in values if v not in allowed]
+    if wrong:
+        raise ValueError(f"{message}, not {wrong[0]!r}")
+    return values
+
+
+def limit_arg(args):
+    return int(args["limit"]) if args.get("limit") else None
+
+
+def studio_chosen(which, found, stored, studios, host_ids):
+    """The items of `found` ({code: watermarks}) that studio() answers for: with no studio in Stash (or a host),
+    with a watermark of another studio than Stash's, or all."""
+    if which == "missing":
+        return [c for c in found if stored.get(c) is None or stored[c] in host_ids]
+    if which == "differs":
+        return [c for c in found if found[c] and stored.get(c) is not None
+                and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}]
+    return list(found)
+
+
+def guess_order(entry):
+    """studio()'s order: sure guesses first, then watermarks, then by the look's share."""
+    guess = entry["guess"] or {}
+    return not guess.get("sure"), guess.get("how") != "watermark", entry["guess"] is None, -(guess.get("share") or 0)
+
+
+class StudioReport:
+    """studio()'s answer for each item: what Stash has, the guess, the watermarks, the look and the handles."""
+
+    def __init__(self, stash, studios, host_ids, stored, read, found):
+        self.stash, self.studios, self.host_ids, self.stored = stash, studios, host_ids, stored
+        self.read, self.found, self.seen, self.handles = read, found, {}, {}
+        self.performers, self.names = {}, {}
+
+    def read_handles(self, chosen, hosts):
+        """The handles read in `chosen`, and the performers they may be."""
+        self.handles = {c: text.handles(read_words(self.read, c), hosts) for c in chosen}
+        people_found = self.stash.performer_urls() if any(self.handles.values()) else []
+        self.performers = text.performer_handles(people_found)
+        self.names = {str(p["id"]): p["name"] for p in people_found}
+
+    def entry(self, c):
+        studios, found, seen = self.studios, self.found[c], self.seen.get(c)
+        guess = text.combine(found[0][0] if found else None, seen)
+        kind, item_id = c.split(":", 1)
+        return {"type": kind, "id": item_id,
+                "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
+                "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
+                "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
+                "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
+                "handles": [{**h, "performer": performer_entry(self.performers.get(text.normalise(h["handle"])),
+                                                               self.names)} for h in self.handles[c]],
+                "text": read_words(self.read, c) or []}
 
 
 TEXT_NAMES = ("studio", "performer")
@@ -3527,23 +3623,10 @@ def text_mode(conn, args):
     the text read in scenes and images (Read text in frames), one item's, those whose text contains `query`
     (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
     stored text is used, so it answers in about a second for a whole library."""
-    item = parse_item(args.get("item")) if args.get("item") is not None else None
-    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
-        raise ValueError("text's item is a scene or an image: {type: scene|image, id} or its Stash link")
-    query = None
-    if args.get("query") is not None:
-        query = text.normalise(args["query"])
-        if not query:
-            raise ValueError("text's query needs letters or digits")
-    names = args.get("names") or []
-    names = names if isinstance(names, (list, tuple)) else [names]
-    if any(n not in TEXT_NAMES for n in names):
-        raise ValueError(f"names takes studio and performer, not {[n for n in names if n not in TEXT_NAMES][0]!r}")
-    types = args.get("types") or STUDIO_TYPES
-    types = types if isinstance(types, (list, tuple)) else [types]
-    if any(t not in STUDIO_TYPES for t in types):
-        raise ValueError(f"text's types are scene and image, not {[t for t in types if t not in STUDIO_TYPES][0]!r}")
-    limit = int(args["limit"]) if args.get("limit") else None
+    item, query = item_arg(args, "text"), query_arg(args)
+    names = list_arg(args, "names", TEXT_NAMES, [], "names takes studio and performer")
+    types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "text's types are scene and image")
+    limit = limit_arg(args)
     if not READ_TEXT:
         return {"problem": "ocr_off", "read": 0, "items": []}
     read = read_text_file(os.path.join(data_dir(conn), "search"))
@@ -3552,28 +3635,18 @@ def text_mode(conn, args):
     code = f"{item['type']}:{item['id']}" if item else None
     if code and code not in read:
         return {"problem": "not_read", "read": len(read), "items": []}
-    codes = [code] if code else [c for c in read if c.split(":")[0] in types and (
-        query is None or query in text.normalise(" ".join(read[c].get("text") or [])))]
+    codes = [code] if code else text_codes(read, types, query)
     stash = Stash(conn)
     hosts = text.host_set(args.get("hosts"))
     handles = {c: text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()}) for c in codes}
-    finders = {}
-    if "studio" in names:
-        studios = {str(s["id"]): s for s in stash.studios()}
-        keys, _ = text.studio_keys(studios.values(), hosts)
-        sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
-        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()})
     people_found = stash.performer_urls() if "performer" in names or any(handles.values()) else []
     performer_names = {str(p["id"]): p["name"] for p in people_found}
-    if "performer" in names:
-        sizes = {}
-        finders["performer"] = (text.performer_keys(people_found, hosts), sizes, performer_names)
+    finders = name_finders(stash, names, hosts, people_found, performer_names)
     by_handle = text.performer_handles(people_found)
     out = []
     for c in codes:
         texts = read[c].get("text") or []
-        found = [{"kind": kind, "id": found_id, "name": label.get(found_id, ""), "key": key}
-                 for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
+        found = names_found(texts, finders)
         if names and not code and not query and not found:
             continue  # asked only for names: the items that name something
         kind, item_id = c.split(":", 1)
@@ -3581,6 +3654,41 @@ def text_mode(conn, args):
                     "handles": [{**h, "performer": performer_entry(by_handle.get(text.normalise(h["handle"])),
                                                                    performer_names)} for h in handles[c]]})
     return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def query_arg(args):
+    """text()'s `query`, normalized; None without one."""
+    if args.get("query") is None:
+        return None
+    query = text.normalise(args["query"])
+    if not query:
+        raise ValueError("text's query needs letters or digits")
+    return query
+
+
+def text_codes(read, types, query):
+    """The items of `types` whose text was read, those containing `query` when one is given."""
+    return [c for c in read if c.split(":")[0] in types and (
+        query is None or query in text.normalise(" ".join(read[c].get("text") or [])))]
+
+
+def name_finders(stash, names, hosts, people_found, performer_names):
+    """{kind: (keys, sizes, {id: name})} to find studios and performers named in text, for the kinds in `names`."""
+    finders = {}
+    if "studio" in names:
+        studios = {str(s["id"]): s for s in stash.studios()}
+        keys, _ = text.studio_keys(studios.values(), hosts)
+        sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
+        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()})
+    if "performer" in names:
+        finders["performer"] = (text.performer_keys(people_found, hosts), {}, performer_names)
+    return finders
+
+
+def names_found(texts, finders):
+    """[{kind, id, name, key}] of what `finders` find in `texts`."""
+    return [{"kind": kind, "id": found_id, "name": label.get(found_id, ""), "key": key}
+            for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
 
 
 def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
