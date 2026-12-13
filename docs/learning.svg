@@ -10,7 +10,6 @@
     .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#48aff0}
   </style>
   <defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#48aff0"/></marker></defs>
-  <rect x="1" y="1" width="1158" height="398" rx="14" fill="#202b33" stroke="#394b59"/>
   <text class="h" x="24" y="44">How a face is learned</text>
   <text x="24" y="80" class="k" fill="#48aff0">BUILD · Update face gallery</text>
   <rect x="24" y="100" width="242" height="236" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
