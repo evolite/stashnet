@@ -381,13 +381,13 @@
       ],
     },
     {
-      id: "search", setting: "visualSearch", name: "Visual search", docs: "features/visual-search/",
+      id: "search", setting: "visualSearch", name: "Visual search", docs: "features/content-indexing/#speed-or-quality",
       accuracy: "reference/accuracy/#visual-search-levels", performance: "reference/performance/#first-updates",
       quality: "Search quality", qualityFrom: 90,
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
       // a switch under the choices while the feature is on
       toggle: {
-        setting: "learnTags", name: "Learn your tags", tag: "A few seconds an update",
+        setting: "learnTags", name: "Learn your tags", tag: "A few seconds an update", docs: "features/visual-search/#your-tags",
         on: (data) => data.search?.learn_tags !== false,
         sub: (on) => (on
           ? "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update."
@@ -405,7 +405,7 @@
       ],
     },
     {
-      id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/",
+      id: "text", setting: "readText", name: "Text reading", docs: "features/text-reading/#previews-or-files",
       accuracy: "reference/accuracy/#text-in-frames", performance: "reference/performance/#text-reading",
       gives: "Reads watermarks, website addresses and handles; suggests studios.",
       quality: "Studio named",
@@ -575,14 +575,15 @@
       }
     }
     return h("section", { className: "stashnet-feature stashnet-feature-panel" },
-      h("div", { className: "stashnet-feature-name h5 mb-0" }, feature.name),
-      h("div", { className: "small text-muted" }, feature.gives, " ",
-        h("a", { href: `${DOCS}${feature.docs}`, target: "_blank", rel: "noopener" }, "Docs"), " · ",
-        h("a", { href: `${DOCS}${feature.accuracy}`, target: "_blank", rel: "noopener" }, "Accuracy"), " · ",
-        h("a", { href: `${DOCS}${feature.performance}`, target: "_blank", rel: "noopener" }, "Performance")),
-      flow && h("div", { className: "stashnet-flow-legend small", "aria-hidden": true },
-        quality && h("span", null, h("i", { className: "good" }), feature.quality),
-        h("span", null, h("i", { className: "time" }), "First update")),
+      h("div", { className: "stashnet-feature-name h5 mb-0" }, feature.name,
+        h(Help, { docs: feature.docs, about: `${feature.name}, its choices` })),
+      h("div", { className: "small text-muted" }, feature.gives),
+      // each bar's name links to where it's measured: quality in Accuracy, time in Performance
+      h("div", { className: "stashnet-flow-legend small" },
+        quality && h("span", null, flow && h("i", { className: "good", "aria-hidden": true }), feature.quality,
+          h(Help, { docs: feature.accuracy, about: `${feature.quality}, measured` })),
+        h("span", null, flow && h("i", { className: "time", "aria-hidden": true }), "First update",
+          h(Help, { docs: feature.performance, about: `${feature.name}, first update times` }))),
       h("div", { className: `stashnet-picker${flow ? " stashnet-flow" : ""}`, role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
           const lane = flow?.get(choice.value);
@@ -626,7 +627,7 @@
     }
     return h("div", { className: "stashnet-feature-toggle" },
       h("div", { className: "stashnet-also small text-muted" }, "Also"),
-      h("button", {
+      h("div", { className: "stashnet-toggle-row" }, h("button", {
         type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
         className: `stashnet-choice${on ? " active" : ""}`, onClick: flip,
       },
@@ -634,7 +635,8 @@
         h("span", null,
           h("span", { className: "stashnet-choice-name" }, toggle.name,
             toggle.tag && h("span", { className: "badge badge-info ml-2" }, toggle.tag)),
-          h("span", { className: "small text-muted d-block" }, toggle.sub(on)))));
+          h("span", { className: "small text-muted d-block" }, toggle.sub(on)))),
+        h(Help, { docs: toggle.docs, about: toggle.name })));
   }
 
   function Features({ data, counts, save }) {
