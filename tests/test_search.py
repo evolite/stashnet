@@ -455,10 +455,34 @@ real_vector, sn.ml_image_vector = sn.ml_image_vector, lambda image: np.zeros(4, 
 todo = [(f"scene:{n}", f"src{n}", None) for n in range(5)]
 sn.SEARCH_SAVE_SECONDS = 0
 sn.read_into_index(None, saving, todo)
-check([i for s in saving.saves for i in s] == [t[0] for t in todo] and len(saving.saves) >= 5,
+check(sorted(i for s in saving.saves for i in s) == sorted(t[0] for t in todo) and len(saving.saves) >= 2,
       f"with the save time passed, each item read is stored right away ({len(saving.saves)} saves)")
 saving.saves.clear(); sn.SEARCH_SAVE_SECONDS = 3600
 sn.read_into_index(None, saving, todo)
 check(len([s for s in saving.saves if s]) == 1, "within the save time, the items are stored together at the end")
+
+# one slow item doesn't hold back the others: they're stored while it is still being read, and it is named in the log
+import threading
+release, logged, real_log, real_slow = threading.Event(), [], sn.log, sn.SEARCH_SLOW_SECONDS
+def slow_pictures(stash, item, how, reuse=()):
+    if item == "scene:0":
+        release.wait(10)
+    return [(f"{item}#0", item, b"img")]
+sn.search_pictures, sn.SEARCH_SAVE_SECONDS, sn.SEARCH_SLOW_SECONDS = slow_pictures, 0, 0
+sn.log = lambda level, msg: logged.append((level, msg))
+real_wait = sn.wait
+def wait_then_release(fs, timeout=None, return_when=None):
+    out = real_wait(fs, timeout=0.2, return_when=return_when)
+    if len(fs) == 1:  # only the slow item is left
+        release.set()
+    return out
+sn.wait = wait_then_release
+saving.saves.clear()
+sn.read_into_index(None, saving, todo)
+sn.wait, sn.log, sn.SEARCH_SLOW_SECONDS = real_wait, real_log, real_slow
+first = [i for s in saving.saves for i in s]
+check(first[-1] == "scene:0" and sorted(first) == sorted(t[0] for t in todo),
+      "the other items are stored before the slow one finishes")
+check(any(level == "w" and "scene:0" in msg for level, msg in logged), "the slow item is named in the log")
 sn.search_pictures, sn.ml_image_vector, sn.SEARCH_SAVE_SECONDS = real_pictures, real_vector, real_save
 print("all search save tests passed")

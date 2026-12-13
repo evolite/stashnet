@@ -46,6 +46,7 @@ Items that fail are retried on the next update. Unreadable files are listed with
 - **It's slow, not stuck.** On a CPU a scene is 81 pictures, so one takes seconds to a minute, and the progress bar moves every 50 items. The ETA starts low because markers and images, read first, are quicker than scenes.
 - **The Tools page counts what's saved,** every 5 minutes. Markers come first, then images, then scenes, so the scene count stays at 0 until the markers and images are done.
 - **Stopping keeps what's saved,** and the next update carries on from there. Before 0.17.1 it saved only every 500 items, which on a CPU could take hours, so a stopped update often kept nothing.
+- **One item taking over 10 minutes is named in the log** as a warning. Items are saved as they finish, so one slow item doesn't hold back the rest.
 - **A GPU** makes the first update minutes instead of a day ([Requirements](../getting-started/requirements.md#gpu)).
 
 ## Text search finds nothing

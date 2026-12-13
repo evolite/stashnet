@@ -76,7 +76,7 @@ import urllib.request
 import uuid
 import zipfile
 import zlib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Sibling modules: one file lock on Linux, macOS and Windows; the unified people index; the visual search index.
@@ -160,6 +160,7 @@ MATCH_THRESHOLD = env("FACE_MATCH_THRESHOLD", "0.25")
 MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
 CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
 SEARCH_SAVE_SECONDS = 300  # Update search index stores what it has read at least this often
+SEARCH_SLOW_SECONDS = 600  # an item read for longer than this is named in the log, once
 MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
 MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
 MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
@@ -2319,8 +2320,11 @@ def read_into_index(stash, index, todo, reuse=None):
     ({picture: vector}) keeps its vector."""
     reuse = reuse or {}
 
-    def read(entry):
-        item, _, how = entry
+    started = {}
+
+    def read(n):
+        item, _, how = todo[n]
+        started[n] = time.time()
         out = []
         for key, picture, image in search_pictures(stash, item, how, reuse):
             if image is None:
@@ -2331,19 +2335,30 @@ def read_into_index(stash, index, todo, reuse=None):
             out.append((key, vector, picture))
         return out
 
-    failed, added, batch, saved = [], 0, [], time.time()
+    # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
+    # thousands the other workers read meanwhile
+    failed, added, batch, saved, done, named = [], 0, [], time.time(), 0, set()
     with ThreadPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(read, entry) for entry in todo]
-        for n, future in enumerate(futures):
-            if n % 50 == 0:
-                log("p", n / max(len(futures), 1))
-            try:
-                new = future.result()
-                batch.append((todo[n][0], todo[n][1], new))
-                added += len(new)
-            except Exception as e:
-                failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
-                log("w", f"search index: {todo[n][0]}: {e}")
+        pending = {pool.submit(read, n): n for n in range(len(todo))}
+        while pending:
+            finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
+            for future in finished:
+                n = pending.pop(future)
+                started.pop(n, None)
+                try:
+                    new = future.result()
+                    batch.append((todo[n][0], todo[n][1], new))
+                    added += len(new)
+                except Exception as e:
+                    failed.append((todo[n][0], todo[n][1], str(e)[:200], isinstance(e, Unreadable)))
+                    log("w", f"search index: {todo[n][0]}: {e}")
+                done += 1
+                if done % 50 == 0:
+                    log("p", done / len(todo))
+            for n, at in list(started.items()):
+                if n not in named and time.time() - at >= SEARCH_SLOW_SECONDS:
+                    named.add(n)
+                    log("w", f"search index: {todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
             # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
             if len(batch) >= 500 or (batch and time.time() - saved >= SEARCH_SAVE_SECONDS):
                 index.update(batch)
