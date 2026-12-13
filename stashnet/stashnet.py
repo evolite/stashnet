@@ -4302,7 +4302,14 @@ def text_checks(stash, conn):
         kind, item_id = code.split(":", 1)
         return {"type": kind, "id": item_id, **({"error": error} if error is not None else {})}
 
-    return [check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"),
+    # per kind, like Visual search's indexed counts: {"scene": {"read", "total"}, "image": ...}
+    pending, counts, left = check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"), {}, set(waiting)
+    for code in sources:
+        kind = counts.setdefault(code.split(":", 1)[0], {"read": 0, "total": 0})
+        kind["total"] += 1
+        kind["read"] += code not in left
+    pending["counts"] = counts
+    return [pending,
             check_result("text_failed", len(sources),
                          [*(as_item(c, retry[c]) for c in waiting if c in retry),
                           *(as_item(c, e) for c, e in failed.items())])]

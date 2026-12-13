@@ -131,6 +131,39 @@
       h(BsCard, { className: "stashnet-card" }, rows));
   }
 
+  // the state that needs the most: Fix, then Run, then Info, then OK
+  const worstState = (states) => ["warn", "run", "info", "ok"].find((state) => states.includes(state)) || "ok";
+  const needsYou = (state) => state === "warn" || state === "run";
+
+  // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens on a
+  // click, and by itself while something in it needs you (`attention`, or a row that says Fix or Run).
+  function Fold({ name, state, summary, attention, children }) {
+    const [open, setOpen] = React.useState(false);
+    const shown = open || attention || needsYou(state);
+    return h("div", { className: "stashnet-fold" },
+      // closed, Info rows (fine, only telling) count as OK: the badge says Fix or Run, or OK
+      h(FoldHead, { badge: h(Badge, { state: needsYou(state) ? state : "ok" }), name, summary, open: shown,
+        onToggle: () => setOpen(!shown) }),
+      shown && h(BsCard, { className: "stashnet-card" }, children));
+  }
+
+  // what a row says in a fold's summary: its name and value, when both are text
+  function rowSummary(row) {
+    const { name, value, check } = row.props || {};
+    const shown = value ?? (check ? number(missing(check)) : null);
+    return typeof name === "string" && (typeof shown === "string" || typeof shown === "number") ? `${name} ${shown}` : null;
+  }
+
+  // Card's rows in a Fold; the summary, unless given, is each row's name and value
+  function FoldCard({ title, summary, children }) {
+    const rows = React.Children.toArray(children);
+    if (!rows.length) return null;
+    return h(Fold, {
+      name: title, state: worstState(rows.map((row) => row.props?.state).filter(Boolean)),
+      summary: summary || rows.map(rowSummary).filter(Boolean).join(" · "),
+    }, rows);
+  }
+
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
   function TaskButton({ label, run, primary, done, job, title, disabled }) {
     const [state, setState] = React.useState(null);
@@ -283,7 +316,6 @@
     const toast = useToast();
     const [busy, setBusy] = React.useState(null);
     const [removing, setRemoving] = React.useState(null);
-    const [open, setOpen] = React.useState(false);
     const [sources, setSources] = React.useState([]);
     const [indexes, setIndexes] = React.useState([]);
     const loadSources = () => ask({ mode: "sources" })
@@ -342,16 +374,12 @@
     const available = sources.filter((source) => !source.added);
     const sourceKey = (source) => `${source.index || ""}|${source.site}`;
     const indexName = (url) => indexes.find((index) => index.url === url)?.name || url;
-    // closed: the worst state of its rows, and the databases in it; it opens by itself when one needs something
+    // closed: the worst state of its rows, and the databases in it
     const states = rows.map(dbState).concat(indexes.map((index) => (index.problem ? "warn" : "ok")));
-    const worst = ["warn", "run", "info", "ok"].find((state) => states.includes(state));
-    const shut = !open && worst !== "warn" && worst !== "run" && !busy && !removing;
-    const head = h("div", { className: "stashnet-fold" }, h(FoldHead, {
-      badge: h(Badge, { state: worst }), name: "Face databases", open: !shut, onToggle: () => setOpen(shut),
+    return h(Fold, {
+      name: "Face databases", state: worstState(states), attention: !!busy || !!removing,
       summary: rows.filter((db) => db.performers).map((db) => db.name || db.site).join(", ") || "None yet",
-    }));
-    if (shut) return head;
-    return h(React.Fragment, null, head, h(Card, null,
+    },
       rows.map((db) => h(Row, {
         key: db.site, state: dbState(db), name: db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
@@ -388,7 +416,7 @@
         "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
-      })));
+      }));
   }
 
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
@@ -718,15 +746,20 @@
   }
 
   // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
+  // what the ML server row says: whether it answers and its models load
+  function mlStatus(data, models) {
+    if (data.faces.problem === "ml_unreachable") return "Not reachable";
+    if (models && missing(models) > 0) return "A model doesn't load";
+    return models ? "Models load" : "Reachable";
+  }
+
   function MlServer({ data, models, save: saveSetting }) {
     const [url, setUrl] = React.useState(data.ml_url);
     const toast = useToast();
     const [busy, setBusy] = React.useState(null);
     const unreachable = data.faces.problem === "ml_unreachable";
     const broken = models && missing(models) > 0;
-    let value = models ? "Models load" : "Reachable";
-    if (unreachable) value = "Not reachable";
-    else if (broken) value = "A model doesn't load";
+    const value = mlStatus(data, models);
     async function test() {
       setBusy("test");
       const result = await ask({ mode: "check_ml", url }).catch((e) => ({ problem: e.message }));
@@ -807,7 +840,8 @@
       void save({ suggestGenders: next.size === GENDER_NAMES.length ? "" : [...next].join(",") });
     }
     const isThreshold = (value) => Math.abs(value - threshold) < 1e-6;
-    return h(Card, { title: "Suggestions", docs: "reference/accuracy/#thresholds" },
+    const genders = everyone ? "All genders" : GENDER_NAMES.filter(([id]) => picked.has(id)).map(([, name]) => name).join(", ");
+    return h(FoldCard, { title: "Suggestions", summary: `${choices.find((t) => isThreshold(t.value))?.name || threshold} · ${genders}` },
       h(Row, {
         state: "info", name: "Match threshold", docs: "getting-started/configuration/#choosing-a-match-threshold",
         sub: choices.find((t) => isThreshold(t.value))?.text,
@@ -881,6 +915,13 @@
   }
 
   // what the index holds against what it would hold when full: OK when full, info while an update has more to do
+  // text read from one kind (scenes, images), out of how many there are: OK when all are read
+  function textReadRow(page, name, kind) {
+    const count = page.checks.text_pending?.counts?.[kind];
+    return count && h(Row, { state: count.read >= count.total ? "ok" : "info", name,
+      value: `${number(count.read)} / ${number(count.total)}` });
+  }
+
   function indexedRow(page, name, n, kind, docs) {
     const total = page.checks.search_pending?.counts?.[kind];
     if (total == null) return h(Row, { state: "info", name, docs, value: number(n) });
@@ -902,7 +943,8 @@
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     return h(Section, { title: "Faces", docs: "features/face-learning/" },
       h(Databases, { data, reload: page.reload }),
-      h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
+      h(FoldCard, { title: "Steps", summary: learnsNothing ? "Face databases only"
+        : `Face gallery ${number(data.faces.performers)} performers` },
         !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
         readsPreviews && checks.clip_previews?.total > 0 &&
@@ -914,7 +956,7 @@
           value: learnsNothing ? "Face databases only" : `${number(data.faces.performers)} performers`,
           empty: !data.faces.performers && !learnsNothing })),
       h(Suggestions, { data, save }),
-      h(Card, { title: "Info", docs: "tools/stashnet/#faces" },
+      h(FoldCard, { title: "Info" },
         checks.performer_faces && missing(checks.performer_faces) > 0 &&
           h(ItemList, { state: "info", name: "Performers without a face", check: checks.performer_faces }),
         checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with performers")),
@@ -925,13 +967,13 @@
   function SearchSection({ page, data }) {
     const search = data.search;
     return h(Section, { title: "Visual search", docs: "features/content-indexing/" },
-      h(Card, { title: "Steps", docs: "getting-started/stash-library/" },
+      h(FoldCard, { title: "Steps" },
         generatedRow(page, "scrubber_sprites", "Scrubber sprites", { sprites: true }, "scanGenerateSprites"),
         generatedRow(page, "image_thumbnails", "Image thumbnails", { imageThumbnails: true }, "scanGenerateThumbnails"),
         generatedRow(page, "marker_screenshots", "Marker screenshots", { markers: true, markerScreenshots: true }),
         updateRow(page, { id: "search_pending", name: "Search index", task: "Update search index",
           error: search.task_error, label: "Update index" })),
-      h(Card, { title: "Info", docs: "tools/stashnet/#visual-search" },
+      h(FoldCard, { title: "Info" },
         indexedRow(page, "Indexed scenes", search.scene, "scene"),
         indexedRow(page, "Indexed markers", search.marker, "marker"),
         indexedRow(page, "Indexed images", search.image, "image"),
@@ -946,9 +988,13 @@
   function TextSection({ page, data }) {
     const ocr = data.search.ocr;
     return h(Section, { title: "Text reading", docs: "features/text-reading/" },
-      h(Card, { title: "Steps", docs: "features/text-reading/" },
+      h(FoldCard, { title: "Steps" },
         updateRow(page, { id: "text_pending", name: "Text read", task: "Read text", error: ocr?.task_error,
-          label: "Read text", value: number(ocr?.read) })),
+          label: "Read text", value: page.checks.text_pending
+            ? `${number(ocr?.read)} / ${number(page.checks.text_pending.total)}` : number(ocr?.read) })),
+      h(FoldCard, { title: "Info" },
+        textReadRow(page, "Read scenes", "scene"),
+        textReadRow(page, "Read images", "image")),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
         problemsRow(page, "text_failed", "Items whose text couldn't be read")));
   }
@@ -967,7 +1013,10 @@
       h(Features, { data, counts: checks.library?.counts, save }),
       h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload) }),
       checking && h("div", { className: "small text-muted mt-2", role: "status" }, "Checking your library…"),
-      h(Section, { title: "General", docs: "getting-started/configuration/" }, h(Card, null,
+      h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
+        title: "Settings", summary: [mlStatus(data, checks.ml_models), noNumpy && "numpy not installed",
+          `Auto-update ${data.faces.auto_update.on ? "on" : "off"}`,
+          `${Number(settings.workers) || `Auto (${Math.max(1, Math.floor(data.cpus / 2))})`} workers`].filter(Boolean).join(" · ") },
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),

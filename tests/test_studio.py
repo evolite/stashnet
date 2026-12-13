@@ -279,6 +279,9 @@ try:
     by_id = {c["id"]: c for c in checks}
     check(by_id["text_pending"]["ok"] == 7 and by_id["text_failed"]["items"][0]["id"] == "9",
           "checks: what's read, and what couldn't be")
+    _counts = by_id["text_pending"]["counts"]
+    check(sum(c["read"] for c in _counts.values()) == 7 and sum(c["total"] for c in _counts.values()) == by_id["text_pending"]["total"]
+          and set(_counts) <= {"scene", "image"}, f"checks: read and total per kind, as the Tools page shows them ({_counts})")
 
     # every update step costs what changed: Read text with nothing new, and with one new item, on 20,000 items
     import time
