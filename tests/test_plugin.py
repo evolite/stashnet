@@ -781,6 +781,16 @@ check(len(builds) == 2, "a performer's alias changed: built again")
 g = sn.Gallery(gconn); g.save(rows + [({"key": "p2", "id": "1", "name": "Ann", "source": "profile"}, face)], {})
 sn.build_index(sn.Gallery(gconn), [{**mine[0], "alias_list": ["Annie"]}], reuse=True)
 check(len(builds) == 3 and sn.Gallery(gconn).updated_at > first, "a new face: the gallery is written and built again")
+# requests that find the index stale at the same time: one builds, the others wait and use its index
+g = sn.Gallery(gconn); g.save(rows + [({"key": "p3", "id": "1", "name": "Ann", "source": "profile"}, face)], {})
+slow = lambda *a, **k: builds.append(1) or time.sleep(0.2) or real_build(*a, **k)
+sn.people.build = slow
+from concurrent.futures import ThreadPoolExecutor as _Pool
+with _Pool(4) as _p:
+    _got = list(_p.map(lambda _: sn.build_index(sn.Gallery(gconn), mine, if_stale=True), range(4)))
+_state, _stale = sn.people.index_state(sn.Gallery(gconn).root, sn.MODEL)
+check(len(builds) == 4 and _state and not _stale and len({m["centroids"] for m in _got}) == 1,
+      f"4 requests find the index stale at once: one builds it, the others use it ({len(builds) - 3} builds)")
 sn.people.build = real_build
 shutil.rmtree(gconn["Dir"], ignore_errors=True)
 

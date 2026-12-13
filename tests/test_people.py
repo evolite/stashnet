@@ -127,6 +127,11 @@ check(_files == [m2["centroids"]] or (os.name == "nt" and m2["centroids"] in _fi
 del idx  # Windows can't delete the memory-mapped centroids while the index is open
 import gc; gc.collect()
 m3 = people.build(np, db, "buffalo_l", 0.25, local)
+_c = f"{db}/index/{m3['centroids']}"; _full = open(_c, "rb").read()
+open(_c, "wb").write(_full[:-4])
+check(people.index_state(db, "buffalo_l")[0] is None, "a centroids file shorter than its manifest says is stale")
+open(_c, "wb").write(_full)
+check(people.index_state(db, "buffalo_l")[0] is not None, "the whole file is fine again")
 check(sorted(f for f in os.listdir(f"{db}/index") if f.startswith("centroids")) == [m3["centroids"]],
       "with no index open, a rebuild leaves only its own centroids")
 shutil.rmtree(db, ignore_errors=True)

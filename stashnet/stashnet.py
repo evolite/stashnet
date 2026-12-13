@@ -2237,28 +2237,41 @@ def clip_faces(frames):
         return [faces for faces in pool.map(read, frames) if faces is not None]
 
 
-def build_index(gallery, performers, reuse=False):
+def build_index(gallery, performers, reuse=False, if_stale=False):
     """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
-    external databases (6 of the 9 s of a face update with nothing new, on 59k people). Returns its manifest."""
+    external databases (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
+    it is up to date. One process builds at a time: requests that find the index stale together would otherwise
+    write over each other's files, and one waiting for another's build uses it. Returns its manifest."""
     sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, MODEL)]
     mine = sorted(([p["id"], p["name"], p.get("disambiguation"), p.get("gender"), sorted(p.get("alias_list") or []),
                     sorted((s["endpoint"], s["stash_id"]) for s in p.get("stash_ids") or [])] for p in performers),
                   key=lambda p: str(p[0]))
     stamp = hashlib.blake2b(json.dumps([people.FORMAT, MODEL, MATCH_THRESHOLD, gallery.updated_at, sites, mine],
                                        sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
-    if reuse:
-        manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
-        if manifest and not stale and manifest.get("stamp") == stamp:
-            return manifest
-    return people.build(np, gallery.root, MODEL, MATCH_THRESHOLD, performers, stamp=stamp)
+    os.makedirs(gallery.root, exist_ok=True)
+    with open(os.path.join(gallery.root, "index.lock"), "a+") as lock:
+        filelock.lock(lock)
+        if reuse or if_stale:
+            manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
+            if manifest and not stale and (if_stale or manifest.get("stamp") == stamp):
+                return manifest
+        return people.build(np, gallery.root, MODEL, MATCH_THRESHOLD, performers, stamp=stamp)
 
 
 def load_index(stash, gallery):
     """The people index, rebuilt first when it's missing or stale; None when it holds nobody."""
-    manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
-    if stale:
-        manifest = build_index(gallery, stash.performers())
-    return people.Index(np, gallery.root, manifest) if manifest and manifest.get("people") else None
+    for attempt in range(2):
+        manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
+        if stale:
+            manifest = build_index(gallery, stash.performers(), if_stale=True)
+        if not manifest or not manifest.get("people"):
+            return None
+        try:
+            return people.Index(np, gallery.root, manifest)
+        except FileNotFoundError:  # a build replaced it after its manifest was read: read the new one
+            if attempt:
+                raise
+    return None
 
 
 def match_entry(score, person):

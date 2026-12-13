@@ -342,12 +342,23 @@ def built_from(db_dir, model):
             "sites": {m.get("site"): m.get("updated_at") or 0 for _, m in site_dirs(db_dir, model)}}
 
 
+def whole(db_dir, manifest):
+    """Whether the index's centroids file holds every person of its manifest (two builds at once could leave one
+    build's file with the other's manifest, before builds took a lock)."""
+    path = os.path.join(db_dir, "index", manifest.get("centroids", "centroids.f32"))
+    try:
+        return os.path.getsize(path) == manifest.get("people", 0) * manifest.get("dim", 0) * 4
+    except OSError:
+        return False
+
+
 def index_state(db_dir, model, gallery_mtime=None):
     """(manifest or None, stale): stale when the gallery or an external database isn't the version the index was
     built from, newer or older (a restored backup), or a database was added or removed. gallery_mtime: the
     gallery's version when the caller has it loaded, else read from its manifest."""
     manifest = read_json(os.path.join(db_dir, "index", MANIFEST), None)
-    if not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model:
+    if (not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model
+            or not whole(db_dir, manifest)):
         return None, True
     now = built_from(db_dir, model)
     if gallery_mtime is not None:
