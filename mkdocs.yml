@@ -30,34 +30,25 @@ nav:
   - Home: index.md
   - Getting Started:
       - Quick start: getting-started/tldr.md
-      - System Requirements: getting-started/requirements.md
-      - Your Stash Library: getting-started/stash-library.md
-      - Installation (Linux): getting-started/installation-linux.md
-      - Installation (Windows): getting-started/installation-windows.md
-      - Installation (Mac): getting-started/installation-mac.md
-      - Installation without Docker: getting-started/installation-no-docker.md
+      - Requirements: getting-started/requirements.md
+      - Installation: getting-started/installation.md
       - Configuration: getting-started/configuration.md
   - Features:
-      - Performer Learning: features/performer-learning.md
+      - The StashNet page: features/stashnet-page.md
+      - Performers: features/performers.md
       - Content Indexing: features/content-indexing.md
-      - Text Reading (OCR): features/text-reading.md
-      - Performer Suggestions: features/performer-suggestions.md
       - Visual Search: features/visual-search.md
-      - Similar: features/similar.md
-      - For You: features/for-you.md
+      - Similar and For You: features/similar.md
       - Duplicates: features/duplicate-clips.md
-  - Tools:
-      - StashNet: tools/stashnet.md
-      - StashNet Playground: tools/playground.md
+      - Text Reading: features/text-reading.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Problems and errors: developers/plugin-api-troubleshooting.md
       - Index Format: developers/index-format.md
+      - Playground: developers/playground.md
   - Reference:
       - Accuracy: reference/accuracy.md
       - Performance: reference/performance.md
-      - Optimizations: reference/speed.md
-      - stashnet-ml: https://evolite.github.io/stashnet-ml/
       - Troubleshooting: reference/troubleshooting.md
 
 extra_css:

@@ -1,59 +1,11 @@
-# Installation without Docker (stashnet-ml)
-
-[stashnet-ml](https://github.com/evolite/stashnet-ml) runs the same models as Immich ML and answers the same API, but straight on Windows, macOS or Linux, without Docker. StashNet can't tell the two apart, so your performer gallery, indexes and search index work with either. Details: [stashnet-ml docs](https://evolite.github.io/stashnet-ml/).
-
-![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the performer and search models on a GPU or the CPU and sends numbers back](parts.svg)
-
-Use it when:
-
-- you run Stash as a normal app and don't want Docker;
-- you have an **AMD or Intel GPU on Windows**: Immich ML in Docker can't use those, stashnet-ml can (DirectML);
-- you have a **Mac with Apple silicon**: stashnet-ml uses CoreML.
-
-Supported GPUs: [stashnet-ml docs](https://evolite.github.io/stashnet-ml/#runs-on). AMD GPUs on Linux: use Immich ML's ROCm image ([Installation (Linux)](installation-linux.md)).
-
+---
+search:
+  exclude: true
 ---
 
-## 1. Install and start stashnet-ml
+# Installation no docker
 
-=== "Windows"
+<script>location.replace("https://evolite.github.io/stashnet/getting-started/installation/" + (location.hash || ""))</script>
+<meta http-equiv="refresh" content="1; url=https://evolite.github.io/stashnet/getting-started/installation/">
 
-    1. Download `stashnet-ml.exe` from the [latest release](https://github.com/evolite/stashnet-ml/releases/latest), for example into `C:\StashNet`.
-    2. Double-click it. A window opens and downloads the models (about 1 GB) the first time.
-    3. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
-
-    Keep the window open while you use StashNet. To start it when you sign in, put a shortcut to `stashnet-ml.exe` in `shell:startup` (Windows key + R, type `shell:startup`).
-
-=== "macOS and Linux"
-
-    1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
-    2. In Terminal:
-
-        ```sh
-        uv tool install git+https://github.com/evolite/stashnet-ml
-        stashnet-ml
-        ```
-
-        The first start downloads the models (about 1 GB).
-
-    3. Open <http://localhost:3003/ping>. It should show `pong`.
-
-    To start it with the computer, see [stashnet-ml's install guide](https://evolite.github.io/stashnet-ml/install/#start-with-the-computer) (launchd or a systemd user unit).
-
-stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address in step 2. Like Immich ML, it has no login, so don't expose it to the internet.
-
-Text reading (OCR) needs stashnet-ml 0.3 or later. Update it with `uv tool upgrade stashnet-ml`, or download the newest `stashnet-ml.exe` on Windows.
-
----
-
-## 2. Point StashNet at it
-
-In Stash, open **Settings → Tools → StashNet**, set **ML server address** under **General** to `http://localhost:3003`, and **Save**.
-
-Then continue with the plugin steps of your system's guide: [Windows](installation-windows.md#4-check-python-for-stash) (from step 4) or [Mac](installation-mac.md).
-
----
-
-## Troubleshooting
-
-See [stashnet-ml's troubleshooting](https://evolite.github.io/stashnet-ml/install/#troubleshooting): port 3003 in use, running on the CPU despite a GPU, exits on Windows, reusing Immich ML's models.
+Moved: <https://evolite.github.io/stashnet/getting-started/installation/>

@@ -1,6 +1,6 @@
 # Problems and errors
 
-Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [Playground](../tools/playground.md) shows the same problems for each test. For StashNet itself, see [Troubleshooting](../reference/troubleshooting.md).
+Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [Playground](playground.md) shows the same problems for each test. For StashNet itself, see [Troubleshooting](../reference/troubleshooting.md).
 
 ## `problem` values
 

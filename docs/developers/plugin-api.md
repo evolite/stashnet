@@ -1,6 +1,6 @@
 # Plugin API
 
-**API 1**, StashNet 0.15.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](../tools/playground.md) first; it shows the answer and the code.
+**API 1**, StashNet 0.15.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
@@ -307,7 +307,7 @@ The first call for new types takes a while. Later ones answer in seconds.
 
 ## for_you
 
-Markers, images and scene moments that look like what the user likes. Each call takes a new sample of liked items, so results change ([For You](../features/for-you.md)).
+Markers, images and scene moments that look like what the user likes. Each call takes a new sample of liked items, so results change ([For You](../features/similar.md#for-you)).
 
 ```js
 await ask({ mode: 'for_you' });
@@ -483,7 +483,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 **Checks**
 { #checks }
 
-What updates and Stash's **Generate** still have to do, as in [Tools → StashNet](../tools/stashnet.md). It's slow because it reads the whole library, so don't ask on every start.
+What updates and Stash's **Generate** still have to do, as in [Tools → StashNet](../features/stashnet-page.md). It's slow because it reads the whole library, so don't ask on every start.
 
 ```json
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}
@@ -517,7 +517,7 @@ Find a check by `id`. `feature` is `faces`, `search`, `text` or `null` (every fe
 
 **Auto-update**
 
-With [auto-update](../features/performer-learning.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update performer gallery**, **Update search index** and **Read text** (after the search index has ended), each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. Older versions ran it every N hours: `{hours, next_at}`.
+With [auto-update](../features/performers.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update performer gallery**, **Update search index** and **Read text** (after the search index has ended), each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. Older versions ran it every N hours: `{hours, next_at}`.
 
 ---
 

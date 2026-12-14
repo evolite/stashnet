@@ -22,7 +22,7 @@ It reads watermarks, website addresses and handles on screen, and suggests a stu
 
 ## 3. Performer Suggestions
 
-Pause on a frame and StashNet suggests the performers in it, from your library and from any performer indexes you add. Right about 9 times in 10 with the default choice. [Learn more](features/performer-suggestions.md)
+Pause on a frame and StashNet suggests the performers in it, from your library and from any performer indexes you add. Right about 9 times in 10 with the default choice. [Learn more](features/performers.md)
 
 ![How performer suggestions work: StashNet learns each performer from your library, then compares a frame and the frames around it with them, and suggests the closest](identify.svg)
 
@@ -33,14 +33,14 @@ Pause on a frame and StashNet suggests the performers in it, from your library a
 - **One ML server for everything:** Immich ML or stashnet-ml; a CPU is enough.
 - **Fast updates:** only what's new or changed.
 
-Also: [similar items](features/similar.md), [For you](features/for-you.md) and [duplicates](features/duplicate-clips.md). Plugins like [StashGifs](https://github.com/evolite/stashgifs) [combine](developers/plugin-api.md#combining-calls) them.
+Also: [similar items](features/similar.md), [For you](features/similar.md#for-you) and [duplicates](features/duplicate-clips.md). Plugins like [StashGifs](https://github.com/evolite/stashgifs) [combine](developers/plugin-api.md#combining-calls) them.
 
 ## Set up in minutes
 
 1. Start an ML server: Immich ML in Docker, or stashnet-ml without.
 2. Install StashNet from Stash's plugin list.
-3. Open [Tools → StashNet](tools/stashnet.md) and press the button on each row left to do.
-4. Try it on your own library in the [Playground](tools/playground.md).
+3. Open [Tools → StashNet](features/stashnet-page.md) and press the button on each row left to do.
+4. Try it on your own library in the [Playground](developers/playground.md).
 
 [Quick start](getting-started/tldr.md) · [Requirements](getting-started/requirements.md)
 

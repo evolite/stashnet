@@ -8,19 +8,19 @@ StashNet sends pictures to an ML server next to Stash. A CPU is enough; a GPU is
 
 === "Linux"
 
-    Copy the Compose file or Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation (Linux)](installation-linux.md#1-run-immich-ml) and start it.
+    Copy the Compose file or Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation (Linux)](installation.md#1-run-an-ml-server) and start it.
 
 === "Windows"
 
-    Follow [Installation (Windows)](installation-windows.md): WSL 2, Docker Desktop and one Compose file.
+    Follow [Installation (Windows)](installation.md): WSL 2, Docker Desktop and one Compose file.
 
 === "Mac"
 
-    Follow [Installation (Mac)](installation-mac.md): Immich ML in Docker, or stashnet-ml natively.
+    Follow [Installation (Mac)](installation.md): Immich ML in Docker, or stashnet-ml natively.
 
 === "No Docker"
 
-    Install [stashnet-ml](installation-no-docker.md), the ML server without containers.
+    Install [stashnet-ml](installation.md), the ML server without containers.
 
 ## 2. Install the plugin
 

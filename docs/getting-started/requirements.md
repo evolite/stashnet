@@ -35,7 +35,7 @@ A GPU is optional. It mainly speeds up visual search.
 
 - With a GPU, the first update takes minutes for most libraries.
 - On a CPU, a large library can take a day or more.
-- For performers on a NAS or slow CPU, choose **One scene per performer**. It's much faster, with nearly the same accuracy ([Speed or accuracy](../features/performer-learning.md#speed-or-accuracy)).
+- For performers on a NAS or slow CPU, choose **One scene per performer**. It's much faster, with nearly the same accuracy ([Speed or accuracy](../features/performers.md#speed-or-accuracy)).
 
 **First update, performer gallery**
 
@@ -46,8 +46,8 @@ A GPU is optional. It mainly speeds up visual search.
 ![Search index, how long the first update takes: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
-- **Windows:** NVIDIA with Immich ML in Docker; AMD and Intel with [stashnet-ml](installation-no-docker.md) (DirectML). See [Installation (Windows)](installation-windows.md).
-- **Mac:** Apple silicon GPU and Neural Engine with [stashnet-ml](installation-no-docker.md); Immich ML in Docker uses the CPU. See [Installation (Mac)](installation-mac.md).
+- **Windows:** NVIDIA with Immich ML in Docker; AMD and Intel with [stashnet-ml](installation.md) (DirectML). See [Installation (Windows)](installation.md).
+- **Mac:** Apple silicon GPU and Neural Engine with [stashnet-ml](installation.md); Immich ML in Docker uses the CPU. See [Installation (Mac)](installation.md).
 
 GPU images are much bigger. `release-rocm` is ~23 GB and needs 35 GB free to pull.
 
@@ -56,3 +56,31 @@ GPU images are much bigger. `release-rocm` is ~23 GB and needs 35 GB free to pul
 Search RAM stays at ~200 MB however many pictures the index holds. A search takes ~1 second per million pictures on 4 cores, and runs faster when free RAM can cache the index. Later updates only read what's new. See [Performance](../reference/performance.md).
 
 Immich's own docs: [requirements](https://docs.immich.app/install/requirements/#hardware) and [GPU acceleration](https://docs.immich.app/features/ml-hardware-acceleration/).
+
+## Your Stash library
+
+StashNet doesn't make sprites, covers, previews or thumbnails. It reads the ones Stash has made. Where it reads your files instead, see [How each item is read](#how-each-item-is-read). On a NAS, that means reading over the network.
+
+To make the missing ones, use Stash's **Tasks → Generate** (it skips existing ones). Tick the same options under **Scan** so new files get them:
+
+| Generate | Used for | Without it |
+|---|---|---|
+| **Scrubber sprites** | Visual search reads each scene from its sprite tiles. | Much slower, and fewer moments found. The most important one. |
+| **Scene covers** | Performers reads them as a scene's first frame. | Slower. |
+| **Previews** (scenes and clips) | Performers reads its scene frames from them, instead of the video files. | The video file is read instead. |
+| **Image thumbnails** | Visual search reads each image from its thumbnail. | Slower first update. |
+| **Markers** (previews) | Visual search and duplicates read a marker's start from them. | Slower. |
+| **Marker screenshots** | A marker's first picture, also used by Performers. | A marker of a scene without a video file can't be read. |
+
+[Tools → StashNet](../features/stashnet-page.md) shows how many are missing. Its **Generate missing** button runs the same Stash task for them. It appears under **Settings → Tasks**.
+
+### How each item is read
+
+| Item | Visual search | Performers | Text reading |
+|---|---|---|---|
+| Scene | Sprite tiles: 81, 27 (Fewer frames) or 9 (Quick); 3–12 frames of the file without a sprite | Cover, up to 4 marker screenshots, then frames of its preview (of the file with All, full size): 5 in all | 5 frames of the file (of its preview with Previews) |
+| Marker | Screenshot, plus a frame every 4 seconds to its end (3–8) | Through its scene | – |
+| Clip | A frame every 4 seconds of the file (3–8; at most 3 with Fewer frames, 2 with Quick) | 4 frames of its preview (of the file with All, full size) | 5 frames of the file |
+| Still image | Thumbnail | Thumbnail (the file with All, full size) | The file (its thumbnail with Previews) |
+
+Any file Stash can play works. A slow drive mostly slows the first update.

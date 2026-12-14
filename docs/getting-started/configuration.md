@@ -1,6 +1,6 @@
 # Configuration
 
-Set everything in [Tools → StashNet](../tools/stashnet.md), next to what it changes. Stash's **Settings → Plugins → StashNet** has nothing to set. Changes save as you click; the address saves with **Save**.
+Set everything in [Tools → StashNet](../features/stashnet-page.md), next to what it changes. Stash's **Settings → Plugins → StashNet** has nothing to set. Changes save as you click; the address saves with **Save**.
 
 ## Features
 
@@ -8,7 +8,7 @@ Choose these first. A feature that's off reads nothing, loads no model and has n
 
 | Feature | Choices | Plugin setting |
 |---|---|---|
-| Performers | **Off**, **Performer indexes only** (reads nothing, suggests from the performer indexes you add), **One scene per performer**, **All scenes and images** (from Stash's previews), **All, full size** (from your files). See [Speed or accuracy](../features/performer-learning.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one`, `previews` or `all` |
+| Performers | **Off**, **Performer indexes only** (reads nothing, suggests from the performer indexes you add), **One scene per performer**, **All scenes and images** (from Stash's previews), **All, full size** (from your files). See [Speed or accuracy](../features/performers.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one`, `previews` or `all` |
 | Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
 | Text reading | **Off**, **Previews** or **Full size**. Runs as its own task, **Read text**, with or without Visual search. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
 
@@ -19,13 +19,13 @@ Existing libraries start with what they had: learned performers count as **All, 
 | Setting | Where | Default | What it does |
 |---|---|---|---|
 | ML server address | General | `http://immich-ml:3003` | Immich ML or stashnet-ml. **Test** checks an address before you save it. On Windows and Mac, use `http://localhost:3003`. |
-| Auto-update | General | off | Runs the updates of the features that are on after you add or edit performers, scenes, images or markers, and once a day for new performer indexes, each only once you've run it yourself. See [performer suggestions](../features/performer-learning.md#auto-update). |
+| Auto-update | General | off | Runs the updates of the features that are on after you add or edit performers, scenes, images or markers, and once a day for new performer indexes, each only once you've run it yourself. See [performer suggestions](../features/performers.md#auto-update). |
 | Learn your tags | Features → Visual search, under Also | on | Learns a search query for each of your tags at every **Update search index** that changed something, in a few seconds. Off, a search for a tag's name looks for what the words mean. See [Your tags](../features/visual-search.md#your-tags). Plugin setting `learnTags`: `true` or `false`. |
 | Workers | General | Auto: half the CPU cores Stash can use (in Docker, within its CPU limit) | Items read at once during updates, and the CPU cores a search uses (at most 4), so it never takes every core from Stash. See [Performance](../reference/performance.md). |
 | Match threshold | Performers → Suggestions | More names (`0.25`) | **More names** or **Surer names** (`0.35`). A value set by hand shows as **Custom**. See [Choosing a match threshold](#choosing-a-match-threshold). |
 | Suggest genders | Performers → Suggestions | everyone | Only suggest the genders ticked. People whose gender isn't known are always suggested. |
 
-Add and remove performer indexes under **Performers → Indexes** in [Tools → StashNet](../tools/stashnet.md).
+Add and remove performer indexes under **Performers → Indexes** in [Tools → StashNet](../features/stashnet-page.md).
 
 The models are fixed: performers use `buffalo_l`, and every performer index is built with it. Visual search uses the CLIP model `ViT-B-16-SigLIP-384__webli`, and text reading uses PaddleOCR's `PP-OCRv5_mobile`. See [Visual search](../features/content-indexing.md#the-model).
 

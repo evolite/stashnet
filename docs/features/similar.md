@@ -1,10 +1,14 @@
-# Similar
+# Similar and For You
+
+Two ways to browse by look, from the [content index](content-indexing.md): what looks like one item, and what looks like the items you like.
+
+## Similar
 
 Finds markers, images and scene moments that look like the one you're watching: the same pose, angle or setting, without words.
 
 **Needs:** the [content index](content-indexing.md). The ML server only for the frame on screen.
 
-**Try it:** [StashNet Playground](../tools/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
+**Try it:** [StashNet Playground](../developers/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself. A plugin could:
@@ -13,10 +17,32 @@ Finds markers, images and scene moments that look like the one you're watching: 
     - **Group loose images into sets.** Images that look alike, such as one photoshoot, become a gallery.
     - **Suggest tags for the frame on screen** from the tags of the items that look most like it. StashGifs does this.
 
-## How it works
+### How it works
 
 1. **The starting picture** is the item's saved pictures: a marker, image or clip as a whole, a scene at its current moment. Or send the frame on screen.
 2. **Every picture in the index is compared** with it.
 3. **The closest come first,** leaving out the item and the rest of its scene.
 
 ![Every still in the library is a dot, and alike pictures land close together, such as beach, pool or kitchen shots. The words "red dress on a beach" land as a dot among the beach stills, and the 5 nearest stills are the answer](../search-map.svg)
+
+## For You
+
+A feed of markers, images and scene moments that look like what you like. StashGifs shows it as **✨ For you**.
+
+**Needs:** the [content index](content-indexing.md), and scenes or images rated above 60 or with an O-count.
+
+**Try it:** [StashNet Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
+
+!!! tip "Build on it"
+    StashNet doesn't do these itself. A plugin you write could:
+
+    - **Suggest ratings.** Offer each unrated scene the rating of the rated scenes it looks most like ([`similar`](../developers/plugin-api.md#similar)).
+    - **Smart playlists.** Saved [`search`](../developers/plugin-api.md#search) phrases such as "beach" or "red dress", next to the For you feed.
+
+### How it works
+
+1. **A sample of your favourites:** up to 100 rated or O-counted scenes and images, picked at random each call. Higher ratings and more O's are picked more often.
+2. **Every picture is ranked** by its closest favourite, so the feed mixes look-alikes of different favourites.
+3. **What you know is left out:** the favourites themselves and the markers of liked scenes.
+
+Each call gives a new mix; send a `seed` to repeat one.

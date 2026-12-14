@@ -6,9 +6,9 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 **Needs:** **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](https://evolite.github.io/stashnet-ml/) 0.3 or later. [Visual search](content-indexing.md) is optional ([Studios](#studios) says what it changes).
 
-**Run it:** **Read text** in [Tools → StashNet](../tools/stashnet.md). Its **Text read** row shows how many items are read and how many the next run reads. Later runs read only new or changed files. [Auto-update](performer-learning.md#auto-update) runs it after **Update search index**. Results are saved every minute, so a stopped run keeps them.
+**Run it:** **Read text** in [Tools → StashNet](stashnet-page.md). Its **Text read** row shows how many items are read and how many the next run reads. Later runs read only new or changed files. [Auto-update](performers.md#auto-update) runs it after **Update search index**. Results are saved every minute, so a stopped run keeps them.
 
-**Try it:** [StashNet Playground](../tools/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text) returns one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each item names.
+**Try it:** [StashNet Playground](../developers/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text) returns one item's text, the items whose text contains some words (case, spaces and punctuation ignored), and the studios and performers each item names.
 
 !!! tip "Build on it"
     StashNet doesn't do these itself. A plugin can:
@@ -21,7 +21,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 ## Previews or files
 
-Set under **Text reading** at the top of [Tools → StashNet](../tools/stashnet.md):
+Set under **Text reading** at the top of [Tools → StashNet](stashnet-page.md):
 
 - **Previews** reads each scene's preview (640×360) and each still's thumbnail.
 - **Full size** reads the video and image files, at up to 1280 px. It names more studios right, because small watermarks are unreadable at 640×360.

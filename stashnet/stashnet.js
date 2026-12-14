@@ -239,7 +239,7 @@
       return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
     }, [onFinished]);
     if (!jobs.length && !actions) return null;
-    return h(Section, { title: "Tasks", docs: "tools/stashnet/#tasks" }, h(Card, null,
+    return h(Section, { title: "Tasks", docs: "features/stashnet-page/#tasks" }, h(Card, null,
       actions,
       jobs.map((job) => {
         const percent = job.progress == null ? null : Math.round(job.progress * 100);
@@ -460,7 +460,7 @@
   const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const FEATURES = [
     {
-      id: "faces", setting: "faceLearning", name: "Performers", docs: "features/performer-learning/#speed-or-accuracy",
+      id: "faces", setting: "faceLearning", name: "Performers", docs: "features/performers/#speed-or-accuracy",
       accuracy: "reference/accuracy/#speed-or-accuracy", performance: "reference/performance/#first-updates",
       quality: "Right performer", qualityFrom: 70,
       gives: "Performer suggestions: suggests performers for a frame, a scene or an image.",
@@ -779,7 +779,7 @@
     return h("div", { className: "stashnet-features" },
       h("div", { className: "stashnet-features-head" },
         h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?",
-          h(Help, { docs: "tools/stashnet/#features", about: "Features" })),
+          h(Help, { docs: "features/stashnet-page/#features", about: "Features" })),
         h("span", { className: "small text-muted" },
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },
@@ -1009,7 +1009,7 @@
     const learning = data.features?.faces;
     const learnsNothing = learning === "databases";
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
-    return h(Section, { title: "Performers", docs: "features/performer-learning/" },
+    return h(Section, { title: "Performers", docs: "features/performers/" },
       h(Indexes, { data, reload: page.reload }),
       h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Performer indexes only"
         : `Performer gallery ${number(data.faces.performers)} performers` },
@@ -1090,7 +1090,7 @@
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
         h(Row, {
-          state: "info", name: "Auto-update", docs: "features/performer-learning/#auto-update",
+          state: "info", name: "Auto-update", docs: "features/performers/#auto-update",
           sub: "Updates the features that are on after you add or edit something, and once a day.",
         }, h(Switch, { id: "stashnet-auto-update", label: "Auto-update", on: data.faces.auto_update.on,
           onChange: (value) => save({ autoUpdate: value }) })),
@@ -1151,18 +1151,18 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}tools/stashnet/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version }), body);
+    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}features/stashnet-page/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
   const PLAYGROUND = `${PATH}-playground`; // not under PATH: Stash would show both pages
   // types: what can be picked as the item
   const TESTS = {
-    Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performer-suggestions/" },
+    Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
     Search: { mode: "search", docs: "features/visual-search/" },
-    Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/" },
+    Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
-    "For you": { mode: "for_you", docs: "features/for-you/" },
+    "For you": { mode: "for_you", docs: "features/similar/#for-you" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
   };
@@ -1603,7 +1603,7 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page" },
-      h(Title, { text: "StashNet Playground", docs: `${DOCS}tools/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
         className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
