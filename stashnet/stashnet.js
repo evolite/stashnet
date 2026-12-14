@@ -20,7 +20,21 @@
   const DOCS = "https://evolite.github.io/stashnet/";
   const GUIDE = `${DOCS}getting-started/tldr/`;
 
+  // Stash's own GraphQL client (PluginApi.utils.StashService), so calls go the way Stash's do; without it (an older
+  // Stash), fetch. Nothing is cached: StashNet's answers change between calls.
+  const STASH = api.utils?.StashService;
+  const client = STASH?.getClient && api.libraries.Apollo?.gql ? STASH.getClient() : null;
+  const parsed = new Map();
+  const document_ = (text) => parsed.get(text) || parsed.set(text, api.libraries.Apollo.gql(text)).get(text);
+
   async function gql(query, variables) {
+    if (client) {
+      const mutation = /^\s*mutation\b/.test(query);
+      const result = mutation
+        ? await client.mutate({ mutation: document_(query), variables, fetchPolicy: "no-cache" })
+        : await client.query({ query: document_(query), variables, fetchPolicy: "no-cache" });
+      return result.data;
+    }
     const response = await fetch(new URL("graphql", document.baseURI), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -30,6 +44,57 @@
     if (body.errors) throw new Error(body.errors[0].message);
     return body.data;
   }
+
+  // Stash's job queue as it changes: every listener gets the whole list on each change. jobsSubscribe sends each
+  // job's changes as they happen, as on Settings → Tasks; without it, jobQueue is asked every few seconds.
+  const JOB_FIELDS = "id status description progress subTasks";
+  const jobFeed = (() => {
+    const listeners = new Set();
+    let jobs = null, stop = null;
+    const gone = new Set();  // jobs that ended while jobQueue was being asked: its answer may still list them
+    const emit = (next) => { jobs = next; listeners.forEach((listener) => listener(jobs)); };
+    const load = () => {
+      gone.clear();
+      return gql(`{ jobQueue { ${JOB_FIELDS} } }`).then(({ jobQueue }) => emit((jobQueue || []).filter((j) => !gone.has(j.id))));
+    };
+    function subscribe() {
+      const watch = client.subscribe({ query: document_(`subscription { jobsSubscribe { type job { ${JOB_FIELDS} } } }`) })
+        .subscribe({
+          next: ({ data }) => {
+            const { type, job } = data.jobsSubscribe;
+            const others = (jobs || []).filter((j) => j.id !== job.id);
+            if (type === "REMOVE") { gone.add(job.id); emit(others); }
+            else if (type === "ADD" || (jobs || []).some((j) => j.id === job.id)) emit(type === "ADD" ? [...others, job]
+              : (jobs || []).map((j) => (j.id === job.id ? job : j)));
+          },
+          error: () => { stop = null; if (listeners.size) start(); },  // the socket dropped: pick it up again
+        });
+      void load().catch(() => {});  // after subscribing, so no change falls between the two
+      return () => watch.unsubscribe();
+    }
+    function poll() {
+      let timer, alive = true;
+      const next = () => load().catch(() => {}).finally(() => {
+        if (alive) timer = setTimeout(next, jobs?.length ? 2000 : 5000);
+      });
+      void next();
+      return () => { alive = false; clearTimeout(timer); };
+    }
+    const start = () => { stop = client?.subscribe ? subscribe() : poll(); };
+    return {
+      listen(listener) {
+        listeners.add(listener);
+        if (!stop) start();
+        else if (jobs) listener(jobs);
+        return () => {
+          listeners.delete(listener);
+          if (!listeners.size && stop) { stop(); stop = null; jobs = null; }
+        };
+      },
+      // a job was started here: without the subscription, look at once instead of at the next poll
+      started: () => { if (!client?.subscribe) void load().catch(() => {}); },
+    };
+  })();
 
   const RUN = "mutation($a: Map) { runPluginOperation(plugin_id: \"stashnet\", args: $a) }";
   const ask = (args) => gql(RUN, { a: args }).then((data) => data.runPluginOperation);
@@ -55,16 +120,21 @@
     });
   }
 
-  // a job was started here: the Stash tasks card looks at once instead of at its next poll
-  const JOB_STARTED = "stashnet-job-started";
-  const jobStarted = (id) => { window.dispatchEvent(new Event(JOB_STARTED)); return id; };
-
-  async function waitForJob(id, alive) {
-    while (alive.current) {
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      const { jobQueue } = await gql("{ jobQueue { id } }");
-      if (!(jobQueue || []).some((job) => job.id === id)) return;
-    }
+  // until job `id` has left Stash's queue (done, stopped or failed), or `alive.current` turns false. A job that's
+  // queued is listed (as READY), so one not listed within 5 s has already ended.
+  function waitForJob(id, alive) {
+    jobFeed.started();
+    return new Promise((resolve) => {
+      let seen = false, done = false, ticks = 0, stop = null;
+      const end = () => { if (done) return; done = true; clearInterval(timer); stop?.(); resolve(); };
+      const timer = setInterval(() => { if (!alive.current || (!seen && ++ticks >= 5)) end(); }, 1000);
+      stop = jobFeed.listen((jobs) => {
+        const queued = jobs.some((job) => job.id === String(id));
+        seen ||= queued;
+        if (seen && !queued) end();
+      });
+      if (done) stop();
+    });
   }
 
   const number = (value) => Number(value || 0).toLocaleString("en-US");
@@ -215,7 +285,7 @@
     async function follow(start, label = "Queued") {
       setState(label);
       try {
-        await waitForJob(jobStarted(await start()), alive);
+        await waitForJob(await start(), alive);
         if (alive.current) await done();
         if (alive.current) setState(null);
       } catch (error) {
@@ -232,32 +302,15 @@
 
   // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. A finished
   // task reloads the page, as it may have changed what the checks count.
-  const JOBS = "{ jobQueue { id status description progress subTasks } }";
   function StashTasks({ onFinished, actions }) {
     const [jobs, setJobs] = React.useState([]);
     const seen = React.useRef(new Set());
-    React.useEffect(() => {
-      let alive = true;
-      let timer;
-      async function poll() {
-        try {
-          const { jobQueue } = await gql(JOBS);
-          if (!alive) return;
-          const now = jobQueue || [];
-          const ids = new Set(now.map((job) => job.id));
-          if ([...seen.current].some((id) => !ids.has(id))) onFinished();
-          seen.current = ids;
-          setJobs(now);
-        } catch (error) {
-          // the card stays as it was; the next poll tries again
-        }
-        if (alive) timer = setTimeout(poll, seen.current.size ? 2000 : 5000);
-      }
-      const now = () => { clearTimeout(timer); void poll(); };
-      window.addEventListener(JOB_STARTED, now);
-      void poll();
-      return () => { alive = false; clearTimeout(timer); window.removeEventListener(JOB_STARTED, now); };
-    }, [onFinished]);
+    React.useEffect(() => jobFeed.listen((now) => {
+      const ids = new Set(now.map((job) => job.id));
+      if ([...seen.current].some((id) => !ids.has(id))) onFinished();
+      seen.current = ids;
+      setJobs(now);
+    }), [onFinished]);
     if (!jobs.length && !actions) return null;
     return h(Section, { title: "Tasks", docs: "features/stashnet-page/#tasks" }, h(Card, null,
       actions,
@@ -611,6 +664,9 @@
     const current = await pluginSettings();
     await gql("mutation($p: ID!, $i: Map!) { configurePlugin(plugin_id: $p, input: $i) }",
       { p: PLUGIN, i: { ...current, ...changes } });
+    // Stash's own pages (Settings → Plugins) keep the settings they read: make them read them again
+    client?.cache.evict({ id: "ROOT_QUERY", fieldName: "configuration" });
+    client?.cache.gc();
   }
 
   // One feature: its choices while it's not chosen or opened, else one line that opens it again.
