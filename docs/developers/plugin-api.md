@@ -147,7 +147,7 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
 }
 ```
 
-- One entry per person on screen, biggest first. Without one, the whole clip is one entry with `box: []`.
+- One entry per person on screen, biggest first. Without one, the whole clip is one entry with `box: []`, and `picture`: a square base64 JPEG of the clearest face in the frames StashNet read (left out when there's none). Show it where you'd crop the box. With two or more people in those frames, it may not be the one matched.
 - `local: false`: not in Stash yet. `stash_ids`, `name` and `image_url` let you create it.
 - An unknown gender in `genders` is a GraphQL error.
 

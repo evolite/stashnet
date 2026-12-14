@@ -428,6 +428,10 @@
                 },
                 "description": "[x1, y1, x2, y2], or [] for the whole clip."
               },
+              "picture": {
+                "type": "string",
+                "description": "With box [], base64 JPEG (square) of the clearest face in the frames read around the moment. Left out when none could be cut."
+              },
               "matches": {
                 "type": "array",
                 "items": {

@@ -2471,15 +2471,45 @@ def item_frames(stash, item):
 
 
 def clip_faces(frames):
-    """Faces of each readable frame; unreadable frames are skipped (the current frame alone still works)."""
+    """(faces, JPEG) of each readable frame; unreadable frames are skipped (the current frame alone still works).
+    The JPEGs are kept until the answer is ready, for face_picture()."""
     def read(frame):
         try:
-            return ml_faces(extract_frame(*frame))
+            image = extract_frame(*frame)
+            return ml_faces(image), image
         except Exception as e:
             log("w", f"identify: skipping frame {frame[1]}s: {e}")
             return None
     with ThreadPoolExecutor(max(1, min(IDENTIFY_WORKERS, len(frames)))) as pool:
-        return [faces for faces in pool.map(read, frames) if faces is not None]
+        return [r for r in pool.map(read, frames) if r is not None]
+
+
+FACE_PICTURE = 192  # px, the side of the square face picture identify sends when no face is on screen
+
+
+def face_picture(frames, images):
+    """Base64 JPEG of the clearest face in the frames (detection score times size), a square around it, for an
+    answer with no face on screen to show; None when there's no face or it can't be cut out. It's pooled like the
+    match: with two or more people in the frames, it may not be the one matched."""
+    found = [(face[0], image) for faces, image in zip(frames, images) if image for face in faces]
+    if not found:
+        return None
+    box, image = max(found, key=lambda f: f[0][5] * max(f[0][4], 0) ** 0.5)
+    x1, y1, x2, y2 = box[:4]
+    side = round(max(x2 - x1, y2 - y1) * 1.6)
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    crop = (f"crop='min({side},min(iw,ih))':'min({side},min(iw,ih))':'max(0,min({cx}-out_w/2,iw-out_w))'"
+            f":'max(0,min({cy}-out_h/2,ih-out_h))',scale={FACE_PICTURE}:{FACE_PICTURE}")
+    cmd = ["ffmpeg", "-v", "error", "-i", "-", *ONE_FRAME, "-vf", crop, "-f", "image2pipe", *JPEG, "-"]
+    try:
+        out = subprocess.run(cmd, input=image, capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        log("w", f"identify: no face picture: {e}")
+        return None
+    if out.returncode != 0 or not out.stdout:
+        log("w", f"identify: no face picture: {out.stderr.decode(errors='replace').strip()[:200]}")
+        return None
+    return base64.b64encode(out.stdout).decode()
 
 
 def build_index(gallery, performers, reuse=False, if_stale=False):
@@ -2594,36 +2624,41 @@ def identify(conn, args):
         read = None
     if read is None:
         return answer("ml_unreachable")
-    current, frames, weights = read
+    current, frames, weights, images = read
     if frames is None:
         return answer("unreadable")
     if not any(frames):
         return answer(None)
-    # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
+    # anchored on the faces on screen; with none there, everyone in the clip is pooled: no box to show, so the
+    # clearest face of the other frames is sent as a picture instead
     tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
     faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit, genders)}
              for box, track in tracks]
+    picture = None if current else face_picture(frames, images)
+    if picture:
+        faces[0]["picture"] = picture
     return answer(None, faces, sum(1 for f in frames if f))
 
 
 def identify_frames(stash, args, item):
-    """(faces on screen, faces per frame, weights) for identify, None when Immich ML isn't reachable, with faces per
-    frame None when nothing of the item can be read. The frame
-    from the caller counts most; without one, all frames are read from the item's file (no faces on screen then,
-    since the caller has no image to put boxes on)."""
+    """(faces on screen, faces per frame, weights, JPEG per frame) for identify, None when Immich ML isn't
+    reachable, with faces per frame None when nothing of the item can be read. The frame from the caller counts
+    most (its JPEG isn't kept: a face found there has a box); without one, all frames are read from the item's
+    file (no faces on screen then, since the caller has no image to put boxes on)."""
     if args.get("image"):
         current = ml_faces(base64.b64decode(args["image"]))
-        frames = [current] + clip_faces(clip_frames(stash, item))
-        return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
+        read = clip_faces(clip_frames(stash, item))
+        frames = [current] + [faces for faces, _ in read]
+        return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1), [None] + [image for _, image in read]
     targets = item_frames(stash, item)
     if not targets:
-        return [], None, []  # no such item, or no file to read
+        return [], None, [], []  # no such item, or no file to read
     if not ml_reachable():
         return None
-    frames = clip_faces(targets)
-    if not frames:
-        return [], None, []
-    return [], frames, [1.0] * len(frames)
+    read = clip_faces(targets)
+    if not read:
+        return [], None, [], []
+    return [], [faces for faces, _ in read], [1.0] * len(read), [image for _, image in read]
 
 
 def suggest_for_track(stash, index, track, weights, exclude, limit, genders=None):
