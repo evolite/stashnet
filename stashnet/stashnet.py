@@ -491,7 +491,7 @@ DELTA_MARGIN = 120  # seconds a delta update looks back past the last listing, f
 def filter_time(when):
     """`when` (seconds) as Stash's filters compare it: RFC 3339 with the offset. Stash compares the stored text,
     so "2026-12-14 17:00:00" (a space, not a T) would count every item of that day as later."""
-    return datetime.datetime.fromtimestamp(when).astimezone().isoformat(timespec="seconds")
+    return datetime.datetime.fromtimestamp(when, datetime.timezone.utc).isoformat(timespec="seconds")
 
 
 def changed_since(kind, since):
