@@ -1,6 +1,6 @@
-# Speed Improvements
+# Optimizations
 
-What got faster and what it means for you. Current numbers: [Performance](performance.md).
+What got faster and what it means for you, and what was tried and left out. Current numbers: [Performance](performance.md).
 
 ## Performers
 
@@ -34,3 +34,15 @@ What got faster and what it means for you. Current numbers: [Performance](perfor
 
 - **Frames are averaged in numpy.** The keyframes are averaged into one picture instead of using ffmpeg's mix filter. The same frames are reused when read one by one.
 - **Names are found in one pass.** Each text is read once, not once per name.
+
+## Tried and left out
+
+### Several pictures per call to the ML server
+
+Immich ML takes one picture per request, so the search index sends a scene's sprite tiles one by one (4 requests at once). We tried a [stashnet-ml](stashnet-ml.md) that takes many pictures in one call and runs them through the search model together. Measured in December 2026:
+
+- **It works without changing the model file.** Immich's export of the search model takes one picture at a time; stashnet-ml can change that in memory when it loads the model. The vectors are the same as one at a time (differences of about 1e-7), so an index stays valid.
+- **The gain is small.** On an AMD RX 9070 (ROCm 7.2), a picture took 9.3 ms one at a time and 7.3 ms in batches of 8: a scene's 81 sprite tiles in 0.59 s instead of 0.75 s. On a CPU, 716 ms instead of 828 ms.
+- **It costs a lot.** On AMD GPUs the model is compiled again for each batch size: 129 s and about 5 GB of memory the first time. A second copy of the model sits in GPU memory, stashnet-ml needs another library, and Immich ML doesn't have the call, so only stashnet-ml users would gain.
+
+Not done: about 20% isn't worth that. Reading fewer sprite tiles per scene, skipping ones that look almost the same as their neighbour, would be faster with Immich ML and stashnet-ml alike; it needs an accuracy check first.
