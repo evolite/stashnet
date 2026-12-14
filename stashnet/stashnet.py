@@ -3464,7 +3464,7 @@ DUPLICATE_MIDDLE = (0.35, 0.75)  # where in the shorter clip a cut is checked ag
 DUPLICATE_MIDDLE_SECONDS = 2  # read at each of those points, with 1 s of slack either side in the longer clip
 DUPLICATE_MIDDLE_BITS = 9  # most differing bits there, on average, for the cut to hold
 DUPLICATE_BARS = 0.8  # a clip whose picture fills less of its width or height than this has black bars
-DUPLICATE_CHECK = 2  # version of middle_matches(): saved verdicts of another version are checked again
+DUPLICATE_CHECK = 3  # version of middle_matches(): saved verdicts of another version are checked again
 DUPLICATE_FLAT = 8  # a frame hash with fewer bits set (or more than 64 minus this) is a flat picture: black, a fade
 DUPLICATE_COMMON = 10  # an item that opens like more items than this has an intro (a studio's), so look past it
 DUPLICATE_SAVE = 500  # checks further in between saves of frames.json, so a stopped run keeps most of its work
@@ -3476,6 +3476,19 @@ def _dhash_rows(raw):
     px = np.frombuffer(raw, np.uint8)
     px = px[:px.size // 72 * 72].reshape(-1, 8, 9).astype(int)
     return [int("".join("1" if d else "0" for d in (f[:, 1:] > f[:, :-1]).ravel()), 2) for f in px]
+
+
+# a frame's hash mirrored left to right, a byte at a time: each byte is a row of the 9x8 frame, and mirroring a row
+# reverses its bits and turns every "brighter than the pixel on its left" around
+_MIRROR = None
+
+
+def _mirror(hashes):
+    """The hashes of the same frames mirrored left to right, worked out from the hashes: nothing is read again."""
+    global _MIRROR
+    if _MIRROR is None:
+        _MIRROR = np.array([~int(f"{v:08b}"[::-1], 2) & 0xFF for v in range(256)], np.uint8)
+    return _MIRROR[np.asarray(hashes, np.uint64).astype(">u8").view(np.uint8)].view(">u8").astype(np.uint64)
 
 
 def hashes_at(path, at, seconds):
@@ -3532,6 +3545,8 @@ def cut_start(short, long, after=0):
     if len(opening) < n or len(long) < n:
         return None
     d = _distances(opening, long)
+    if not ((d <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE).any():  # a copy mirrored left to right
+        d = _distances(_mirror(opening), long)
     ok = (d <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE
     if not ok.any():
         return None
@@ -3598,9 +3613,10 @@ def unboxed_hashes_at(path, at, seconds):
 
 
 def _close(a, b):
-    """Two seconds `a` turn up in `b`, allowing the slack `b` has: DUPLICATE_MIDDLE_BITS on average at the best
-    offset."""
-    return len(a) >= DUPLICATE_RATE and len(b) >= len(a) and _distances(a, b).mean(1).min() <= DUPLICATE_MIDDLE_BITS
+    """Two seconds `a` turn up in `b`, as they are or mirrored, allowing the slack `b` has: DUPLICATE_MIDDLE_BITS on
+    average at the best offset."""
+    return len(a) >= DUPLICATE_RATE and len(b) >= len(a) and min(
+        _distances(a, b).mean(1).min(), _distances(_mirror(a), b).mean(1).min()) <= DUPLICATE_MIDDLE_BITS
 
 
 def middle_matches(short, long, start):

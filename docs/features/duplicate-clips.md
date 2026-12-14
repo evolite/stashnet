@@ -1,6 +1,6 @@
 # Duplicates
 
-Finds videos that are in your library more than once: the same clip at another resolution or bitrate, or a shorter cut of a longer one. Clips (videos Stash lists as images), scenes and markers are compared with each other. A plugin asks with the [`duplicates` mode](../developers/plugin-api.md#duplicates) and decides what to do with the copies.
+Finds videos that are in your library more than once: the same clip at another resolution or bitrate, mirrored left to right, or a shorter cut of a longer one. A copy that's also cropped or zoomed isn't found. Clips (videos Stash lists as images), scenes and markers are compared with each other. A plugin asks with the [`duplicates` mode](../developers/plugin-api.md#duplicates) and decides what to do with the copies.
 
 **Needs:** the [content index](content-indexing.md).
 
