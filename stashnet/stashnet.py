@@ -527,11 +527,15 @@ class Stash:
         """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}). A
         marker's tags include its primary tag, and an item's tags their parents that are tags in use themselves
         (learned.with_parents: Sloppy Blowjob counts as Blowjob, a category like Acts isn't a tag)."""
-        data = self.query(
-            "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
-            "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
-            "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
-            "findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }")
+        if _LIBRARY is not None:
+            data = {"findScenes": {"scenes": _LIBRARY["scene"]}, "findImages": {"images": _LIBRARY["image"]},
+                    "findSceneMarkers": {"scene_markers": _LIBRARY["marker"]}, "findTags": {"tags": _LIBRARY["tag"]}}
+        else:
+            data = self.query(
+                "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
+                "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
+                "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
+                "findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }")
         items = {}
         for kind, field, rows in (("scene", "findScenes", "scenes"), ("image", "findImages", "images"),
                                   ("marker", "findSceneMarkers", "scene_markers")):
@@ -601,10 +605,10 @@ class Stash:
             return {k: v for part in parts for k, v in part.result().items()}
 
     def marker_sources(self):
-        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot stream "
-                             "seconds end_seconds scene { files { path duration size } } } } }")
+        markers = library_rows(self, "marker", "{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot "
+                                      "stream seconds end_seconds scene { files { path duration size } } } } }")
         out = {}
-        for m in markers["findSceneMarkers"]["scene_markers"]:
+        for m in markers:
             shot = m.get("screenshot")
             f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
             start = float(m.get("seconds") or 0)
@@ -617,10 +621,11 @@ class Stash:
         return out
 
     def image_sources(self):
-        images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
-                            "visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } } } } }")
+        images = library_rows(self, "image", "{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
+                                    "visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } } "
+                                    "} } }")
         out = {}
-        for i in images["findImages"]["images"]:
+        for i in images:
             thumb = (i.get("paths") or {}).get("thumbnail")
             f = (i.get("visual_files") or [None])[0] or {}
             if f.get("path") and f.get("duration"):
@@ -633,10 +638,10 @@ class Stash:
         return out
 
     def scene_sources(self):
-        scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
-                            "files { path duration size } } } }")
+        scenes = library_rows(self, "scene", "{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
+                                    "files { path duration size } } } }")
         out = {}
-        for s in scenes["findScenes"]["scenes"]:
+        for s in scenes:
             f = (s.get("files") or [None])[0]
             if f and f.get("path") and f.get("duration"):
                 paths = s.get("paths") or {}
@@ -2412,7 +2417,50 @@ def scenes_with_new_sprite(stash, index, sources, stored):
     return found
 
 
+_LIBRARY = None  # while update_search runs: {"scene" / "image" / "marker" / "tag": rows}, see read_library()
+LIBRARY_FIELDS = {"scene": ("findScenes", "scenes"), "image": ("findImages", "images"),
+                  "marker": ("findSceneMarkers", "scene_markers"), "tag": ("findTags", "tags")}
+
+
+def library_rows(stash, kind, query):
+    """Every scene, image or marker (`kind`): from the update's snapshot of the library (read_library()) when
+    there is one, else asked with `query`."""
+    if _LIBRARY is not None:
+        return _LIBRARY[kind]
+    field, key = LIBRARY_FIELDS[kind]
+    return stash.query(query)[field][key]
+
+
+def read_library(stash):
+    """Every scene, image, marker and tag with what any step of an update needs of them (search sources,
+    duplicates, learned tags): one query per type, side by side, instead of each step asking again (4.1 s to
+    2.2 s on 17,000 items)."""
+    video = f"{{ {VIDEO_FIELDS} }}"
+    queries = {
+        "scene": f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id paths {{ sprite vtt }} tags {{ name }} "
+                 f"files {video} }} }} }}",
+        "image": f"{{ findImages(filter: {{per_page: -1}}) {{ images {{ id paths {{ thumbnail }} tags {{ name }} "
+                 f"visual_files {{ ... on ImageFile {{ path }} ... on VideoFile {video} }} }} }} }}",
+        "marker": f"{{ findSceneMarkers(filter: {{per_page: -1}}) {{ scene_markers {{ id screenshot stream seconds "
+                  f"end_seconds primary_tag {{ name }} tags {{ name }} scene {{ id files {video} }} }} }} }}",
+        "tag": "{ findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }"}
+    with ThreadPoolExecutor(len(queries)) as pool:
+        asked = {kind: pool.submit(stash.query, q) for kind, q in queries.items()}
+        return {kind: future.result()[LIBRARY_FIELDS[kind][0]][LIBRARY_FIELDS[kind][1]]
+                for kind, future in asked.items()}
+
+
 def update_search(conn):
+    """Update search index with the library read once (read_library()) for all its steps."""
+    global _LIBRARY
+    _LIBRARY = read_library(Stash(conn))
+    try:
+        return update_search_from(conn)
+    finally:
+        _LIBRARY = None
+
+
+def update_search_from(conn):
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     stored, sources = index.sources(), stash.search_sources()
@@ -3205,8 +3253,8 @@ def asked_duplicates(conn):
 def video_clips(stash):
     """{image id: video file} of every image that is a video clip."""
     clips = {}
-    for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
-                         f"{VIDEO_FIELDS} }} }} }} }} }}")["findImages"]["images"]:
+    for i in library_rows(stash, "image", "{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile "
+                                 f"{{ {VIDEO_FIELDS} }} }} }} }} }}"):
         f = (i.get("visual_files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             clips[i["id"]] = f
@@ -3246,8 +3294,7 @@ def duplicate_clips(stash):
 
 def duplicate_scenes(stash):
     items = {}
-    for s in stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { "
-                         f"{VIDEO_FIELDS} }} }} }} }}")["findScenes"]["scenes"]:
+    for s in library_rows(stash, "scene", f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id files {{ {VIDEO_FIELDS} }} }} }} }}"):
         f = (s.get("files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
@@ -3256,9 +3303,8 @@ def duplicate_scenes(stash):
 
 def duplicate_markers(stash):
     items = {}
-    for m in stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds end_seconds "
-                         f"stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"
-                         )["findSceneMarkers"]["scene_markers"]:
+    for m in library_rows(stash, "marker", "{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
+                                  f"end_seconds stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"):
         scene = m.get("scene") or {}
         f = (scene.get("files") or [None])[0] or {}
         start = float(m.get("seconds") or 0)

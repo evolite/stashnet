@@ -18,7 +18,7 @@ What got faster and what it means for you. Current numbers: [Performance](perfor
 - **Searches use several threads,** up to the Workers setting.
 - **Tag learning, duplicates and For you average frames faster.**
 - **Each item's average picture is saved with the index.** Studio suggestions, duplicates and tag learning read it instead of averaging every frame again: about 1.5 s less per call on 160,000 pictures.
-- **An update asks Stash for scenes, images and markers at once,** not one after the other.
+- **An update asks Stash for its scenes, images, markers and tags once,** side by side, and every step of it (search, duplicates, tag learning) reads that: ~2 s less waiting on Stash per update.
 
 ## Duplicates
 
