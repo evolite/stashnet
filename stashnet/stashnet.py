@@ -596,7 +596,9 @@ class Stash:
         marker preview url or None, path, file size, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
         url, vtt url, path, duration): the tiles of Stash's scrubber sprite, or decoded frames when the scene has
         no sprite."""
-        return {**self.marker_sources(), **self.image_sources(), **self.scene_sources()}
+        with ThreadPoolExecutor(3) as pool:  # Stash answers them side by side: 2.0 s to 1.4 s on 17,000 items
+            parts = [pool.submit(read) for read in (self.marker_sources, self.image_sources, self.scene_sources)]
+            return {k: v for part in parts for k, v in part.result().items()}
 
     def marker_sources(self):
         markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot stream "
@@ -2652,12 +2654,14 @@ def prepare_duplicates(conn):
     started = time.time()
     _RUN = {"items": {}, "vectors": {}}  # read once for every combination
     try:
+        asked = asked_duplicates(conn)
         try:
+            duplicate_items(Stash(conn), {"image", *(t for of, against in asked for t in (*of, *against))})
             groups = typed_duplicates(conn, ("image",), ("image",))
         except Exception as e:
             log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
             return None
-        for of, against in asked_duplicates(conn):
+        for of, against in asked:
             try:
                 typed_duplicates(conn, of, against)
             except Exception as e:
@@ -2668,7 +2672,8 @@ def prepare_duplicates(conn):
     return len(groups)
 
 
-_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?}
+_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?,
+#              cache_keys?: {item: clip_cache_key}, cuts?: {(seq, seq, after): cut_start}}
 
 
 def run_index(conn):
@@ -3041,6 +3046,12 @@ def _order(kind, item_id):
     return kind, int(item_id)
 
 
+@functools.lru_cache(maxsize=None)
+def _key_order(key):
+    """_order of an item key ("image:12"): sorting look-alike pairs asks for it a million times."""
+    return _order(*key.split(":"))
+
+
 def keeper_order(items, members):
     """The members that are files (not markers), the one to keep first."""
     files = [c for c in members if items[c]["type"] != "marker"]
@@ -3076,7 +3087,7 @@ def same_items(stash, index, items, of, against, types, saved=None):
     """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs between the keys `of`
     and `against` that are the same clip; saved: where to keep the look-alike pairs between runs."""
     pairs = lookalike_pairs(index, items, of, against, saved)
-    return same_clip_pairs(stash, index.dir, items, pairs, types) if pairs else []
+    return same_clip_pairs(stash, index.dir, items, pairs, types, saved) if pairs else []
 
 
 def duplicates(conn, args):
@@ -3148,16 +3159,15 @@ def duplicate_items(stash, types):
     in one. An item is its file's fields plus type, id and offset (where it starts in the file); a marker also has
     its scene's id and preview (the url of the mp4 Stash makes of it), its length running to its end or for
     MARKER_LENGTH seconds."""
-    items = {}
-    for kind, read in (("image", duplicate_clips), ("scene", duplicate_scenes), ("marker", duplicate_markers)):
-        if kind in types:
-            if _RUN is None:
-                items.update(read(stash))
-            else:
-                if kind not in _RUN["items"]:
-                    _RUN["items"][kind] = read(stash)
-                items.update(_RUN["items"][kind])
-    return items
+    kinds = [(kind, read) for kind, read in (("image", duplicate_clips), ("scene", duplicate_scenes),
+                                             ("marker", duplicate_markers)) if kind in types]
+    known = {} if _RUN is None else _RUN["items"]
+    with ThreadPoolExecutor(3) as pool:  # Stash answers them side by side
+        reading = {kind: pool.submit(read, stash) for kind, read in kinds if kind not in known}
+        found = {kind: known[kind] if kind in known else reading[kind].result() for kind, _ in kinds}
+    if _RUN is not None:
+        _RUN["items"].update(found)
+    return {k: v for kind, _ in kinds for k, v in found[kind].items()}
 
 
 def duplicate_clips(stash):
@@ -3221,7 +3231,8 @@ def lookalike_pairs(index, items, of, against, saved=None):
         pairs |= look.between(rows_of, np.intersect1d(rows_against, new))
     else:
         pairs = look.between(rows_of, rows_against)
-    pairs = sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
+    place = {k: n for n, k in enumerate(look.by_rank)}  # key order as an int: sorting 100,000s of pairs
+    pairs = sorted(pairs, key=lambda p: place[p[0]] * len(place) + place[p[1]])
     if saved:
         save_lookalikes(saved, before, stamps, pairs)
     return [tuple(p) for p in pairs]
@@ -3263,7 +3274,7 @@ class Lookalikes:
 
     def __init__(self, vectors, keys, items):
         self.vectors, self.items = vectors, items
-        order = sorted(range(len(keys)), key=lambda n: _order(*keys[n].split(":")))
+        order = sorted(range(len(keys)), key=lambda n: _key_order(keys[n]))
         self.rank = np.argsort(np.array(order))  # rank[row]: the row's place in key order
         self.by_rank = [keys[n] for n in order]
         self.marker = np.array([items[k]["type"] == "marker" for k in self.by_rank])
@@ -3301,21 +3312,32 @@ def clip_cache_key(f):
     return key if kind == "image" else f"{kind}:{key}"
 
 
+def item_cache_keys(items):
+    """{item: clip_cache_key} of `items`, worked out once per prepare_duplicates for each set of items."""
+    if _RUN is None:
+        return {c: clip_cache_key(f) for c, f in items.items()}
+    memo = _RUN.setdefault("cache_keys", {})
+    return {c: memo[c] if c in memo else memo.setdefault(c, clip_cache_key(f)) for c, f in items.items()}
+
+
 def _cache_key_type(part):
     head = part.split(":", 1)[0]
     return head if head in ("scene", "marker") else "image"
 
 
-def same_clip_pairs(stash, folder, items, pairs, types):
+def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs that are the same clip.
     Each item's opening is read once (cut_start()); only pairs whose openings match have their middles read
     (middle_matches()). Both are kept in frames.json between runs, for items that still exist (of `types`; those of
-    other types are kept as they are); an item that can't be read is tried again next run."""
+    other types are kept as they are); an item that can't be read is tried again next run. With `saved` (the
+    look-alike pairs' file), the answer is kept next to it with a digest of what it came from, so a run where
+    those are as before (all openings read, the same pairs, files and saved verdicts) answers without comparing."""
     cache_path = os.path.join(folder, "frames.json")
     cache = people.read_json(cache_path, {})
-    key = {c: clip_cache_key(items[c]) for pair in pairs for c in pair}
-    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=lambda c: _order(*c.split(":")))
-    live = {clip_cache_key(f) for f in items.values()}
+    keys = item_cache_keys(items)
+    key = {c: keys[c] for pair in pairs for c in pair}
+    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=_key_order)
+    live = set(keys.values())
 
     def save():
         alive = {k: v for k, v in cache.items()
@@ -3324,11 +3346,16 @@ def same_clip_pairs(stash, folder, items, pairs, types):
             json.dump(alive, f)
         os.replace(cache_path + ".tmp", cache_path)
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
+    answer_path = os.path.splitext(saved)[0] + ".same.json" if saved else None
+    found, starts = checked_pairs(items, pairs, key, cache)
+    if answer_path and not todo:
+        before = people.read_json(answer_path, {})
+        if before.get("inputs") == same_inputs(pairs, key, found):
+            return [tuple(p) for p in before.get("same") or []]
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
         read_openings(pool, stash, items, todo, key, cache)
         if todo:
             save()
-        found, starts = checked_pairs(items, pairs, key, cache)
         openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
         unlike_path = os.path.join(folder, "lookalikes", f"unlike-{'+'.join(sorted(types))}.npy")
         digest = {pair: pair_digest(key[pair[0]] + "\n" + key[pair[1]]) for pair in starts}
@@ -3339,6 +3366,7 @@ def same_clip_pairs(stash, folder, items, pairs, types):
                    (short, long, key[short] + "\n" + key[long], start)
                    for (short, long), start in starts.items() if start is not None}
         log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
+        failed = False
         for n, (future, (short, long, pair_key, start)) in enumerate(pending.items()):
             if n % DUPLICATE_SAVE == DUPLICATE_SAVE - 1:
                 log("p", n / len(pending))
@@ -3348,11 +3376,24 @@ def same_clip_pairs(stash, folder, items, pairs, types):
                 found.append((short, long, pair_key))
             except Exception as e:
                 log("w", f"duplicates: {pair_key!r}: {e}")
+                failed = True
     if todo or pending:  # unchanged otherwise: 8 MB not written again
         save()
-    return same_pairs(found, key, cache)
+    out = same_pairs(found, key, cache)
+    if answer_path and not failed and all("seq" in (cache.get(key[c]) or []) for c in key):  # else: retried next run
+        write_json_file(answer_path, {"inputs": same_inputs(pairs, key, found), "same": out})
+    return out
 
 
+def same_inputs(pairs, key, found):
+    """A digest of what same_clip_pairs' answer comes from: the pairs, their items' files and the pairs with a saved
+    verdict (another combination of types may have checked one this one didn't)."""
+    text = "\n".join([str(DUPLICATE_CHECK), *(f"{a}\t{key[a]}\t{b}\t{key[b]}" for a, b in pairs), "\0",
+                      *sorted(pair_key for *_, pair_key in found)])
+    return hashlib.blake2b(text.encode(), digest_size=16).hexdigest()
+
+
+@functools.lru_cache(maxsize=None)
 def pair_digest(pair_key):
     """8 bytes standing for a pair's files (their keys in frames.json), as an int."""
     return int.from_bytes(hashlib.blake2b(pair_key.encode(), digest_size=8).digest(), "little", signed=True)
@@ -3384,7 +3425,8 @@ def checked_pairs(items, pairs, key, cache):
     """([(short, long, pair key)] already checked with this DUPLICATE_CHECK, {(short, long): None} still to check)."""
     found, todo = [], {}
     for a, b in pairs:
-        short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
+        short, long = (a, b) if (items[a]["duration"], _key_order(a)) <= (items[b]["duration"], _key_order(b)) \
+            else (b, a)
         pair_key = key[short] + "\n" + key[long]
         saved = cache.get(pair_key)
         if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
@@ -3414,7 +3456,7 @@ def opening_starts(pairs, openings, unlike=frozenset(), found_unlike=None):
     `unlike` are known not to open alike from their start (an earlier run), so their openings aren't compared
     again; found_unlike, a set, gets every pair that doesn't."""
     after = {}
-    starts = {pair: None if pair in unlike else cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
+    starts = {pair: None if pair in unlike else _cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
     if found_unlike is not None:
         found_unlike.update(pair for pair, start in starts.items() if start is None)
     for _ in range(DUPLICATE_WINDOW // DUPLICATE_CUT_SECONDS):
@@ -3427,8 +3469,19 @@ def opening_starts(pairs, openings, unlike=frozenset(), found_unlike=None):
             after[c] = skipped + len(opening)
         for (short, long) in starts:
             if short in again:
-                starts[short, long] = cut_start(openings[short], openings[long], after[short])
+                starts[short, long] = _cut_start(openings[short], openings[long], after[short])
     return starts
+
+
+def _cut_start(short, long, after=0):
+    """cut_start(), once per pair of openings per prepare_duplicates: its combinations of types share most pairs."""
+    if _RUN is None:
+        return cut_start(short, long, after)
+    memo = _RUN.setdefault("cuts", {})
+    k = (short["seq"], long["seq"], after)
+    if k not in memo:
+        memo[k] = cut_start(short, long, after)
+    return memo[k]
 
 
 def opening_hashes(stash, item):

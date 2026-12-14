@@ -16,6 +16,8 @@ time as they pile up, and a segment that is a quarter dead is rewritten without 
                     picture of each row (file, size and second), so a re-read item keeps the vectors of pictures
                     it still has. A single picture's picture is its src
   s<n>.del<g>.npy   optional: codes of the segment's items that are dead
+  s<n>.means.f32    optional: each item's average vector, unit length, little-endian float32, one row per item;
+                    written the first time it's needed, so asking for items' averages doesn't read every frame
 manifest.json lists the segments and is written last; files it doesn't list are left-overs and get removed.
 Format 1 (vectors.f16 + entries.jsonl for the whole index) is still read, and the next update converts it.
 """
@@ -41,6 +43,7 @@ MERGE = 4  # segments merged at once as they pile up
 DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
 VECTORS = "vectors.f16"
 SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", "items.jsonl")
+MEANS = "means.f32"
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
 LEGACY_FILES = (VECTORS, "entries.jsonl")
 
@@ -97,7 +100,7 @@ class Segment:
 
     def __init__(self, np, name, codes, at, vectors, dead=None, deleted=0, items=None, folder=None):
         self.np, self.name, self.codes, self.at, self.vectors = np, name, codes, at, vectors
-        self.deleted, self.folder, self._items = deleted, folder, items
+        self.deleted, self.folder, self._items, self._means = deleted, folder, items, None
         n = len(codes)
         self.starts = np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]]) if n else np.zeros(0, np.int64)
         self.ends = np.r_[self.starts[1:], n].astype(np.int64)
@@ -157,6 +160,29 @@ class Segment:
                 parts.append(sum_runs(np, self.floats(a, b), self.starts[g0:g1][sel[g0:g1]] - a,
                                       (self.ends - self.starts)[g0:g1][sel[g0:g1]]))
         return np.concatenate(parts)
+
+    def means(self):
+        """Each group's average vector, unit length (float32, groups x dim): read from s<n>.means.f32, else worked
+        out from every row once and saved there (a segment's rows never change)."""
+        np = self.np
+        if self._means is not None:
+            return self._means
+        dim = self.vectors.shape[1]
+        path = os.path.join(self.folder, f"{self.name}.{MEANS}") if self.folder else None
+        if path and os.path.exists(path) and os.path.getsize(path) == len(self.starts) * dim * 4:
+            self._means = np.memmap(path, "<f4", "r", shape=(len(self.starts), dim))
+            return self._means
+        sums = self.group_sums(np.ones(len(self.starts), bool)) if len(self.starts) else np.zeros((0, dim), np.float32)
+        sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
+        self._means = sums.astype("<f4")
+        if path:
+            try:  # a call may find the segment gone (merged by an update): the next update removes the left-over
+                with open(path + ".part", "wb") as f:
+                    f.write(self._means.tobytes())
+                os.replace(path + ".part", path)
+            except OSError:
+                pass
+        return self._means
 
     def group_best(self, score, ok):
         """Each group's best score (-inf where ok, a mask over the groups, is False)."""
@@ -356,10 +382,8 @@ class Index:
                 sel &= np.isin(seg.gcodes, wanted)
             if not sel.any():
                 continue
-            sums = seg.group_sums(sel)
-            sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
             found.extend(item_of(c) for c in seg.gcodes[sel])
-            out.append(sums)
+            out.append(np.asarray(seg.means()[sel], np.float32))
         return found, (np.concatenate(out) if out else np.zeros((0, self.dim), np.float32))
 
     def rank(self, query, types=TYPES, limit=500, exclude=()):
@@ -509,6 +533,8 @@ class Index:
         """Writes a segment from parts [(codes, at, float16 vectors, item lines)] and returns it."""
         np = self.np
         path = os.path.join(self.dir, name)
+        with contextlib.suppress(FileNotFoundError):  # names restart after the index is dropped
+            os.remove(f"{path}.{MEANS}")
         codes, at = [], []
         with open(f"{path}.{VECTORS}", "wb") as vf, open(path + ".items.jsonl", "w") as jf:
             for part_codes, part_at, part_vectors, lines in parts:
@@ -561,6 +587,7 @@ class Index:
         # open on Linux and macOS; on Windows the file stays until a later update)
         live = {f"{s.name}.{part}" for s in self.segments for part in SEGMENT_PARTS}
         live |= {f"{s.name}.del{s.deleted}.npy" for s in self.segments if s.deleted}
+        live |= {f"{s.name}.{MEANS}" for s in self.segments}
         for name in os.listdir(self.dir):
             if (SEGMENT_FILE.match(name) or name in LEGACY_FILES) and name not in live:
                 try:

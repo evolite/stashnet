@@ -17,10 +17,14 @@ What got faster and what it means for you. Current numbers: [Performance](perfor
 - **The index is memory-mapped in segments.** Searches read vectors from disk in chunks, using far less memory. Updates write a new segment instead of rewriting the index.
 - **Searches use several threads,** up to the Workers setting.
 - **Tag learning, duplicates and For you average frames faster.**
+- **Each item's average picture is saved with the index.** Studio suggestions, duplicates and tag learning read it instead of averaging every frame again: about 1.5 s less per call on 160,000 pictures.
+- **An update asks Stash for scenes, images and markers at once,** not one after the other.
 
 ## Duplicates
 
 - **Updates compare only what changed.** Update search index keeps the pairs it has found and compares only new and changed items.
+- **An unchanged answer isn't worked out again.** Each combination of types keeps its answer with a fingerprint of what it came from; when the look-alike pairs, their files and the saved checks are the same, it is reused.
+- **Combinations share their work.** An update prepares every combination callers asked for; a pair two of them share is compared once. With one changed clip, an update took ~9 s instead of ~25 s.
 - **The first `duplicates` call doesn't read clips.** Update search index already reads each new clip and saves its fingerprints; the call only compares them.
 - **Only the compared frames are decoded.**
 
