@@ -34,9 +34,9 @@ https://surging9143.codeberg.page/index.yml
 
 Open **Settings → Tools → StashNet**:
 
-- Turn on **Performers**, **Visual search** and **Text reading**.
-- Set the **ML server address** if it isn't `http://immich-ml:3003`, and press **Test**.
-- Turn on **Auto-update** to keep everything up to date after every change.
+- Under **Features**, open **Performers**, **Visual search** and **Text reading**, and click a choice for each.
+- Under **General → Settings**, set the **ML server address** if it isn't `http://immich-ml:3003`, press **Test**, then **Save**.
+- Turn on **Auto-update** there too, to keep everything up to date after every change.
 
 !!! tip "On a NAS or a CPU"
     Pick **One scene per performer**: it reads what Stash generated, not your video files. For visual search, pick **Quick** on a NAS and **Fewer frames** on a CPU.
