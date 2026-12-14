@@ -149,17 +149,20 @@
   const missing = (check) => check.total - check.ok;
   const BADGES = { ok: ["success", "OK"], warn: ["warning", "Fix"], run: ["warning", "Run"], info: ["info", "Info"] };
 
-  // OK and Info, which ask nothing of you, as Stash's own icons: its green check (SuccessIcon) and FontAwesome's
-  // info circle; Fix and Run, and badges with their own word (On, Off), stay words
+  // a row's state as Stash's own icons: OK its green check (SuccessIcon), Fix the exclamation of a failed job, Run a
+  // play button, Info the info circle; badges with their own word (On, Off, Choose) stay words
   function Badge({ state, children }) {
     const [variant, label] = BADGES[state];
     const icon = !children && STATE_ICONS[state]?.();
     if (icon && Icon) return h("span", { className: "stashnet-state", title: label, role: "img", "aria-label": label }, icon);
     return h(BS.Badge, { variant }, children || label);
   }
+  const stateIcon = (icon, colour) => icon && h(Icon, { icon, fixedWidth: true, ...colour });
   const STATE_ICONS = {
-    ok: () => { const i = REGULAR.faCircleCheck || REGULAR.faCheckCircle; return i && h(Icon, { icon: i, color: "#0f9960", fixedWidth: true }); },
-    info: () => { const i = SOLID.faCircleInfo || SOLID.faInfoCircle; return i && h(Icon, { icon: i, className: "text-info", fixedWidth: true }); },
+    ok: () => stateIcon(REGULAR.faCircleCheck || REGULAR.faCheckCircle, { color: "#0f9960" }),
+    warn: () => stateIcon(SOLID.faCircleExclamation || SOLID.faExclamationCircle, { className: "text-warning" }),
+    run: () => stateIcon(SOLID.faCirclePlay || SOLID.faPlayCircle, { className: "text-warning" }),
+    info: () => stateIcon(SOLID.faCircleInfo || SOLID.faInfoCircle, { className: "text-info" }),
   };
 
   // the page's name, a link to the other StashNet page, and its docs
