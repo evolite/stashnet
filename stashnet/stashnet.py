@@ -3638,12 +3638,26 @@ def duplicate_groups(conn, of, against):
     saved = os.path.join(index.dir, "lookalikes", f"{'+'.join(sorted(of))}-{'+'.join(sorted(against))}.json")
     found = same_items(stash, index, items, {k for k, v in items.items() if v["type"] in of},
                        {k for k, v in items.items() if v["type"] in against}, types, saved)
+    found = found + marker_scenes(items, found)
     groups = []
     for members in same_clip_groups([(s, l) for s, l, _ in found]):
         files = keeper_order(items, members)
         markers = sorted((c for c in members if items[c]["type"] == "marker"), key=lambda c: _order(*c.split(":")))
         groups.append((files, markers, positions(found, files[0] if files else markers[0])))
     return items, groups
+
+
+def marker_scenes(items, found):
+    """[(marker, its scene, where it starts in it)] for the markers in `found` whose scene is in `items`: a clip cut
+    from late in a scene matches a marker there, but not the scene itself (a cut is looked for in the first seconds of
+    the longer item), so the marker links the clip to the scene, and the clip starts that much further in."""
+    markers = {c for pair in found for c in pair[:2] if items[c]["type"] == "marker"}
+    out = []
+    for m in sorted(markers):
+        scene = f"scene:{items[m].get('scene')}"
+        if scene in items and items[scene]["duration"] > items[m]["duration"]:
+            out.append((m, scene, items[m]["offset"]))
+    return out
 
 
 def duplicates_of(conn, item, against):
@@ -3664,9 +3678,20 @@ def duplicates_of(conn, item, against):
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not index.item_vectors(kind, [(kind, item_id)])[0]:
         return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
-    for short, long, at in same_items(stash, index, items, {key},
-                                      {k for k, v in items.items() if v["type"] in against}, types):
+    found = same_items(stash, index, items, {key}, {k for k, v in items.items() if v["type"] in against}, types)
+    for short, long, at in found:
         file_duplicate(out, items, key, short, long, at)
+    # what it is a cut of through a marker: the marker's scene, from the marker's start on (marker_scenes)
+    if items[key]["type"] != "marker":
+        listed = {(r["type"], r["id"]) for r in out["cut_of"] + out["copies"]}
+        for marker, scene, offset in marker_scenes(items, found):
+            ref = _ref(items, scene)
+            if (ref["type"], ref["id"]) in listed or scene == key or items[key]["duration"] >= items[scene]["duration"]:
+                continue
+            # the pair says where the shorter one starts in the longer: the clip in the marker, or the marker in it
+            at = next(offset + a if short == key else offset - a for short, long, a in found if marker in (short, long))
+            out["cut_of"].append({**ref, "at": round(at, 1)})
+            listed.add((ref["type"], ref["id"]))
     for refs in list(out.values())[1:]:
         refs.sort(key=lambda r: _order(r["type"], r["id"]))
     return out

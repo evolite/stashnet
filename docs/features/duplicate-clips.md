@@ -25,6 +25,7 @@ Finds videos that are in your library more than once: the same clip at another r
     - `copies`: within 10 % of the length of `keep`
     - `cuts`: shorter, with where they start in `keep`
     - `markers`: showing the same moment. A marker is part of its scene, so it's never kept.
+    - A cut is found where it starts in the first seconds of the longer video. A clip cut from later in a scene is found through a marker there: it's a cut of the marker's scene, from the marker's start.
 
 ## Speed
 
