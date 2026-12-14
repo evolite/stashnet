@@ -14,6 +14,7 @@ Numpy only.
 import hashlib
 import json
 import os
+import random
 import time
 
 MIN_ITEMS = 30  # a tag on fewer indexed items, or on all but this many, keeps searching by its name
@@ -55,12 +56,32 @@ def train(np, X, Y, seed=0):
     return Q.T.copy(), (b - mu @ Q).astype(np.float32)
 
 
-def with_parents(items, parents):
+class Sample:
+    """At most `size` (item, labels) of a stream, picked uniformly at random (reservoir sampling), and how many
+    items of the whole stream carry each label: what learning needs of a library too big to hold."""
+
+    def __init__(self, size=MAX_TRAIN, seed=0):
+        self.size, self.rng, self.items, self.seen, self.counts = size, random.Random(seed), [], 0, {}
+
+    def add(self, item, labels):
+        self.seen += 1
+        for name in labels:
+            self.counts[name] = self.counts.get(name, 0) + 1
+        if len(self.items) < self.size:
+            self.items.append((item, labels))
+            return
+        at = self.rng.randrange(self.seen)
+        if at < self.size:
+            self.items[at] = (item, labels)
+
+
+def with_parents(items, parents, used=None):
     """items ({item: {tag names}}) with each tag's parents added, up the tree, where the parent is on an item
     itself: a kind of a tag counts as the tag (Sloppy Blowjob as Blowjob), while a category only used to sort
     tags (Acts) isn't added. Offline this raised the tags it changed (Ass 0.29-0.35 to 0.36-0.44 average
-    precision) and left the rest as they were."""
-    used = set().union(*items.values()) if items else set()
+    precision) and left the rest as they were. `used`: the tags in use, when `items` is part of the library."""
+    if used is None:
+        used = set().union(*items.values()) if items else set()
     lineage = {}
 
     def up(name):
@@ -82,19 +103,22 @@ def ancestors(name, parents, used):
     return found
 
 
-def learnable(labels, least=MIN_ITEMS):
+def learnable(labels, least=MIN_ITEMS, counts=None, total=None):
     """Tag names in `labels` (a set of names per item) on at least `least` items and missing from as many, most
-    used first."""
-    counts = {}
-    for names in labels:
-        for name in names:
-            counts[name] = counts.get(name, 0) + 1
-    return sorted((n for n, c in counts.items() if least <= c <= len(labels) - least), key=lambda n: -counts[n])
+    used first. With `counts` ({name: items}) and `total` (items), those of a whole library `labels` is a sample of."""
+    if counts is None:
+        counts, total = {}, len(labels)
+        for names in labels:
+            for name in names:
+                counts[name] = counts.get(name, 0) + 1
+    return sorted((n for n, c in counts.items() if least <= c <= total - least), key=lambda n: -counts[n])
 
 
-def fit(np, X, labels, seed=0):
-    """(names, query vectors, biases, items per tag) for every learnable tag of items X with `labels`."""
-    names = learnable(labels)
+def fit(np, X, labels, seed=0, counts=None, total=None):
+    """(names, query vectors, biases, items per tag) for every learnable tag of items X with `labels`. With
+    `counts` and `total` (learnable()), X and `labels` are a sample of a bigger library, which says what is learnable
+    and how many items each tag is on."""
+    names = learnable(labels, counts=counts, total=total)
     if not names:
         return [], np.zeros((0, X.shape[1]), np.float32), np.zeros(0, np.float32), []
     column = {n: j for j, n in enumerate(names)}
@@ -103,12 +127,14 @@ def fit(np, X, labels, seed=0):
         for name in item_names:
             if name in column:
                 Y[i, column[name]] = 1
-    counts = [int(c) for c in Y.sum(0)]
+    counts = [int(c) for c in Y.sum(0)] if counts is None else [counts[n] for n in names]
     if len(X) > MAX_TRAIN:
         pick = np.random.default_rng(seed).choice(len(X), MAX_TRAIN, replace=False)
         X, Y = X[pick], Y[pick]
-        keep = (Y.sum(0) > 0) & (Y.sum(0) < len(Y))
-        names, Y, counts = [n for n, k in zip(names, keep) if k], Y[:, keep], [c for c, k in zip(counts, keep) if k]
+    keep = (Y.sum(0) > 0) & (Y.sum(0) < len(Y))  # a tag the (sampled) items all have, or none, teaches nothing
+    names, Y, counts = [n for n, k in zip(names, keep) if k], Y[:, keep], [c for c, k in zip(counts, keep) if k]
+    if not names:
+        return [], np.zeros((0, X.shape[1]), np.float32), np.zeros(0, np.float32), []
     Q, bias = train(np, X, Y, seed)
     return names, Q, bias, counts
 

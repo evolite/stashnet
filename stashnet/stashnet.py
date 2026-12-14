@@ -65,9 +65,11 @@ import contextlib
 import datetime
 import functools
 import hashlib
+import heapq
 import io
 import json
 import os
+import queue
 import re
 import shutil
 import struct
@@ -91,6 +93,7 @@ import learned  # noqa: E402
 import people  # noqa: E402
 import search  # noqa: E402
 import text  # noqa: E402
+import textdb  # noqa: E402
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
@@ -163,7 +166,7 @@ OCR_MODEL = "PP-OCRv5_mobile"
 OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxResolution": 736, "minScore": 0.5}},
                        "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
 TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
-TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
+TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"  # text.json: before 0.23.0
 # Matching compares faces with each performer's average face, averaged over CLIP_FRAMES frames of a clip. The
 # default 0.25 favours finding the performer, since a person picks from the list; 0.35 and 0.40 put fewer wrong
 # performers on top (docs: Configuration, Choosing a match threshold).
@@ -303,14 +306,15 @@ def text_minutes(value):
 TEXT_MAX_MINUTES = text_minutes(os.environ.get("FACE_TEXT_MAX_MINUTES", "0"))
 
 
-def text_to_read(sources, read):
-    """What Read text works on, from Stash.text_sources: all of it, but with a longest length (textMaxMinutes) a
-    longer scene or clip only when its text is already read, so that text is kept rather than dropped."""
+def text_to_read(sources, stored):
+    """What Read text works on of a page of Stash.text_source_pages ([(code, source)]; `stored`: {code: src} of
+    their text read before): all of it, but with a longest length (textMaxMinutes) a longer scene or clip only when
+    its text is already read, so that text is kept rather than dropped."""
     if not TEXT_MAX_MINUTES:
         return sources
     limit = TEXT_MAX_MINUTES * 60
-    return {code: source for code, source in sources.items()
-            if not source[2] or source[2] <= limit or (read.get(code) or {}).get("src") == source[0]}
+    return [(code, source) for code, source in sources
+            if not source[2] or source[2] <= limit or stored.get(code) == source[0]]
 AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new performer indexes)
 FACE_TASK = "Update performer gallery"
 SEARCH_TASK = "Update search index"
@@ -452,6 +456,12 @@ def data_dir(conn):
 
 
 
+TEXT_TYPES = ("scene", "image")
+TEXT_FIELDS = {"scene": ("paths { preview } files { path duration size }", "files"),
+               "image": ("paths { thumbnail } visual_files { ... on ImageFile { path size } ... on VideoFile { path "
+                         "duration size } }", "visual_files")}
+
+
 def text_source(kind, row, field, previews):
     """(src, path, duration or None) a scene or image's text is read from (see Stash.text_sources); None without a
     file to read."""
@@ -469,21 +479,51 @@ def text_source(kind, row, field, previews):
 
 EVERY = "per_page: -1"
 PAGE_SIZE = 2000
-LISTING = {"on": False, "rows": 0, "logged": 0.0, "lock": threading.Lock()}  # what a task has listed, for its log
-LISTING_LOG_SECONDS = 10
+# what Stash.pages() lists: (query field, rows field, filter argument, filter type); scenes and images can be
+# filtered by id, so they are listed after the last id seen; markers can't, so by page number
+STREAMS = {"scene": ("findScenes", "scenes", "scene_filter", "SceneFilterType"),
+           "image": ("findImages", "images", "image_filter", "ImageFilterType"),
+           "marker": ("findSceneMarkers", "scene_markers", "scene_marker_filter", "SceneMarkerFilterType")}
+BY_ID = ("scene", "image")
+DELTA_MARGIN = 120  # seconds a delta update looks back past the last listing, for edits saved as it started
 
 
-def listed(rows, more):
-    """Counts rows a task has listed from Stash. While a list takes more than one page, the task logs the running
-    total every LISTING_LOG_SECONDS, so listing a big library before reading it doesn't look stuck."""
-    with LISTING["lock"]:
-        LISTING["rows"] += rows
-        total, now = LISTING["rows"], time.time()
-        due = LISTING["on"] and more and now - LISTING["logged"] >= LISTING_LOG_SECONDS
-        if due:
-            LISTING["logged"] = now
-    if due:
-        log("i", f"Listing your library: {total:,} items so far")
+def filter_time(when):
+    """`when` (seconds) as Stash's filters compare it: RFC 3339 with the offset. Stash compares the stored text,
+    so "2026-12-14 17:00:00" (a space, not a T) would count every item of that day as later."""
+    return datetime.datetime.fromtimestamp(when).astimezone().isoformat(timespec="seconds")
+
+
+def changed_since(kind, since):
+    """Filters (of `kind`'s type) for the items edited after `since`, or whose file changed: one for scenes and
+    images; two for markers, whose filter has no OR (their own edit, their scene's)."""
+    after = {"value": filter_time(since), "modifier": "GREATER_THAN"}
+    if kind == "marker":
+        return [{"updated_at": after}, {"scene_updated_at": after}]
+    return [{"updated_at": after, "OR": {"files_filter": {"updated_at": after}}}]
+
+
+def prefetched(pages):
+    """Yields what `pages` yields while a thread already asks for the next page, so reading never waits on Stash.
+    Holds at most two pages."""
+    ahead, end = queue.Queue(2), object()
+
+    def fetch():
+        try:
+            for page in pages:
+                ahead.put(page)
+            ahead.put(end)
+        except BaseException as e:  # the reader re-raises it
+            ahead.put(e)
+
+    threading.Thread(target=fetch, daemon=True).start()
+    while True:
+        page = ahead.get()
+        if page is end:
+            return
+        if isinstance(page, BaseException):
+            raise page
+        yield page
 
 
 class Stash:
@@ -519,11 +559,44 @@ class Stash:
             else:
                 for root, key in lists:
                     data[root][key].extend(part[root][key])
-            done = all(len(part[root][key]) < PAGE_SIZE for root, key in lists)
-            listed(sum(len(part[root][key]) for root, key in lists), not done)
-            if done:
+            if all(len(part[root][key]) < PAGE_SIZE for root, key in lists):
                 return data
             page += 1
+
+    def count(self, kind, where=None):
+        """How many items of `kind` match `where` (a filter of its type)."""
+        field, _, arg, filter_type = STREAMS[kind]
+        query = f"query($f: {filter_type}) {{ {field}(filter: {{per_page: 0}}, {arg}: $f) {{ count }} }}"
+        return int(self.ask(query, {"f": where or {}})[field]["count"])
+
+    def pages(self, kind, fields, where=None):
+        """Yields every `kind` matching `where` (a filter of its type) with `fields`, PAGE_SIZE rows at a time in id
+        order. Scenes and images are listed after the last id seen, so items added or deleted during an update that
+        reads for hours don't shift the pages; markers, which Stash can't filter by id, by page number."""
+        field, key, arg, filter_type = STREAMS[kind]
+        query = (f'query($f: {filter_type}, $p: Int) {{ {field}(filter: {{per_page: {PAGE_SIZE}, page: $p, sort: "id", '
+                 f"direction: ASC}}, {arg}: $f) {{ {key} {{ id {fields} }} }} }}")
+        last, page = 0, 1
+        while True:
+            if kind in BY_ID:
+                after = {"id": {"value": last, "modifier": "GREATER_THAN"}, **({"AND": where} if where else {})}
+                rows = self.ask(query, {"f": after, "p": 1})[field][key]
+            else:
+                rows = self.ask(query, {"f": where or {}, "p": page})[field][key]
+            if rows:
+                yield rows
+            if len(rows) < PAGE_SIZE:
+                return
+            last, page = int(rows[-1]["id"]), page + 1
+
+    def by_ids(self, kind, fields, ids):
+        """Yields the `kind` items of `ids` with `fields`, PAGE_SIZE at a time."""
+        field, key, _, _ = STREAMS[kind]
+        query = f"query($ids: [ID!]) {{ {field}(ids: $ids, filter: {{per_page: -1}}) {{ {key} {{ id {fields} }} }} }}"
+        for at in range(0, len(ids), PAGE_SIZE):
+            rows = self.ask(query, {"ids": [str(i) for i in ids[at:at + PAGE_SIZE]]})[field][key]
+            if rows:
+                yield rows
 
     def ask(self, query, variables=None):
         req = urllib.request.Request(
@@ -544,56 +617,38 @@ class Stash:
         ]["performers"]
 
     def tagged_items(self, previews=True):
-        """Scenes and images with at least one performer: [(item key, [performer ids], [(path, seconds|None)])].
-        With `previews`, frames come from what Stash generated (scene_frames, image_frames), else the files."""
-        has_performers = "performer_count: {value: 0, modifier: GREATER_THAN}"
-        scenes = self.query(
-            f"{{ findScenes(filter: {{per_page: -1}}, scene_filter: {{{has_performers}}}) "
-            "{ scenes { id performers { id } paths { screenshot preview } scene_markers { screenshot } "
-            "files { path duration } } } }"
-        )["findScenes"]["scenes"]
-        images = self.query(
-            f"{{ findImages(filter: {{per_page: -1}}, image_filter: {{{has_performers}}}) "
-            "{ images { id performers { id } paths { thumbnail preview } visual_files { ... on ImageFile { path } "
-            "... on VideoFile { path duration } } } } }"
-        )["findImages"]["images"]
-        items = []
-        for s in scenes:
-            f = (s.get("files") or [None])[0]
-            if f and f.get("duration"):
-                frames = scene_frames(s, f, previews)
-                items.append((f"scene:{s['id']}", [p["id"] for p in s["performers"]], frames))
-        for i in images:
-            f = (i.get("visual_files") or [None])[0]
-            if f and f.get("path"):
-                frames = image_frames(i, f, previews)
-                items.append((f"image:{i['id']}", [p["id"] for p in i["performers"]], frames))
-        return items
+        """Yields the scenes and images with at least one performer, a page at a time from Stash: (item key,
+        [performer ids], [(path, seconds|None)]). With `previews`, frames come from what Stash generated
+        (scene_frames, image_frames), else the files."""
+        has_performers = {"performer_count": {"value": 0, "modifier": "GREATER_THAN"}}
+        for rows in prefetched(self.pages("scene", "performers { id } paths { screenshot preview } scene_markers { "
+                                                   "screenshot } files { path duration }", has_performers)):
+            for s in rows:
+                f = (s.get("files") or [None])[0]
+                if f and f.get("duration"):
+                    yield f"scene:{s['id']}", [p["id"] for p in s["performers"]], scene_frames(s, f, previews)
+        for rows in prefetched(self.pages("image", "performers { id } paths { thumbnail preview } visual_files { ... on "
+                                                   "ImageFile { path } ... on VideoFile { path duration } }", has_performers)):
+            for i in rows:
+                f = (i.get("visual_files") or [None])[0]
+                if f and f.get("path"):
+                    yield f"image:{i['id']}", [p["id"] for p in i["performers"]], image_frames(i, f, previews)
 
     def item_tags(self):
-        """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}). A
-        marker's tags include its primary tag, and an item's tags their parents that are tags in use themselves
-        (learned.with_parents: Sloppy Blowjob counts as Blowjob, a category like Acts isn't a tag)."""
-        if _LIBRARY is not None:
-            data = {"findScenes": {"scenes": _LIBRARY["scene"]}, "findImages": {"images": _LIBRARY["image"]},
-                    "findSceneMarkers": {"scene_markers": _LIBRARY["marker"]}, "findTags": {"tags": _LIBRARY["tag"]}}
-        else:
-            data = self.query(
-                "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
-                "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
-                "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
-                "findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }")
+        """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}), for the
+        whole library at once."""
+        aliases, pages = self.item_tag_pages()
         items = {}
-        for kind, field, rows in (("scene", "findScenes", "scenes"), ("image", "findImages", "images"),
-                                  ("marker", "findSceneMarkers", "scene_markers")):
-            for row in data[field][rows]:
-                names = {t["name"] for t in row.get("tags") or []} | (
-                    {row["primary_tag"]["name"]} if row.get("primary_tag") else set())
-                if names:
-                    items[f"{kind}:{row['id']}"] = names
-        tags = data["findTags"]["tags"]
-        parents = {t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags}
-        return learned.with_parents(items, parents), {t["name"]: t.get("aliases") or [] for t in tags}
+        for page in pages:
+            items.update(page)
+        return items, aliases
+
+    def item_tag_pages(self):
+        """({tag name: [aliases]}, pages of {"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items).
+        A marker's tags include its primary tag, and an item's tags their parents that are tags in use
+        (learned.with_parents: Sloppy Blowjob counts as Blowjob, a category like Acts isn't a tag)."""
+        parents, aliases, used = tag_tree(self)
+        return aliases, item_tag_pages(self, parents, used)
 
     def duration(self, kind, item_id):
         """A scene's or clip's length in seconds; None for a still image or an item without a file."""
@@ -607,22 +662,21 @@ class Stash:
         return (files[0] if files else {}).get("duration") or None
 
     def text_sources(self):
-        """What text is read from, per scene and image with a file: {"scene:3" / "image:2": (src, path, duration
-        or None for a still)}; src changes when the file does, and with the Text reading choice. With "previews",
-        a scene is read from its preview and a still from its thumbnail (path: (url, "preview" or "thumbnail"),
-        read_item_text downloads it); a clip from its file, as its preview is only its first 30 s."""
-        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { preview } files { path duration "
-                          "size } } } findImages(filter: {per_page: -1}) { images { id paths { thumbnail } visual_files { "
-                          "... on ImageFile { path size } ... on VideoFile { path duration size } } } } }")
+        """{code: (src, path, duration)} of every scene and image with a file (text_source_pages), at once."""
+        return {code: source for kind in TEXT_TYPES for _, page in self.text_source_pages(kind) for code, source in page}
+
+    def text_source_pages(self, kind, where=None, ids=None):
+        """Yields (rows, [(code, (src, path, duration or None for a still))]) for each page of the scenes or images
+        (`kind`) with a file: every one, those matching `where`, or those of `ids`. src changes when the file does,
+        and with the Text reading choice. With "previews", a scene is read from its preview and a still from its
+        thumbnail (path: (url, "preview" or "thumbnail"), read_item_text downloads it); a clip from its file, as its
+        preview is only its first 30 s."""
+        fields, field = TEXT_FIELDS[kind]
+        rows = self.by_ids(kind, fields, ids) if ids else self.pages(kind, fields, where)
         previews = READ_TEXT == "previews"
-        out = {}
-        for kind, rows, field in (("scene", data["findScenes"]["scenes"], "files"),
-                                  ("image", data["findImages"]["images"], "visual_files")):
-            for row in rows:
-                source = text_source(kind, row, field, previews)
-                if source:
-                    out[f"{kind}:{row['id']}"] = source
-        return out
+        for page in prefetched(rows):
+            yield len(page), [(f"{kind}:{row['id']}", source) for row in page
+                              for source in [text_source(kind, row, field, previews)] if source]
 
     def studios(self):
         return self.query("{ findStudios(filter: {per_page: -1}) { studios { id name aliases urls "
@@ -641,61 +695,69 @@ class Stash:
             "findPerformers"]["performers"]
 
     def search_sources(self):
-        """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
-        when what the item shows does. how is ("url", url) for an image thumbnail (or the screenshot of a marker
-        whose scene has no file), ("frame", path, None) for a still to decode, ("clip", screenshot url or None,
-        marker preview url or None, path, file size, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
-        url, vtt url, path, duration): the tiles of Stash's scrubber sprite, or decoded frames when the scene has
-        no sprite."""
-        with ThreadPoolExecutor(3) as pool:  # Stash answers them side by side: 2.0 s to 1.4 s on 17,000 items
-            parts = [pool.submit(read) for read in (self.marker_sources, self.image_sources, self.scene_sources)]
-            return {k: v for part in parts for k, v in part.result().items()}
+        """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)} (search_source),
+        for the whole library at once: for tests and small libraries; updates read it a page at a time."""
+        return {key: source for kind in search.TYPES for _, page in self.search_source_pages(kind)
+                for key, source in page}
 
-    def marker_sources(self):
-        markers = library_rows(self, "marker", "{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot "
-                                      "stream seconds end_seconds scene { files { path duration size } } } } }")
-        out = {}
-        for m in markers:
-            shot = m.get("screenshot")
-            f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
-            start = float(m.get("seconds") or 0)
-            if f.get("path") and f.get("duration") and start < f["duration"]:
-                end = marker_end(m, start, f["duration"])
-                out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
-                                            ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
-            elif shot and not (f.get("duration") and start >= f["duration"]):  # past the end: only a placeholder
-                out[f"marker:{m['id']}"] = (shot, ("url", shot))
-        return out
+    def search_source_pages(self, kind, where=None, ids=None):
+        """Yields (rows, [(item, (src, how))]) for each page of the `kind` items (search_sources): every one, those
+        matching `where`, or those of `ids`."""
+        rows = self.by_ids(kind, SEARCH_FIELDS[kind], ids) if ids else self.pages(kind, SEARCH_FIELDS[kind], where)
+        for page in prefetched(rows):
+            yield len(page), search_sources(kind, page)
 
-    def image_sources(self):
-        images = library_rows(self, "image", "{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
-                                    "visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } } "
-                                    "} } }")
-        out = {}
-        for i in images:
-            thumb = (i.get("paths") or {}).get("thumbnail")
-            f = (i.get("visual_files") or [None])[0] or {}
-            if f.get("path") and f.get("duration"):
-                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}{level_mark()}",
-                                                ("clip", None, None, f["path"], f.get("size"), 0.0, f["duration"]))
-            elif thumb:
-                out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
-            elif f.get("path"):
-                out[f"{IMAGE_KEY}{i['id']}"] = (f["path"], ("frame", f["path"], None))
-        return out
 
-    def scene_sources(self):
-        scenes = library_rows(self, "scene", "{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
-                                    "files { path duration size } } } }")
-        out = {}
-        for s in scenes:
-            f = (s.get("files") or [None])[0]
-            if f and f.get("path") and f.get("duration"):
-                paths = s.get("paths") or {}
-                out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}{level_mark()}",
-                                           ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"],
-                                            f.get("size")))
-        return out
+SEARCH_FIELDS = {
+    "marker": "screenshot stream seconds end_seconds scene { files { path duration size } }",
+    "image": "paths { thumbnail } visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } }",
+    "scene": "paths { sprite vtt } files { path duration size }"}
+
+
+def search_sources(kind, rows):
+    """[(item, (src, how))] of rows of `kind` with SEARCH_FIELDS that the search index can read. src changes when what
+    the item shows does. how is ("url", url) for an image thumbnail (or the screenshot of a marker whose scene has no
+    file), ("frame", path, None) for a still to decode, ("clip", screenshot url or None, marker preview url or None,
+    path, file size, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite url, vtt
+    url, path, duration, size): the tiles of Stash's scrubber sprite, or decoded frames when the scene has no
+    sprite."""
+    read = {"marker": marker_source, "image": image_source, "scene": scene_source}[kind]
+    return [(f"{kind}:{row['id']}", source) for row in rows for source in [read(row)] if source]
+
+
+def marker_source(m):
+    shot = m.get("screenshot")
+    f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
+    start = float(m.get("seconds") or 0)
+    if f.get("path") and f.get("duration") and start < f["duration"]:
+        end = marker_end(m, start, f["duration"])
+        return (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
+                ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
+    if shot and not (f.get("duration") and start >= f["duration"]):  # past the end: only a placeholder
+        return shot, ("url", shot)
+    return None
+
+
+def image_source(i):
+    thumb = (i.get("paths") or {}).get("thumbnail")
+    f = (i.get("visual_files") or [None])[0] or {}
+    if f.get("path") and f.get("duration"):
+        return (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}{level_mark()}",
+                ("clip", None, None, f["path"], f.get("size"), 0.0, f["duration"]))
+    if thumb:
+        return thumb, ("url", thumb)
+    if f.get("path"):
+        return f["path"], ("frame", f["path"], None)
+    return None
+
+
+def scene_source(s):
+    f = (s.get("files") or [None])[0]
+    if f and f.get("path") and f.get("duration"):
+        paths = s.get("paths") or {}
+        return (f"{f['path']}#{f.get('size')}#{SCENE_RULES}{level_mark()}",
+                ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"], f.get("size")))
+    return None
 
 
 def level_mark():
@@ -1291,17 +1353,20 @@ def stable_order(pid, key):
 
 
 def pick_items(items, refs, mined, names, mode="all"):
-    """Per performer, the next items to examine (solo first), within the per-performer caps."""
-    by_performer = {}
+    """Per performer, the next items to examine (solo first), within the per-performer caps. `items` is read once, as
+    it comes (Stash.tagged_items pages through the library): each performer keeps only their best candidates so far
+    (Picker), so a library of millions takes the memory of performers × caps."""
+    pickers = {}
     for item in items:
         for pid in item[1]:
-            if pid in names:
-                by_performer.setdefault(pid, []).append(item)
+            if pid not in names:
+                continue
+            if pid not in pickers:
+                pickers[pid] = Picker(pid, refs, set(mined.get(pid, [])), mode)
+            pickers[pid].add(item)
     picked = {}
-    for pid, candidates in by_performer.items():
-        if len(refs.get(pid, [])) >= MAX_PER_PERFORMER:
-            continue
-        for key, performer_ids, frames in items_for(pid, candidates, refs, set(mined.get(pid, [])), mode):
+    for pid, picker in pickers.items():
+        for key, performer_ids, frames in picker.chosen():
             picked.setdefault(key, (performer_ids, frames, set()))[2].add(pid)
     return picked
 
@@ -1309,22 +1374,66 @@ def pick_items(items, refs, mined, names, mode="all"):
 def items_for(pid, candidates, refs, seen, mode="all"):
     """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
     profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
-    # an item read from what Stash generated counts as seen, except for "all", which reads the files
-    seen = ({k for k in seen if not k.endswith(PREVIEW_MARK)} if mode == "all"
-            else {k.removesuffix(PREVIEW_MARK) for k in seen})
-    if mode == "one":
-        if seen:
-            return []
-        scenes_left = images_left = 1
-    else:
-        scenes_left = MINE_SCENES - sum(k.startswith(SCENE_KEY) for k in seen)
-        images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
-    candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
-    candidates.sort(key=lambda c: (len(c[1]) != 1, mode == "one" and not c[0].startswith(SCENE_KEY),
-                                   stable_order(pid, c[0])))
-    if mode == "one":
-        candidates = candidates[:1]
-    return within_caps(candidates, scenes_left, images_left)
+    picker = Picker(pid, refs, seen, mode)
+    for candidate in candidates:
+        picker.add(candidate)
+    return picker.chosen()
+
+
+class Picker:
+    """items_for over items as they come: keeps one performer's best scene and image candidates (by `order`), as many
+    as the caps let through, which are the ones sorting every candidate would pick."""
+
+    def __init__(self, pid, refs, seen, mode):
+        # an item read from what Stash generated counts as seen, except for "all", which reads the files
+        self.seen = ({k for k in seen if not k.endswith(PREVIEW_MARK)} if mode == "all"
+                     else {k.removesuffix(PREVIEW_MARK) for k in seen})
+        self.pid, self.mode, self.profiled = pid, mode, bool(refs.get(pid))
+        if len(refs.get(pid, [])) >= MAX_PER_PERFORMER or (mode == "one" and self.seen):
+            self.caps = {SCENE_KEY: 0, IMAGE_KEY: 0}
+        elif mode == "one":
+            self.caps = {SCENE_KEY: 1, IMAGE_KEY: 1}
+        else:
+            self.caps = {SCENE_KEY: MINE_SCENES - sum(k.startswith(SCENE_KEY) for k in self.seen),
+                         IMAGE_KEY: MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in self.seen)}
+        self.best = {SCENE_KEY: [], IMAGE_KEY: []}  # heaps of (-order, n, candidate): the worst kept on top
+        self.n = 0
+
+    def order(self, candidate):
+        return (len(candidate[1]) != 1, self.mode == "one" and not candidate[0].startswith(SCENE_KEY),
+                stable_order(self.pid, candidate[0]))
+
+    def add(self, candidate):
+        kind = SCENE_KEY if candidate[0].startswith(SCENE_KEY) else IMAGE_KEY if candidate[0].startswith(IMAGE_KEY) else None
+        if kind is None or self.caps[kind] <= 0 or candidate[0] in self.seen or not (self.profiled or len(candidate[1]) == 1):
+            return
+        heap, key = self.best[kind], tuple(Inverted(part) for part in self.order(candidate))
+        self.n += 1
+        if len(heap) < self.caps[kind]:
+            heapq.heappush(heap, (key, self.n, candidate))
+        elif key > heap[0][0]:
+            heapq.heapreplace(heap, (key, self.n, candidate))
+
+    def chosen(self):
+        candidates = sorted((c for heap in self.best.values() for _, _, c in heap), key=self.order)
+        if self.mode == "one":
+            candidates = candidates[:1]
+        return within_caps(candidates, max(self.caps[SCENE_KEY], 0), max(self.caps[IMAGE_KEY], 0))
+
+
+@functools.total_ordering
+class Inverted:
+    """A value that sorts the other way round: Picker's heaps keep their worst candidate on top."""
+    __slots__ = ("value",)
+
+    def __init__(self, value):
+        self.value = value
+
+    def __eq__(self, other):
+        return self.value == other.value
+
+    def __lt__(self, other):
+        return other.value < self.value
 
 
 def within_caps(candidates, scenes_left, images_left):
@@ -2073,7 +2182,8 @@ def ever_run(conn):
         and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external))))
     searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", MANIFEST))
     # Read text leaves text.json, as Update search index did before 0.19.0 with Text reading on: either counts
-    reading = bool(text_feature(root)) and os.path.exists(os.path.join(root, "search", TEXT_FILE))
+    reading = bool(text_feature(root)) and any(os.path.exists(os.path.join(root, "search", name))
+                                               for name in (TEXT_FILE, textdb.DB))
     return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching), (TEXT_TASK, reading)) if done]
 
 
@@ -2187,8 +2297,10 @@ def update_ended(conn, task):
             queue_updates(conn, state, now)
 
 
-def hook(conn):
-    """A Stash hook: any add, edit or delete starts the auto-update."""
+def hook(conn, context=None):
+    """A Stash hook: any add, edit or delete starts the auto-update. A deleted scene, image or marker is noted
+    (record_deletion), as the update that follows only asks Stash for what changed."""
+    record_deletion(conn, context or {})
     return {"queued": start_update(conn, edited=True)}
 
 
@@ -2488,7 +2600,7 @@ def face_tracks(current, others):
     return tracks
 
 
-def build_search(conn):
+def build_search(conn, auto=False):
     """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
     what is gone, then prepares the duplicates mode (prepare_duplicates()). A failed item is left out and tried again next time, except one that can't be read as it is
     (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
@@ -2499,153 +2611,313 @@ def build_search(conn):
     if not ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
     with search.update_lock(data_dir(conn)):
-        return update_search(conn)
+        return update_search(conn, auto)
 
 
-def scenes_with_new_sprite(stash, index, sources, stored):
-    """Scenes that were read from decoded frames and have a sprite now. Decoding gives at most SCENE_FRAMES[1]
-    pictures, so only scenes with that few are asked about, and only a sprite with more counts."""
-    found = set()
-    for item, count in index.picture_counts("scene").items():
-        src, how = sources.get(item, (None, None))
-        if count > SCENE_FRAMES[1] or src is None or stored.get(item) != src or how[0] != "sprite":
-            continue
-        _, sprite, vtt, *_ = how
-        try:
-            step = SEARCH_LEVELS[SEARCH_LEVEL][0]  # the tiles the level reads, not the sprite's all
-            if sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count:
-                found.add(item)
-        except Exception:
-            pass  # no sprite yet
-    return found
-
-
-_LIBRARY = None  # while update_search runs: {"scene" / "image" / "marker" / "tag": rows}, see read_library()
-LIBRARY_FIELDS = {"scene": ("findScenes", "scenes"), "image": ("findImages", "images"),
-                  "marker": ("findSceneMarkers", "scene_markers"), "tag": ("findTags", "tags")}
-
-
-def library_rows(stash, kind, query):
-    """Every scene, image or marker (`kind`): from the update's snapshot of the library (read_library()) when
-    there is one, else asked with `query`."""
-    if _LIBRARY is not None:
-        return _LIBRARY[kind]
-    field, key = LIBRARY_FIELDS[kind]
-    return stash.query(query)[field][key]
-
-
-def read_library(stash):
-    """Every scene, image, marker and tag with what any step of an update needs of them (search sources,
-    duplicates, learned tags): one query per type, side by side, instead of each step asking again (4.1 s to
-    2.2 s on 17,000 items)."""
-    video = f"{{ {VIDEO_FIELDS} }}"
-    queries = {
-        "scene": f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id paths {{ sprite vtt }} tags {{ name }} "
-                 f"files {video} }} }} }}",
-        "image": f"{{ findImages(filter: {{per_page: -1}}) {{ images {{ id paths {{ thumbnail }} tags {{ name }} "
-                 f"visual_files {{ ... on ImageFile {{ path }} ... on VideoFile {video} }} }} }} }}",
-        "marker": f"{{ findSceneMarkers(filter: {{per_page: -1}}) {{ scene_markers {{ id screenshot stream seconds "
-                  f"end_seconds primary_tag {{ name }} tags {{ name }} scene {{ id files {video} }} }} }} }}",
-        "tag": "{ findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }"}
-    with ThreadPoolExecutor(len(queries)) as pool:
-        asked = {kind: pool.submit(stash.query, q) for kind, q in queries.items()}
-        return {kind: future.result()[LIBRARY_FIELDS[kind][0]][LIBRARY_FIELDS[kind][1]]
-                for kind, future in asked.items()}
-
-
-def update_search(conn):
-    """Update search index with the library read once (read_library()) for all its steps."""
-    global _LIBRARY
-    _LIBRARY = read_library(Stash(conn))
+def has_new_sprite(stash, how, count):
+    """Whether a scene read from decoded frames (`count` pictures) has a sprite now with more tiles at the visual
+    search level. Decoding gives at most SCENE_FRAMES[1] pictures, so only a scene with that few is asked about."""
+    if count > SCENE_FRAMES[1] or how[0] != "sprite":
+        return False
+    _, sprite, vtt, *_ = how
     try:
-        return update_search_from(conn)
-    finally:
-        _LIBRARY = None
+        step = SEARCH_LEVELS[SEARCH_LEVEL][0]  # the tiles the level reads, not the sprite's all
+        return bool(sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count)
+    except Exception:
+        return False  # no sprite yet
 
 
-def update_search_from(conn):
+DELETED_FILE = "deleted.jsonl"  # scenes, images and markers deleted in Stash, noted by the hook for delta updates
+DELETED_DAYS = 7  # notes kept this long: every update lists everything at least once a day
+HOOK_KINDS = {"Scene": "scene", "Image": "image", "SceneMarker": "marker"}
+
+
+def record_deletion(conn, context):
+    """The hook's part for a deleted scene, image or marker: notes it, so the next delta update forgets it."""
+    hook_type = str(context.get("type") or "")
+    kind = HOOK_KINDS.get(hook_type.split(".")[0])
+    if kind is None or not hook_type.endswith(".Destroy.Post") or context.get("id") is None:
+        return
+    path = os.path.join(data_dir(conn), DELETED_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a") as f:
+        filelock.lock(f)
+        f.write(json.dumps({"item": f"{kind}:{context['id']}", "at": time.time()}) + "\n")
+
+
+def deletions_since(conn, since):
+    """The items the hook noted as deleted after `since`. Notes older than DELETED_DAYS are dropped."""
+    path = os.path.join(data_dir(conn), DELETED_FILE)
+    if not os.path.exists(path):
+        return []
+    with open(path, "r+") as f:
+        filelock.lock(f)
+        notes = []
+        for line in f:
+            with contextlib.suppress(ValueError):
+                notes.append(json.loads(line))
+        kept = [n for n in notes if n.get("at", 0) >= time.time() - DELETED_DAYS * 86400]
+        if len(kept) < len(notes):
+            f.seek(0)
+            f.truncate()
+            f.write("".join(json.dumps(n) + "\n" for n in kept))
+    return sorted({n["item"] for n in kept if n.get("at", 0) >= since})
+
+
+def update_mode(conn, task, auto, stamp):
+    """("full", None) or ("delta", since) for an update of `task`. It lists the whole library when run by hand, the
+    first time, a day after the last full listing, or when what decides the reading (`stamp`) changed; otherwise only
+    what Stash says changed since the last listing started (less DELTA_MARGIN)."""
+    with auto_state(conn) as state:
+        done = (state.get("listed") or {}).get(task) or {}
+    if not auto or done.get("stamp") != stamp or not done.get("listed_at") \
+            or time.time() - (done.get("full_at") or 0) >= AUTO_DAILY:
+        return "full", None
+    return "delta", done["listed_at"] - DELTA_MARGIN
+
+
+def listing_done(conn, task, mode, started, stamp):
+    """An update of `task` listed all it set out to (`mode`, from `started`): the next delta starts from there."""
+    with auto_state(conn) as state:
+        done = state.setdefault("listed", {}).setdefault(task, {})
+        done["listed_at"] = started
+        if mode == "full":
+            done["full_at"], done["stamp"] = started, stamp
+
+
+def search_stamp():
+    return f"{CLIP_MODEL}|{SEARCH_LEVEL}|{SCENE_RULES}|{CLIP_RULES}"
+
+
+def update_search(conn, auto=False):
+    """Update search index, a page of the library at a time (update_search_from)."""
+    return update_search_from(conn, auto)
+
+
+def listing_groups(stash, kinds, source_pages, mode, since, retry):
+    """What an update lists: [(kind, items, pages)], pages from `source_pages` (Stash.search_source_pages or
+    text_source_pages). A full update lists every item of `kinds`; a delta those changed since `since`, and by id
+    those that failed for a reason that can pass (`retry`, items)."""
+    if mode == "full":
+        return [(kind, stash.count(kind), source_pages(kind)) for kind in kinds]
+    groups = []
+    for kind in kinds:
+        for where in changed_since(kind, since):
+            groups.append((kind, stash.count(kind, where), source_pages(kind, where)))
+        ids = [item.split(":", 1)[1] for item in retry if item.startswith(f"{kind}:")]
+        if ids:
+            groups.append((kind, len(ids), source_pages(kind, ids=ids)))
+    return groups
+
+
+class Progress:
+    """An update's progress over the items it lists: Stash's progress bar, and a log line now and then."""
+
+    def __init__(self, name, total):
+        self.name, self.total, self.checked, self.logged = name, max(total, 1), 0, time.time()
+
+    def add(self, rows, read):
+        self.checked += rows
+        log("p", min(self.checked / self.total, 1.0))
+        if time.time() - self.logged >= PROGRESS_LOG_SECONDS:
+            self.logged = time.time()
+            log("i", f"{self.name}: {self.checked:,} of {self.total:,} items checked, {read:,} read")
+
+
+PROGRESS_LOG_SECONDS = 60
+
+
+class SearchLister:
+    """Update search index's view of each page of the library: what to read of it, against what the index has."""
+
+    def __init__(self, stash, index, unreadable, full):
+        self.stash, self.index, self.unreadable, self.full = stash, index, unreadable, full
+        self.waiting = {}  # unreadable items as they were: they stay in failed.json
+        self.seen = []  # a full update: the codes of every item it can read, to forget the rest at the end
+        self.drop = []  # stored items that changed and are unreadable now: forgotten at once
+        self.done = set()  # a delta: items already looked at (a marker can come up for its own edit and its scene's)
+
+    def page(self, kind, sources):
+        """[(item, src, how, replacing)] of a page's `sources` ([(item, (src, how))]) to read."""
+        if not self.full:
+            sources = [(item, source) for item, source in sources if item not in self.done]
+            self.done.update(item for item, _ in sources)
+        else:
+            self.seen.append(np.array([search.item_code(item) for item, _ in sources], np.int64))
+        todo = []
+        for (item, (src, how)), known in zip(sources, self.index.lookup([item for item, _ in sources])):
+            same = known is not None and known[0] == search.src_hash(src)
+            if same and not (kind == "scene" and has_new_sprite(self.stash, how, known[1])):
+                continue
+            entry = self.unreadable.get(item)
+            if entry and entry.get("src") == src and entry.get("version") == VERSION:
+                self.waiting[item] = entry
+                if known is not None and not same:
+                    self.drop.append(item)
+                continue
+            todo.append((item, src, how, known is not None))
+        return todo
+
+    def gone(self):
+        """After a full update listed everything: the stored items Stash no longer has (or can't be read now)."""
+        codes = self.index.codes()
+        listed = np.concatenate(self.seen) if self.seen else np.zeros(0, np.int64)
+        return ["%s:%s" % search.item_of(code) for code in codes[~np.isin(codes, listed)]]
+
+
+def search_batches(conn, index, groups, lister, progress, reader):
+    """The pages of `groups` as IndexReader.run's batches: each page's items to read, with the stored pictures of
+    those that changed, so what they still show keeps its vector."""
+    for kind, _, pages in groups:
+        for rows, sources in pages:
+            todo = lister.page(kind, sources)
+            replacing = [item for item, _, _, stored in todo if stored]
+            progress.add(rows, reader.done)
+            beat(conn)
+            yield todo, index.pictures(replacing) if replacing else {}
+
+
+def update_search_from(conn, auto=False):
     stash = Stash(conn)
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    stored, sources = index.sources(), stash.search_sources()
-    sprited = scenes_with_new_sprite(stash, index, sources, stored)
-    todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src or item in sprited]
-    stale = [item for item, src in stored.items() if item not in sources or sources[item][0] != src]
-    unreadable = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
-    waiting = {item: unreadable[item] for item, src, _ in todo
-               if (unreadable.get(item) or {}).get("src") == src and unreadable[item].get("version") == VERSION}
-    todo = [entry for entry in todo if entry[0] not in waiting]
-    skipped = f"; {len(waiting)} unreadable items skipped until they change (failed.json)" if waiting else ""
-    log("i", f"search index: {len(stored) - len(stale)} items up to date, {len(todo)} items to read{skipped}")
+    stamp = search_stamp()
+    mode, since = update_mode(conn, SEARCH_TASK, auto, stamp)
     started = time.time()
-    reuse = index.pictures(set(stale))  # a re-read item keeps the vectors of pictures it still has
-    reading = {item for item, _, _ in todo}
-    index.update([], drop=[item for item in stale if item not in reading])  # gone, or waiting until they change
-    added, failed, stopped = read_into_index(stash, index, todo, reuse, on_save=lambda: beat(conn),
-                                             drop=[item for item in stale if item in reading])
+    unreadable = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
     before = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
+    deleted = [] if mode == "full" else [item for item in deletions_since(conn, since) if index.has(item)]
+    if deleted:
+        index.update([], drop=deleted)
+    lister = SearchLister(stash, index, unreadable, mode == "full")
+    groups = listing_groups(stash, search.TYPES, stash.search_source_pages, mode, since, before)
+    progress = Progress("search index", sum(total for _, total, _ in groups))
+    log("i", f"search index: {'listing everything' if mode == 'full' else 'reading what changed'} "
+             f"({progress.total:,} items)")
+    reader = IndexReader(stash, index, on_save=lambda: beat(conn))
+    reader.run(search_batches(conn, index, groups, lister, progress, reader))
+    gone = lister.gone() if mode == "full" and not reader.stopped else []
+    if gone or lister.drop:
+        index.update([], drop=gone + lister.drop)
     failed = [(item, src, *timed_out(error, before.get(item))) if not lasting else (item, src, error, lasting)
-              for item, src, error, lasting in failed]
-    unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
-                                for item, src, error, lasting in failed if lasting}}
+              for item, src, error, lasting in reader.failed]
+    kept = lister.waiting if mode == "full" else {  # a delta looked at only some: the rest still wait
+        **{item: entry for item, entry in unreadable.items() if item not in lister.done and item not in deleted},
+        **lister.waiting}
+    unreadable = {**kept, **{item: {"src": src, "version": VERSION, "error": error}
+                             for item, src, error, lasting in failed if lasting}}
     os.makedirs(index.dir, exist_ok=True)
     with open(os.path.join(index.dir, FAILED_FILE + PART), "w") as f:
         json.dump(unreadable, f)
     os.replace(os.path.join(index.dir, FAILED_FILE + PART), os.path.join(index.dir, FAILED_FILE))
     write_errors(os.path.join(index.dir, RETRY_FILE), {item: error for item, _, error, lasting in failed if not lasting})
     retry = sum(1 for *_, lasting in failed if not lasting)
-    if stopped:
-        raise RuntimeError(f"Update search index stopped: {stopped}. What it read is kept; check that the ML server "
-                           "and Stash are up, then run it again")
-    log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
-             f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
-             f"{len(unreadable)} unreadable until they change)")
-    changed = bool(todo or stale)
+    if reader.stopped:
+        raise RuntimeError(f"Update search index stopped: {reader.stopped}. What it read is kept; check that the ML "
+                           "server and Stash are up, then run it again")
+    listing_done(conn, SEARCH_TASK, mode, started, stamp)
+    log("i", f"search index: {len(index)} pictures ({reader.added} new from {reader.done - len(failed)} items in "
+             f"{time.time() - started:.0f} s, {len(gone) + len(deleted)} gone; {retry} items failed and will be "
+             f"retried next update, {len(unreadable)} unreadable until they change)")
+    changed = bool(reader.done or gone or deleted or lister.drop)
     with auto_state(conn) as state:
         groups = state.get("duplicate_groups")
     if changed or groups is None:  # with nothing new or gone, the groups are as last time (65 s saved here)
         groups = prepare_duplicates(conn)
         with auto_state(conn) as state:
             state["duplicate_groups"] = groups
-    return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
-            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index)}
+    # a delta in which Stash changed nothing (not even a tag) leaves the learned tags as they were, unread
+    tags = learn_tags(stash, index) if mode == "full" or changed or lister.done else known_tags(index)
+    return {"mode": mode, "pictures": len(index), "new": reader.added, "failed": retry, "unreadable": len(unreadable),
+            **index.counts(), "duplicate_groups": groups, "learned_tags": tags}
+
+
+def known_tags(index):
+    """The number of tags learned before; 0 with Learn your tags off."""
+    return len(learned.Learned(np, index.dir, CLIP_MODEL)) if LEARN_TAGS else 0
+
+
+TAG_FIELDS = {"marker": "primary_tag { name } tags { name }", "image": "tags { name }", "scene": "tags { name }"}
+TAGGED = {"marker": None, "image": {"tag_count": {"value": 0, "modifier": "GREATER_THAN"}},
+          "scene": {"tag_count": {"value": 0, "modifier": "GREATER_THAN"}}}
+
+
+def tag_tree(stash):
+    """({tag: [parents]}, {tag: [aliases]}, {tags on a scene, image or marker}) of every tag in Stash."""
+    tags = stash.query("{ findTags(filter: {per_page: -1}) { tags { name aliases parents { name } scene_count "
+                       "image_count scene_marker_count } } }")["findTags"]["tags"]
+    return ({t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags},
+            {t["name"]: t.get("aliases") or [] for t in tags},
+            {t["name"] for t in tags if t.get("scene_count") or t.get("image_count") or t.get("scene_marker_count")})
+
+
+def item_tag_pages(stash, parents, used):
+    """Stash.item_tag_pages' pages."""
+    for kind in search.TYPES:
+        for rows in prefetched(stash.pages(kind, TAG_FIELDS[kind], TAGGED[kind])):
+            items = {}
+            for row in rows:
+                names = {t["name"] for t in row.get("tags") or []} | (
+                    {row["primary_tag"]["name"]} if row.get("primary_tag") else set())
+                if names:
+                    items[f"{kind}:{row['id']}"] = names
+            yield learned.with_parents(items, parents, used)
 
 
 def learn_tags(stash, index):
     """Learns a search query for each tag on enough indexed items (learned.py), so searching for a tag's name or
     alias finds what your tagged items look like. Part of Update search index; a failure doesn't fail the update,
     as search then uses the queries learned before. Returns the number of tags, None after a failure; 0 with Learn
-    your tags off, keeping what was learned for when it's turned on again."""
+    your tags off, keeping what was learned for when it's turned on again. The library's tags are read a page at a
+    time: what is learned from is a sample of at most learned.MAX_TRAIN tagged items, and only their vectors are
+    read, so a library of millions takes no more memory than one of 50,000."""
     if not LEARN_TAGS:
         return 0
     started = time.time()
     try:
-        tags, aliases = stash.item_tags()
-        stamp = learned.stamp(tags, aliases, index.sources())
+        aliases, pages = stash.item_tag_pages()
+        digest = hashlib.sha256(json.dumps([index.stamp(), sorted((k, sorted(v)) for k, v in aliases.items())]).encode())
+        sample, codes = learned.Sample(), index.codes()
+        for items in pages:
+            keys = sorted(items)
+            digest.update(json.dumps([(k, sorted(items[k])) for k in keys]).encode())
+            stored = np.isin(np.array([search.item_code(k) for k in keys], np.int64), codes)
+            for key, indexed in zip(keys, stored):
+                if indexed:
+                    sample.add(key, items[key])
+        stamp = digest.hexdigest()
         before = learned.Learned(np, index.dir, CLIP_MODEL)
         if before.stamp == stamp:  # neither the tags nor the indexed items changed
             return len(before)
-        found, X = index.item_vectors()
-        keep = [n for n, (kind, item_id) in enumerate(found) if f"{kind}:{item_id}" in tags]
-        names, Q, bias, counts = learned.fit(np, X[keep], [tags["%s:%s" % found[n]] for n in keep])
+        labels = dict(sample.items)
+        found, X = index.item_vectors(items=[tuple(key.split(":", 1)) for key in labels])
+        names, Q, bias, counts = learned.fit(np, X, [labels["%s:%s" % f] for f in found],
+                                             counts=sample.counts, total=sample.seen)
         learned.save(np, index.dir, CLIP_MODEL, names, Q, bias, counts, aliases, stamp)
     except Exception as e:
         log("w", f"learned tags: not updated ({e}); search uses the ones learned before")
         return None
-    log("i", f"learned tags: {len(names)} tags on {learned.MIN_ITEMS}+ of {len(keep)} tagged items, "
-             f"in {time.time() - started:.0f} s")
+    log("i", f"learned tags: {len(names)} tags on {learned.MIN_ITEMS}+ of {sample.seen} tagged items "
+             f"({len(labels)} learned from), in {time.time() - started:.0f} s")
     return len(names)
 
 
-def build_text(conn):
+def build_text(conn, auto=False):
     """Task "Read text": reads the text in new and changed scenes and images (read_text). It needs Text reading on,
-    not Visual search; the text still goes in <data>/search (created if there's no search index). One at a time."""
+    not Visual search; the text still goes in <data>/search (created if there's no search index). One at a time. Run
+    by auto-update, it reads only what Stash changed since the last listing (update_mode)."""
     lower_priority()
     if not READ_TEXT:
         log("i", "Text reading is off (Tools → StashNet): nothing to read")
         return {"off": True}
     folder = os.path.join(data_dir(conn), "search")
     with text_lock(folder):
-        return read_text(Stash(conn), folder, on_save=lambda: beat(conn))
+        stamp = f"{text.RULES}|{READ_TEXT}|{TEXT_MAX_MINUTES}"
+        mode, since = update_mode(conn, TEXT_TASK, auto, stamp)
+        started = time.time()
+        deleted = deletions_since(conn, since) if mode == "delta" else []
+        out = read_text(Stash(conn), folder, on_save=lambda: beat(conn), mode=mode, since=since, deleted=deleted)
+        listing_done(conn, TEXT_TASK, mode, started, stamp)
+        return out
 
 
 @contextlib.contextmanager
@@ -2661,97 +2933,136 @@ def text_lock(folder):
         yield  # closing the file releases the lock
 
 
-def read_text(stash, folder, on_save=None):
-    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json: a video from one picture
-    averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is. Only
-    the text is kept; the studio mode matches it (text.py). With nothing new it asks Stash for its scenes and images,
-    compares, and writes nothing. Saves every SAVE_SECONDS (on_save after each), so a stopped run keeps
+def read_text(stash, folder, on_save=None, mode="full", since=None, deleted=()):
+    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.db (textdb.py): a video from one
+    picture averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is.
+    Only the text is kept; the studio mode matches it (text.py). Lists the library a page at a time and reads each
+    page's new and changed items as it goes (`mode` "full"), or only what Stash changed since `since` ("delta", with
+    the items the hook noted as `deleted`). Saves every SAVE_SECONDS (on_save after each), so a stopped run keeps
     what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
     Returns {read: items whose text is stored, new: read now, failed: to retry, unreadable: waiting until they change}."""
     started = time.time()
-    stored = read_text_file(folder)
-    sources = text_to_read(stash.text_sources(), stored)
-    items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
-    lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
-    waiting = {code: entry for code, entry in lasting.items()
-               if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
-    todo = [(code, source) for code, source in sources.items() if code not in items and code not in waiting]
-    skipped = f"; {len(waiting)} unreadable items skipped until they change (text-failed.json)" if waiting else ""
-    log("i", f"text: {len(items)} items up to date, {len(todo)} to read{skipped}")
-    if not todo:
+    with textdb.TextStore(folder, create=True) as store:
+        if deleted:
+            store.delete(deleted)
+        reader = TextReader(stash, store, folder, on_save, mode == "full")
         retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
-        if len(items) != len(stored) or waiting != lasting or retry or not os.path.exists(os.path.join(folder, TEXT_FILE)):
-            save_text(folder, items, waiting, {})  # items gone from Stash are dropped
-        return {"read": len(items), "new": 0, "failed": 0, "unreadable": len(waiting)}
-    if not ml_reachable():
-        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
-    try:
-        ml_text(blank_picture())  # the model runs at all, before reading the whole library
-    except Exception as e:
-        raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
-    keys, _ = text.studio_keys(stash.studios(), text.host_set())
-    failed, done, stopped = read_texts(stash, todo, keys, items, folder, on_save)
-    save_text(folder, items, {**waiting, **{code: {k: v for k, v in entry.items() if k != "lasting"}
-                                            for code, entry in failed.items() if entry["lasting"]}},
-              {code: entry["error"] for code, entry in failed.items() if not entry["lasting"]})
-    retry = sum(1 for entry in failed.values() if not entry["lasting"])
-    unreadable = len(waiting) + len(failed) - retry
-    if stopped:
-        raise RuntimeError(f"Read text stopped: {stopped}. What it read is kept; check that the ML server and Stash "
-                           "are up, then run it again")
-    log("i", f"text: read {done} items in {time.time() - started:.0f} s; {retry} failed and will be retried next "
-             f"time, {unreadable} unreadable until they change")
-    return {"read": len(items), "new": done, "failed": retry, "unreadable": unreadable}
+        groups = listing_groups(stash, TEXT_TYPES, stash.text_source_pages, mode, since, retry)
+        progress = Progress("text", sum(total for _, total, _ in groups))
+        reader.run(groups, progress)
+        gone = store.drop_unseen(reader.run_id) if mode == "full" and not reader.stopped else 0
+        unreadable, retry = reader.finish(set(deleted))
+        if reader.stopped:
+            raise RuntimeError(f"Read text stopped: {reader.stopped}. What it read is kept; check that the ML server "
+                               "and Stash are up, then run it again")
+        log("i", f"text: read {reader.done} items in {time.time() - started:.0f} s, {gone + len(deleted)} gone; "
+                 f"{retry} failed and will be retried next time, {unreadable} unreadable until they change")
+        return {"read": len(store), "new": reader.done, "failed": retry, "unreadable": unreadable}
 
 
-def read_texts(stash, todo, keys, items, folder, on_save):
-    """read_text's reading: each item of `todo` into `items`, several at once, in order. Returns ({code: {src,
-    version, error, lasting}} of those that failed, items read, why it stopped early or None)."""
-    failed, done, in_a_row, stopped, saved = {}, 0, 0, None, time.time()
-    pool = ThreadPoolExecutor(WORKERS)
-    try:
-        futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
-        for n, future in enumerate(futures):
-            code, (src, _, _) = todo[n]
+class TextReader:
+    """read_text's work: which items of each page to read, reading them several at once, and saving what was read."""
+
+    def __init__(self, stash, store, folder, on_save, full):
+        self.stash, self.store, self.folder, self.on_save, self.full = stash, store, folder, on_save, full
+        self.run_id = time.time_ns()
+        self.lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+        self.waiting, self.failed, self.read_codes, self.pending = {}, {}, set(), {}
+        self.batch, self.saved, self.done, self.in_a_row, self.stopped, self.keys = [], time.time(), 0, 0, None, None
+
+    def page(self, sources):
+        """The codes and sources of a page ([(code, source)]) to read."""
+        stored = self.store.src_of(code for code, _ in sources)
+        sources = text_to_read(sources, stored)
+        if self.full:
+            self.store.mark_seen((code for code, _ in sources), self.run_id)
+        todo = []
+        for code, source in sources:
+            if stored.get(code) == source[0]:
+                continue
+            entry = self.lasting.get(code)
+            if entry and entry.get("src") == source[0] and entry.get("version") == VERSION:
+                self.waiting[code] = entry
+                continue
+            todo.append((code, source))
+        return todo
+
+    def run(self, groups, progress):
+        with ThreadPoolExecutor(WORKERS) as pool:
             try:
-                items[code] = {"src": src, **future.result()}
-                done, in_a_row = done + 1, 0
+                for _, _, pages in groups:
+                    for rows, sources in pages:
+                        self.submit(pool, self.page(sources))
+                        progress.add(rows, self.done)
+                        if self.stopped:
+                            return
+                while self.pending and not self.stopped:
+                    self.wait()
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)  # stopped: don't read the rest first
+                self.save()
+
+    def ready(self):
+        """Before the first item is read: the ML server runs the OCR model, and the studios to look for."""
+        if not ml_reachable():
+            raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
+        try:
+            ml_text(blank_picture())
+        except Exception as e:
+            raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
+        self.keys, _ = text.studio_keys(self.stash.studios(), text.host_set())
+
+    def submit(self, pool, todo):
+        for code, source in todo:
+            if self.stopped:
+                return
+            if self.keys is None:
+                self.ready()
+            self.pending[pool.submit(read_item_text, source, self.keys, self.stash)] = (code, source[0])
+            while len(self.pending) >= WORKERS * 4 and not self.stopped:
+                self.wait()
+
+    def wait(self):
+        finished, _ = wait(self.pending, timeout=60, return_when=FIRST_COMPLETED)
+        for future in sorted(finished, key=lambda f: self.pending[f][0]):
+            code, src = self.pending.pop(future)
+            self.read_codes.add(code)
+            try:
+                self.batch.append((code, {"src": src, **future.result()}))
+                self.done, self.in_a_row = self.done + 1, 0
             except Exception as e:
-                failed[code] = text_failure(code, src, e)
-                in_a_row = 0 if failed[code]["lasting"] else in_a_row + 1
-                if in_a_row >= SEARCH_FAILS_IN_A_ROW:
-                    stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
-                    break
-            if (n + 1) * 100 // len(todo) > n * 100 // len(todo):  # Stash's progress bar, at most 100 steps
-                log("p", (n + 1) / len(todo))
-            saved = save_text_now_and_then(saved, folder, items, on_save)
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)  # stopped: don't read the rest first
-    return failed, done, stopped
+                self.failed[code] = text_failure(code, src, e)
+                self.in_a_row = 0 if self.failed[code]["lasting"] else self.in_a_row + 1
+                if self.in_a_row >= SEARCH_FAILS_IN_A_ROW:
+                    self.stopped = f"{self.in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+        if len(self.batch) >= 500 or (self.batch and time.time() - self.saved >= SAVE_SECONDS):
+            self.save()
+
+    def save(self):
+        if self.batch:
+            self.store.put(self.batch, self.run_id)
+            if self.on_save:
+                self.on_save()
+        self.batch, self.saved = [], time.time()
+
+    def finish(self, deleted):
+        """Writes text-failed.json ({code: {src, version, error}}) and text-retry.json ({code: error}); returns
+        (unreadable, to retry). An item whose changed file can't be read loses the text of its old one."""
+        lasting = {code: {k: v for k, v in e.items() if k != "lasting"} for code, e in self.failed.items() if e["lasting"]}
+        self.store.delete(lasting)
+        kept = self.waiting if self.full else {code: e for code, e in self.lasting.items()
+                                               if code not in self.read_codes and code not in deleted}
+        unreadable = {**kept, **lasting}
+        retry = {code: e["error"] for code, e in self.failed.items() if not e["lasting"]}
+        write_json_file(os.path.join(self.folder, TEXT_FAILED_FILE), unreadable)
+        write_errors(os.path.join(self.folder, TEXT_RETRY_FILE), retry)
+        return len(unreadable), len(retry)
 
 
 def text_failure(code, src, e):
     """read_texts' record of an item it couldn't read; lasting: the item itself can't be read (not worth retrying)."""
     log("w", f"text: {code}: {e}")
     return {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": isinstance(e, Unreadable)}
-
-
-def save_text_now_and_then(saved, folder, items, on_save):
-    """Saves text.json once SAVE_SECONDS have passed since `saved`, so a long first read keeps what it has if it is
-    stopped. Returns when it last saved."""
-    if time.time() - saved < SAVE_SECONDS:
-        return saved
-    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
-    if on_save:
-        on_save()
-    return time.time()
-
-
-def save_text(folder, items, unreadable, retry):
-    """Writes text.json, text-failed.json ({code: {src, version, error}}) and text-retry.json ({code: error})."""
-    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
-    write_json_file(os.path.join(folder, TEXT_FAILED_FILE), unreadable)
-    write_errors(os.path.join(folder, TEXT_RETRY_FILE), retry)
 
 
 def read_item_text(source, keys, stash=None):
@@ -2790,9 +3101,9 @@ def read_item_text(source, keys, stash=None):
 
 
 def read_text_file(folder):
-    """{item code: {src, text, frames}} read so far; nothing when the reading rules changed since."""
-    stored = people.read_json(os.path.join(folder, TEXT_FILE), {})
-    return stored.get("items") or {} if stored.get("rules") == text.RULES else {}
+    """The text read so far ({item code: {src, text, frames}}, a textdb.TextStore); empty when the reading rules
+    changed since."""
+    return textdb.TextStore(folder)
 
 
 def prepare_duplicates(conn):
@@ -2803,7 +3114,7 @@ def prepare_duplicates(conn):
     itself. Returns the number of groups, None after a failure."""
     global _RUN
     started = time.time()
-    _RUN = {"items": {}, "vectors": {}}  # read once for every combination
+    _RUN = {"items": {}}  # read once for every combination
     try:
         asked = asked_duplicates(conn)
         _RUN["types"] = {"image", *(t for of, against in asked for t in (*of, *against))} & set(DUPLICATE_TYPES)
@@ -2824,7 +3135,7 @@ def prepare_duplicates(conn):
     return len(groups)
 
 
-_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?,
+_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, index?,
 #              cache_keys?: {item: clip_cache_key}, cuts?: {(seq, seq, after): cut_start}, types: the types prepared,
 #              pairs?: their look-alike pairs, ordered?: {pair: ordered_pairs entry}, frames?: frames.json,
 #              table?: PairTable of the pairs, frames_changed?: frames.json changed since the table read it}
@@ -2837,15 +3148,6 @@ def run_index(conn):
     if "index" not in _RUN:
         _RUN["index"] = search.Index(np, data_dir(conn), CLIP_MODEL)
     return _RUN["index"]
-
-
-def kind_vectors(index, kind):
-    """index.item_vectors(kind), read once per prepare_duplicates."""
-    if _RUN is None:
-        return index.item_vectors(kind)
-    if kind not in _RUN["vectors"]:
-        _RUN["vectors"][kind] = index.item_vectors(kind)
-    return _RUN["vectors"][kind]
 
 
 def timed_out(error, last):
@@ -2863,47 +3165,67 @@ def timed_out(error, last):
 
 
 def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
-    """Reads each item of `todo` into the index, storing them now and then; returns (pictures added, [(item, src,
-    error, lasting)] of the items that failed: lasting when the item can't be read as it is, stopped: why it
-    stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in `drop` (stored
-    before, changed since) keeps its old entry until its new one is stored, or it fails to read for good."""
-    reader = IndexReader(stash, index, todo, reuse, on_save, drop)
-    # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
-    # thousands the other workers read meanwhile
-    with ThreadPoolExecutor(WORKERS) as pool:
-        pending = {pool.submit(reader.read, n): n for n in range(len(todo))}
-        try:
-            while pending and not reader.stopped:
-                finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
-                for future in finished:
-                    reader.finished(pending.pop(future), future)
-                reader.name_slow()
-                reader.save_now_and_then()
-        finally:
-            # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
-            pool.shutdown(wait=False, cancel_futures=True)
-    reader.save()  # also turns a format-1 index into segments
+    """Reads each item of `todo` ([(item, src, how)]) into the index, storing them now and then; returns (pictures
+    added, [(item, src, error, lasting)] of the items that failed: lasting when the item can't be read as it is,
+    stopped: why it stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in
+    `drop` (stored before, changed since) keeps its old entry until its new one is stored, or it fails to read for
+    good."""
+    reader = IndexReader(stash, index, on_save)
+    drop = set(drop)
+    reader.run([([(item, src, how, item in drop) for item, src, how in todo], reuse or {})])
     return reader.added, reader.failed, reader.stopped
 
 
 class IndexReader:
-    """read_into_index's work: reading items (in worker threads), and keeping what finished until it's saved."""
+    """Reads items into the index in worker threads, keeping what finished until it's saved."""
 
-    def __init__(self, stash, index, todo, reuse, on_save, drop):
-        self.stash, self.index, self.todo, self.on_save = stash, index, todo, on_save
-        self.reuse, self.drop = reuse or {}, set(drop)
+    def __init__(self, stash, index, on_save=None):
+        self.stash, self.index, self.on_save = stash, index, on_save
+        self.todo, self.pending, self.next = {}, {}, 0  # item number: (item, src, how, reuse, replacing); future: number
         self.started = {}  # item number: when a worker started reading it
         self.failed, self.added, self.batch, self.gone, self.saved = [], 0, [], [], time.time()
         self.done, self.named, self.in_a_row, self.stopped = 0, set(), 0, None
 
+    def run(self, batches):
+        """Reads the items of each batch ([(item, src, how, replacing)], reuse pictures) as the batches come. At most
+        WORKERS × 4 items wait at a time, so the next batch is only asked for once reading has caught up. Items are
+        stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
+        thousands the other workers read meanwhile."""
+        with ThreadPoolExecutor(WORKERS) as pool:
+            try:
+                for todo, reuse in batches:
+                    for entry in todo:
+                        if self.stopped:
+                            break
+                        self.todo[self.next] = (*entry[:3], reuse, entry[3])
+                        self.pending[pool.submit(self.read, self.next)] = self.next
+                        self.next += 1
+                        while len(self.pending) >= WORKERS * 4 and not self.stopped:
+                            self.wait()
+                    if self.stopped:
+                        break
+                while self.pending and not self.stopped:
+                    self.wait()
+            finally:
+                # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
+                pool.shutdown(wait=False, cancel_futures=True)
+        self.save()  # also turns a format-1 index into segments
+
+    def wait(self):
+        finished, _ = wait(self.pending, timeout=60, return_when=FIRST_COMPLETED)
+        for future in finished:
+            self.finished(self.pending.pop(future), future)
+        self.name_slow()
+        self.save_now_and_then()
+
     def read(self, n):
-        item, _, how = self.todo[n]
+        item, _, how, reuse, _ = self.todo[n]
         self.started[n] = time.time()
         out = []
         try:
-            for key, picture, image in search_pictures(self.stash, item, how, self.reuse):
+            for key, picture, image in search_pictures(self.stash, item, how, reuse):
                 if image is None:
-                    vector = self.reuse[picture]
+                    vector = reuse[picture]
                 else:
                     with ML_SEARCH_SLOTS:
                         vector = ml_image_vector(image)
@@ -2913,25 +3235,24 @@ class IndexReader:
         return out
 
     def finished(self, n, future):
-        item, src, _ = self.todo[n]
+        item, src, _, _, replacing = self.todo.pop(n)
         self.started.pop(n, None)
         try:
             new = future.result()
             self.batch.append((item, src, new))
-            self.gone.append(item)
+            if replacing:
+                self.gone.append(item)
             self.added += len(new)
             self.in_a_row = 0
         except Exception as e:
-            self.failed_one(item, src, e)
+            self.failed_one(item, src, replacing, e)
         self.done += 1
-        if self.done % 50 == 0:
-            log("p", self.done / len(self.todo))
 
-    def failed_one(self, item, src, e):
+    def failed_one(self, item, src, replacing, e):
         lasting = isinstance(e, Unreadable)
         self.failed.append((item, src, str(e)[:200], lasting))
         log("w", f"search index: {item}: {e}")
-        if lasting:
+        if lasting and replacing:
             self.gone.append(item)
         self.in_a_row = 0 if lasting else self.in_a_row + 1
         if self.in_a_row >= SEARCH_FAILS_IN_A_ROW:  # the ML server or Stash is down: don't read on
@@ -2940,9 +3261,10 @@ class IndexReader:
     def name_slow(self):
         """Logs each item that has been read for SEARCH_SLOW_SECONDS, once."""
         for n, at in list(self.started.items()):  # a copy: workers add to `started` meanwhile
-            if n not in self.named and time.time() - at >= SEARCH_SLOW_SECONDS:
+            entry = self.todo.get(n)
+            if entry and n not in self.named and time.time() - at >= SEARCH_SLOW_SECONDS:
                 self.named.add(n)
-                log("w", f"search index: {self.todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
+                log("w", f"search index: {entry[0]} has been read for {(time.time() - at) / 60:.0f} minutes")
 
     def save_now_and_then(self):
         # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
@@ -2950,7 +3272,7 @@ class IndexReader:
             self.save()
 
     def save(self):
-        self.index.update(self.batch, drop=[item for item in self.gone if item in self.drop])
+        self.index.update(self.batch, drop=self.gone)
         if self.on_save:
             self.on_save()
         self.batch, self.gone, self.saved = [], [], time.time()
@@ -3356,12 +3678,15 @@ def asked_duplicates(conn):
 def video_clips(stash):
     """{image id: video file} of every image that is a video clip."""
     clips = {}
-    for i in library_rows(stash, "image", "{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile "
-                                 f"{{ {VIDEO_FIELDS} }} }} }} }} }}"):
-        f = (i.get("visual_files") or [None])[0] or {}
-        if f.get("duration") and f.get("path"):
-            clips[i["id"]] = f
+    for rows in stash.pages("image", f"visual_files {{ ... on VideoFile {{ {VIDEO_FIELDS} }} }}", VIDEO_IMAGES):
+        for i in rows:
+            f = (i.get("visual_files") or [None])[0] or {}
+            if f.get("duration") and f.get("path"):
+                clips[i["id"]] = f
     return clips
+
+
+VIDEO_IMAGES = {"files_filter": {"video_file_filter": {"duration": {"value": 0, "modifier": "GREATER_THAN"}}}}
 
 
 def file_duplicate(out, items, key, short, long, at):
@@ -3397,7 +3722,7 @@ def duplicate_clips(stash):
 
 def duplicate_scenes(stash):
     items = {}
-    for s in library_rows(stash, "scene", f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id files {{ {VIDEO_FIELDS} }} }} }} }}"):
+    for s in (s for rows in stash.pages("scene", f"files {{ {VIDEO_FIELDS} }}") for s in rows):
         f = (s.get("files") or [None])[0] or {}
         if f.get("duration") and f.get("path"):
             items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
@@ -3406,8 +3731,8 @@ def duplicate_scenes(stash):
 
 def duplicate_markers(stash):
     items = {}
-    for m in library_rows(stash, "marker", "{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
-                                  f"end_seconds stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"):
+    for m in (m for rows in stash.pages("marker", f"seconds end_seconds stream scene {{ id files {{ {VIDEO_FIELDS} }} }}")
+              for m in rows):
         scene = m.get("scene") or {}
         f = (scene.get("files") or [None])[0] or {}
         start = float(m.get("seconds") or 0)
@@ -3453,8 +3778,7 @@ def lookalike_pairs_of(index, items, of, against, saved=None):
     if not len(rows_of) or not len(rows_against):
         return []
     look = Lookalikes(np.concatenate(vectors), keys, items)
-    sources = index_sources(index) if saved else {}
-    stamps = {k: sources.get(k) for k in keys} if saved else {}
+    stamps = {k: known and known[0] for k, known in zip(keys, index.lookup(keys))} if saved else {}
     before = people.read_json(saved, {}) if saved else {}
     if before.get("look") == DUPLICATE_LOOK and isinstance(before.get("stamps"), dict):
         same = {k for k in keys if k in before["stamps"] and before["stamps"][k] == stamps[k]}
@@ -3476,20 +3800,10 @@ def indexed_vectors(index, items, codes):
     """(keys, [vectors per type]) of the `items` that are in the search index, for the types in `codes`."""
     keys, vectors = [], []
     for kind in sorted({k.split(":")[0] for k in codes}):
-        found, vecs = kind_vectors(index, kind)
-        rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
-        keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
-        vectors.append(vecs[rows])
+        found, vecs = index.item_vectors(kind, [tuple(k.split(":", 1)) for k in items if k.startswith(f"{kind}:")])
+        keys += [f"{t}:{i}" for t, i in found]
+        vectors.append(vecs)
     return keys, vectors
-
-
-def index_sources(index):
-    """index.sources(), read once per run."""
-    if _RUN is None:
-        return index.sources()
-    if _RUN.get("sources") is None:
-        _RUN["sources"] = index.sources()
-    return _RUN["sources"]
 
 
 def save_lookalikes(saved, before, stamps, pairs):
@@ -3923,7 +4237,7 @@ def studio(conn, args):
     root = data_dir(conn)
     read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
     index = search.Index(np, root, CLIP_MODEL) if search_feature(root) is not False else None
-    indexed = set(index.sources()) if index is not None and len(index) else set()
+    indexed = {"%s:%s" % search.item_of(c) for c in index.codes()} if index is not None and len(index) else set()
     code = f"{item['type']}:{item['id']}" if item else None
     problem = studio_problem(conn, read, index, indexed, code)
     if problem:
@@ -4118,8 +4432,7 @@ def query_arg(args):
 
 def text_codes(read, types, query):
     """The items of `types` whose text was read, those containing `query` when one is given."""
-    return [c for c in read if c.split(":")[0] in types and (
-        query is None or query in text.normalise(" ".join(read[c].get("text") or [])))]
+    return read.matching(types, query)
 
 
 def name_finders(stash, names, hosts, people_found, performer_names):
@@ -4308,6 +4621,23 @@ def check_ml(args):
 CHECK_ITEMS = 50  # most items a health check lists; its ok and total count them all
 
 
+class Tally:
+    """A health check over a library read a page at a time: counts what passes and what doesn't, and keeps the first
+    CHECK_ITEMS that don't to name them."""
+
+    def __init__(self):
+        self.total, self.failed, self.items = 0, 0, []
+
+    def add(self, total, failing):
+        self.total += total
+        self.failed += len(failing)
+        self.items.extend(failing[:max(CHECK_ITEMS - len(self.items), 0)])
+
+    def result(self, name, status="warn"):
+        return {"id": name, "status": status if self.failed else "ok", "ok": self.total - self.failed,
+                "total": self.total, "items": self.items}
+
+
 def check_result(name, total, failing, status="warn"):
     """One health check of `total` things: `failing` are those that don't pass, `status` what they make of it."""
     failing = list(failing)
@@ -4371,18 +4701,22 @@ def generated_checks(stash):
     general = general["configuration"]["general"]
     root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
     files = "files { duration fingerprints { type value } }"
-    scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
-    markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
-                          f"scene {{ id {files} }} }} }} }}")
-    videos, sprites, no_sprite = sprite_files(scenes["findScenes"]["scenes"], root, kind)
-    timed, shots, no_shot, past = marker_shots(markers["findSceneMarkers"]["scene_markers"], root, kind)
-    return [check_result("scrubber_sprites", sprites, no_sprite)
-            if (sprites or not videos) and os.path.isdir(os.path.join(root, "vtt"))
+    videos, sprites, shots, past = 0, Tally(), Tally(), Tally()
+    for rows in prefetched(stash.pages("scene", files)):
+        found, hashed, missing = sprite_files(rows, root, kind)
+        videos += found
+        sprites.add(hashed, missing)
+    for rows in prefetched(stash.pages("marker", f"seconds scene {{ id {files} }}")):
+        timed, hashed, missing, late = marker_shots(rows, root, kind)
+        shots.add(hashed, missing)
+        past.add(timed, late)
+    return [sprites.result("scrubber_sprites")
+            if (sprites.total or not videos) and os.path.isdir(os.path.join(root, "vtt"))
             else unknown_check("scrubber_sprites"),
-            check_result("marker_screenshots", shots, no_shot)
-            if (shots or not timed) and os.path.isdir(os.path.join(root, "markers"))
+            shots.result("marker_screenshots")
+            if (shots.total or not past.total) and os.path.isdir(os.path.join(root, "markers"))
             else unknown_check("marker_screenshots"),
-            check_result("markers_past_end", timed, past)]
+            past.result("markers_past_end")]
 
 
 THUMBNAIL = 640  # Stash makes an image thumbnail when a side is longer than this
@@ -4403,39 +4737,44 @@ def preview_checks(stash):
 
 def scene_preview_check(stash, root, kind):
     """Scenes with a video file but no preview in the generated folder `root`."""
-    scenes = stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { duration fingerprints { type "
-                         "value } } } } }")["findScenes"]["scenes"]
-    videos, no_preview = 0, []
-    for scene in scenes:
-        duration, name = video_file(scene, kind)
-        if duration and name:
-            videos += 1
-            if not os.path.isfile(os.path.join(root, "screenshots", f"{name}.mp4")):
-                no_preview.append({"type": "scene", "id": str(scene["id"])})
-    return check_result("scene_previews", videos, no_preview)
+    tally = Tally()
+    for scenes in prefetched(stash.pages("scene", "files { duration fingerprints { type value } }")):
+        videos, no_preview = 0, []
+        for scene in scenes:
+            duration, name = video_file(scene, kind)
+            if duration and name:
+                videos += 1
+                if not os.path.isfile(os.path.join(root, "screenshots", f"{name}.mp4")):
+                    no_preview.append({"type": "scene", "id": str(scene["id"])})
+        tally.add(videos, no_preview)
+    return tally.result("scene_previews")
 
 
 def clip_preview_check(stash, root):
     """Clips (video files shown as images) without a preview in the generated folder `root`."""
-    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
-                         "duration fingerprints { type value } } } } } }")["findImages"]["images"]
-    clips, no_clip_preview = 0, []
-    for image in images:
-        f = (image.get("visual_files") or [None])[0] or {}
-        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
-        if md5 and f.get("duration"):  # a clip: a video file shown as an image
-            clips += 1
-            if not os.path.isfile(os.path.join(root, "thumbnails", md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.webm")):
-                no_clip_preview.append({"type": "image", "id": str(image["id"])})
-    return check_result("clip_previews", clips, no_clip_preview)
+    tally = Tally()
+    for images in prefetched(stash.pages("image", "visual_files { ... on VideoFile { duration fingerprints { type "
+                                                  "value } } }", VIDEO_IMAGES)):
+        clips, no_clip_preview = 0, []
+        for image in images:
+            f = (image.get("visual_files") or [None])[0] or {}
+            md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+            if md5 and f.get("duration"):  # a clip: a video file shown as an image
+                clips += 1
+                if not os.path.isfile(os.path.join(root, "thumbnails", md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.webm")):
+                    no_clip_preview.append({"type": "image", "id": str(image["id"])})
+        tally.add(clips, no_clip_preview)
+    return tally.result("clip_previews")
 
 
 def cover_checks(stash):
     """Scenes without a cover, which Stash can list itself."""
     missing = stash.query('{ all: findScenes(filter: {per_page: 0}) { count } missing: findScenes(filter: '
-                          '{per_page: -1}, scene_filter: {is_missing: "cover"}) { scenes { id } } }')
-    return [check_result("scene_covers", missing["all"]["count"],
-                         [{"type": "scene", "id": str(s["id"])} for s in missing["missing"]["scenes"]])]
+                          f'{{per_page: {CHECK_ITEMS}}}, scene_filter: {{is_missing: "cover"}}) {{ count scenes {{ id }} }} }}')
+    tally = Tally()
+    tally.total, tally.failed = missing["all"]["count"], missing["missing"]["count"]
+    tally.items = [{"type": "scene", "id": str(s["id"])} for s in missing["missing"]["scenes"]]
+    return [tally.result("scene_covers")]
 
 
 def thumbnail_checks(stash):
@@ -4444,17 +4783,19 @@ def thumbnail_checks(stash):
     folder = os.path.join(root or "", "thumbnails")  # Stash makes it with the first thumbnail
     if not os.path.isdir(root or ""):
         return [unknown_check("image_thumbnails")]
-    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { "
-                         "... on ImageFile { width height fingerprints { type value } } } } } }")
-    total, missing = 0, []
-    for image in images["findImages"]["images"]:
-        f = (image.get("visual_files") or [None])[0] or {}
-        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
-        if md5 and max(f.get("width") or 0, f.get("height") or 0) > THUMBNAIL:
-            total += 1
-            if not os.path.isfile(os.path.join(folder, md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.jpg")):
-                missing.append({"type": "image", "id": str(image["id"])})
-    return [check_result("image_thumbnails", total, missing, "info")]
+    tally = Tally()
+    for images in prefetched(stash.pages("image", "visual_files { ... on ImageFile { width height fingerprints { "
+                                                  "type value } } }")):
+        total, missing = 0, []
+        for image in images:
+            f = (image.get("visual_files") or [None])[0] or {}
+            md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+            if md5 and max(f.get("width") or 0, f.get("height") or 0) > THUMBNAIL:
+                total += 1
+                if not os.path.isfile(os.path.join(folder, md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.jpg")):
+                    missing.append({"type": "image", "id": str(image["id"])})
+        tally.add(total, missing)
+    return [tally.result("image_thumbnails", "info")]
 
 
 def stash_time(text):
@@ -4496,81 +4837,109 @@ def missing_file(source):
     return path if path and not os.path.exists(path) else None
 
 
-def search_totals(stash, stored, sources):
-    """What a full index holds, for Info's "indexed / total": the markers, images and scenes the update reads, and
-    the tags on enough indexed items to be learned (None with Learn your tags off, or when Stash didn't answer)."""
-    totals = dict.fromkeys(search.TYPES, 0)
-    for item in sources:
-        kind = item.split(":", 1)[0]
-        if kind in totals:
-            totals[kind] += 1
-    totals["tags"] = None
-    if LEARN_TAGS:
-        try:
-            tags, _ = stash.item_tags()
-            totals["tags"] = len(learned.learnable([tags[item] for item in stored if item in tags]))
-        except Exception as e:
-            log("w", f"learned tags: couldn't count your tags ({e})")
+SEARCHABLE = {"marker": None, "image": None, "scene": {"file_count": {"value": 0, "modifier": "GREATER_THAN"}}}
+
+
+def search_totals(stash, index_dir):
+    """What a full index holds, for Info's "indexed / total": Stash's counts of the markers, images and scenes the
+    update reads, and the tags learned (None with Learn your tags off)."""
+    totals = {kind: stash.count(kind, SEARCHABLE[kind]) for kind in search.TYPES}
+    totals["tags"] = len(learned.Learned(np, index_dir, CLIP_MODEL)) if LEARN_TAGS else None
     return totals
 
 
+def changed_waiting(stash, index, since, unreadable):
+    """([item], changed): up to CHECK_ITEMS items Stash added or changed since `since` (the last listing) that the next
+    update reads, and how many of them are indexed already (the rest are in Stash's count and not the index's)."""
+    found, changed = [], 0
+    for kind in search.TYPES:
+        for where in changed_since(kind, since) if since else []:
+            for _, sources in stash.search_source_pages(kind, where):
+                for (item, (src, _)), known in zip(sources, index.lookup([item for item, _ in sources])):
+                    if item not in unreadable and item not in found and (known is None or known[0] != search.src_hash(src)):
+                        found.append(item)
+                        changed += known is not None
+                if len(found) >= CHECK_ITEMS:
+                    return found[:CHECK_ITEMS], changed
+    return found, changed
+
+
 def search_index_checks(stash, conn):
-    """What the next "Update search index" would read, and what it skips as unreadable."""
+    """What the next "Update search index" would read, and what it skips as unreadable. Counted with Stash's own
+    filters, so the StashNet page opens as fast on a library of millions as on a small one."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
-    stored, sources = index.sources(), stash.search_sources()
-    failed = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
-    skipped = {item: entry.get("error") for item, entry in failed.items()
-               if item in sources and entry.get("src") == sources[item][0] and entry.get("version") == VERSION}
+    totals, counts = search_totals(stash, index.dir), index.counts()
+    total = sum(totals[kind] for kind in search.TYPES)
+    unreadable = {item: entry.get("error") for item, entry in
+                  people.read_json(os.path.join(index.dir, FAILED_FILE), {}).items() if entry.get("version") == VERSION}
+    retry = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
+    with auto_state(conn) as state:
+        since = ((state.get("listed") or {}).get(SEARCH_TASK) or {}).get("listed_at")
+    changed, indexed = changed_waiting(stash, index, since and since - DELTA_MARGIN, unreadable)
+    waiting = indexed + sum(max(0, totals[kind] - counts[kind] - sum(i.startswith(f"{kind}:") for i in unreadable))
+                                 for kind in search.TYPES)
+    named = list(dict.fromkeys(list(retry)[:CHECK_ITEMS] + list(unreadable)[:CHECK_ITEMS]))
+    sources = {}
+    for kind in search.TYPES:
+        ids = [item.split(":", 1)[1] for item in named if item.startswith(f"{kind}:")]
+        for _, page in stash.search_source_pages(kind, ids=ids) if ids else []:
+            sources.update(page)
 
     def as_item(key):
         kind, item_id = key.split(":", 1)
         return {"type": kind, "id": item_id}
 
-    sprited = scenes_with_new_sprite(stash, index, sources, stored)
-    waiting = [item for item, (src, _) in sources.items()
-               if (stored.get(item) != src or item in sprited) and item not in skipped]
-    retry = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
-
     def why(item, error):
-        gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
+        gone = missing_file(sources[item]) if item in sources else None  # ffmpeg's message names neither file nor fix
         return f"File is missing: {gone}" if gone else error
 
-    pending = check_result("search_pending", len(sources), [as_item(item) for item in waiting], "info")
-    pending["counts"] = search_totals(stash, stored, sources)
+    pending = {"id": "search_pending", "status": "info" if waiting else "ok", "ok": max(total - waiting, 0),
+               "total": total, "items": [as_item(item) for item in changed], "counts": totals}
     return [pending,
-            check_result("search_failed", len(sources),
-                         [{**as_item(item), "error": why(item, retry[item])} for item in waiting if item in retry]),
-            check_result("search_unreadable", len(sources),
-                         [{**as_item(item), "error": why(item, error)} for item, error in skipped.items()])]
+            check_result("search_failed", total, [{**as_item(item), "error": why(item, e)} for item, e in retry.items()]),
+            check_result("search_unreadable", total,
+                         [{**as_item(item), "error": why(item, e)} for item, e in unreadable.items()])]
+
+
+TEXT_COUNTED = {"scene": SEARCHABLE["scene"], "image": None}
 
 
 def text_checks(stash, conn):
-    """With Text reading on: the scenes and images the next Read text reads, and those it couldn't."""
+    """With Text reading on: how many scenes and images the next Read text reads, the changed ones by name, and those
+    it couldn't read. Counted with Stash's own filters, without listing the library."""
     folder = os.path.join(data_dir(conn), "search")
-    read = read_text_file(folder)
-    sources = text_to_read(stash.text_sources(), read)
-    failed = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
-    failed = {code: entry.get("error") for code, entry in failed.items()
-              if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
-    retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
-    waiting = [code for code, (src, _, _) in sources.items()
-               if (read.get(code) or {}).get("src") != src and code not in failed]
+    with read_text_file(folder) as read:
+        stored = read.counts()
+        unreadable = {code: entry.get("error") for code, entry in
+                      people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {}).items()
+                      if entry.get("version") == VERSION}
+        retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
+        with auto_state(conn) as state:
+            since = ((state.get("listed") or {}).get(TEXT_TASK) or {}).get("listed_at")
+        changed = []
+        for kind in TEXT_TYPES:
+            for where in changed_since(kind, since - DELTA_MARGIN) if since else []:
+                for _, sources in stash.text_source_pages(kind, where):
+                    old = read.src_of(code for code, _ in sources)
+                    changed += [code for code, (src, _, _) in sources
+                                if code in old and old[code] != src and code not in unreadable]
+    counts, waiting = {}, len(set(changed))
+    for kind in TEXT_TYPES:
+        total = stash.count(kind, TEXT_COUNTED[kind])
+        done = min(stored.get(kind, 0) + sum(code.startswith(f"{kind}:") for code in unreadable), total)
+        counts[kind] = {"read": done, "total": total}  # read or tried: an unreadable item waits until it changes
+        waiting += total - done
+    total = sum(c["total"] for c in counts.values())
 
     def as_item(code, error=None):
         kind, item_id = code.split(":", 1)
         return {"type": kind, "id": item_id, **({"error": error} if error is not None else {})}
 
-    # per kind, like Visual search's indexed counts: {"scene": {"read", "total"}, "image": ...}
-    pending, counts, left = check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"), {}, set(waiting)
-    for code in sources:
-        kind = counts.setdefault(code.split(":", 1)[0], {"read": 0, "total": 0})
-        kind["total"] += 1
-        kind["read"] += code not in left
-    pending["counts"] = counts
+    pending = {"id": "text_pending", "status": "info" if waiting else "ok", "ok": max(total - waiting, 0),
+               "total": total, "items": [as_item(c) for c in dict.fromkeys(changed)][:CHECK_ITEMS], "counts": counts}
     return [pending,
-            check_result("text_failed", len(sources),
-                         [*(as_item(c, retry[c]) for c in waiting if c in retry),
-                          *(as_item(c, e) for c, e in failed.items())])]
+            check_result("text_failed", total, [*(as_item(c, e) for c, e in retry.items()),
+                                                *(as_item(c, e) for c, e in unreadable.items())])]
 
 
 def face_update_checks(stash, gallery):
@@ -4588,8 +4957,14 @@ def face_update_checks(stash, gallery):
     for row, emb in gallery.embeddings():
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
-    tagged = stash.tagged_items() if LEARN_FROM_SCENES else []
-    picked = pick_items(tagged, refs, mined, names, learning(gallery.root))
+    tagged = [0]
+
+    def counted(items):
+        for item in items:
+            tagged[0] += 1
+            yield item
+    picked = pick_items(counted(stash.tagged_items() if LEARN_FROM_SCENES else []), refs, mined, names,
+                        learning(gallery.root))
 
     def as_item(key):
         kind, item_id = key.split(":", 1)
@@ -4597,7 +4972,7 @@ def face_update_checks(stash, gallery):
 
     pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
     retry = people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {})
-    total = len(wanted) + len(tagged)
+    total = len(wanted) + tagged[0]
     return [check_result("faces_pending", total, pending, "info"),
             check_result("faces_failed", total,
                          [{**as_item(key), "error": error} for key, error in retry.items() if key in picked])]
@@ -4862,7 +5237,6 @@ def run_task(conn, mode, run):
     error = None
     log("i", f"StashNet {VERSION}: {TASKS.get(mode, mode)} started")
     if mode in TASKS:
-        LISTING["on"] = True
         beat(conn)
     try:
         return run(conn)
@@ -4887,7 +5261,7 @@ def main():
         configure(Stash(conn))
         apply_features(data_dir(conn))
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
-            print(json.dumps({"output": hook(conn)}))
+            print(json.dumps({"output": hook(conn, args["hookContext"])}))
             return
         for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
             os.environ.setdefault(name, str(WORKERS))
@@ -4897,8 +5271,8 @@ def main():
             return
         handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
                     "health": lambda: health(conn, args),
-                    "update_search": lambda: run_task(conn, mode, build_search),
-                    "update_text": lambda: run_task(conn, mode, build_text),
+                    "update_search": lambda: run_task(conn, mode, lambda c: build_search(c, bool(args.get("auto")))),
+                    "update_text": lambda: run_task(conn, mode, lambda c: build_text(c, bool(args.get("auto")))),
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),

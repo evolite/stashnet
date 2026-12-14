@@ -18,11 +18,16 @@ time as they pile up, and a segment that is a quarter dead is rewritten without 
   s<n>.del<g>.npy   optional: codes of the segment's items that are dead
   s<n>.means.f32    optional: each item's average vector, unit length, little-endian float32, one row per item;
                     written the first time it's needed, so asking for items' averages doesn't read every frame
+  s<n>.lines.npy    int64 per item, plus one: where each line of items.jsonl starts, so one item's line can be read
+                    without reading the rest (a library of millions doesn't fit in memory as dicts)
+  s<n>.src.npy      uint64 per item: a hash of its src (src_hash()), so an update can tell what changed without
+                    reading items.jsonl; both are written with the segment, or worked out once for an older one
 manifest.json lists the segments and is written last; files it doesn't list are left-overs and get removed.
 Format 1 (vectors.f16 + entries.jsonl for the whole index) is still read, and the next update converts it.
 """
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -44,6 +49,7 @@ DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without
 VECTORS = "vectors.f16"
 SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", "items.jsonl")
 MEANS = "means.f32"
+LINES, SRC = "lines.npy", "src.npy"
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
 LEGACY_FILES = (VECTORS, "entries.jsonl")
 
@@ -85,6 +91,22 @@ def item_code(item):
     return code_of(kind, item_id)
 
 
+def src_hash(src):
+    """A uint64 for an item's src: equal srcs hash alike, a changed one (almost surely) differently."""
+    return int.from_bytes(hashlib.blake2b(str(src).encode(), digest_size=8).digest(), "little")
+
+
+def save_array(np, path, array):
+    """Writes `array` to `path` whole or not at all; a call reading the index may find it can't write there (or
+    an update replaced the segment meanwhile), which only means working it out again next time."""
+    try:
+        with open(path + ".part", "wb") as f:
+            np.save(f, array)
+        os.replace(path + ".part", path)
+    except OSError:
+        pass
+
+
 def sum_runs(np, rows, starts, lengths):
     """The sum of rows[start:start + length] for each run, in order. Runs of one length are gathered and summed
     together: 4x faster than np.add.reduceat over the rows (0.9 s to 0.2 s for 65k rows of 768)."""
@@ -101,6 +123,7 @@ class Segment:
     def __init__(self, np, name, codes, at, vectors, dead=None, deleted=0, items=None, folder=None):
         self.np, self.name, self.codes, self.at, self.vectors = np, name, codes, at, vectors
         self.deleted, self.folder, self._items, self._means = deleted, folder, items, None
+        self._lines, self._hashes = None, None
         n = len(codes)
         self.starts = np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]]) if n else np.zeros(0, np.int64)
         self.ends = np.r_[self.starts[1:], n].astype(np.int64)
@@ -126,14 +149,68 @@ class Segment:
         return len(self.codes)
 
     def items(self):
-        """One {key, src, pics?} per group, in order (read from items.jsonl the first time)."""
+        """One {key, src, pics?} per group, in order (read from items.jsonl the first time). Holds every item in
+        memory: for one item, entry(g)."""
         if self._items is None:
-            with open(os.path.join(self.folder, self.name + ".items.jsonl")) as f:
-                self._items = [json.loads(line) for line in f if line.strip()]
-            if len(self._items) != len(self.starts):
-                raise RuntimeError(f"search index: {self.name} has {len(self._items)} items for "
-                                   f"{len(self.starts)} groups; run Update search index again")
+            self._items = [json.loads(line) for line in self.raw_lines(0, len(self.starts))]
         return self._items
+
+    def _path(self, part):
+        return os.path.join(self.folder, f"{self.name}.{part}")
+
+    def _index_lines(self):
+        """(line starts, src hashes) of items.jsonl: from lines.npy and src.npy, else read once through the file,
+        a line at a time, and saved there (a segment's items never change)."""
+        np = self.np
+        if self._lines is not None:
+            return
+        n = len(self.starts)
+        try:
+            lines, hashes = np.load(self._path(LINES)), np.load(self._path(SRC))
+            if len(lines) == n + 1 and len(hashes) == n:
+                self._lines, self._hashes = lines, hashes
+                return
+        except (OSError, ValueError):
+            pass
+        starts, hashes, at = [], [], 0
+        with open(self._path("items.jsonl"), "rb") as f:
+            for line in f:
+                if line.strip():
+                    starts.append(at)
+                    hashes.append(src_hash(json.loads(line)["src"]))
+                at += len(line)
+        if len(starts) != n:
+            raise RuntimeError(f"search index: {self.name} has {len(starts)} items for {n} groups; run Update "
+                               "search index again")
+        self._lines, self._hashes = np.array(starts + [at], np.int64), np.array(hashes, np.uint64)
+        save_array(np, self._path(LINES), self._lines)
+        save_array(np, self._path(SRC), self._hashes)
+
+    def src_hashes(self):
+        """src_hash of each group's src."""
+        if self._items is not None and self.folder is None:
+            return self.np.array([src_hash(item["src"]) for item in self._items], self.np.uint64)
+        self._index_lines()
+        return self._hashes
+
+    def raw_lines(self, g0, g1):
+        """The items.jsonl lines of groups g0 up to g1, as text, read without the rest of the file."""
+        if self._items is not None and self.folder is None:
+            return [json.dumps(item) for item in self._items[g0:g1]]
+        self._index_lines()
+        if g1 <= g0:
+            return []
+        a, b = int(self._lines[g0]), int(self._lines[g1])
+        with open(self._path("items.jsonl"), "rb") as f:
+            f.seek(a)
+            data = f.read(b - a).decode()
+        return [line for line in data.split("\n") if line.strip()]
+
+    def entry(self, g):
+        """Group g's {key, src, pics?}."""
+        if self._items is not None:
+            return self._items[g]
+        return json.loads(self.raw_lines(g, g + 1)[0])
 
     def chunks(self, size=CHUNK):
         """(first group, end group) ranges covering whole groups, about `size` rows each."""
@@ -224,7 +301,7 @@ class Segment:
 
     def group_pictures(self, g):
         """(picture, row) of group g's rows: a frame's pic, a single picture's src, else the frame's key."""
-        item = self.items()[g]
+        item = self.entry(g)
         a = int(self.starts[g])
         pics = item.get("pics") or [None] * int(self.ends[g] - a)
         for row, pic in enumerate(pics, a):
@@ -326,6 +403,65 @@ class Index:
 
     def __len__(self):
         return sum(seg.live_rows for seg in self.segments)
+
+    def _table(self):
+        """The live items as sorted arrays (code, segment number, group), built when first asked for: about 20
+        bytes an item, so millions of items fit where their items.jsonl lines as dicts wouldn't."""
+        np = self.np
+        if getattr(self, "_live", None) is None:
+            codes, segs, groups = [np.zeros(0, np.int64)], [np.zeros(0, np.int32)], [np.zeros(0, np.int64)]
+            for n, seg in enumerate(self.segments):
+                g = np.flatnonzero(seg.alive)
+                codes.append(seg.gcodes[g])
+                segs.append(np.full(len(g), n, np.int32))
+                groups.append(g)
+            codes, segs, groups = np.concatenate(codes), np.concatenate(segs), np.concatenate(groups)
+            order = np.argsort(codes, kind="stable")
+            self._live = (codes[order], segs[order], groups[order])
+        return self._live
+
+    def lookup(self, items):
+        """[(src hash, pictures) or None] of `items` ("<kind>:<id>"), None for one not stored."""
+        np = self.np
+        codes, segs, groups = self._table()
+        wanted = np.array([item_code(item) for item in items], np.int64)
+        at = np.minimum(np.searchsorted(codes, wanted), max(len(codes) - 1, 0))
+        out = []
+        for n, code in enumerate(wanted):
+            if not len(codes) or codes[at[n]] != code:
+                out.append(None)
+                continue
+            seg, g = self.segments[int(segs[at[n]])], int(groups[at[n]])
+            out.append((int(seg.src_hashes()[g]), int(seg.ends[g] - seg.starts[g])))
+        return out
+
+    def entries(self, items):
+        """{item: (segment, group, {key, src, pics?})} of those of `items` that are stored."""
+        codes, segs, groups = self._table()
+        np = self.np
+        wanted = sorted({item_code(item) for item in items})
+        at = np.searchsorted(codes, np.array(wanted, np.int64))
+        out = {}
+        for code, i in zip(wanted, at):
+            if i < len(codes) and codes[i] == code:
+                seg, g = self.segments[int(segs[i])], int(groups[i])
+                entry = seg.entry(g)
+                out[entry["key"]] = (seg, g, entry)
+        return out
+
+    def has(self, item):
+        codes = self._table()[0]
+        code = item_code(item)
+        i = int(self.np.searchsorted(codes, code))
+        return i < len(codes) and int(codes[i]) == code
+
+    def codes(self):
+        """The codes (kind << ID_BITS | id) of every stored item, sorted."""
+        return self._table()[0]
+
+    def stamp(self):
+        """Changes whenever an update stores or forgets an item: for what was learned from the index."""
+        return json.dumps([self.next, [(s.name, s.deleted) for s in self.segments]])
 
     def keys(self):
         """Every stored key, as "<kind>:<id>@<seconds>" or "<kind>:<id>"."""
@@ -471,14 +607,16 @@ class Index:
 
     def pictures(self, items=None):
         """{picture: vector} of the stored pictures that name what they are (a frame's pic, a single picture's
-        src), of all items or those in `items`. Vectors are read when asked for, and stay readable after updates."""
+        src), of all items or those in `items`. Vectors are read when asked for, and stay readable after updates.
+        With `items`, only their lines are read."""
         where = {}
-        wanted = None if items is None else set(items)
+        if items is not None:
+            for seg, g, _ in self.entries(items).values():
+                where.update((picture, (seg, row)) for picture, row in seg.group_pictures(g))
+            return Pictures(where)
         for seg in self.segments:
-            items = seg.items()
             for g in self.np.flatnonzero(seg.alive):
-                if wanted is None or items[g]["key"] in wanted:
-                    where.update((picture, (seg, row)) for picture, row in seg.group_pictures(g))
+                where.update((picture, (seg, row)) for picture, row in seg.group_pictures(g))
         return Pictures(where)
 
     def update(self, items, drop=()):
@@ -507,6 +645,7 @@ class Index:
             self.segments.append(self._write_new(items))
         self._tidy()
         self._write_manifest()
+        self._live = None
 
     def save(self, rows):
         """Replaces the whole index. rows: [(key, src, unit vector)] or [(key, src, unit vector, pic or None)]."""
@@ -543,22 +682,32 @@ class Index:
                                            vectors.astype("<f2"), lines)])
 
     def _write(self, name, parts):
-        """Writes a segment from parts [(codes, at, float16 vectors, item lines)] and returns it."""
+        """Writes a segment from parts [(codes, at, float16 vectors, item lines)] and returns it. A line is an
+        item's dict, or its items.jsonl text when copied from another segment."""
         np = self.np
         path = os.path.join(self.dir, name)
-        with contextlib.suppress(FileNotFoundError):  # names restart after the index is dropped
-            os.remove(f"{path}.{MEANS}")
-        codes, at = [], []
-        with open(f"{path}.{VECTORS}", "wb") as vf, open(path + ".items.jsonl", "w") as jf:
+        for part in (MEANS, LINES, SRC):
+            with contextlib.suppress(FileNotFoundError):  # names restart after the index is dropped
+                os.remove(f"{path}.{part}")
+        codes, at, starts, hashes, offset = [], [], [], [], 0
+        with open(f"{path}.{VECTORS}", "wb") as vf, open(path + ".items.jsonl", "wb") as jf:
             for part_codes, part_at, part_vectors, lines in parts:
                 codes.append(part_codes)
                 at.append(part_at)
                 vf.write(np.ascontiguousarray(part_vectors, "<f2").tobytes())
-                jf.write("".join(json.dumps(line) + "\n" for line in lines))
+                for line in lines:
+                    item = json.loads(line) if isinstance(line, str) else line
+                    data = ((line if isinstance(line, str) else json.dumps(line)) + "\n").encode()
+                    starts.append(offset)
+                    hashes.append(src_hash(item["src"]))
+                    jf.write(data)
+                    offset += len(data)
         codes = np.concatenate(codes) if codes else np.zeros(0, np.int64)
         at = np.concatenate(at) if at else np.zeros(0, np.float64)
         np.save(path + ".codes.npy", codes)
         np.save(path + ".at.npy", at)
+        np.save(f"{path}.{LINES}", np.array(starts + [offset], np.int64))
+        np.save(f"{path}.{SRC}", np.array(hashes, np.uint64))
         return Segment.load(np, self.dir, {"name": name}, self.dim)
 
     def _rewrite(self, segments):
@@ -567,15 +716,15 @@ class Index:
 
         def parts():
             for seg in segments:
-                items = seg.items()
                 for g0, g1 in seg.chunks():
                     alive = seg.alive[g0:g1]
                     if not alive.any():
                         continue
                     a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
                     keep = np.repeat(alive, seg.ends[g0:g1] - seg.starts[g0:g1])
+                    lines = seg.raw_lines(g0, g1)
                     yield (seg.codes[a:b][keep], seg.at[a:b][keep], np.asarray(seg.vectors[a:b])[keep],
-                           [items[g] for g in range(g0, g1) if alive[g - g0]])
+                           [lines[g - g0] for g in range(g0, g1) if alive[g - g0]])
         return self._write(self._name(), parts())
 
     def _tidy(self):
@@ -600,7 +749,7 @@ class Index:
         # open on Linux and macOS; on Windows the file stays until a later update)
         live = {f"{s.name}.{part}" for s in self.segments for part in SEGMENT_PARTS}
         live |= {f"{s.name}.del{s.deleted}.npy" for s in self.segments if s.deleted}
-        live |= {f"{s.name}.{MEANS}" for s in self.segments}
+        live |= {f"{s.name}.{part}" for s in self.segments for part in (MEANS, LINES, SRC)}
         for name in os.listdir(self.dir):
             if (SEGMENT_FILE.match(name) or name in LEGACY_FILES) and name not in live:
                 try:

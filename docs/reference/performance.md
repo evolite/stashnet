@@ -39,6 +39,21 @@ How long things take on a GPU and on CPU alone. Measured with Immich ML on a Ryz
 - More **Workers** make CPU updates ~40% faster, but take more of the machine.
 - NAS CPUs manage about half: use **One scene per performer** and **Quick**.
 
+## Big libraries
+
+Updates read the library a page of 2,000 items at a time and read what's new in each page right away, so they start within seconds and use about the same memory on any library. Measured with a faked Stash and ML server, so it's StashNet's own cost:
+
+| 2,000,000 images | Time | Peak memory |
+|---|---|---|
+| First item read | under a second | |
+| Full update, faked reading | 140 s (14,000 items/s) | 535 MB |
+| Full update, nothing new | 8 s | 535 MB |
+| Learning tags | 19 s | 623 MB |
+
+- Learning tags uses a sample of at most 50,000 tagged items, with the counts of the whole library.
+- After an edit, auto-update asks Stash only for what changed: seconds, whatever the size.
+- Reading the pictures still takes its time: at 90 pictures/s, 2 million images take about 6 hours on a GPU.
+
 ## Searching
 
 - ~1 s per million pictures, on up to 4 CPU cores and ~200 MB.

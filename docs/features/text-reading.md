@@ -69,6 +69,6 @@ Matched when you ask, so a new studio or alias needs no new read. Case, spaces a
 ## Size and speed
 
 - About 1.5 s per item on a GPU and 2 s on a CPU, mostly ffmpeg getting the frames; several at once ([Performance](../reference/performance.md#text-reading)).
-- Stored in `<stash config>/stashnet/search/text.json`: a few hundred bytes per item, saved every minute.
+- Stored in `<stash config>/stashnet/search/text.db` (SQLite): a few hundred bytes per item, saved every minute. Before 0.23.0 it was `text.json`; the first run moves it in and keeps the old file as `text.json.bak`.
 - Failed items retry on the next run; unreadable files wait in `text-failed.json` until they change.
 - Asking reads nothing: `text` answers in about a second, `studio` in a few.
