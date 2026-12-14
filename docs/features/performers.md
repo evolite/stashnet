@@ -54,7 +54,7 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 ## Auto-update
 
-**Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add or edit a performer, scene, image or marker, so new items are found within minutes.
+**Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add, edit or delete a performer, scene, image or marker, so new items are found within minutes and deleted ones stop being suggested.
 
 - Each runs only once you've run it yourself the first time, as a first run can take hours.
 - **Read text** waits for **Update search index** to end.

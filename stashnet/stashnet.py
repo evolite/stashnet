@@ -2099,7 +2099,7 @@ def update_ended(conn, task):
 
 
 def hook(conn):
-    """A Stash hook: any add or edit starts the auto-update."""
+    """A Stash hook: any add, edit or delete starts the auto-update."""
     return {"queued": start_update(conn, edited=True)}
 
 

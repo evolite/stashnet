@@ -535,7 +535,7 @@ Find a check by `id`. `feature` is `faces`, `search`, `text` or `null` (every fe
 
 **Auto-update**
 
-With [auto-update](../features/performers.md#auto-update) on (`faces.auto_update.on`), any edit in Stash runs **Update performer gallery**, **Update search index** and **Read text** (after the search index has ended), each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. Older versions ran it every N hours: `{hours, next_at}`.
+With [auto-update](../features/performers.md#auto-update) on (`faces.auto_update.on`), any add, edit or delete in Stash runs **Update performer gallery**, **Update search index** and **Read text** (after the search index has ended), each once it has been run by hand. With no edits, `health` runs them at `faces.auto_update.next_at`, a day after the last. Older versions ran it every N hours: `{hours, next_at}`.
 
 ---
 

@@ -26,7 +26,7 @@ tasks:
       mode: update_text
 hooks:
   - name: Auto-update
-    description: "Runs the updates of the features that are on, after edits and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."
+    description: "Runs the updates of the features that are on, after edits, deletes and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."
     triggeredBy:
       - Performer.Create.Post
       - Performer.Update.Post
@@ -36,3 +36,7 @@ hooks:
       - Image.Update.Post
       - SceneMarker.Create.Post
       - SceneMarker.Update.Post
+      - Performer.Destroy.Post
+      - Scene.Destroy.Post
+      - Image.Destroy.Post
+      - SceneMarker.Destroy.Post
