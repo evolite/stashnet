@@ -11,41 +11,41 @@
   <rect class="card" x="30" y="64" width="1050" height="84" rx="10"/>
   <text class="h" x="46" y="90">Requirements</text>
   <circle cx="158" cy="85" r="8" fill="#8a9ba8" opacity="0.8"/><text class="q" x="158" y="89" text-anchor="middle">?</text>
-  <rect x="46" y="105" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="60.0" y="119" text-anchor="middle">OK</text>
+  <circle cx="56" cy="115" r="9" fill="#0f9960"/><text class="b" x="56" y="119" text-anchor="middle">✓</text>
   <text class="r" x="100" y="121">ML server</text>
   <text class="s" x="100" y="138">Immich ML or stashnet-ml, both models load</text>
-  <rect x="576" y="105" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="590.0" y="119" text-anchor="middle">OK</text>
+  <circle cx="586" cy="115" r="9" fill="#0f9960"/><text class="b" x="586" y="119" text-anchor="middle">✓</text>
   <text class="r" x="630" y="121">numpy</text>
   <text class="s" x="630" y="138">installed on first run</text>
   <rect class="card" x="30" y="166" width="520" height="280" rx="10"/>
   <text class="h" x="46" y="192">Performers</text>
   <circle cx="150" cy="187" r="8" fill="#8a9ba8" opacity="0.8"/><text class="q" x="150" y="191" text-anchor="middle">?</text>
-  <rect x="46" y="213" width="44" height="20" rx="4" fill="#8a9ba8"/><text class="b" x="68.0" y="227" text-anchor="middle">Info</text>
+  <circle cx="56" cy="223" r="9" fill="#48aff0"/><text class="b" x="56" y="227" text-anchor="middle">i</text>
   <text class="r" x="100" y="229">Indexes</text>
   <text class="s" x="100" y="246">your library, indexes you add</text>
   <rect x="429.6" y="212" width="104.4" height="24" rx="4" fill="#137cbd"/><text class="btn" x="481.8" y="228" text-anchor="middle">Add</text>
-  <rect x="46" y="263" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="60.0" y="277" text-anchor="middle">OK</text>
+  <circle cx="56" cy="273" r="9" fill="#0f9960"/><text class="b" x="56" y="277" text-anchor="middle">✓</text>
   <text class="r" x="100" y="279">Scene covers</text>
-  <rect x="46" y="305" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="60.0" y="319" text-anchor="middle">OK</text>
+  <circle cx="56" cy="315" r="9" fill="#0f9960"/><text class="b" x="56" y="319" text-anchor="middle">✓</text>
   <text class="r" x="100" y="321">Performers with a picture</text>
-  <rect x="46" y="347" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="60.0" y="361" text-anchor="middle">OK</text>
+  <circle cx="56" cy="357" r="9" fill="#0f9960"/><text class="b" x="56" y="361" text-anchor="middle">✓</text>
   <text class="r" x="100" y="363">Scenes with performers</text>
-  <rect x="46" y="389" width="36" height="20" rx="4" fill="#48aff0"/><text class="b" x="64.0" y="403" text-anchor="middle">Run</text>
+  <circle cx="56" cy="399" r="9" fill="#d9822b"/><text class="b" x="56" y="403" text-anchor="middle" font-size="9">▶</text>
   <text class="r" x="100" y="405">Performer gallery</text>
   <text class="s" x="100" y="422">new performers to learn</text>
   <rect x="429.6" y="388" width="104.4" height="24" rx="4" fill="#137cbd"/><text class="btn" x="481.8" y="404" text-anchor="middle">Update performers</text>
   <rect class="card" x="560" y="166" width="520" height="280" rx="10"/>
   <text class="h" x="576" y="192">Visual search</text>
   <circle cx="684" cy="187" r="8" fill="#8a9ba8" opacity="0.8"/><text class="q" x="684" y="191" text-anchor="middle">?</text>
-  <rect x="576" y="213" width="36" height="20" rx="4" fill="#ff7373"/><text class="b" x="594.0" y="227" text-anchor="middle">Fix</text>
+  <circle cx="586" cy="223" r="9" fill="#d9822b"/><text class="b" x="586" y="227" text-anchor="middle">!</text>
   <text class="r" x="630" y="229">Scrubber sprites</text>
   <text class="s" x="630" y="246">the most important row</text>
   <rect x="988.4" y="212" width="75.6" height="24" rx="4" fill="#137cbd"/><text class="btn" x="1026.2" y="228" text-anchor="middle">Generate</text>
-  <rect x="576" y="263" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="590.0" y="277" text-anchor="middle">OK</text>
+  <circle cx="586" cy="273" r="9" fill="#0f9960"/><text class="b" x="586" y="277" text-anchor="middle">✓</text>
   <text class="r" x="630" y="279">Image thumbnails</text>
-  <rect x="576" y="305" width="28" height="20" rx="4" fill="#3dcc91"/><text class="b" x="590.0" y="319" text-anchor="middle">OK</text>
+  <circle cx="586" cy="315" r="9" fill="#0f9960"/><text class="b" x="586" y="319" text-anchor="middle">✓</text>
   <text class="r" x="630" y="321">Marker screenshots</text>
-  <rect x="576" y="347" width="36" height="20" rx="4" fill="#48aff0"/><text class="b" x="594.0" y="361" text-anchor="middle">Run</text>
+  <circle cx="586" cy="357" r="9" fill="#d9822b"/><text class="b" x="586" y="361" text-anchor="middle" font-size="9">▶</text>
   <text class="r" x="630" y="363">Search index</text>
   <text class="s" x="630" y="380">after the rows above are OK</text>
   <rect x="959.6" y="346" width="104.4" height="24" rx="4" fill="#137cbd"/><text class="btn" x="1011.8" y="362" text-anchor="middle">Update index</text>

@@ -1,21 +1,23 @@
 # The StashNet page
 
-StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet), and work down it until no row you need says **Fix** or **Run**.
+StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet), and work down it until no row you need shows the orange **Fix** or **Run** icon.
 
 - **?** next to a heading or row opens its page in these docs.
 - **Playground** at the top opens the [Playground](../developers/playground.md).
 - The version next to the title is the one that runs; include it when you ask for help.
 
-![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
+![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a state icon and a button for the step left](stashnet.svg)
 
 The page shows what it found last time at once, with a spinner on each row it's checking again. Each row fills in as its own check answers: the counts within a second or two, the checks of Stash's generated files (previews, sprites, thumbnails) later on a big library. The first check downloads the ML server's models (2.4 GB), which can take a few minutes.
 
-| Badge | Meaning |
-|---|---|
-| **OK** | Done. |
-| **Fix** | Missing or switched off. |
-| **Run** | A task has work to do. |
-| **Info** | For your information. |
+Each row starts with one of Stash's own icons; hover it for its name.
+
+| Icon | Name | Meaning |
+|---|---|---|
+| Green check | **OK** | Done. |
+| Orange exclamation mark | **Fix** | Missing or switched off. |
+| Orange play button | **Run** | A task has work to do. |
+| Blue *i* | **Info** | For your information. |
 
 ## Features
 
@@ -36,7 +38,7 @@ See [Configuration](../getting-started/configuration.md#features).
 
 | Row | What to do |
 |---|---|
-| **StashNet** | Says **Fix** when the plugin source you installed StashNet from has a newer one; update it in **Settings → Plugins**. Not shown when StashNet wasn't installed from a source. |
+| **StashNet** | Shows **Fix** when the plugin source you installed StashNet from has a newer one; update it in **Settings → Plugins**. Not shown when StashNet wasn't installed from a source. |
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
 | **Auto-update** | Updates the features that are on after every change, and once a day. |

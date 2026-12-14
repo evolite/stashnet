@@ -43,7 +43,7 @@ Open **Settings → Tools → StashNet**:
 
 ## 4. Work down the page
 
-Press each **Fix** or **Run** on the same page, top to bottom. You're done when nothing you need shows either.
+Work through each row with an orange **Fix** or **Run** icon on the same page, top to bottom, with the button on that row. You're done when nothing you need shows either.
 
 The first update takes minutes on a GPU and hours on a CPU. Later ones read only what's new.
 
