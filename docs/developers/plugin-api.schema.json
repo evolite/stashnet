@@ -1480,26 +1480,42 @@
       ]
     },
     "UpdateFacesAnswer": {
-      "type": "object",
-      "properties": {
-        "performers": {
-          "type": "integer"
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "performers": {
+              "type": "integer"
+            },
+            "learned": {
+              "type": "integer"
+            },
+            "new": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "performers",
+            "learned",
+            "new",
+            "failed"
+          ]
         },
-        "learned": {
-          "type": "integer"
-        },
-        "new": {
-          "type": "integer"
-        },
-        "failed": {
-          "type": "integer"
+        {
+          "description": "An auto-update run that made way for Stash jobs queued behind it; it queued itself again.",
+          "type": "object",
+          "properties": {
+            "deferred": {
+              "const": true
+            }
+          },
+          "required": [
+            "deferred"
+          ]
         }
-      },
-      "required": [
-        "performers",
-        "learned",
-        "new",
-        "failed"
       ]
     },
     "UpdateSearchArgs": {
@@ -1575,6 +1591,18 @@
           "required": [
             "off"
           ]
+        },
+        {
+          "description": "An auto-update run that made way for Stash jobs queued behind it; it queued itself again.",
+          "type": "object",
+          "properties": {
+            "deferred": {
+              "const": true
+            }
+          },
+          "required": [
+            "deferred"
+          ]
         }
       ]
     },
@@ -1625,6 +1653,18 @@
             "off"
           ],
           "description": "With Text reading off."
+        },
+        {
+          "description": "An auto-update run that made way for Stash jobs queued behind it; it queued itself again.",
+          "type": "object",
+          "properties": {
+            "deferred": {
+              "const": true
+            }
+          },
+          "required": [
+            "deferred"
+          ]
         }
       ]
     },

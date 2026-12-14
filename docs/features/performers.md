@@ -58,6 +58,8 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 - Each runs only once you've run it yourself the first time, as a first run can take hours.
 - **Read text** waits for **Update search index** to end.
+- It waits until no edit has come in for 2 minutes, so a bulk add finishes first.
+- Stash's own jobs queued behind it, such as **Generate**, go first, so new items have their previews and sprites when it reads them.
 - Bulk edits run it twice at most: edits made while it runs queue one more round.
 - Only what changed is read: with nothing new, an update takes seconds.
 - Once a day without edits, a plugin opening StashNet (`health`) runs it too, which checks your catalogs for new indexes.

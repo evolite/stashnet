@@ -317,6 +317,9 @@ SEARCH_TASK = "Update search index"
 TEXT_TASK = "Read text"  # auto-update queues it after SEARCH_TASK has ended, not beside it
 TASKS = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK, "update_text": TEXT_TASK}
 AUTO_STALE = 20 * 60  # updates queued or last heard from this long ago are taken as dead (killed, cancelled)
+AUTO_QUIET = 120  # an auto-update starts once no edit has come in for this long: a bulk add ends first
+AUTO_POLL = 15  # while it waits, it looks this often whether edits stopped or other Stash jobs are waiting
+AUTO_MAX_WAIT = 3600  # edits that never stop: it runs anyway after this long
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
 # the frame on screen was picked by the user, so it counts this many times; the other frames come from the
@@ -2033,10 +2036,11 @@ def ever_run(conn):
 
 
 def queue_task(conn, task):
-    """Queues a StashNet task in Stash; returns whether it was."""
+    """Queues a StashNet task in Stash, marked as auto-update's (`auto`: it waits for edits and other jobs, see
+    settle()); returns whether it was."""
     try:
-        Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
-                          {"p": PLUGIN_ID, "t": task})
+        Stash(conn).query("mutation($p: ID!, $t: String!, $a: Map) { runPluginTask(plugin_id: $p, task_name: $t, "
+                          "args_map: $a) }", {"p": PLUGIN_ID, "t": task, "a": {"auto": True}})
     except Exception as e:
         log("w", f"auto-update couldn't start {task}: {e}")
         return False
@@ -2068,13 +2072,55 @@ def start_update(conn, edited):
         return False
     now = time.time()
     with auto_state(conn) as state:
-        if in_flight(state, now):
+        if edited:
+            state["edited_at"] = now
+        if in_flight(state, now) or (state.get("round") or {}).get("left") and queued_in_stash(conn):
             if edited:
                 state["again"] = True
             return False
         if not edited and not update_due(state, now):
             return False
         return queue_updates(conn, state, now)
+
+
+def stash_jobs(conn):
+    """Stash's job queue: [(description, status)], or None when it can't be read."""
+    try:
+        jobs = Stash(conn).query("{ jobQueue { description status } }")["jobQueue"] or []
+    except Exception as e:
+        log("w", f"auto-update couldn't read Stash's job queue: {e}")
+        return None
+    return [(str(job.get("description") or ""), job.get("status")) for job in jobs]
+
+
+def is_ours(description):
+    return description.removeprefix("Running plugin task: ") in TASKS.values()
+
+
+def queued_in_stash(conn):
+    """Whether one of StashNet's updates is still in Stash's job queue: a round waiting behind a long Scan sends no
+    beat, but isn't dead."""
+    return any(is_ours(description) for description, _ in stash_jobs(conn) or [])
+
+
+def settle(conn, mode):
+    """Before an update auto-update queued: waits until no edit has come in for AUTO_QUIET, so a bulk add ends first.
+    Stash runs its jobs one at a time, so a job of Stash's own waiting (a Generate, an Identify) goes first: the update
+    queues itself again behind it and returns False, and its items have their previews and sprites by the time it
+    runs. Other plugins' tasks don't count, so two plugins that both make way can't pass each other forever."""
+    started = time.time()
+    while True:
+        beat(conn)
+        jobs = stash_jobs(conn)
+        if jobs and any(status == "READY" and not description.startswith("Running plugin task: ")
+                        for description, status in jobs):
+            log("i", f"auto-update: {TASKS[mode]} waits for the Stash jobs queued after it")
+            return not queue_task(conn, TASKS[mode])
+        with auto_state(conn) as state:
+            quiet = time.time() - (state.get("edited_at") or 0)
+        if quiet >= AUTO_QUIET or time.time() - started >= AUTO_MAX_WAIT:
+            return True
+        time.sleep(min(AUTO_POLL, AUTO_QUIET - quiet))
 
 
 def start_update_if_due(conn):
@@ -4803,6 +4849,9 @@ def main():
         for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
             os.environ.setdefault(name, str(WORKERS))
         np = people.ensure_numpy(data_dir(conn))
+        if mode in TASKS and args.get("auto") and not settle(conn, mode):
+            print(json.dumps({"output": {"deferred": True}}))
+            return
         handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
                     "health": lambda: health(conn, args),
                     "update_search": lambda: run_task(conn, mode, build_search),
