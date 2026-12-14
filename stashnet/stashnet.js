@@ -1092,7 +1092,7 @@
   function taskButtons({ facesOn, searchOn, textOn }, jobs, reload) {
     const button = (on, task) => on && h(TaskButton, { label: task, job: jobs[task], run: () => runTask(task), done: reload });
     return (facesOn || searchOn || textOn) &&
-      h(Row, { state: "info", name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+      h(Row, { name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
         button(facesOn, "Update performer gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"));
   }
 
