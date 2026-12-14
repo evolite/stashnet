@@ -907,17 +907,21 @@ def on_disk(path):
     if member is None:
         yield path
         return
-    with tempfile.NamedTemporaryFile(suffix=os.path.splitext(path)[1]) as f:
-        try:
-            with zipfile.ZipFile(member[0]) as archive, archive.open(zip_entry(archive, member[1], path)) as src:
-                shutil.copyfileobj(src, f)
-        except Unreadable:
-            raise
-        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError, zlib.error) as e:
-            # a damaged archive, a compression method or encryption Python can't read: reported, not retried
-            raise Unreadable(f"Can't read it from its ZIP ({e}): {path}"[:200]) from None
-        f.flush()
+    # closed before ffmpeg opens it: Windows doesn't let another program open a temporary file that is still open
+    f = tempfile.NamedTemporaryFile(suffix=os.path.splitext(path)[1], delete=False)
+    try:
+        with f:
+            try:
+                with zipfile.ZipFile(member[0]) as archive, archive.open(zip_entry(archive, member[1], path)) as src:
+                    shutil.copyfileobj(src, f)
+            except Unreadable:
+                raise
+            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError, zlib.error) as e:
+                # a damaged archive, a compression method or encryption Python can't read: reported, not retried
+                raise Unreadable(f"Can't read it from its ZIP ({e}): {path}"[:200]) from None
         yield f.name
+    finally:
+        os.unlink(f.name)
 
 
 def video_length(path):
