@@ -1,6 +1,6 @@
 # Installation without Docker (stashnet-ml)
 
-[stashnet-ml](https://github.com/evolite/stashnet-ml) runs the same models as Immich ML and answers the same API, but straight on Windows, macOS or Linux, without Docker. StashNet can't tell the two apart, so your performer gallery, indexes and search index work with either. How it matches Immich ML: [stashnet-ml](../reference/stashnet-ml.md).
+[stashnet-ml](https://github.com/evolite/stashnet-ml) runs the same models as Immich ML and answers the same API, but straight on Windows, macOS or Linux, without Docker. StashNet can't tell the two apart, so your performer gallery, indexes and search index work with either. Details: [stashnet-ml docs](https://evolite.github.io/stashnet-ml/).
 
 ![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the performer and search models on a GPU or the CPU and sends numbers back](parts.svg)
 
@@ -10,11 +10,7 @@ Use it when:
 - you have an **AMD or Intel GPU on Windows**: Immich ML in Docker can't use those, stashnet-ml can (DirectML);
 - you have a **Mac with Apple silicon**: stashnet-ml uses CoreML.
 
-| System | stashnet-ml runs on |
-|---|---|
-| Windows | DirectML: AMD, Intel and NVIDIA GPUs, else CPU |
-| macOS | CoreML, else CPU |
-| Linux | CPU; NVIDIA with `onnxruntime-gpu`. AMD GPUs on Linux: use Immich ML's ROCm image ([Installation (Linux)](installation-linux.md)) |
+Supported GPUs: [stashnet-ml docs](https://evolite.github.io/stashnet-ml/#runs-on). AMD GPUs on Linux: use Immich ML's ROCm image ([Installation (Linux)](installation-linux.md)).
 
 ---
 
@@ -42,7 +38,7 @@ Use it when:
 
     3. Open <http://localhost:3003/ping>. It should show `pong`.
 
-    To start it with the computer, see [stashnet-ml's install guide](https://github.com/evolite/stashnet-ml/blob/master/docs/install.md#start-with-the-computer) (launchd or a systemd user unit).
+    To start it with the computer, see [stashnet-ml's install guide](https://evolite.github.io/stashnet-ml/install/#start-with-the-computer) (launchd or a systemd user unit).
 
 stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address in step 2. Like Immich ML, it has no login, so don't expose it to the internet.
 
@@ -60,10 +56,4 @@ Then continue with the plugin steps of your system's guide: [Windows](installati
 
 ## Troubleshooting
 
-**Port 3003 is already in use** (for example by Immich ML): start `stashnet-ml --port 3103` and use `http://localhost:3103`.
-
-**It runs on the CPU although there's a GPU.** The window or log says what it runs on at start (`running on ...`). On Windows, update the graphics driver. `--device gpu` makes it stop with an error instead of falling back to the CPU.
-
-**It closes without a message on Windows** (often with an integrated GPU such as Intel UHD Graphics, while StashGifs or a search sends many requests). Update to stashnet-ml 0.3.3 or later. If it still closes, start it with `--device cpu` and [open an issue](https://github.com/evolite/stashnet/issues) with your GPU and the "Application Error" entry from Windows Event Viewer.
-
-**I already have Immich ML's models.** `stashnet-ml --models-dir <Immich ML cache folder>` uses them without downloading again.
+See [stashnet-ml's troubleshooting](https://evolite.github.io/stashnet-ml/install/#troubleshooting): port 3003 in use, running on the CPU despite a GPU, exits on Windows, reusing Immich ML's models.
