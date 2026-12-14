@@ -148,116 +148,7 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
                 name: <stash network>
             ```
 
-        ??? note "Stash isn't in Docker?"
-
-            === "CPU"
-
-                ```yaml
-                services:
-                  immich-ml:
-                    image: ghcr.io/immich-app/immich-machine-learning:release
-                    container_name: immich-ml
-                    restart: unless-stopped
-                    volumes:
-                      - immich-ml-cache:/cache
-                    ports:
-                      - "127.0.0.1:3003:3003"
-                    healthcheck:
-                      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
-                      interval: 10s
-                      timeout: 5s
-                      retries: 3
-                      start_period: 60s
-
-                volumes:
-                  immich-ml-cache:
-                ```
-
-            === "NVIDIA"
-
-                ```yaml
-                services:
-                  immich-ml:
-                    image: ghcr.io/immich-app/immich-machine-learning:release-cuda
-                    container_name: immich-ml
-                    restart: unless-stopped
-                    volumes:
-                      - immich-ml-cache:/cache
-                    ports:
-                      - "127.0.0.1:3003:3003"
-                    deploy:
-                      resources:
-                        reservations:
-                          devices:
-                            - driver: nvidia
-                              count: all
-                              capabilities: [gpu]
-                    healthcheck:
-                      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
-                      interval: 10s
-                      timeout: 5s
-                      retries: 3
-                      start_period: 60s
-
-                volumes:
-                  immich-ml-cache:
-                ```
-
-                !!! warning
-                    Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host.
-
-            === "AMD"
-
-                ```yaml
-                services:
-                  immich-ml:
-                    image: ghcr.io/immich-app/immich-machine-learning:release-rocm
-                    container_name: immich-ml
-                    restart: unless-stopped
-                    volumes:
-                      - immich-ml-cache:/cache
-                    ports:
-                      - "127.0.0.1:3003:3003"
-                    devices:
-                      - /dev/kfd:/dev/kfd
-                      - /dev/dri:/dev/dri
-                    healthcheck:
-                      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
-                      interval: 10s
-                      timeout: 5s
-                      retries: 3
-                      start_period: 60s
-
-                volumes:
-                  immich-ml-cache:
-                ```
-
-            === "Intel"
-
-                ```yaml
-                services:
-                  immich-ml:
-                    image: ghcr.io/immich-app/immich-machine-learning:release-openvino
-                    container_name: immich-ml
-                    restart: unless-stopped
-                    volumes:
-                      - immich-ml-cache:/cache
-                    ports:
-                      - "127.0.0.1:3003:3003"
-                    devices:
-                      - /dev/dri:/dev/dri
-                    healthcheck:
-                      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
-                      interval: 10s
-                      timeout: 5s
-                      retries: 3
-                      start_period: 60s
-
-                volumes:
-                  immich-ml-cache:
-                ```
-
-            Then set **ML server address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `"3003:3003"` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
+        Stash isn't in Docker? Replace the `networks:` parts with `ports: ["127.0.0.1:3003:3003"]` and use `http://localhost:3003` as the address. Immich ML has no login, so keep it off the open internet.
 
     === "Podman Quadlet"
 
@@ -360,106 +251,7 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
             WantedBy=default.target
             ```
 
-        ??? note "Stash isn't in Podman?"
-
-            === "CPU"
-
-                ```ini
-                [Unit]
-                Description=Immich machine learning for StashNet
-
-                [Container]
-                Image=ghcr.io/immich-app/immich-machine-learning:release
-                ContainerName=immich-ml
-                PublishPort=127.0.0.1:3003:3003
-                Volume=immich-ml-cache:/cache
-                HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
-                HealthInterval=10s
-                HealthStartPeriod=60s
-
-                [Service]
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
-                ```
-
-            === "NVIDIA"
-
-                ```ini
-                [Unit]
-                Description=Immich machine learning for StashNet
-
-                [Container]
-                Image=ghcr.io/immich-app/immich-machine-learning:release-cuda
-                ContainerName=immich-ml
-                PublishPort=127.0.0.1:3003:3003
-                Volume=immich-ml-cache:/cache
-                AddDevice=nvidia.com/gpu=all
-                HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
-                HealthInterval=10s
-                HealthStartPeriod=60s
-
-                [Service]
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
-                ```
-
-                !!! warning
-                    Needs the NVIDIA driver and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host, then once: `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
-
-            === "AMD"
-
-                ```ini
-                [Unit]
-                Description=Immich machine learning for StashNet
-
-                [Container]
-                Image=ghcr.io/immich-app/immich-machine-learning:release-rocm
-                ContainerName=immich-ml
-                PublishPort=127.0.0.1:3003:3003
-                Volume=immich-ml-cache:/cache
-                AddDevice=/dev/kfd
-                AddDevice=/dev/dri
-                GroupAdd=keep-groups
-                HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
-                HealthInterval=10s
-                HealthStartPeriod=60s
-
-                [Service]
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
-                ```
-
-            === "Intel"
-
-                ```ini
-                [Unit]
-                Description=Immich machine learning for StashNet
-
-                [Container]
-                Image=ghcr.io/immich-app/immich-machine-learning:release-openvino
-                ContainerName=immich-ml
-                PublishPort=127.0.0.1:3003:3003
-                Volume=immich-ml-cache:/cache
-                AddDevice=/dev/dri
-                GroupAdd=keep-groups
-                HealthCmd=python3 -c "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"
-                HealthInterval=10s
-                HealthStartPeriod=60s
-
-                [Service]
-                Restart=on-failure
-
-                [Install]
-                WantedBy=default.target
-                ```
-
-            Then set **ML server address** in StashNet's settings to `http://localhost:3003`. If Stash runs on another machine, use `PublishPort=3003:3003` and that machine's address instead. Immich ML has no login, so keep it off the open internet.
+        Stash isn't in Podman? Replace `Network=<stash network>` with `PublishPort=127.0.0.1:3003:3003` and use `http://localhost:3003` as the address. Immich ML has no login, so keep it off the open internet.
 
     CPU works fine; a GPU mostly speeds up the first update ([Performance](../reference/performance.md)). For drivers and other setups, see Immich's [hardware acceleration guide](https://docs.immich.app/features/ml-hardware-acceleration/). If you already run Immich, reuse its machine-learning container.
 
@@ -721,70 +513,27 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
 
         To start it with the computer, see [stashnet-ml's install guide](https://evolite.github.io/stashnet-ml/install/#start-with-the-computer) (launchd or a systemd user unit).
 
-    stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address in step 3. Like Immich ML, it has no login, so don't expose it to the internet.
+    stashnet-ml listens only on this computer by default. If Stash runs in Docker or on another machine, start it with `--host 0.0.0.0` and use this machine's address as the ML server address. Like Immich ML, it has no login, so don't expose it to the internet.
 
     Text reading (OCR) needs stashnet-ml 0.3 or later. Update it with `uv tool upgrade stashnet-ml`, or download the newest `stashnet-ml.exe` on Windows.
 
 ---
 
-## 2. Check Python for Stash
+## 2. Install the plugin
 
-Only for Stash installed as a normal app on Windows or a Mac. Stash runs StashNet with the command `python3`, and doesn't include Python.
-
-=== "Windows"
-
-    Stash runs StashNet with the command `python3`. Stash doesn't include Python, so you may already have it. In a Command Prompt (Windows key, type `cmd`), run:
-
-    ```bat
-    python3 --version
-    ```
-
-    - If it prints `Python 3.x`, you're done.
-    - If it says `not recognized`, install **Python 3** from the **Microsoft Store** (search "Python 3"), then restart Stash. The python.org installer doesn't always provide `python3`, so if that command still fails, install the Store version too.
-
-=== "Mac"
-
-    Stash runs StashNet with `python3`. Stash doesn't include Python, so you may already have it. In Terminal, run:
-
-    ```bash
-    python3 --version
-    ```
-
-    - If it prints `Python 3.x`, you're done.
-    - If macOS asks to install **Command Line Developer Tools**, accept, wait for it to finish, then run the command again. That install provides `python3`.
-    - If it still fails, install Python 3 from [python.org](https://www.python.org/downloads/macos/), then restart Stash.
+In Stash, open **Settings → Plugins → Available Plugins**, add the source `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
 
 ---
 
-## 3. Install the plugin
+## 3. Work down the StashNet page
 
-1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
-2. Install **StashNet**.
-3. Open **Settings → Tools → StashNet** and set **ML server address** under **General**, then **Save**:
-    - `http://immich-ml:3003` (the default) when Stash and Immich ML run in containers on the same network;
-    - `http://localhost:3003` when Stash runs as a normal app (Windows, Mac), or with stashnet-ml on the same computer.
+Open **Settings → Tools → StashNet** ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). [The StashNet page](../features/stashnet-page.md) lists every step left, with a button for each:
 
-numpy is installed into StashNet's folder the first time it runs, which needs internet access. Other settings: [Configuration](configuration.md).
+1. **Choose features** at the top: Performers, Visual search, Text reading. On a NAS or a CPU, pick **One scene per performer** and **Quick** or **Fewer frames**.
+2. **ML server address** under **General**: `http://immich-ml:3003` (the default) when Stash and Immich ML share a container network, otherwise `http://localhost:3003`. Press **Test**, then **Save**.
+3. **Press each Fix or Run,** top to bottom: it generates the pictures Stash hasn't made yet ([which ones](requirements.md#your-stash-library)), then builds the performer gallery and the search index. You're done when no row you need shows either.
 
----
-
-## 4. Generate Stash's pictures
-
-Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**. StashNet reads these instead of making its own. If Stash already has them, skip this step. See [Your Stash library](requirements.md#your-stash-library).
-
----
-
-## 5. Build the performer gallery and search index
-
-1. Run **Settings → Tasks → StashNet: Update performer gallery**. It reads every performer with a profile picture, then the scenes and images they're added to. The first run takes a while on a large library. See [Performers](../features/performers.md).
-2. Run **Settings → Tasks → StashNet: Update search index** to [index your content](../features/content-indexing.md). On a CPU, the first run can take hours on a large library, so start it when you won't need the computer for a while.
-
-Later runs only read what's new. [Auto-update](../features/performers.md#auto-update) keeps both current, or run them again after adding content.
-
-Optional: turn on **Text reading** under **Features** on Tools → StashNet, then run **Read text** to read the text in scenes, clips and images. With stashnet-ml it needs version 0.3 or later. On an AMD GPU (ROCm) the OCR model takes about 3 GB of GPU memory while loaded, and the first use takes a few minutes to prepare. See [Text reading](../features/text-reading.md).
-
-!!! success "Check it works"
-    Open [Settings → Tools → StashNet](../features/stashnet-page.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../developers/playground.md).
+The first update takes minutes on a GPU and hours on a CPU; later ones read only what's new, and **Auto-update** keeps them current. Then try each feature in the [Playground](../developers/playground.md).
 
 ---
 
@@ -798,7 +547,30 @@ Optional: turn on **Text reading** under **Features** on Tools → StashNet, the
 
 **Stash says `ml_unreachable`.** Make sure Docker Desktop, or stashnet-ml, is still running, and that **ML server address** matches the port.
 
-**Stash's log says `python3` isn't found.** Follow [step 2](#2-check-python-for-stash), then restart Stash.
+**StashNet can't run, or Stash's log says `python3` isn't found.** Stash runs StashNet with `python3` and doesn't include Python. Check it, then restart Stash:
+
+=== "Windows"
+
+    In a Command Prompt (Windows key, type `cmd`), run:
+
+    ```bat
+    python3 --version
+    ```
+
+    - If it prints `Python 3.x`, you're done.
+    - If it says `not recognized`, install **Python 3** from the **Microsoft Store** (search "Python 3"), then restart Stash. The python.org installer doesn't always provide `python3`, so if that command still fails, install the Store version too.
+
+=== "Mac"
+
+    In Terminal, run:
+
+    ```bash
+    python3 --version
+    ```
+
+    - If it prints `Python 3.x`, you're done.
+    - If macOS asks to install **Command Line Developer Tools**, accept, wait for it to finish, then run the command again. That install provides `python3`.
+    - If it still fails, install Python 3 from [python.org](https://www.python.org/downloads/macos/), then restart Stash.
 
 **Stash runs in Docker too?** Immich ML: use `http://immich-ml:3003` as the address and put both containers on the same network, as in the **Linux** tab. stashnet-ml: start `stashnet-ml --host 0.0.0.0` and use `http://host.docker.internal:3003`.
 
