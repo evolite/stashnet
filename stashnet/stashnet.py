@@ -62,6 +62,7 @@ not_video (duplicates of an item), index_unreachable, not_an_index and wrong_mod
 import base64
 import collections
 import contextlib
+import datetime
 import functools
 import hashlib
 import io
@@ -4368,6 +4369,25 @@ def thumbnail_checks(stash):
     return [check_result("image_thumbnails", total, missing, "info")]
 
 
+def stash_time(text):
+    """A Stash date ("2026-12-14T11:54:47Z") as Unix time; None when there's none."""
+    return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp() if text else None
+
+
+def update_checks(stash):
+    """Whether the plugin source StashNet was installed from has a newer one, as Settings → Plugins marks it (the
+    source's date is later). Unknown when StashNet wasn't installed from a source or Stash can't read it."""
+    packages = stash.query("{ installedPackages(type: Plugin) { package_id version date "
+                           "source_package { version date } } }")["installedPackages"] or []
+    mine = next((p for p in packages if p["package_id"] == PLUGIN_ID), None)
+    source = (mine or {}).get("source_package") or {}
+    if not source.get("date") or not mine.get("date"):
+        return [unknown_check("stashnet_update")]
+    newer = stash_time(source["date"]) > stash_time(mine["date"])
+    return [check_result("stashnet_update", 1, [{"type": "version", "id": source["version"],
+                                                 "installed": mine["version"]}] if newer else [])]
+
+
 def scan_option_checks(stash):
     """Whether Stash's saved Scan options make the pictures StashNet reads for new files."""
     ui = stash.query("{ configuration { ui } }")["configuration"].get("ui") or {}
@@ -4594,6 +4614,7 @@ def health_checks(conn, gallery, only=None):
                (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)))
               if search_on else ()),
             (("scan_options",), lambda: scan_option_checks(stash)),
+            (("stashnet_update",), lambda: update_checks(stash)),
             (("library",), lambda: library_counts(stash)),
             *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if READ_TEXT else ())):
         if only is not None and not set(names) & only:

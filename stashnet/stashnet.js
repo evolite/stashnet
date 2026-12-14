@@ -157,30 +157,10 @@
   // the page's name, a link to the other StashNet page, and its docs
   // the version comes from the plugin's own answer (health), so a screenshot shows what actually runs
   const Title = ({ text, docs, to, toLabel, version }) => h("div", { className: "stashnet-title" },
-    h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`),
-      version && h(UpdateHint)),
+    h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`)),
     h("div", { className: "stashnet-links" },
       h(Link, { to }, toLabel),
       h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
-
-  // A newer StashNet in the plugin source it was installed from, as Stash's Plugins settings mark it (the source's
-  // date is later). Asked once per page load: Stash reads the source over the network. Says nothing when it can't tell.
-  let newerAsked;
-  const newerStashNet = () => newerAsked ??= gql(
-    "query { installedPackages(type: Plugin) { package_id date source_package { version date } } }")
-    .then((data) => {
-      const mine = (data.installedPackages || []).find((p) => p.package_id === PLUGIN);
-      const source = mine?.source_package;
-      return source?.date && mine.date && Date.parse(source.date) > Date.parse(mine.date) ? source.version : null;
-    })
-    .catch(() => null);
-
-  function UpdateHint() {
-    const [newer, setNewer] = React.useState(null);
-    React.useEffect(() => { let live = true; newerStashNet().then((v) => live && setNewer(v)); return () => { live = false; }; }, []);
-    return newer && h("small", { className: "stashnet-version stashnet-update" },
-      " · ", h(Link, { to: "/settings?tab=plugins" }, `${newer} available`));
-  }
 
   // One line of a card: badge, name with its description under it, value, buttons. The ? to its docs ends the
   // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.
@@ -622,7 +602,7 @@
   }
 
   // the checks of each column, asked for at once: General's, and those of each feature that's on
-  const GENERAL_CHECKS = ["ml_models", "scan_options", "library"];
+  const GENERAL_CHECKS = ["ml_models", "scan_options", "library", "stashnet_update"];
   function checkGroups(features) {
     const faceIds = FACE_CHECKS.filter((id) => id !== "ml_models");
     const searchIds = SEARCH_CHECKS.filter((id) => id !== "ml_models");
@@ -1160,6 +1140,7 @@
     const off = checks.scan_options ? checks.scan_options.items.map((item) => item.id) : [];
     const page = { checks, off, jobs, checking, reload };
     const noNumpy = data.faces.problem === "needs_numpy";
+    const newer = checks.stashnet_update?.items[0];  // the newer version, when the plugin source has one
     const features = data.features || {};
     const on = { facesOn: !!features.faces && features.faces !== "off", searchOn: !!features.search, textOn: !!features.text };
 
@@ -1167,15 +1148,21 @@
       h(Features, { data, counts: checks.library?.counts, save }),
       h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload) }),
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
-        title: "Settings", summary: [mlStatus(data, checks.ml_models), noNumpy && "numpy not installed",
+        title: "Settings", summary: [newer && `StashNet ${newer.id} available`, mlStatus(data, checks.ml_models),
+          noNumpy && "numpy not installed",
           `Auto-update ${data.faces.auto_update.on ? "on" : "off"}`,
           `${workersText(settings, data)} workers`].filter(Boolean).join(" · ") },
+        checks.stashnet_update && h(Row, {
+          state: newer ? "warn" : "ok", name: "StashNet", docs: "features/stashnet-page/#general",
+          sub: newer && `${newer.installed} is installed; your plugin source has ${newer.id}.`,
+          value: newer ? h(Link, { to: "/settings?tab=plugins" }, "Update in Settings → Plugins") : "Up to date",
+        }),
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
         h(Row, {
           state: "info", name: "Auto-update", docs: "features/performers/#auto-update",
-          sub: "Updates the features that are on after you add or edit something, and once a day.",
+          sub: "Updates the features that are on after you add, edit or delete something, and once a day.",
         }, h(Switch, { id: "stashnet-auto-update", label: "Auto-update", on: data.faces.auto_update.on,
           onChange: (value) => save({ autoUpdate: value }) })),
         h(Workers, { data, settings, save }))),

@@ -4,7 +4,7 @@ StashNet's health check: what works, what's missing, and a button for each step 
 
 - **?** next to a heading or row opens its page in these docs.
 - **Playground** at the top opens the [Playground](../developers/playground.md).
-- The version next to the title is the one that runs; include it when you ask for help. When the plugin source has a newer one, a link beside it goes to **Settings → Plugins** to update.
+- The version next to the title is the one that runs; include it when you ask for help.
 
 ![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 
@@ -36,6 +36,7 @@ See [Configuration](../getting-started/configuration.md#features).
 
 | Row | What to do |
 |---|---|
+| **StashNet** | Says **Fix** when the plugin source you installed StashNet from has a newer one; update it in **Settings → Plugins**. Not shown when StashNet wasn't installed from a source. |
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
 | **Auto-update** | Updates the features that are on after every change, and once a day. |
