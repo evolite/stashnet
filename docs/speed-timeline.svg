@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 488" width="760" height="488" role="img" aria-label="Times faster than the first version, now. Performers: indexing new items 1.7×, updating 5.7×, calls 1.2×; Search: indexing new items 6.6×, updating 4.6×, calls 21×; Duplicates: updating 34×, calls 401×; Text reading: indexing new items 2.1×, updating 1.0×, calls 37×.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700}</style>
+<rect width="760" height="488" rx="10" fill="#110F1A"/>
+<line x1="20" y1="22" x2="38" y2="22" stroke="#00a888" stroke-width="2"/><circle cx="29" cy="22" r="4" fill="#00a888"/><text x="46" y="26" class="s">Indexing new items</text>
+<line x1="220" y1="22" x2="238" y2="22" stroke="#e76624" stroke-width="2"/><circle cx="229" cy="22" r="4" fill="#e76624"/><text x="246" y="26" class="s">Updating</text>
+<line x1="340" y1="22" x2="358" y2="22" stroke="#9887ef" stroke-width="2"/><circle cx="349" cy="22" r="4" fill="#9887ef"/><text x="366" y="26" class="s">Calls</text>
+<text x="54" y="58" class="b">Performers</text>
+<line x1="54.0" y1="222.0" x2="322.0" y2="222.0" stroke="#322C4A"/><text x="46.0" y="226.0" class="m s" text-anchor="end">1×</text>
+<line x1="54.0" y1="171.33333333333334" x2="322.0" y2="171.33333333333334" stroke="#322C4A"/><text x="46.0" y="175.33333333333334" class="m s" text-anchor="end">10×</text>
+<line x1="54.0" y1="120.66666666666667" x2="322.0" y2="120.66666666666667" stroke="#322C4A"/><text x="46.0" y="124.66666666666667" class="m s" text-anchor="end">100×</text>
+<line x1="54.0" y1="70.0" x2="322.0" y2="70.0" stroke="#322C4A"/><text x="46.0" y="74.0" class="m s" text-anchor="end">1,000×</text>
+<text x="54.0" y="240" class="m s">first version</text><text x="322.0" y="240" class="m s" text-anchor="end">now</text>
+<path d="M54.0 222.0 H322.0 V210.32392131683412 H322.0" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="322.0" cy="210.32392131683412" r="4" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<path d="M54.0 222.0 H297.6363636363636 V197.8258564275371 H322.0 V183.7023406459271 H322.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="297.6363636363636" cy="197.8258564275371" r="4" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="322.0" cy="183.7023406459271" r="4" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<path d="M54.0 222.0 H175.8181818181818 V218.35797829648965 H322.0" fill="none" stroke="#9887ef" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="175.8181818181818" cy="218.35797829648965" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="330.0" y="187.7023406459271" class="s b">5.7×</text>
+<text x="330.0" y="214.32392131683412" class="s b">1.7×</text>
+<text x="330.0" y="229.32392131683412" class="s b">1.2×</text>
+<text x="424" y="58" class="b">Search</text>
+<line x1="424.0" y1="222.0" x2="692.0" y2="222.0" stroke="#322C4A"/><text x="416.0" y="226.0" class="m s" text-anchor="end">1×</text>
+<line x1="424.0" y1="171.33333333333334" x2="692.0" y2="171.33333333333334" stroke="#322C4A"/><text x="416.0" y="175.33333333333334" class="m s" text-anchor="end">10×</text>
+<line x1="424.0" y1="120.66666666666667" x2="692.0" y2="120.66666666666667" stroke="#322C4A"/><text x="416.0" y="124.66666666666667" class="m s" text-anchor="end">100×</text>
+<line x1="424.0" y1="70.0" x2="692.0" y2="70.0" stroke="#322C4A"/><text x="416.0" y="74.0" class="m s" text-anchor="end">1,000×</text>
+<text x="424.0" y="240" class="m s">first version</text><text x="692.0" y="240" class="m s" text-anchor="end">now</text>
+<path d="M424.0 222.0 H448.3636363636364 V199.58102503406795 H692.0 V180.31698878734656 H692.0" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="448.3636363636364" cy="199.58102503406795" r="4" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<circle cx="692.0" cy="180.31698878734656" r="4" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<path d="M424.0 222.0 H692.0 V188.42026986146692 H692.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="692.0" cy="188.42026986146692" r="4" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<path d="M424.0 222.0 H570.1818181818182 V155.0075557334814 H692.0" fill="none" stroke="#9887ef" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="570.1818181818182" cy="155.0075557334814" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="700.0" y="159.0075557334814" class="s b">21×</text>
+<text x="700.0" y="184.31698878734656" class="s b">6.6×</text>
+<text x="700.0" y="199.31698878734656" class="s b">4.6×</text>
+<text x="54" y="276" class="b">Duplicates</text>
+<line x1="54.0" y1="440.0" x2="322.0" y2="440.0" stroke="#322C4A"/><text x="46.0" y="444.0" class="m s" text-anchor="end">1×</text>
+<line x1="54.0" y1="389.33333333333337" x2="322.0" y2="389.33333333333337" stroke="#322C4A"/><text x="46.0" y="393.33333333333337" class="m s" text-anchor="end">10×</text>
+<line x1="54.0" y1="338.6666666666667" x2="322.0" y2="338.6666666666667" stroke="#322C4A"/><text x="46.0" y="342.6666666666667" class="m s" text-anchor="end">100×</text>
+<line x1="54.0" y1="288.0" x2="322.0" y2="288.0" stroke="#322C4A"/><text x="46.0" y="292.0" class="m s" text-anchor="end">1,000×</text>
+<text x="54.0" y="458" class="m s">first version</text><text x="322.0" y="458" class="m s" text-anchor="end">now</text>
+<path d="M54.0 440.0 H224.54545454545453 V362.6654766122479 H322.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="224.54545454545453" cy="362.6654766122479" r="4" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<path d="M54.0 440.0 H102.72727272727272 V431.6727886402552 H127.0909090909091 V320.83840545120773 H151.45454545454544 V317.01069274065287 H322.0 V308.088735615165 H322.0" fill="none" stroke="#9887ef" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="102.72727272727272" cy="431.6727886402552" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<circle cx="127.0909090909091" cy="320.83840545120773" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<circle cx="151.45454545454544" cy="317.01069274065287" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<circle cx="322.0" cy="308.088735615165" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="330.0" y="312.088735615165" class="s b">401×</text>
+<text x="330.0" y="366.6654766122479" class="s b">34×</text>
+<text x="424" y="276" class="b">Text reading</text>
+<line x1="424.0" y1="440.0" x2="692.0" y2="440.0" stroke="#322C4A"/><text x="416.0" y="444.0" class="m s" text-anchor="end">1×</text>
+<line x1="424.0" y1="389.33333333333337" x2="692.0" y2="389.33333333333337" stroke="#322C4A"/><text x="416.0" y="393.33333333333337" class="m s" text-anchor="end">10×</text>
+<line x1="424.0" y1="338.6666666666667" x2="692.0" y2="338.6666666666667" stroke="#322C4A"/><text x="416.0" y="342.6666666666667" class="m s" text-anchor="end">100×</text>
+<line x1="424.0" y1="288.0" x2="692.0" y2="288.0" stroke="#322C4A"/><text x="416.0" y="292.0" class="m s" text-anchor="end">1,000×</text>
+<text x="424.0" y="458" class="m s">first version</text><text x="692.0" y="458" class="m s" text-anchor="end">now</text>
+<path d="M424.0 440.0 H618.9090909090909 V423.6742224001481 H692.0" fill="none" stroke="#00a888" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="618.9090909090909" cy="423.6742224001481" r="4" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<path d="M424.0 440.0 H692.0" fill="none" stroke="#e76624" stroke-width="2" stroke-linejoin="round"/>
+<path d="M424.0 440.0 H643.2727272727273 V360.5444459806056 H692.0" fill="none" stroke="#9887ef" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="643.2727272727273" cy="360.5444459806056" r="4" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="700.0" y="364.5444459806056" class="s b">37×</text>
+<text x="700.0" y="427.6742224001481" class="s b">2.1×</text>
+<text x="700.0" y="444.0" class="s b">1.0×</text>
+<text x="740" y="480" class="m s" text-anchor="end">times faster than the first version, change by change; log scale</text>
+</svg>

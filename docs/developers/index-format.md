@@ -71,9 +71,9 @@ A JSON file next to your `.zip` files, such as `index.json`:
 ```json
 {"format": 1, "name": "My site",
  "indexes": {
-   "my-site": {"name": "My site (female)", "file": "my-site.zip", "version": "2026-12-12",
+   "my-site": {"name": "My site (female)", "file": "my-site.zip", "version": "1.0",
                "sha256": "4abe48eb...", "bytes": 11534336, "model": "buffalo_l",
-               "performers": 1200, "genders": ["FEMALE"], "updated_at": 1765522800}}}
+               "performers": 1200, "genders": ["FEMALE"], "updated_at": 1700000000}}}
 ```
 
 | Field | Meaning |
