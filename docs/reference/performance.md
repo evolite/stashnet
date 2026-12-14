@@ -51,8 +51,20 @@ Updates read the library a page of 2,000 items at a time and read what's new in 
 | Learning tags | 19 s | 623 MB |
 
 - Learning tags uses a sample of at most 50,000 tagged items, with the counts of the whole library.
-- After an edit, auto-update asks Stash only for what changed: seconds, whatever the size.
 - Reading the pictures still takes its time: at 90 pictures/s, 2 million images take about 6 hours on a GPU.
+
+**After an edit**
+
+Run by auto-update, each update asks Stash only for what changed since it last listed everything, so an edit costs seconds whatever the size. Measured on a 16,900-item library with nothing new:
+
+| Update | Everything | What changed |
+|---|---|---|
+| Update performer gallery | 6.9 s | 0.2 s |
+| Update search index | 3 s | 0.1–1.4 s |
+| Read text | 1.4 s | under 0.1 s |
+
+- **Everything** runs once a day, when you run an update yourself, and after a change of what it reads (level, model, Performers or text options).
+- The gallery also reads every item of a performer whose profile pictures changed; the search index and Read text forget the items deleted since.
 
 ## Searching
 
