@@ -126,8 +126,16 @@
     jobFeed.started();
     return new Promise((resolve) => {
       let seen = false, done = false, ticks = 0, stop = null;
-      const end = () => { if (done) return; done = true; clearInterval(timer); stop?.(); resolve(); };
-      const timer = setInterval(() => { if (!alive.current || (!seen && ++ticks >= 5)) end(); }, 1000);
+      const end = () => {
+        if (done) return;
+        done = true;
+        clearInterval(timer);
+        stop?.();
+        resolve();
+      };
+      const timer = setInterval(() => {
+        if (!alive.current || (!seen && ++ticks >= 5)) end();
+      }, 1000);
       stop = jobFeed.listen((jobs) => {
         const queued = jobs.some((job) => job.id === String(id));
         seen ||= queued;
