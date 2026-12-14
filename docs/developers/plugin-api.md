@@ -34,7 +34,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
 
 ### Paging
 
@@ -322,6 +322,17 @@ Videos in the library more than once: clips (videos Stash lists as images), scen
 `problem` is `null`, `index_empty`, or `type_not_indexed` when a type asked for isn't in the index (the user chose not to index it). With `item`, also `not_video` and `not_indexed`.
 
 The first call for new types takes a while. Later ones answer in seconds.
+
+### Find duplicates
+
+To show that first, slow comparison in Stash's task list, with its progress and a Stop button, start the **Find duplicates** task with the same `of` and `against`, wait for its job to end, then call `duplicates`, which then answers in seconds. The task changes nothing in the library; it fails, with the reason in Stash's log, when `duplicates` would answer with a `problem`.
+
+```js
+const job = (await gql(`mutation($a: Map) { runPluginTask(plugin_id: "stashnet", task_name: "Find duplicates", args_map: $a) }`,
+  { a: { of: ['image'], against: ['image', 'scene', 'marker'] } })).runPluginTask;
+// wait until jobQueue no longer lists `job`, then:
+await ask({ mode: 'duplicates', of: ['image'], against: ['image', 'scene', 'marker'] });
+```
 
 ## for_you
 

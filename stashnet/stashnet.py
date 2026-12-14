@@ -101,7 +101,7 @@ VERSION = "0.25.0"
 API = 2  # reported by health; raised when a change breaks callers (2: 0.19 renamed the index modes)
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
+CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
@@ -3880,6 +3880,17 @@ def _duplicate_types(value, name):
     return types
 
 
+def find_duplicates(conn, args):
+    """The Find duplicates task: compares what a duplicates call for `of` and `against` would, as a Stash task, so a
+    caller can show its progress in Stash's task list, and saves the verdicts, so the duplicates call that follows
+    answers in seconds. It changes nothing in the library."""
+    answer = duplicates(conn, {k: args[k] for k in ("of", "against") if args.get(k) is not None})
+    if answer["problem"]:
+        raise RuntimeError(f"Find duplicates: {answer['problem']}")
+    log("i", f"duplicates: {len(answer['groups'])} groups found")
+    return {"groups": len(answer["groups"])}
+
+
 def remember_duplicates(conn, of, against):
     """Keeps the types a caller asked to compare in duplicates.json, so Update search index prepares them too."""
     path = os.path.join(data_dir(conn), "search", "duplicates.json")
@@ -5450,7 +5461,7 @@ def apply_features(root):
 PAGED_MODES = ("search", "similar", "for_you", "studio", "text")  # take offset and answer a total
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
-                 "duplicates": ("search", "search_off")}
+                 "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
 def feature_off(root, mode):
@@ -5473,8 +5484,10 @@ def empty_answer(mode, args, problem):
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",)}
-    if mode not in empty:
-        raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
+    if mode not in empty:  # a task: it fails, and Stash's log says why
+        raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
+                            "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
+            problem, "numpy couldn't be installed (pip needs internet on the first run)"))
     frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
@@ -5525,6 +5538,7 @@ def main():
                     "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
                     "for_you": lambda: for_you(conn, args),
                     "duplicates": lambda: duplicates(conn, args),
+                    "find_duplicates": lambda: run_task(conn, mode, lambda c: find_duplicates(c, args)),
                     "studio": lambda: studio(conn, args),
                     "text": lambda: text_mode(conn, args),
                     "sources": lambda: list_sources(conn),

@@ -25,6 +25,10 @@
       "args": "#/$defs/DuplicatesArgs",
       "answer": "#/$defs/DuplicatesAnswer"
     },
+    "find_duplicates": {
+      "args": "#/$defs/FindDuplicatesArgs",
+      "answer": "#/$defs/FindDuplicatesAnswer"
+    },
     "studio": {
       "args": "#/$defs/StudioArgs",
       "answer": "#/$defs/StudioAnswer"
@@ -1917,6 +1921,71 @@
       },
       "required": [
         "problem"
+      ]
+    },
+    "FindDuplicatesArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "find_duplicates"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "scene",
+                "marker"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "image",
+                  "scene",
+                  "marker"
+                ]
+              }
+            }
+          ]
+        },
+        "against": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "scene",
+                "marker"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "image",
+                  "scene",
+                  "marker"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "FindDuplicatesAnswer": {
+      "type": "object",
+      "properties": {
+        "groups": {
+          "type": "integer",
+          "description": "Groups found."
+        }
+      },
+      "required": [
+        "groups"
       ]
     }
   }

@@ -20,6 +20,10 @@ tasks:
     description: "Visual search: learns what each scene, marker and image looks like. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_search
+  - name: Find duplicates
+    description: "Duplicates: compares look-alike videos and saves what it finds, so plugins asking for duplicates get their answer in seconds. Plugins start it with the types to compare; run here, it compares clips with clips. Changes nothing in your library."
+    defaultArgs:
+      mode: find_duplicates
   - name: Read text
     description: "Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
     defaultArgs:
