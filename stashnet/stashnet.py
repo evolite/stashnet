@@ -321,8 +321,8 @@ SEARCH_TASK = "Update search index"
 TEXT_TASK = "Read text"  # auto-update queues it after SEARCH_TASK has ended, not beside it
 TASKS = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK, "update_text": TEXT_TASK}
 AUTO_STALE = 20 * 60  # updates queued or last heard from this long ago are taken as dead (killed, cancelled)
-AUTO_QUIET = 120  # an auto-update starts once no edit has come in for this long: a bulk add ends first
-AUTO_POLL = 15  # while it waits, it looks this often whether edits stopped or other Stash jobs are waiting
+AUTO_QUIET = 30  # an auto-update starts once no edit has come in for this long: a bulk edit ends first
+AUTO_POLL = 5  # while it waits, it looks this often whether edits stopped or other Stash jobs are waiting
 AUTO_MAX_WAIT = 3600  # edits that never stop: it runs anyway after this long
 # A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
 # GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
@@ -2299,7 +2299,7 @@ def settle(conn, mode):
     Stash runs its jobs one at a time, so a job of Stash's own waiting (a Generate, an Identify) goes first: the update
     queues itself again behind it and returns False, and its items have their previews and sprites by the time it
     runs. Other plugins' tasks don't count, so two plugins that both make way can't pass each other forever."""
-    started = time.time()
+    started, told = time.time(), False
     while True:
         beat(conn)
         jobs = stash_jobs(conn)
@@ -2311,6 +2311,9 @@ def settle(conn, mode):
             quiet = time.time() - (state.get("edited_at") or 0)
         if quiet >= AUTO_QUIET or time.time() - started >= AUTO_MAX_WAIT:
             return True
+        if not told:  # Stash shows the job at 0% meanwhile: the log says why
+            log("i", f"auto-update: {TASKS[mode]} starts once no edit has come in for {AUTO_QUIET} s")
+            told = True
         time.sleep(min(AUTO_POLL, AUTO_QUIET - quiet))
 
 
