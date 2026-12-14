@@ -109,3 +109,5 @@
 .stashnet-page .LoadingIndicator.inline { width: auto; margin: 0; padding: 0; display: inline-flex; }
 /* OK and Info as Stash's icons, in the badge's place */
 .stashnet-state { display: inline-flex; font-size: 1.15rem; line-height: 1; }
+.stashnet-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
+.stashnet-row-bare .stashnet-below { grid-column: 1 / -1; }

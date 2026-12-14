@@ -182,10 +182,11 @@
     return BS.Spinner ? h(BS.Spinner, { animation: "border", size: "sm", role: "status" }) : h(Badge, { state: "info" }, "…");
   }
 
-  function Row({ state, name, sub, value, docs, below, busy, children }) {
+  // `bare`: a row with no state, and no room left for one
+  function Row({ state, name, sub, value, docs, below, busy, bare, children }) {
     const help = docs && h(Help, { docs, about: typeof name === "string" ? name : "this row" });
-    return h("div", { className: "stashnet-row" },
-      h("div", null, busy ? h(Busy) : state && h(Badge, { state })),
+    return h("div", { className: bare ? "stashnet-row stashnet-row-bare" : "stashnet-row" },
+      !bare && h("div", null, busy ? h(Busy) : state && h(Badge, { state })),
       h("div", null, name, !sub && help, sub && h("div", { className: "small text-muted" }, sub, help)),
       h("div", { className: "stashnet-value" }, value),
       h("div", { className: "stashnet-actions" }, children),
@@ -1092,7 +1093,7 @@
   function taskButtons({ facesOn, searchOn, textOn }, jobs, reload) {
     const button = (on, task) => on && h(TaskButton, { label: task, job: jobs[task], run: () => runTask(task), done: reload });
     return (facesOn || searchOn || textOn) &&
-      h(Row, { name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+      h(Row, { bare: true, name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
         button(facesOn, "Update performer gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"));
   }
 
