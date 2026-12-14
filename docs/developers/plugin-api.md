@@ -72,7 +72,7 @@ More combinations:
 | Tag new items | After each update, [`search`](#search) your learned tags over the new items; [`text`](#text) with `query` adds tags for words on screen, such as a site's name. |
 
 - **Check first:** `health` lists the modes the user's StashNet has (`capabilities`) and whether text is read (`search.ocr.on`). Leave out what's missing.
-- **What costs what:** `text`, `studio`, `for_you` and `similar` for an indexed item only read what's stored and answer in seconds. `identify` with an `item` reads frames. `duplicates` answers in about 2 seconds; a scene nobody compared before takes about 10 the first time, while its opening is read.
+- **What costs what:** `text`, `studio`, `for_you` and `similar` for an indexed item only read what's stored and answer in seconds. `identify` with an `item` reads frames.
 
 ---
 
