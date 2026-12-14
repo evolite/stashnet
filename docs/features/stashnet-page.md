@@ -8,7 +8,7 @@ StashNet's health check: what works, what's missing, and a button for each step 
 
 ![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 
-Rows fill in over a few seconds (**Checking…** until then). The first check downloads the ML server's models (2.4 GB), which can take a few minutes.
+The page shows what it found last time at once, with a spinner on each row it's checking again. Each row fills in as its own check answers: the counts within a second or two, the checks of Stash's generated files (previews, sprites, thumbnails) later on a big library. The first check downloads the ML server's models (2.4 GB), which can take a few minutes.
 
 | Badge | Meaning |
 |---|---|

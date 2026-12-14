@@ -164,10 +164,17 @@
 
   // One line of a card: badge, name with its description under it, value, buttons. The ? to its docs ends the
   // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.
-  function Row({ state, name, sub, value, docs, below, children }) {
+  // a row's check is being made: Stash's own LoadingIndicator, where the badge goes
+  const Loading = api.components?.LoadingIndicator;
+  function Busy() {
+    if (Loading) return h(Loading, { inline: true, small: true, message: "" });
+    return BS.Spinner ? h(BS.Spinner, { animation: "border", size: "sm", role: "status" }) : h(Badge, { state: "info" }, "…");
+  }
+
+  function Row({ state, name, sub, value, docs, below, busy, children }) {
     const help = docs && h(Help, { docs, about: typeof name === "string" ? name : "this row" });
     return h("div", { className: "stashnet-row" },
-      h("div", null, state && h(Badge, { state })),
+      h("div", null, busy ? h(Busy) : state && h(Badge, { state })),
       h("div", null, name, !sub && help, sub && h("div", { className: "small text-muted" }, sub, help)),
       h("div", { className: "stashnet-value" }, value),
       h("div", { className: "stashnet-actions" }, children),
@@ -231,13 +238,13 @@
   // closes on a click and stays as you last left it; it's also open while you work in it (`attention`: adding or
   // removing an index). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
   // seconds after the page draws, and opening then would move the page.
-  function Fold({ name, state, summary, attention, children }) {
+  function Fold({ name, state, summary, attention, busy, children }) {
     const section = React.useContext(SectionName);
     const [open, setOpen] = useRemembered(`stashnet-fold:${section}/${name}`);
     const shown = open || attention;
     return h("div", { className: "stashnet-fold" },
       // closed, Info rows (fine, only telling) count as OK: the badge says Fix or Run, or OK
-      h(FoldHead, { badge: h(Badge, { state: needsYou(state) ? state : "ok" }), name, summary, open: shown,
+      h(FoldHead, { badge: busy ? h(Busy) : h(Badge, { state: needsYou(state) ? state : "ok" }), name, summary, open: shown,
         attention: needsYou(state), onToggle: () => setOpen(!shown) }),
       shown && h(BsCard, { className: "stashnet-card" }, children));
   }
@@ -245,7 +252,7 @@
   // what a row says in a fold's summary: its name and value, when both are text
   function rowSummary(row) {
     const { name, value, check } = row.props || {};
-    const shown = value ?? (check ? number(missing(check)) : null);
+    const shown = row.props?.busy && value == null ? "…" : value ?? (check ? number(missing(check)) : null);
     return typeof name === "string" && (typeof shown === "string" || typeof shown === "number") ? `${name} ${shown}` : null;
   }
 
@@ -255,11 +262,12 @@
     const rows = React.Children.toArray(children);
     if (!rows.length) {
       return checking ? h("div", { className: "stashnet-fold", role: "status" }, h(FoldHead, {
-        badge: h(Badge, { state: "info" }, "…"), name: title, summary: "Checking…", open: false, disabled: true,
+        badge: h(Busy), name: title, summary: "Checking…", open: false, disabled: true,
       })) : null;
     }
     return h(Fold, {
-      name: title, state: worstState(rows.map((row) => row.props?.state).filter(Boolean)),
+      name: title, busy: rows.some((row) => row.props?.busy),
+      state: worstState(rows.map((row) => row.props?.state).filter(Boolean)),
       summary: summary || rows.map(rowSummary).filter(Boolean).join(" · "),
     }, rows);
   }
@@ -339,11 +347,11 @@
   }
 
   // One line with a count; the items (health sends at most 50) open under it.
-  function ItemList({ state, name, check }) {
+  function ItemList({ state, name, check, busy }) {
     const count = missing(check);
     return h("details", { className: "stashnet-list" },
       h("summary", null,
-        h(Row, { state, name, value: number(count) }, h("span", { className: "btn btn-sm btn-secondary" }, "List"))),
+        h(Row, { state, name, busy, value: number(count) }, h("span", { className: "btn btn-sm btn-secondary" }, "List"))),
       check.items.map((item) =>
         h(Row, { key: `${item.type}${item.id}`, name: itemLink(item), sub: item.error })),
       count > check.items.length && h(Row, { name: `${number(count - check.items.length)} more` }));
@@ -601,13 +609,17 @@
     return configuration.plugins?.[PLUGIN] || {};
   }
 
-  // the checks of each column, asked for at once: General's, and those of each feature that's on
+  // the checks of each column, asked for at once: General's, and those of each feature that's on. The checks that
+  // look at every file Stash generated are each asked for on their own: on a big library they take minutes, and the
+  // quick counts beside them fill in first.
   const GENERAL_CHECKS = ["ml_models", "scan_options", "library", "stashnet_update"];
+  const FILE_CHECKS = ["scene_previews", "clip_previews", "scrubber_sprites", "image_thumbnails", "marker_screenshots"];
   function checkGroups(features) {
-    const faceIds = FACE_CHECKS.filter((id) => id !== "ml_models");
-    const searchIds = SEARCH_CHECKS.filter((id) => id !== "ml_models");
-    return [GENERAL_CHECKS, features.faces !== "off" && faceIds, features.search !== false && searchIds,
-      !!features.text && TEXT_CHECKS].filter(Boolean);
+    const column = (ids) => ids.filter((id) => id !== "ml_models" && !FILE_CHECKS.includes(id));
+    const files = (ids) => ids.filter((id) => FILE_CHECKS.includes(id)).map((id) => [id]);
+    const faces = features.faces !== "off", search = features.search !== false;
+    return [GENERAL_CHECKS, faces && column(FACE_CHECKS), search && column(SEARCH_CHECKS), !!features.text && TEXT_CHECKS,
+      ...(faces ? files(FACE_CHECKS) : []), ...(search ? files(SEARCH_CHECKS) : [])].filter(Boolean);
   }
 
   // `data` with the checks `ids` from a health answer; a model that doesn't run is a problem only checks can find
@@ -980,16 +992,16 @@
   }
 
   // Rows of the Tools page, from its checks. `page`: {checks, off (Scan options that are off), jobs, checking,
-  // reload}. Each returns nothing when its check wasn't made, so a card with nothing to show is left out.
+  // pending (the ids of the checks being made), reload}. Each returns nothing when its check wasn't made, so a card with nothing to show is left out.
 
   // a picture Stash generates: how many there are, whether Scan makes it for new files, and the two buttons.
   // StashNet reads what Stash already made; the button runs Stash's own Generate task, for the missing ones only
   function generatedRow(page, id, name, input, option) {
     const check = page.checks[id];
-    if (!check) return null;
+    if (!check) return page.pending.has(id) ? h(Row, { busy: true, state: "info", name, value: "Checking…" }) : null;
     const scanOff = option && page.off.includes(option);
     return h(Row, {
-      state: missing(check) || scanOff ? "warn" : "ok", name,
+      state: missing(check) || scanOff ? "warn" : "ok", name, busy: page.pending.has(id),
       sub: option && page.checks.scan_options && `On scan: ${scanOff ? "off" : "on"}`,
       value: `${number(check.ok)} / ${number(check.total)}`,
     },
@@ -1010,15 +1022,16 @@
 
   function countRow(page, id, name, none) {
     const check = page.checks[id];
-    return check && h(Row, {
-      state: countState(check), name, sub: !check.total && none,
+    if (!check) return page.pending.has(id) && h(Row, { busy: true, state: "info", name, value: "Checking…" });
+    return h(Row, {
+      state: countState(check), name, sub: !check.total && none, busy: page.pending.has(id),
       value: `${number(check.ok)} / ${number(check.total)}`,
     });
   }
 
   function problemsRow(page, id, name) {
     const check = page.checks[id];
-    return check && missing(check) > 0 && h(ItemList, { state: "warn", name, check });
+    return check && missing(check) > 0 && h(ItemList, { state: "warn", name, check, busy: page.pending.has(id) });
   }
 
   // a StashNet update: how much is left to read, how the last run went, and its button
@@ -1030,10 +1043,11 @@
     else if (failed) state = "warn";
     else if (pending || empty) state = "run";
     let sub = pending > 0 && `${number(pending)} to read`;
-    if (!page.checks[id] && page.checking && !failed) { state = "info"; sub = "Checking…"; }
+    const busy = page.pending.has(id);
+    if (!page.checks[id] && busy && !failed) { state = "info"; sub = "Checking…"; }
     if (waiting) sub = waiting;
     else if (failed) sub = `Last run failed: ${failed}`;
-    return h(Row, { state, name, value, sub }, h(TaskButton, {
+    return h(Row, { state, name, value, sub, busy: busy && !waiting && !failed }, h(TaskButton, {
       label, primary: pending > 0, job: page.jobs[task], run: () => runTask(task), done: page.reload, disabled: !!waiting,
     }));
   }
@@ -1050,14 +1064,15 @@
   // text read from one kind (scenes, images), out of how many there are: OK when all are read
   function textReadRow(page, name, kind) {
     const count = page.checks.text_pending?.counts?.[kind];
-    return count && h(Row, { state: count.read >= count.total ? "ok" : "info", name,
+    return count && h(Row, { state: count.read >= count.total ? "ok" : "info", name, busy: page.pending.has("text_pending"),
       value: `${number(count.read)} / ${number(count.total)}` });
   }
 
   function indexedRow(page, name, n, kind, docs) {
     const total = page.checks.search_pending?.counts?.[kind];
-    if (total == null) return h(Row, { state: "info", name, docs, value: number(n) });
-    return h(Row, { state: n >= total ? "ok" : "info", name, docs, value: `${number(n)} / ${number(total)}` });
+    const busy = page.pending.has("search_pending");
+    if (total == null) return h(Row, { state: "info", name, docs, busy, value: number(n) });
+    return h(Row, { state: n >= total ? "ok" : "info", name, docs, busy, value: `${number(n)} / ${number(total)}` });
   }
 
   // StashNet's own tasks, the same as in Settings → Tasks → Plugin Tasks, for the features that are on
@@ -1145,12 +1160,12 @@
     });
   }
 
-  function Page({ data, settings, jobs, reload, save, checking }) {
+  function Page({ data, settings, jobs, reload, save, pending }) {
     // checks that couldn't be made are left out
     const checks = {};
     (data.checks || []).forEach((check) => { if (check.status !== "unknown") checks[check.id] = check; });
     const off = checks.scan_options ? checks.scan_options.items.map((item) => item.id) : [];
-    const page = { checks, off, jobs, checking, reload };
+    const page = { checks, off, jobs, checking: pending.size > 0, pending, reload };
     const noNumpy = data.faces.problem === "needs_numpy";
     const newer = checks.stashnet_update?.items[0];  // the newer version, when the plugin source has one
     const features = data.features || {};
@@ -1181,34 +1196,47 @@
   }
 
   // one group of the Tools page's checks, filled in when it answers; `current()`: whether the page still wants it
-  function loadChecks(ids, current, setData, setChecking) {
+  function loadChecks(ids, current, setData, setPending) {
     const fill = (answer) => { if (current()) setData((data) => withChecks(data, answer, ids)); };
-    const done = () => { if (current()) setChecking((n) => n - 1); };
+    const done = () => { if (current()) setPending((pending) => without(pending, ids)); };
     return health(ids).then(fill, () => {}).finally(done);
+  }
+  const without = (set, ids) => new Set([...set].filter((id) => !ids.includes(id)));
+
+  // the page's last answer, kept in the browser: drawn at once next time, its rows marked as being checked
+  const LAST_ANSWER = "stashnet-tools-page";
+  function lastAnswer() {
+    try { return JSON.parse(window.localStorage.getItem(LAST_ANSWER)) || null; } catch (e) { return null; }
+  }
+  function keepAnswer(data) {
+    try { window.localStorage.setItem(LAST_ANSWER, JSON.stringify(data)); } catch (e) { /* full or private mode: not kept */ }
   }
 
   function StashNetPage() {
-    const [data, setData] = React.useState(null);
+    const [data, setData] = React.useState(lastAnswer);
     const [error, setError] = React.useState(null);
     const [jobs, setJobs] = React.useState({});
     const [settings, setSettings] = React.useState({});
     const latest = React.useRef(0);
-    const [checking, setChecking] = React.useState(0);
-    // health without checks draws the page in about a second; the checks, which read the whole library, come
-    // after, one request per column at once, each filling its rows when it answers
+    const [pending, setPending] = React.useState(() => new Set(data ? checkGroups(data.features || {}).flat() : []));
+    React.useEffect(() => { if (data && !pending.size) keepAnswer(data); }, [data, pending]);
+    // the last answer is drawn at once, its rows marked as being checked; health without checks redraws it in about
+    // a second, then the checks, which read the library, come one request per column (and per file check) at once,
+    // each filling its rows when it answers
     const reload = React.useCallback(() => {
       const asked = ++latest.current;  // an answer to an older reload, still under way, is dropped
+      setPending((current) => new Set([...current, ...checkGroups(lastAnswer()?.features || {}).flat()]));
       return Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({}))]).then(
         ([result, running, saved]) => {
           if (asked !== latest.current) return null;
           setData((current) => ({ ...result, checks: current?.checks || [] }));
           setJobs(running); setSettings(saved); setError(null);
           const groups = checkGroups(result.features || {});
-          setChecking(groups.length);
+          setPending(new Set(groups.flat()));
           const current = () => asked === latest.current;
-          return Promise.all(groups.map((ids) => loadChecks(ids, current, setData, setChecking)));
+          return Promise.all(groups.map((ids) => loadChecks(ids, current, setData, setPending)));
         },
-        (e) => { if (asked === latest.current) setError(e.message); });
+        (e) => { if (asked === latest.current) { setError(e.message); setPending(new Set()); } });
     }, []);
     React.useEffect(() => { reload(); }, [reload]);
     // a setting shows as saved at once; only the checks it changes are made again, in the background
@@ -1219,13 +1247,14 @@
       const ids = [...new Set(Object.keys(changes).flatMap((key) => RECHECK[key] || []))];
       if (!ids.length) return;
       const asked = ++latest.current;
+      setPending((current) => new Set([...current, ...ids]));
       health(ids).then((result) => {
         if (asked === latest.current) setData((current) => withChecks({ ...result, checks: current.checks }, result, ids));
-      }, () => {});
+      }, () => {}).finally(() => { if (asked === latest.current) setPending((current) => without(current, ids)); });
     }, []);
 
-    let body = h("p", { className: "text-muted" }, "Checking your library…");
-    if (data) body = h(Page, { data, settings, jobs, reload, save, checking: checking > 0 });
+    let body = Loading ? h(Loading, { message: "Checking your library…" }) : h("p", { className: "text-muted" }, "Checking your library…");
+    if (data) body = h(Page, { data, settings, jobs, reload, save, pending });
     if (error) {
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
