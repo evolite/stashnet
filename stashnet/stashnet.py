@@ -466,6 +466,11 @@ def text_source(kind, row, field, previews):
         src, path = src + "#thumbnail", (paths["thumbnail"], "thumbnail")
     return src, path, f.get("duration") or None
 
+
+EVERY = "per_page: -1"
+PAGE_SIZE = 2000
+
+
 class Stash:
     def __init__(self, conn):
         self.base = f"{conn.get('Scheme', 'http')}://localhost:{conn.get('Port', 9999)}"
@@ -484,6 +489,26 @@ class Stash:
             return resp.read()
 
     def query(self, query, variables=None):
+        """Runs `query`. Every `per_page: -1` list in it is asked a page at a time (PAGE_SIZE rows, sorted by id),
+        and the pages are joined, so a large library doesn't need one huge answer within the request timeout."""
+        if EVERY not in query:
+            return self.ask(query, variables)
+        data, page = None, 1
+        while True:
+            part = self.ask(query.replace(EVERY, f'per_page: {PAGE_SIZE}, page: {page}, sort: "id", direction: ASC'),
+                            variables)
+            lists = [(root, key) for root, fields in part.items() if isinstance(fields, dict)
+                     for key, rows in fields.items() if isinstance(rows, list)]
+            if data is None:
+                data = part
+            else:
+                for root, key in lists:
+                    data[root][key].extend(part[root][key])
+            if all(len(part[root][key]) < PAGE_SIZE for root, key in lists):
+                return data
+            page += 1
+
+    def ask(self, query, variables=None):
         req = urllib.request.Request(
             f"{self.base}/graphql",
             data=json.dumps({"query": query, "variables": variables or {}}).encode(),
