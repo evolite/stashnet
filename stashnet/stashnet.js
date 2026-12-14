@@ -252,7 +252,8 @@
   // what a row says in a fold's summary: its name and value, when both are text
   function rowSummary(row) {
     const { name, value, check } = row.props || {};
-    const shown = row.props?.busy && value == null ? "…" : value ?? (check ? number(missing(check)) : null);
+    let shown = value ?? (check ? number(missing(check)) : null);
+    if (row.props?.busy && value == null) shown = "…";
     return typeof name === "string" && (typeof shown === "string" || typeof shown === "number") ? `${name} ${shown}` : null;
   }
 
@@ -613,10 +614,10 @@
   // look at every file Stash generated are each asked for on their own: on a big library they take minutes, and the
   // quick counts beside them fill in first.
   const GENERAL_CHECKS = ["ml_models", "scan_options", "library", "stashnet_update"];
-  const FILE_CHECKS = ["scene_previews", "clip_previews", "scrubber_sprites", "image_thumbnails", "marker_screenshots"];
+  const FILE_CHECKS = new Set(["scene_previews", "clip_previews", "scrubber_sprites", "image_thumbnails", "marker_screenshots"]);
   function checkGroups(features) {
-    const column = (ids) => ids.filter((id) => id !== "ml_models" && !FILE_CHECKS.includes(id));
-    const files = (ids) => ids.filter((id) => FILE_CHECKS.includes(id)).map((id) => [id]);
+    const column = (ids) => ids.filter((id) => id !== "ml_models" && !FILE_CHECKS.has(id));
+    const files = (ids) => ids.filter((id) => FILE_CHECKS.has(id)).map((id) => [id]);
     const faces = features.faces !== "off", search = features.search !== false;
     return [GENERAL_CHECKS, faces && column(FACE_CHECKS), search && column(SEARCH_CHECKS), !!features.text && TEXT_CHECKS,
       ...(faces ? files(FACE_CHECKS) : []), ...(search ? files(SEARCH_CHECKS) : [])].filter(Boolean);
