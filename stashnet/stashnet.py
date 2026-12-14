@@ -862,9 +862,46 @@ def preview_frame_files(stash, frames):
     return files
 
 
+def zip_member(path):
+    """(archive, name in it) when `path` names a file inside a ZIP the way Stash does (the archive's path, then the
+    file's path in it); else None."""
+    archive = path
+    while os.path.dirname(archive) != archive:
+        archive = os.path.dirname(archive)
+        if os.path.isfile(archive):
+            if not zipfile.is_zipfile(archive):
+                return None
+            return archive, os.path.relpath(path, archive).replace(os.sep, "/")
+    return None
+
+
+def file_exists(path):
+    """Whether `path` is on disk, or names a file in a ZIP that is (the ZIP isn't opened)."""
+    return os.path.exists(path) or zip_member(path) is not None
+
+
+@contextlib.contextmanager
+def on_disk(path):
+    """`path` as a file ffmpeg can open: itself, or a file inside a ZIP copied out to a temporary file."""
+    member = None if os.path.exists(path) else zip_member(path)
+    if member is None:
+        yield path
+        return
+    with zipfile.ZipFile(member[0]) as archive, tempfile.NamedTemporaryFile(suffix=os.path.splitext(path)[1]) as f:
+        try:
+            src = archive.open(member[1])
+        except KeyError:
+            raise Unreadable(f"File is missing: {path}"[:200]) from None
+        with src:
+            shutil.copyfileobj(src, f)
+        f.flush()
+        yield f.name
+
+
 def video_length(path):
-    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
-                         capture_output=True, text=True, timeout=60)
+    with on_disk(path) as local:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", local],
+                             capture_output=True, text=True, timeout=60)
     try:
         return float(out.stdout.strip())
     except ValueError:
@@ -1011,9 +1048,9 @@ def extract_frames(path, times, start, end, keyframes=True):
     at or after each of `times`, with the second it is at; a frame two times land on comes once."""
     rel = [round(t - start, 3) for t in sorted(times)]
     pick = "+".join(f"gte(t,{r})*lt(if(isnan(prev_selected_t),-1,prev_selected_t),{r})" for r in rel)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory() as tmp, on_disk(path) as local:
         cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
-               *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", path,
+               *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", local,
                "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-q:v", "3",
                os.path.join(tmp, "%03d.jpg")]
         out = subprocess.run(cmd, capture_output=True, timeout=120)
@@ -1138,23 +1175,25 @@ PPM = ("-c:v", "ppm", "-pix_fmt", "rgb24")  # raw RGB with a short header, to av
 
 
 def extract_frame(path, seconds, scale=FACE_SCALE, encode=JPEG):
-    """JPEG of one frame (or a still image), scaled by `scale` (by default 1280 px wide at most). Videos give the
+    """JPEG of one frame (or a still image, also one inside a ZIP), scaled by `scale` (by default 1280 px wide at
+    most). Videos give the
     keyframe nearest to `seconds` (no decoding forward from it, ~5x less CPU than an exact seek), on one
     thread. `encode=PPM` gives raw RGB instead."""
-    def grab(seek):
-        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,
+    def grab(local, seek):
+        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", local, *ONE_FRAME,
                "-vf", scale, "-f", "image2pipe", *encode, "-"]
         return subprocess.run(cmd, capture_output=True, timeout=60)
-    if seconds is None:
-        out = grab([])
-    else:
-        out = grab(["-ss", str(seconds), "-skip_frame", "nokey"])
-        if out.returncode != 0 or not out.stdout:
-            # no keyframe after `seconds` (short clips often have one, at 0): ffmpeg gets no frame and the JPEG
-            # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
-            out = grab(["-ss", str(seconds)])
+    with on_disk(path) as local:
+        if seconds is None:
+            out = grab(local, [])
+        else:
+            out = grab(local, ["-ss", str(seconds), "-skip_frame", "nokey"])
+            if out.returncode != 0 or not out.stdout:
+                # no keyframe after `seconds` (short clips often have one, at 0): ffmpeg gets no frame and the JPEG
+                # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
+                out = grab(local, ["-ss", str(seconds)])
     if out.returncode != 0 or not out.stdout:
-        if not os.path.exists(path):  # Stash still lists a file that was moved or deleted: a Scan or Clean fixes it
+        if not file_exists(path):  # Stash still lists a file that was moved or deleted: a Scan or Clean fixes it
             raise Unreadable(f"File is missing: {path}"[:200])
         raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
     return out.stdout
@@ -3398,10 +3437,11 @@ def hashes_at(path, at, seconds):
     """Hashes of `seconds` of the clip from `at` seconds in, DUPLICATE_RATE a second. Frames no other frame refers to
     aren't decoded: 1.46x faster on 12 clips, with hashes within 7 bits of every frame decoded (0.4 on average), so
     hashes saved either way still compare."""
-    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame", "noref",
-                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
-                        "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
-                       capture_output=True, timeout=120)
+    with on_disk(path) as local:
+        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
+                            "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
+                            "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True, timeout=120)
     return np.array(_dhash_rows(r.stdout), np.uint64)
 
 
@@ -3491,10 +3531,11 @@ def _bit_counts(x):
 def unboxed_hashes_at(path, at, seconds):
     """(hashes, has bars) like hashes_at(), but of the picture inside the black bars around it, if any: in a clip
     that's mostly bars, the 9x8 hash of the whole frame is mostly the bars, so different clips hash alike."""
-    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame", "noref",
-                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
-                        "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
-                       capture_output=True, timeout=120)
+    with on_disk(path) as local:
+        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
+                            "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
+                            "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
+                           capture_output=True, timeout=120)
     px = np.frombuffer(r.stdout, np.uint8)
     px = px[:px.size // 3072 * 3072].reshape(-1, 48, 64).astype(float)
     if not len(px):
@@ -4942,7 +4983,7 @@ def missing_file(source):
         path = what[1]
     else:
         return None
-    return path if path and not os.path.exists(path) else None
+    return path if path and not file_exists(path) else None
 
 
 SEARCHABLE = {"marker": None, "image": None, "scene": {"file_count": {"value": 0, "modifier": "GREATER_THAN"}}}
