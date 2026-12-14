@@ -8,6 +8,8 @@ What got faster and what it means for you. Current numbers: [Performance](perfor
 - **`identify` reads a clip's frames in parallel.**
 - **Matching uses each performer's average,** so more examples per performer don't slow it down.
 - **An update with nothing new skips the performer database rebuild.** It rebuilds only when the gallery, performer names, aliases or Stash IDs, or the performer indexes change.
+- **The rebuild takes half the time.** Each performer index's summed faces are saved and reused until the index changes, and each name is normalized once: an update with one new item took ~5.7 s instead of ~8.3 s.
+- **The rebuild gives the same database every time.** Before, a few people with several names could be merged differently from one rebuild to the next.
 - **Workers use what Stash can spare.** The default is half the cores Stash may use (in Docker, within its CPU limit), so updates don't starve Stash on a NAS.
 
 ## Search

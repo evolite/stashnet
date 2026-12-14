@@ -19,6 +19,8 @@ Index, in <data>/index/ (written files first, manifest last):
 
 """
 
+import functools
+import hashlib
 import importlib
 import json
 import os
@@ -64,6 +66,7 @@ def read_json(path, default):
         return default
 
 
+@functools.lru_cache(maxsize=None)
 def norm_name(name):
     text = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "", text)
@@ -98,8 +101,10 @@ class Node:
         self.total, self.faces, self.gender = total, faces, gender
 
 
-def load_site(np, path, manifest):
-    """Nodes of one source folder, with their faces summed per performer."""
+def load_site(np, path, manifest, sums_dir=None):
+    """Nodes of one source folder, with their faces summed per performer. With `sums_dir`, the sums are kept there
+    and read back while the folder's files are unchanged (summing a performer index's faces is most of loading
+    it)."""
     dim, performers, faces = manifest["dim"], manifest["performers"], manifest["faces"]
     with open(os.path.join(path, "centroids.jsonl"), "rb") as f:
         lines = f.read().split(b"\n", performers)[:performers]
@@ -107,8 +112,7 @@ def load_site(np, path, manifest):
     rows = [r for r in rows if "offset" in r and r["offset"] + r["count"] <= faces]
     if not rows:
         return []
-    vectors = np.fromfile(os.path.join(path, "vectors.f16"), "<f2", count=faces * dim).reshape(faces, dim)
-    sums = np.add.reduceat(vectors.astype(np.float32), [r["offset"] for r in rows], axis=0)
+    sums = site_sums(np, path, manifest, rows, sums_dir)
     aliases = read_json(os.path.join(path, "aliases.json"), {})
     site = manifest["site"]
     # A source needn't be a stash-box site: endpoint and stash_id are optional (then "id", or the name, keys a row).
@@ -120,6 +124,37 @@ def load_site(np, path, manifest):
             for i, r in enumerate(rows)]
 
 
+def site_sums(np, path, manifest, rows, sums_dir=None):
+    """Each row's faces summed (float32, rows x dim): from sums_dir/<folder>.f32 when it was made from the same
+    files, else summed and saved there."""
+    dim, faces = manifest["dim"], manifest["faces"]
+    vectors_path = os.path.join(path, "vectors.f16")
+    cached = None
+    if sums_dir:
+        stamp = json.dumps([[os.stat(os.path.join(path, f)).st_size, os.stat(os.path.join(path, f)).st_mtime_ns]
+                            for f in ("vectors.f16", "centroids.jsonl")] + [dim, faces, len(rows)])
+        name = f"{os.path.basename(path)}-{hashlib.blake2b(stamp.encode(), digest_size=8).hexdigest()}.f32"
+        cached = os.path.join(sums_dir, name)
+        try:
+            if os.path.getsize(cached) == len(rows) * dim * 4:
+                return np.fromfile(cached, np.float32).reshape(len(rows), dim)
+        except OSError:
+            pass
+    vectors = np.fromfile(vectors_path, "<f2", count=faces * dim).reshape(faces, dim)
+    sums = np.add.reduceat(vectors.astype(np.float32), [r["offset"] for r in rows], axis=0)
+    if cached:
+        try:
+            os.makedirs(sums_dir, exist_ok=True)
+            for old in os.listdir(sums_dir):  # an older copy of this folder's sums
+                if old.rsplit("-", 1)[0] == os.path.basename(path):
+                    os.remove(os.path.join(sums_dir, old))
+            sums.astype(np.float32).tofile(cached + ".part")
+            os.replace(cached + ".part", cached)
+        except OSError:
+            pass
+    return sums
+
+
 def origin(node):
     """Where an entry comes from, for "one entry per source": its stash-box endpoint, else its source folder. A site's
     female, male and other databases ("stashdb.org", "stashdb.org-male", ...) share one endpoint."""
@@ -129,9 +164,9 @@ def origin(node):
 class Groups:
     """Union-find over nodes; a group may hold at most one entry per origin."""
 
-    def __init__(self, nodes):
+    def __init__(self, nodes, origins=None):
         self.parent = list(range(len(nodes)))
-        self.sources = [{origin(n)} for n in nodes]
+        self.sources = [{o} for o in (origins or map(origin, nodes))]
 
     def find(self, i):
         while self.parent[i] != i:
@@ -196,10 +231,11 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
     faces and source keys (for evaluation). stamp, if given, is kept in the manifest: what it was built from."""
     nodes, sources = load_nodes(np, db_dir, model, local_performers)
-    groups = Groups(nodes)
+    origins, names = [origin(n) for n in nodes], [node_names(n) for n in nodes]  # once: each step asks again
+    groups = Groups(nodes, origins)
     link_stash_ids(groups, nodes, local_performers)
-    link_names(np, groups, nodes, threshold)
-    link_faceless(groups, nodes)
+    link_names(np, groups, nodes, threshold, origins, names)
+    link_faceless(groups, nodes, names)
     people, vectors, local_rows = make_people(np, nodes, groups, totals)
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
@@ -217,8 +253,16 @@ def load_nodes(np, db_dir, model, local_performers):
     nodes = gallery_nodes(np, db_dir, model, local_performers, next((m["dim"] for _, m in sites), None))
     sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
                "folder": sum(n.faces for n in nodes if n.site == "folder")}
+    sums_dir = os.path.join(db_dir, "index", "sums")
+    folders = {os.path.basename(path) for path, _ in sites}
+    for name in os.listdir(sums_dir) if os.path.isdir(sums_dir) else []:  # of an index removed since
+        if name.rsplit("-", 1)[0] not in folders:
+            try:
+                os.remove(os.path.join(sums_dir, name))
+            except OSError:
+                pass
     for path, manifest in sites:
-        site_nodes = load_site(np, path, manifest)
+        site_nodes = load_site(np, path, manifest, sums_dir)
         nodes += site_nodes
         sources[manifest["site"]] = sum(n.faces for n in site_nodes)
     return nodes, sources
@@ -237,44 +281,51 @@ def link_stash_ids(groups, nodes, local_performers):
                 groups.union(i, j)
 
 
-def link_names(np, groups, nodes, threshold):
+def link_names(np, groups, nodes, threshold, origins=None, names=None):
     """Step 2: people from different sources with the same name or alias are one when their faces agree."""
-    directions = [unit(np, n.total) for n in nodes]
+    origins = origins or [origin(n) for n in nodes]
+    names = names or [node_names(n) for n in nodes]
+    directions = {}  # only of those sharing a name with another source
+
+    def direction(i):
+        if i not in directions:
+            directions[i] = unit(np, nodes[i].total)
+        return directions[i]
     by_name = {}
-    for i, n in enumerate(nodes):
-        for name in {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}:
-            by_name.setdefault(name, []).append(i)
+    for i, found in enumerate(names):
+        for name in sorted(found):  # sorted: a set's order changes between runs, and which names come first
+            by_name.setdefault(name, []).append(i)  # decides merges
     for members in by_name.values():
-        if len(members) < 2 or len({origin(nodes[i]) for i in members}) < 2:
+        if len(members) < 2 or len({origins[i] for i in members}) < 2:
             continue
-        pairs = sorted(((float(directions[a] @ directions[b]), a, b) for x, a in enumerate(members)
-                        for b in members[x + 1:] if origin(nodes[a]) != origin(nodes[b])), reverse=True)
+        pairs = sorted(((float(direction(a) @ direction(b)), a, b) for x, a in enumerate(members)
+                        for b in members[x + 1:] if origins[a] != origins[b]), reverse=True)
         for score, a, b in pairs:
             if score >= threshold:
                 groups.union(a, b)
 
 
-def link_faceless(groups, nodes):
+def link_faceless(groups, nodes, names=None):
     """Step 3: your performer without a face (none learned, or faces not learned from your library) and without a
     Stash ID link joins the entry with their name or alias, when a source (StashDB first) has only one."""
-    by_name = entries_by_name(nodes)
+    names = names or [node_names(n) for n in nodes]
+    by_name = entries_by_name(nodes, names)
     sites = sorted({n.site for n in nodes} - {"local", "folder"}, key=lambda s: site_host(s) != "stashdb.org")
     for i, n in enumerate(nodes):
         if n.site != "local" or n.faces or len(groups.sources[groups.find(i)]) > 1:
             continue
-        names = node_names(n)
         for site in sites:
-            found = set().union(*(by_name.get((site, name), set()) for name in names))
+            found = set().union(*(by_name.get((site, name), set()) for name in names[i]))
             if len(found) == 1 and groups.union(i, found.pop()):
                 break  # one entry: two sources' entries of the same name join only when their faces agree
 
 
-def entries_by_name(nodes):
+def entries_by_name(nodes, names=None):
     """{(site, normalized name or alias): node indexes} of the sources' entries (not your performers)."""
     by_name = {}
     for i, n in enumerate(nodes):
         if n.site != "local":
-            for name in node_names(n):
+            for name in (names[i] if names else node_names(n)):
                 by_name.setdefault((n.site, name), set()).add(i)
     return by_name
 
