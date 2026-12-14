@@ -462,6 +462,35 @@ TEXT_FIELDS = {"scene": ("paths { preview } files { path duration size }", "file
                          "duration size } }", "visual_files")}
 
 
+TAGGED_KINDS = ("scene", "image")
+HAS_PERFORMERS = {"performer_count": {"value": 0, "modifier": "GREATER_THAN"}}
+
+
+def delta_tagged_items(stash, previews, since, performers, retry):
+    """What a delta Update performer gallery can pick from (a full one has picked from everything before): the
+    scenes and images with performers changed since `since`, every item of the performers whose profile pictures
+    changed (`performers`: their faces are learned again), and the items to retry (`retry`: keys). Each once."""
+    seen = set()
+    for kind in TAGGED_KINDS:
+        sources = [stash.tagged_item_pages(kind, previews, where) for where in changed_since(kind, since)]
+        if performers:
+            sources.append(stash.tagged_item_pages(
+                kind, previews, {"performers": {"value": sorted(performers), "modifier": "INCLUDES"}}))
+        ids = [key.split(":", 1)[1] for key in retry if key.startswith(f"{kind}:")]
+        if ids:
+            sources.append(stash.tagged_item_pages(kind, previews, ids=ids))
+        for page in (page for pages in sources for page in pages):
+            for item in page:
+                if item[0] not in seen:
+                    seen.add(item[0])
+                    yield item
+
+
+def face_stamp(mode):
+    """What decides what Update performer gallery reads: a change of any makes its next run full."""
+    return f"{RULES}|{MODEL}|{mode}|{MINE_SCENES}|{MINE_IMAGES}|{MAX_PER_PERFORMER}|{LEARN_FROM_SCENES}"
+
+
 def tagged_fields():
     """What Stash.tagged_items asks of scenes and images: {kind: (fields, file field, what a file needs, frames)}."""
     return {"scene": ("performers { id } paths { screenshot preview } scene_markers { screenshot } files { path "
@@ -625,16 +654,22 @@ class Stash:
         ]["performers"]
 
     def tagged_items(self, previews=True):
-        """Yields the scenes and images with at least one performer, a page at a time from Stash: (item key,
-        [performer ids], [(path, seconds|None)]). With `previews`, frames come from what Stash generated
-        (scene_frames, image_frames), else the files."""
-        has_performers = {"performer_count": {"value": 0, "modifier": "GREATER_THAN"}}
-        for kind, (fields, field, needs, frames) in tagged_fields().items():
-            for rows in prefetched(self.pages(kind, fields, has_performers)):
-                for row in rows:
-                    f = (row.get(field) or [None])[0]
-                    if f and f.get(needs):
-                        yield f"{kind}:{row['id']}", [p["id"] for p in row["performers"]], frames(row, f, previews)
+        """Yields every scene and image with at least one performer (tagged_item_pages), one at a time."""
+        for kind in TAGGED_KINDS:
+            for page in self.tagged_item_pages(kind, previews):
+                yield from page
+
+    def tagged_item_pages(self, kind, previews=True, where=None, ids=None):
+        """Yields, a page at a time from Stash, the scenes or images (`kind`) with at least one performer: every one,
+        those also matching `where`, or those of `ids`: [(item key, [performer ids], [(path, seconds|None)])].
+        With `previews`, frames come from what Stash generated (scene_frames, image_frames), else the files."""
+        fields, field, needs, frames = tagged_fields()[kind]
+        rows = self.by_ids(kind, fields, ids) if ids else self.pages(
+            kind, fields, {**HAS_PERFORMERS, **({"AND": where} if where else {})})
+        for page in prefetched(rows):
+            yield [(f"{kind}:{row['id']}", [p["id"] for p in row["performers"]], frames(row, f, previews))
+                   for row in page for f in [(row.get(field) or [None])[0]]
+                   if row.get("performers") and f and f.get(needs)]
 
     def item_tags(self):
         """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}), for the
@@ -1570,15 +1605,17 @@ def add_diverse(existing, new, cap):
     return added
 
 
-def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all", reading=None):
-    """Phase 2. Returns (new rows, failed items)."""
+def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all", reading=None, items=None):
+    """Phase 2: picks from `items` (Stash.tagged_items: every scene and image with performers, or a delta's) and
+    learns their faces. Returns (new rows, failed items)."""
     refs = {}
     for row, emb in profile_rows + kept_rows:
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
     # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
-    picked = pick_items(stash.tagged_items(previews=False) if mode == "all" else stash.tagged_items(),
-                        refs, mined, names, mode)
+    if items is None:
+        items = stash.tagged_items(previews=mode != "all")
+    picked = pick_items(items, refs, mined, names, mode)
     read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else PREVIEW_MARK, reading)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
@@ -2114,11 +2151,11 @@ def list_sources(conn):
     return {"problem": None, "sources": listed, "catalogs": indexes}
 
 
-def refresh(conn):
+def refresh(conn, auto=False):
     with auto_state(conn) as state:
         state["started_at"] = time.time()
     try:
-        return update_gallery(conn)
+        return update_gallery(conn, auto)
     finally:
         with auto_state(conn) as state:
             state["finished_at"] = time.time()
@@ -2312,7 +2349,9 @@ def lower_priority():
         os.nice(10)
 
 
-def update_gallery(conn):
+def update_gallery(conn, auto=False):
+    """Task "Update performer gallery". Run by auto-update, it picks only from the scenes and images Stash changed
+    since its last listing (delta_tagged_items); by hand, daily, or after a change of what it reads, from all."""
     lower_priority()
     mode = learning(data_dir(conn))
     if mode == "off":
@@ -2334,9 +2373,13 @@ def update_gallery(conn):
                  if row.get("source") == "mined" and row["id"] in mined]
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
-    errors = {}
+    errors, stamp, started = {}, face_stamp(mode), time.time()
+    listing, since = update_mode(conn, FACE_TASK, auto, stamp)
+    items = None if listing == "full" else delta_tagged_items(
+        stash, mode != "all", since, changed, people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {}))
+    log("i", f"performer gallery: {'picking from every scene and image' if items is None else 'picking from what changed'}")
     reading = Reading(gallery.dir, "" if mode == "all" else PREVIEW_MARK)
-    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading)
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading, items)
                              if LEARN_FROM_SCENES else ([], 0))
     write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
     rows = profile_rows + kept_rows + new_rows
@@ -2350,7 +2393,8 @@ def update_gallery(conn):
     retry = f", {failed} failed and will be retried next update" if failed else ""
     log("i", f"performer gallery: {performers_with_face} performers · {faces} pictures "
              f"({len(new_rows)} new from scenes/images{retry})")
-    return {"performers": performers_with_face, "learned": faces, "new": len(new_rows), "failed": failed}
+    listing_done(conn, FACE_TASK, listing, started, stamp)
+    return {"mode": listing, "performers": performers_with_face, "learned": faces, "new": len(new_rows), "failed": failed}
 
 
 def update_without_learning(gallery, performers):
@@ -4983,14 +5027,19 @@ def face_update_checks(stash, gallery):
     for row, emb in gallery.embeddings():
         if emb is not None:
             refs.setdefault(row["id"], []).append(emb)
-    tagged = [0]
-
-    def counted(items):
-        for item in items:
-            tagged[0] += 1
-            yield item
-    picked = pick_items(counted(stash.tagged_items() if LEARN_FROM_SCENES else []), refs, mined, names,
-                        learning(gallery.root))
+    mode = learning(gallery.root)
+    since = (((people.read_json(os.path.join(gallery.root, "auto_update.json"), {}).get("listed") or {})
+              .get(FACE_TASK) or {}).get("listed_at"))
+    previews = mode != "all"
+    if not LEARN_FROM_SCENES:
+        items = []
+    elif since:  # the next update picks only from what changed since it last listed everything
+        items = delta_tagged_items(stash, previews, since - DELTA_MARGIN, changed,
+                                   people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {}))
+    else:
+        items = stash.tagged_items(previews)
+    picked = pick_items(items, refs, mined, names, mode)
+    tagged = sum(stash.count(kind, HAS_PERFORMERS) for kind in TAGGED_KINDS) if LEARN_FROM_SCENES else 0
 
     def as_item(key):
         kind, item_id = key.split(":", 1)
@@ -4998,7 +5047,7 @@ def face_update_checks(stash, gallery):
 
     pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
     retry = people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {})
-    total = len(wanted) + tagged[0]
+    total = max(len(wanted) + tagged, len(pending))
     return [check_result("faces_pending", total, pending, "info"),
             check_result("faces_failed", total,
                          [{**as_item(key), "error": error} for key, error in retry.items() if key in picked])]
@@ -5295,7 +5344,8 @@ def main():
         if mode in TASKS and args.get("auto") and not settle(conn, mode):
             print(json.dumps({"output": {"deferred": True}}))
             return
-        handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
+        handlers = {"identify": lambda: identify(conn, args),
+                    "update_faces": lambda: run_task(conn, mode, lambda c: refresh(c, bool(args.get("auto")))),
                     "health": lambda: health(conn, args),
                     "update_search": lambda: run_task(conn, mode, lambda c: build_search(c, bool(args.get("auto")))),
                     "update_text": lambda: run_task(conn, mode, lambda c: build_text(c, bool(args.get("auto")))),
