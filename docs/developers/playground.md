@@ -6,7 +6,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 
 ## Use it
 
-1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [Tools → StashNet](../features/stashnet-page.md).
+1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [the StashNet page](../features/stashnet-page.md).
 2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **Studio** or **Text**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.
@@ -35,4 +35,4 @@ To choose an input, pick a type and type a few words to search your library, or 
 
 Next to the tabs is how long the call took. When there is no answer, the preview names the [`problem`](plugin-api-troubleshooting.md) and what to do about it.
 
-Each test is one mode of the [Plugin API](plugin-api.md). The **?** next to **Input** opens the test's feature page; the one next to the tabs opens its mode in the Plugin API. **← StashNet** goes back to [Tools → StashNet](../features/stashnet-page.md).
+Each test is one mode of the [Plugin API](plugin-api.md). The **?** next to **Input** opens the test's feature page; the one next to the tabs opens its mode in the Plugin API. **← StashNet** goes back to [the StashNet page](../features/stashnet-page.md).

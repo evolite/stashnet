@@ -1,12 +1,12 @@
 # Performers
 
-Suggests the performers in a frame, an image or a whole scene: performers from your library, and performers from your [performer indexes](#your-own-indexes) who aren't in your Stash yet.
+Suggests the performers in a frame, an image or a whole scene: from your library, and from your [performer indexes](#your-own-indexes) for people not in your Stash yet. StashNet learns each performer from their profile picture and the scenes and images they're in.
 
-StashNet learns each performer from their profile picture and the scenes and images they appear in. Run **Update performers** (the **Update performer gallery** task) in [Tools → StashNet](stashnet-page.md). Each run reads only what's new. Progress is saved every minute, so a stopped run's next one picks up where it left off.
+**Needs:** the ML server, and a performer gallery or a performer index. On a NAS, the indexes alone are enough ([Speed or accuracy](#speed-or-accuracy)).
 
-**Needs:** the ML server, and a performer gallery (**Tasks → StashNet: Update performer gallery**) or a performer index. On a NAS, the performer indexes alone are enough: [Speed or accuracy](#speed-or-accuracy).
+**Run it:** **Update performers** on [the StashNet page](stashnet-page.md) (the **Update performer gallery** task). Each run reads only what's new, and a stopped run picks up where it left off.
 
-**Try it:** [StashNet Playground](../developers/playground.md) → **Identify**: pick a performer to see whether what StashNet learned finds them, or try a frame. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**.
+**Try it:** [Playground](../developers/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**. API: [`identify`](../developers/plugin-api.md#identify).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself, but a plugin can:
@@ -25,37 +25,42 @@ StashNet learns each performer from their profile picture and the scenes and ima
 ![How a performer is learned: a scene or image with performers added in Stash; large, clear people in its frames; one fits when it looks like one of the item's performers, clearly more than its other performers, with no performer who isn't on the item looking as much like it; then it is learned, up to 16 per performer without near-copies](../learning.svg)
 
 1. **Profile pictures** give each performer a first picture.
-2. **Scenes and images** add more: up to 8 scenes (5 frames each) and 12 images per performer, those where they're alone first. A picture is learned when it's large, clear, and clearly more like this performer than anyone else. Up to 16 each; near-copies are skipped.
+2. **Scenes and images** add more: up to 8 scenes (5 frames each) and 12 images per performer, those where they're alone first. A picture is learned when it's large, clear, and clearly more like this performer than anyone else.
 3. **No profile picture:** the same person in 3 frames where they're the only performer becomes their first.
-4. **Matching** uses an average per performer, so the number of pictures doesn't slow it down.
 
-Once a performer reaches those limits, later scenes aren't read for them. Add every performer in a scene, so each person can be placed.
+- Up to 16 pictures each; near-copies are skipped, and full performers' later scenes aren't read.
+- Matching uses an average per performer, so more pictures don't slow it down.
+- Add every performer in a scene, so each person can be placed.
 
 ## Speed or accuracy
 
-Before the first update, choose how much StashNet reads under **Performers**, at the top of [Tools → StashNet](stashnet-page.md). The bars beside the choices compare how often each names the right performer and how long the first update takes, for your number of performers. Click **Performers** to change it later. Until you choose, nothing is read. **Off** turns performer learning off.
+Chosen under **Performers** on the StashNet page, before the first update; nothing is read until you choose. The bars beside each choice compare accuracy and first-update time for your library.
 
-- **Performer indexes only:** reads no files. Suggestions come only from the performer indexes you add. Least accurate.
-- **One scene per performer:** right about 9 times in 10. Reads what Stash generated: a scene's cover, marker screenshots and preview video, a clip's preview and a still image's thumbnail. On a NAS or a CPU, choose this.
-- **All scenes and images:** right about 9 times in 10 too. Reads as much, from the same generated files.
-- **All, full size:** reads the video and image files themselves, which on a NAS means over the network. For files on a local disk, where cutting frames is quicker than downloading Stash's previews. Learns about twice as many pictures, and is about as often right.
+- **Performer indexes only:** reads no files; suggests only from the indexes you add, linked by stash-box ID or a name or alias only one entry has. Least accurate.
+- **One scene per performer:** right about 9 times in 10, from what Stash generated (covers, marker screenshots, previews, thumbnails). Pick this on a NAS or a CPU.
+- **All scenes and images:** about as accurate, reading more of the same files.
+- **All, full size:** reads your video and image files, for a local disk. Twice the pictures, about as accurate.
+- **Off:** no performers.
 
-A scene, clip or image with no Stash preview or thumbnail is read from its file at every choice, so generate them first ([Your Stash library](../getting-started/requirements.md#your-stash-library)). With **Performer indexes only**, a performer is suggested when an index links them by stash-box ID, or when exactly one entry has their name or alias. Performers that no index you added links to aren't suggested.
+- Items without a Stash preview or thumbnail are read from their files at every choice ([Your Stash library](../getting-started/requirements.md#your-stash-library)).
+- Switching to a faster choice keeps what was learned; switching back reads only what wasn't read. **All, full size** reads again from the files.
 
-What was learned before is kept when you switch to a faster choice. Switching back reads only what wasn't read yet. The exception is **All, full size**, which reads again from the files what was read from previews.
+Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 ## Add pictures yourself
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`. A new name adds a new performer.
-- **[Performer indexes](#your-own-indexes):** add yours under **Performers → Indexes** in [Tools → StashNet](stashnet-page.md), by pasting the web address of a `.zip` or a catalog and pressing **Add**, or by unzipping one into `<stash config>/stashnet/external/<name>/` ([Index Format](../developers/index-format.md)). Enough on their own with **Performer indexes only** ([Speed or accuracy](#speed-or-accuracy)).
+- **[Performer indexes](#your-own-indexes):** enough on their own with **Performer indexes only**.
 
 ## Auto-update
 
-**Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add or edit a performer, scene, image or marker, so new items are found within minutes. **Read text** waits until **Update search index** has ended. Each runs only once you've run it yourself the first time, as a first run can take hours. With **Performer indexes only**, a performer index you added is enough, as the performer update then reads nothing.
+**Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add or edit a performer, scene, image or marker, so new items are found within minutes.
 
-- **Bulk edits run it twice at most:** edits made while it runs queue one more round when it ends.
-- **Only what changed is read.** With nothing new, an update takes seconds.
-- **Once a day without edits,** a plugin opening StashNet (`health`) runs it too, which checks your catalogs for new indexes.
+- Each runs only once you've run it yourself the first time, as a first run can take hours.
+- **Read text** waits for **Update search index** to end.
+- Bulk edits run it twice at most: edits made while it runs queue one more round.
+- Only what changed is read: with nothing new, an update takes seconds.
+- Once a day without edits, a plugin opening StashNet (`health`) runs it too, which checks your catalogs for new indexes.
 
 ## How suggestions work
 
@@ -68,30 +73,28 @@ What was learned before is kept when you switch to a faster choice. Switching ba
 
 ![Every picture is a dot, and the same performer's pictures land close together around their average. The 8 frames of a person land near each other; their weighted mean, with the frame on screen counting double, is compared with every average, and the 3 most alike are the suggestions](../performer-map.svg)
 
-Send the frame on screen with its scene for the best results.
+- Send the frame on screen with its scene for the best results.
+- Right about 9 times in 10 with 8 frames ([Accuracy](../reference/accuracy.md)), in under a second on a GPU.
 
 ## Results
 
 - **`local: true`:** one of your performers.
-- **`local: false`:** a performer from one of your performer indexes who isn't in your Stash, with what's needed to add them.
+- **`local: false`:** a performer from one of your indexes who isn't in your Stash, with what's needed to add them.
 - **Score:** 0 to 1. Above 0.40 is a strong match.
-- Each performer appears once. `exclude_ids` leaves out performers already on the item.
-
-Set **Suggest genders** to see only the genders you want; it uses the gender on each performer in Stash. Raise **Match threshold** for fewer, surer suggestions ([Configuration](../getting-started/configuration.md)). With 8 frames, the right performer is suggested about 9 times in 10 ([Accuracy](../reference/accuracy.md)), in under a second on a GPU.
+- Each performer appears once; `exclude_ids` leaves out those already on the item.
+- **Suggest genders** limits the genders, by each performer's gender in Stash.
+- **Match threshold** higher: fewer, surer suggestions ([Configuration](../getting-started/configuration.md#choosing-a-match-threshold)).
 
 ## Your own indexes
 
-A performer index is a set of vectors with the performers they belong to ([format](../developers/index-format.md)). Add yours under **Performers → Indexes** in [Tools → StashNet](stashnet-page.md), by:
+A performer index is a set of vectors with the performers they belong to ([format](../developers/index-format.md)). Add one under **Performers → Indexes** on the StashNet page:
 
-- pasting the web address of a `.zip` index and pressing **Add**;
-- pasting the web address of a catalog, a list of indexes that is kept up to date, and pressing **Add**; or
-- unzipping an index into `<stash config>/stashnet/external/<name>/`.
+- paste the web address of a `.zip` index, or of a catalog (a list of indexes kept up to date), and press **Add**; or
+- unzip an index into `<stash config>/stashnet/external/<name>/`.
 
-**Remove** deletes an index again.
-
-Add only the indexes you need: each one is another set of performers a person can be mistaken for. An index can carry stash-box IDs. Its performers are linked to yours by the same ID, or by a name or alias that only one entry has, and StashNet then suggests yours.
-
-With **Performers**: **Performer indexes only**, these linked performers are suggested even when StashNet learns nothing from your library.
+- **Remove** deletes an index again.
+- Add only what you need: each index is more people a person can be mistaken for.
+- An index's performers are linked to yours by stash-box ID, or by a name or alias only one entry has; StashNet then suggests yours.
 
 !!! info "Personal, non-commercial use"
     The `buffalo_l` model is for personal, non-commercial use. See [Model licences](../getting-started/configuration.md#model-licences).

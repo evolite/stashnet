@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Start with [Tools → StashNet](../features/stashnet-page.md). It shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
+Start with [the StashNet page](../features/stashnet-page.md). It shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
 
 ## The ML server isn't reachable
 
@@ -14,7 +14,7 @@ Start with [Tools → StashNet](../features/stashnet-page.md). It shows what's w
 
 `faces_model`, `search_model` or `ocr_model`
 
-- [Tools → StashNet](../features/stashnet-page.md) says which model and why. `docker logs immich-ml` has more.
+- [the StashNet page](../features/stashnet-page.md) says which model and why. `docker logs immich-ml` has more.
 - The first use downloads the models. It needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
 - `ocr_model`: only with **Text reading** on. Update Immich ML, or use [stashnet-ml](https://evolite.github.io/stashnet-ml/) 0.3 or later.
@@ -60,7 +60,7 @@ Failed items are retried on the next update. Files that can't be read, or that m
 - `nothing_read`: no text has been read yet. Run **Read text**.
 - `not_read`: the item changed since its text was read. Run **Read text**.
 - `too_long`: the scene is longer than **Longest scene or clip** under Text reading, so its text isn't read. Choose a longer value, or **All**, then run **Read text**.
-- [Tools → StashNet](../features/stashnet-page.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
+- [the StashNet page](../features/stashnet-page.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
 
 ## Still stuck?
 

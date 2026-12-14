@@ -1,10 +1,14 @@
 # The StashNet page
 
-StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet). Work down it until no row you need says **Fix** or **Run**. The **?** next to a heading or row opens its page in these docs. **Playground** at the top opens the [Playground](../developers/playground.md). The version next to the title is the one that runs; include it when you ask for help.
+StashNet's health check: what works, what's missing, and a button for each step left. Open **Settings → Tools → StashNet**, or [localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet), and work down it until no row you need says **Fix** or **Run**.
+
+- **?** next to a heading or row opens its page in these docs.
+- **Playground** at the top opens the [Playground](../developers/playground.md).
+- The version next to the title is the one that runs; include it when you ask for help.
 
 ![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 
-The checks read the whole library and fill in their rows over the next seconds (**Checking…** until then). The first check downloads the ML server's models (2.4 GB), so it can take a few minutes.
+Rows fill in over a few seconds (**Checking…** until then). The first check downloads the ML server's models (2.4 GB), which can take a few minutes.
 
 | Badge | Meaning |
 |---|---|
@@ -15,7 +19,7 @@ The checks read the whole library and fill in their rows over the next seconds (
 
 ## Features
 
-**Performers**, **Visual search** and **Text reading** sit in a row: **On**, **Off** or **Choose**, and the choice made. Click one to open its box: its choices, and beside each choice two bars, quality and first-update time for your library, each starting where the one above ends. Click a choice to save it. A feature that's off reads nothing, loads no model and has no column below.
+**Performers**, **Visual search** and **Text reading**, each **On**, **Off** or **Choose**. Click one to open its choices, each with two bars: quality and first-update time for your library. Click a choice to save it. A feature that's off reads nothing, loads no model and has no column below.
 
 - With Visual search on, **Learn your tags** under **Also** (on by default) turns tag learning on or off ([Your tags](visual-search.md#your-tags)).
 - With Visual search off, the Text reading box says studio guesses use watermarks only.
@@ -24,7 +28,9 @@ See [Configuration](../getting-started/configuration.md#features).
 
 ## Tasks
 
-Under the features. **StashNet tasks** runs **Update performer gallery**, **Update search index** and **Read text**, the same as in **Settings → Tasks → Plugin Tasks**, for the features that are on. A running or queued task is listed below them with its progress and a **Stop** button. Its link opens the task page with the log. The page checks again when a task ends.
+- **StashNet tasks** runs **Update performer gallery**, **Update search index** and **Read text** for the features that are on, as **Settings → Tasks** does.
+- A running or queued task shows its progress, a **Stop** button and a link to its log.
+- The page checks again when a task ends.
 
 ## General
 
@@ -73,6 +79,10 @@ A button says **Queued** until the job is done. Its progress is under **Tasks** 
 
 ## Items to fix
 
-Listed at the bottom of each column, with a **List** button and the reason under each item. **File is missing:** restore the file, or remove it with **Settings → Tasks → Clean**. **Failed to index:** press **Update index** again. **Text couldn't be read:** press **Read text** again.
+At the bottom of each column, with a **List** button and the reason under each item.
+
+- **File is missing:** restore the file, or remove it with **Settings → Tasks → Clean**.
+- **Failed to index:** press **Update index** again.
+- **Text couldn't be read:** press **Read text** again.
 
 Then try each feature in the [Playground](../developers/playground.md).

@@ -8,7 +8,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 
 **Needs:** the [content index](content-indexing.md). The ML server only for the frame on screen.
 
-**Try it:** [StashNet Playground](../developers/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
+**Try it:** [Playground](../developers/playground.md) → **Similar**. API: [`similar`](../developers/plugin-api.md#similar).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself. A plugin could:
@@ -31,7 +31,7 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 **Needs:** the [content index](content-indexing.md), and scenes or images rated above 60 or with an O-count.
 
-**Try it:** [StashNet Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
+**Try it:** [Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself. A plugin you write could:

@@ -4,7 +4,7 @@ A performer index is a folder of vectors and the people they belong to. Your per
 
 ## Add an index
 
-- **From a catalog:** paste the catalog link under **Performers → Indexes** in [Tools → StashNet](../features/stashnet-page.md) and press **Add**, then **Add** the indexes you want. An update downloads an index again only when the catalog lists a new `sha256`, and checks the download against it. **Remove** next to the catalog removes it and its indexes.
+- **From a catalog:** paste the catalog link under **Performers → Indexes** in [the StashNet page](../features/stashnet-page.md) and press **Add**, then **Add** the indexes you want. An update downloads an index again only when the catalog lists a new `sha256`, and checks the download against it. **Remove** next to the catalog removes it and its indexes.
 - **From a link:** paste the `.zip` link under **Performers → Indexes** and press **Add**. It downloads at once. Updates download it again when the server reports a change (ETag or Last-Modified). **Remove** deletes it.
 - **From a local `.zip`:** unzip it into `<stash config>/stashnet/external/<name>/` (`manifest.json` directly inside), then reload Tools → StashNet. Delete the folder to remove it.
 

@@ -39,7 +39,7 @@ Also: [similar items](features/similar.md), [For you](features/similar.md#for-yo
 
 1. Start an ML server: Immich ML in Docker, or stashnet-ml without.
 2. Install StashNet from Stash's plugin list.
-3. Open [Tools → StashNet](features/stashnet-page.md) and press the button on each row left to do.
+3. Open [the StashNet page](features/stashnet-page.md) and press the button on each row left to do.
 4. Try it on your own library in the [Playground](developers/playground.md).
 
 [Quick start](getting-started/tldr.md) · [Requirements](getting-started/requirements.md)

@@ -1,10 +1,10 @@
 # Configuration
 
-Set everything in [Tools → StashNet](../features/stashnet-page.md), next to what it changes. Stash's **Settings → Plugins → StashNet** has nothing to set. Changes save as you click; the address saves with **Save**.
+Every setting is on [the StashNet page](../features/stashnet-page.md), next to what it changes. Changes save as you click; the address saves with **Save**.
 
 ## Features
 
-Choose these first. A feature that's off reads nothing, loads no model and has no column on the page. The bars under the choices compare quality and how long the first update takes.
+Choose these first. A feature that's off reads nothing and loads no model. The bars beside each choice compare quality and first-update time.
 
 | Feature | Choices | Plugin setting |
 |---|---|---|
@@ -12,7 +12,7 @@ Choose these first. A feature that's off reads nothing, loads no model and has n
 | Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
 | Text reading | **Off**, **Previews** or **Full size**. Runs as its own task, **Read text**, with or without Visual search. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
 
-Existing libraries start with what they had: learned performers count as **All, full size**, a search index as **All frames**, and Text reading as it was.
+An existing library keeps what it had: learned performers count as **All, full size**, a search index as **All frames**.
 
 ## Settings
 
@@ -25,13 +25,12 @@ Existing libraries start with what they had: learned performers count as **All, 
 | Match threshold | Performers → Suggestions | More names (`0.25`) | **More names** or **Surer names** (`0.35`). A value set by hand shows as **Custom**. See [Choosing a match threshold](#choosing-a-match-threshold). |
 | Suggest genders | Performers → Suggestions | everyone | Only suggest the genders ticked. People whose gender isn't known are always suggested. |
 
-Add and remove performer indexes under **Performers → Indexes** in [Tools → StashNet](../features/stashnet-page.md).
-
-The models are fixed: performers use `buffalo_l`, and every performer index is built with it. Visual search uses the CLIP model `ViT-B-16-SigLIP-384__webli`, and text reading uses PaddleOCR's `PP-OCRv5_mobile`. See [Visual search](../features/content-indexing.md#the-model).
+- Performer indexes: **Performers → Indexes** on the StashNet page.
+- The models are fixed: `buffalo_l` (performers, and every performer index), `ViT-B-16-SigLIP-384__webli` (visual search, [The model](../features/content-indexing.md#the-model)) and `PP-OCRv5_mobile` (text reading).
 
 ### Model licences
 
-StashNet doesn't ship the models: the ML server downloads them. Each has its own licence:
+The ML server downloads the models; StashNet doesn't ship them.
 
 | Model | Used for | From | Licence |
 |---|---|---|---|
@@ -39,15 +38,19 @@ StashNet doesn't ship the models: the ML server downloads them. Each has its own
 | `ViT-B-16-SigLIP-384__webli` | Visual search | SigLIP by Google ([big_vision](https://github.com/google-research/big_vision)), via [open_clip](https://github.com/mlfoundations/open_clip) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 | `PP-OCRv5_mobile` | Text reading | [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
-The ONNX files are Immich's exports (performers, search) and RapidOCR's (text). Apache-2.0 allows any use, commercial included, as long as the licence and notices are kept with copies you pass on.
+- The ONNX files are Immich's exports (performers, search) and RapidOCR's (text).
+- Apache-2.0 allows any use, commercial included, if the licence and notices go with copies you pass on.
 
 ## Choosing a match threshold
 
-**More names** (`0.25`), the default, finds the right performer about 9 times in 10. Use **Surer names** (`0.35`) when suggestions are applied automatically: it puts fewer wrong performers on top. See [Accuracy](../reference/accuracy.md#thresholds).
+- **More names** (`0.25`, the default) finds the right performer about 9 times in 10.
+- **Surer names** (`0.35`) puts fewer wrong performers on top: use it when suggestions are applied automatically.
+
+See [Accuracy](../reference/accuracy.md#thresholds).
 
 ## Environment variables
 
-Set in Stash's environment. A choice made on Tools → StashNet wins.
+Set in Stash's environment. A choice made on the StashNet page wins.
 
 | Variable | Setting |
 |---|---|

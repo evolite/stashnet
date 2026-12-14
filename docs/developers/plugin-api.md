@@ -483,7 +483,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 **Checks**
 { #checks }
 
-What updates and Stash's **Generate** still have to do, as in [Tools → StashNet](../features/stashnet-page.md). It's slow because it reads the whole library, so don't ask on every start.
+What updates and Stash's **Generate** still have to do, as in [the StashNet page](../features/stashnet-page.md). It's slow because it reads the whole library, so don't ask on every start.
 
 ```json
 {"id": "scrubber_sprites", "feature": "search", "status": "warn", "ok": 790, "total": 791, "items": [{"type": "scene", "id": "42"}]}

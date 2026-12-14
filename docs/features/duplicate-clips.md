@@ -4,7 +4,7 @@ Finds videos that are in your library more than once: the same clip at another r
 
 **Needs:** the [content index](content-indexing.md).
 
-**Try it:** [StashNet Playground](../developers/playground.md) → **Duplicates**.
+**Try it:** [Playground](../developers/playground.md) → **Duplicates**.
 
 !!! tip "Build on it"
     StashNet doesn't act on duplicates itself. A plugin could:
@@ -28,6 +28,9 @@ Finds videos that are in your library more than once: the same clip at another r
 
 ## Speed
 
-**Update search index**, run by hand or by [auto-update](performers.md#auto-update), prepares new clips: about 15 minutes for 4,000 the first time. After that, a `duplicates` call answers in seconds. Scenes and markers are prepared the first time a plugin compares them. Figures: [Performance](../reference/performance.md#duplicate-clips).
+- **Update search index** prepares new clips: about 15 minutes for 4,000 the first time.
+- After that, a `duplicates` call answers in seconds.
+- Scenes and markers are prepared the first time a plugin compares them.
+- `frames.json` and `lookalikes/` in `<stash config>/stashnet/search/` are safe to delete.
 
-`frames.json` and `lookalikes/` in `<stash config>/stashnet/search/` are safe to delete.
+Figures: [Performance](../reference/performance.md#duplicate-clips).
