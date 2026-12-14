@@ -122,14 +122,21 @@ def _id_order(sid):
 
 
 def handles(texts, hosts):
-    """[{host, handle}] read in `texts`: the word after a host's name ('instagram.com/ann', 'instagram/ann') or
-    after '@' (host None). Each handle once, as written."""
+    """[{host, handle}] read in `texts`: the word after a host's name ('instagram.com/ann', 'instagram/ann'), or
+    after '@' (host None). After a host's name and only a space ('OnlyFans Mary_VX'), a word counts when it ends its
+    line or looks like a handle (_handle_like), so 'OnlyFans exclusive content' gives none. Each handle once, as
+    written."""
     out, seen = [], set()
     names = sorted(hosts, key=len, reverse=True)
-    after_host = re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*@?%s" % ("|".join(map(re.escape, names)), _HANDLE),
-                            re.I) if names else None
+    hosts_re = "|".join(map(re.escape, names))
+    after_host = re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*@?%s" % (hosts_re, _HANDLE), re.I) if names else None
+    spaced = re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I) if names else None
     for text in texts or []:
         found = [(m.group(1).lower(), m.group(2), m.span()) for m in after_host.finditer(text)] if after_host else []
+        spans = [span for *_, span in found]
+        found += [(m.group(1).lower(), m.group(2), m.span()) for m in (spaced.finditer(text) if spaced else [])
+                  if not any(a <= m.start() < b for a, b in spans)
+                  and (_handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip())]
         spans = [span for *_, span in found]
         found += [(None, m.group(1), m.span()) for m in re.finditer(r"@\s?%s" % _HANDLE, text)
                   if not any(a <= m.start() < b for a, b in spans)]
@@ -140,6 +147,13 @@ def handles(texts, hosts):
             seen.add(normalise(handle))
             out.append({"host": host, "handle": handle})
     return out
+
+
+def _handle_like(word):
+    """A word that reads as a handle rather than an ordinary word: it has a digit, an underscore, or a capital
+    letter after its first letter (Mary_VX, ann22, SweetAnn)."""
+    word = word.rstrip(".-")
+    return any(c.isdigit() or c == "_" for c in word) or any(c.isupper() for c in word[1:])
 
 
 def performer_handles(performers):

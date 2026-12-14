@@ -44,7 +44,7 @@ Matched when you ask, so a new studio or alias needs no new read. Case, spaces a
 
 - **Studios:** by name, alias or website (`brightwave` from `brightwave.tv`).
 - **Performers:** by name, alias or the end of a link on their page (`ann_rose` from `instagram.com/ann_rose`).
-- **Hosts never count:** video sites and social networks (Instagram, Reddit, Twitter, TikTok). The word after a host, or after `@`, is an account handle.
+- **Hosts never count:** video sites and social networks (Instagram, Reddit, Twitter, TikTok). The word after a host, or after `@`, is an account handle. After a host and only a space (`OnlyFans Mary_VX`), the word counts when it ends its line or has a digit, an underscore or a capital letter inside it.
 - **Tags aren't matched:** their names are rarely on screen.
 
 ## Studios
