@@ -23,8 +23,6 @@ The playground runs every StashNet feature on your own library and shows the ans
 | **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, and the text read ([Studios](../features/text-reading.md#studios)). |
 | **Text** | Your newest scene | A scene or image: the text read in it, and the studios and performers it names. Needs **Text reading**. |
 
-Duplicates can take a while, especially the first time.
-
 To choose an input, pick a type and type a few words to search your library, or paste a Stash link. A scene link with `?t=` (seconds) tests that moment.
 
 ## The answer

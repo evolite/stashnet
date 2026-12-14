@@ -1612,8 +1612,6 @@
       h("div", { className: "stashnet-panels" },
         h("section", { className: "card" },
           h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
-          mode === "duplicates" && h("div", { className: "alert alert-warning mt-3 mb-0" },
-            "Duplicates can take a while, especially the first time."),
           h("button", { type: "button", className: "btn btn-primary mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },
