@@ -57,7 +57,7 @@ nav:
       - Accuracy: reference/accuracy.md
       - Performance: reference/performance.md
       - Optimizations: reference/speed.md
-      - stashnet-ml: reference/stashnet-ml.md
+      - stashnet-ml: https://evolite.github.io/stashnet-ml/
       - Troubleshooting: reference/troubleshooting.md
 
 extra_css:

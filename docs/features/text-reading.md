@@ -4,7 +4,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 ![How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
 
-**Needs:** **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](../reference/stashnet-ml.md) 0.3 or later. [Visual search](content-indexing.md) is optional ([Studios](#studios) says what it changes).
+**Needs:** **Text reading** on (Features on Tools → StashNet), and an ML server with the OCR model: Immich ML, or [stashnet-ml](https://evolite.github.io/stashnet-ml/) 0.3 or later. [Visual search](content-indexing.md) is optional ([Studios](#studios) says what it changes).
 
 **Run it:** **Read text** in [Tools → StashNet](../tools/stashnet.md). Its **Text read** row shows how many items are read and how many the next run reads. Later runs read only new or changed files. [Auto-update](performer-learning.md#auto-update) runs it after **Update search index**. Results are saved every minute, so a stopped run keeps them.
 

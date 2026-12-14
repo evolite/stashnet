@@ -17,7 +17,7 @@ Start with [Tools → StashNet](../tools/stashnet.md). It shows what's wrong and
 - [Tools → StashNet](../tools/stashnet.md) says which model and why. `docker logs immich-ml` has more.
 - The first use downloads the models. It needs internet and 2.4 GB free.
 - On a GPU image, try the CPU image (`release`).
-- `ocr_model`: only with **Text reading** on. Update Immich ML, or use [stashnet-ml](stashnet-ml.md) 0.3 or later.
+- `ocr_model`: only with **Text reading** on. Update Immich ML, or use [stashnet-ml](https://evolite.github.io/stashnet-ml/) 0.3 or later.
 
 ## numpy couldn't be installed
 

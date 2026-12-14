@@ -38,6 +38,6 @@ What got faster, and what we tried and left out. Current numbers: [Performance](
 ![Fewer text reads per video, studio named right of 66 videos: now 39 with 3.0 reads; skip frames if the average is empty 39 with 2.4 reads and less text; average then frames side by side 37 with 1.4 reads; frames side by side 26 with 1 read. Several pictures per ML call, ms per picture on a GPU: one at a time, now, 9.3 ms; batches of 8, 7.3 ms, with a 2 minute model build per size.](../speed-tried.svg)
 
 - **Fewer text reads:** misses studios or text.
-- **Several pictures per ML call:** too small a gain for its cost, and only with [stashnet-ml](stashnet-ml.md).
+- **Several pictures per ML call:** too small a gain for its cost, and only with [stashnet-ml](https://evolite.github.io/stashnet-ml/).
 - **More threads for studio suggestions:** no gain.
 - **Rebuilding performers piece by piece:** the full rebuild takes ~3 s.
