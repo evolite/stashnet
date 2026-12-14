@@ -1,7 +1,7 @@
 name: StashNet
 description: "Performer suggestions, visual search and text reading for Stash. Set it up in Settings → Tools → StashNet: features and settings are chosen there, not here."
 url: https://github.com/evolite/stashnet
-version: 0.24.0
+version: 0.24.1
 exec:
   - python3
   - "{pluginDir}/stashnet.py"
