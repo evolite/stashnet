@@ -107,3 +107,5 @@
 .stashnet-add .input-group { flex: 1; }
 /* Stash's LoadingIndicator, small and inline, where a row's or fold's badge goes */
 .stashnet-page .LoadingIndicator.inline { width: auto; margin: 0; padding: 0; display: inline-flex; }
+/* OK and Info as Stash's icons, in the badge's place */
+.stashnet-state { display: inline-flex; font-size: 1.15rem; line-height: 1; }

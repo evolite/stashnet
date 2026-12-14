@@ -149,10 +149,18 @@
   const missing = (check) => check.total - check.ok;
   const BADGES = { ok: ["success", "OK"], warn: ["warning", "Fix"], run: ["warning", "Run"], info: ["info", "Info"] };
 
+  // OK and Info, which ask nothing of you, as Stash's own icons: its green check (SuccessIcon) and FontAwesome's
+  // info circle; Fix and Run, and badges with their own word (On, Off), stay words
   function Badge({ state, children }) {
     const [variant, label] = BADGES[state];
+    const icon = !children && STATE_ICONS[state]?.();
+    if (icon && Icon) return h("span", { className: "stashnet-state", title: label, role: "img", "aria-label": label }, icon);
     return h(BS.Badge, { variant }, children || label);
   }
+  const STATE_ICONS = {
+    ok: () => { const i = REGULAR.faCircleCheck || REGULAR.faCheckCircle; return i && h(Icon, { icon: i, color: "#0f9960", fixedWidth: true }); },
+    info: () => { const i = SOLID.faCircleInfo || SOLID.faInfoCircle; return i && h(Icon, { icon: i, className: "text-info", fixedWidth: true }); },
+  };
 
   // the page's name, a link to the other StashNet page, and its docs
   // the version comes from the plugin's own answer (health), so a screenshot shows what actually runs
@@ -194,7 +202,8 @@
 
   // A "?" that opens the docs about what's next to it, with Stash's own question-mark icon.
   const Icon = api.components?.Icon || api.libraries?.ReactFontAwesome?.FontAwesomeIcon;
-  const { faCircleQuestion, faQuestionCircle } = api.libraries?.FontAwesomeSolid || {};
+  const SOLID = api.libraries?.FontAwesomeSolid || {}, REGULAR = api.libraries?.FontAwesomeRegular || {};
+  const { faCircleQuestion, faQuestionCircle } = SOLID;
   const QUESTION = faCircleQuestion || faQuestionCircle;
   function Help({ docs, about }) {
     if (!docs) return null;
