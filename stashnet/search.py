@@ -47,7 +47,8 @@ MAX_THREADS = 4
 MERGE = 4  # segments merged at once as they pile up
 DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without them
 VECTORS = "vectors.f16"
-SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", "items.jsonl")
+ITEMS, PART = "items.jsonl", ".part"
+SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", ITEMS)
 MEANS = "means.f32"
 LINES, SRC = "lines.npy", "src.npy"
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
@@ -97,12 +98,17 @@ def src_hash(src):
 
 
 def save_array(np, path, array):
-    """Writes `array` to `path` whole or not at all; a call reading the index may find it can't write there (or
-    an update replaced the segment meanwhile), which only means working it out again next time."""
+    """Writes `array` to `path` whole or not at all (save_whole)."""
+    save_whole(path, lambda f: np.save(f, array))
+
+
+def save_whole(path, write):
+    """Writes `path` with write(file) whole or not at all; a call reading the index may find it can't write there
+    (or an update replaced the segment meanwhile), which only means working it out again next time."""
     try:
-        with open(path + ".part", "wb") as f:
-            np.save(f, array)
-        os.replace(path + ".part", path)
+        with open(path + PART, "wb") as f:
+            write(f)
+        os.replace(path + PART, path)
     except OSError:
         pass
 
@@ -173,7 +179,7 @@ class Segment:
         except (OSError, ValueError):
             pass
         starts, hashes, at = [], [], 0
-        with open(self._path("items.jsonl"), "rb") as f:
+        with open(self._path(ITEMS), "rb") as f:
             for line in f:
                 if line.strip():
                     starts.append(at)
@@ -201,7 +207,7 @@ class Segment:
         if g1 <= g0:
             return []
         a, b = int(self._lines[g0]), int(self._lines[g1])
-        with open(self._path("items.jsonl"), "rb") as f:
+        with open(self._path(ITEMS), "rb") as f:
             f.seek(a)
             data = f.read(b - a).decode()
         return [line for line in data.split("\n") if line.strip()]
@@ -253,12 +259,7 @@ class Segment:
         sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
         self._means = sums.astype("<f4")
         if path:
-            try:  # a call may find the segment gone (merged by an update): the next update removes the left-over
-                with open(path + ".part", "wb") as f:
-                    f.write(self._means.tobytes())
-                os.replace(path + ".part", path)
-            except OSError:
-                pass
+            save_whole(path, lambda f: f.write(self._means.tobytes()))
         return self._means
 
     def group_best(self, score, ok):
