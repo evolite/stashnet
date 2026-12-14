@@ -2655,8 +2655,9 @@ def prepare_duplicates(conn):
     _RUN = {"items": {}, "vectors": {}}  # read once for every combination
     try:
         asked = asked_duplicates(conn)
+        _RUN["types"] = {"image", *(t for of, against in asked for t in (*of, *against))} & set(DUPLICATE_TYPES)
         try:
-            duplicate_items(Stash(conn), {"image", *(t for of, against in asked for t in (*of, *against))})
+            duplicate_items(Stash(conn), _RUN["types"])
             groups = typed_duplicates(conn, ("image",), ("image",))
         except Exception as e:
             log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
@@ -2673,7 +2674,9 @@ def prepare_duplicates(conn):
 
 
 _RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?,
-#              cache_keys?: {item: clip_cache_key}, cuts?: {(seq, seq, after): cut_start}}
+#              cache_keys?: {item: clip_cache_key}, cuts?: {(seq, seq, after): cut_start}, types: the types prepared,
+#              pairs?: their look-alike pairs, ordered?: {pair: ordered_pairs entry}, frames?: frames.json,
+#              table?: PairTable of the pairs, frames_changed?: frames.json changed since the table read it}
 
 
 def run_index(conn):
@@ -3086,8 +3089,75 @@ def positions(found, root):
 def same_items(stash, index, items, of, against, types, saved=None):
     """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs between the keys `of`
     and `against` that are the same clip; saved: where to keep the look-alike pairs between runs."""
-    pairs = lookalike_pairs(index, items, of, against, saved)
+    if _RUN is not None and saved:  # prepare_duplicates: an unchanged combination answers from its saved answer
+        table = run_pair_table(index)
+        chosen = table.select(of, against)
+        if table.ready(chosen):
+            before = people.read_json(answer_file(saved), {})
+            if before.get("inputs") == table.digest(chosen):
+                return [tuple(p) for p in before.get("same") or []]
+        pairs = table.pairs_of(chosen)
+    else:
+        pairs = lookalike_pairs(index, items, of, against, saved)
     return same_clip_pairs(stash, index.dir, items, pairs, types, saved) if pairs else []
+
+
+def answer_file(saved):
+    """Where same_clip_pairs keeps a combination's answer: next to its look-alike pairs (`saved`)."""
+    return os.path.splitext(saved)[0] + ".same.json"
+
+
+def run_pair_table(index):
+    """The PairTable of every look-alike pair prepare_duplicates goes through, built once; its saved verdicts and
+    openings are read again after a combination added some."""
+    if "table" not in _RUN:
+        lookalike_pairs(index, {}, set(), set(), "union")  # fills _RUN["pairs"]
+        every = {k: v for kind in _RUN["types"] for k, v in (_RUN["items"].get(kind) or {}).items()}
+        _RUN["table"] = PairTable(every, _RUN["pairs"], item_cache_keys(every))
+        _RUN["frames_changed"] = True
+    if _RUN.pop("frames_changed", False):
+        _RUN["table"].refresh(frame_cache(os.path.join(index.dir, "frames.json")))
+    return _RUN["table"]
+
+
+class PairTable:
+    """Look-alike pairs as arrays, so each combination of types picks its own and fingerprints them (same_inputs())
+    without going through 100,000s of pairs in Python."""
+
+    def __init__(self, items, pairs, key):
+        self.items, self.pairs, self.key = items, pairs, key
+        self.names = list(dict.fromkeys(c for pair in pairs for c in pair))
+        place = {c: n for n, c in enumerate(self.names)}
+        self.a = np.array([place[a] for a, _ in pairs], np.int64)
+        self.b = np.array([place[b] for _, b in pairs], np.int64)
+        self.code = np.array([search.item_code(c) for c in self.names], np.int64)
+        self.hash = np.array([key_hash(key[c]) for c in self.names], np.int64)
+        self.checked = np.zeros(len(pairs), bool)
+        self.read = np.zeros(len(self.names), bool)
+
+    def refresh(self, cache):
+        """Which pairs have a saved verdict and which items a saved opening, in frames.json (`cache`)."""
+        self.checked = np.array([has_verdict(cache.get(pair_key)) for *_, pair_key
+                                 in ordered_pairs(self.items, self.pairs, self.key)], bool)
+        self.read = np.array(["seq" in (cache.get(self.key[c]) or []) for c in self.names], bool)
+
+    def select(self, of, against):
+        """Mask of the pairs with one item in `of` and the other in `against`."""
+        in_of = np.array([c in of for c in self.names], bool)
+        in_against = np.array([c in against for c in self.names], bool)
+        return (in_of[self.a] & in_against[self.b]) | (in_against[self.a] & in_of[self.b])
+
+    def ready(self, chosen):
+        """Every item of the chosen pairs has its opening saved (else same_clip_pairs reads it)."""
+        return bool(self.read[self.a[chosen]].all() and self.read[self.b[chosen]].all())
+
+    def digest(self, chosen):
+        return inputs_digest(np.stack([self.code[self.a[chosen]], self.code[self.b[chosen]]], axis=1),
+                             np.stack([self.hash[self.a[chosen]], self.hash[self.b[chosen]]], axis=1),
+                             self.checked[chosen])
+
+    def pairs_of(self, chosen):
+        return [self.pairs[n] for n in np.flatnonzero(chosen)]
 
 
 def duplicates(conn, args):
@@ -3208,6 +3278,21 @@ def same_video(a, b):
 
 
 def lookalike_pairs(index, items, of, against, saved=None):
+    """lookalike_pairs_of(), except while prepare_duplicates runs: then the pairs between every item of the types
+    it prepares are found once (and kept in lookalikes/<types>.json), and each combination takes its own from
+    them; it sees the same pairs, in the same order."""
+    if _RUN is None or not saved:
+        return lookalike_pairs_of(index, items, of, against, saved)
+    if "pairs" not in _RUN:
+        every = {k: v for kind in sorted(_RUN["types"]) for k, v in (_RUN["items"].get(kind) or {}).items()}
+        path = os.path.join(index.dir, "lookalikes", f"{'+'.join(sorted(_RUN['types']))}.json")
+        _RUN["pairs"] = lookalike_pairs_of(index, every, set(every), set(every), path)
+    if saved == "union":
+        return _RUN["pairs"]
+    return [(a, b) for a, b in _RUN["pairs"] if (a in of and b in against) or (a in against and b in of)]
+
+
+def lookalike_pairs_of(index, items, of, against, saved=None):
     """Pairs of items (keys of `items`), one in `of` and the other in `against`, whose search-index pictures
     (averaged over each item's frames) look alike (DUPLICATE_LOOK), each pair once, shorter first by key; [] when
     none of them is in the index. With `saved` (a file), the pairs are kept there with what the index read of each
@@ -3333,7 +3418,7 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     look-alike pairs' file), the answer is kept next to it with a digest of what it came from, so a run where
     those are as before (all openings read, the same pairs, files and saved verdicts) answers without comparing."""
     cache_path = os.path.join(folder, "frames.json")
-    cache = people.read_json(cache_path, {})
+    cache = frame_cache(cache_path)
     keys = item_cache_keys(items)
     key = {c: keys[c] for pair in pairs for c in pair}
     todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=_key_order)
@@ -3345,12 +3430,15 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
         with open(cache_path + ".tmp", "w") as f:
             json.dump(alive, f)
         os.replace(cache_path + ".tmp", cache_path)
+        if len(alive) < len(cache):  # the next combination sees what it would read from the file
+            for gone in cache.keys() - alive.keys():
+                del cache[gone]
     log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
-    answer_path = os.path.splitext(saved)[0] + ".same.json" if saved else None
+    answer_path = answer_file(saved) if saved else None
     found, starts = checked_pairs(items, pairs, key, cache)
-    if answer_path and not todo:
+    if answer_path and not todo and _RUN is None:  # under prepare_duplicates, same_items has looked already
         before = people.read_json(answer_path, {})
-        if before.get("inputs") == same_inputs(pairs, key, found):
+        if before.get("inputs") == same_inputs(items, pairs, key, cache):
             return [tuple(p) for p in before.get("same") or []]
     with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
         read_openings(pool, stash, items, todo, key, cache)
@@ -3379,18 +3467,51 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
                 failed = True
     if todo or pending:  # unchanged otherwise: 8 MB not written again
         save()
+        if _RUN is not None:
+            _RUN["frames_changed"] = True
     out = same_pairs(found, key, cache)
     if answer_path and not failed and all("seq" in (cache.get(key[c]) or []) for c in key):  # else: retried next run
-        write_json_file(answer_path, {"inputs": same_inputs(pairs, key, found), "same": out})
+        write_json_file(answer_path, {"inputs": same_inputs(items, pairs, key, cache), "same": out})
     return out
 
 
-def same_inputs(pairs, key, found):
-    """A digest of what same_clip_pairs' answer comes from: the pairs, their items' files and the pairs with a saved
-    verdict (another combination of types may have checked one this one didn't)."""
-    text = "\n".join([str(DUPLICATE_CHECK), *(f"{a}\t{key[a]}\t{b}\t{key[b]}" for a, b in pairs), "\0",
-                      *sorted(pair_key for *_, pair_key in found)])
-    return hashlib.blake2b(text.encode(), digest_size=16).hexdigest()
+def frame_cache(path):
+    """frames.json's hashes and verdicts, read once per prepare_duplicates (8 MB on 17,000 items)."""
+    if _RUN is None:
+        return people.read_json(path, {})
+    if "frames" not in _RUN:
+        _RUN["frames"] = people.read_json(path, {})
+    return _RUN["frames"]
+
+
+def same_inputs(items, pairs, key, cache):
+    """A digest of what same_clip_pairs' answer comes from: the pairs, their items' files and which pairs have a
+    saved verdict (another combination of types may have checked one this one didn't). PairTable.digest() gives
+    the same from its arrays."""
+    checked = [has_verdict(cache.get(pair_key)) for *_, pair_key in ordered_pairs(items, pairs, key)]
+    return inputs_digest(np.array([(search.item_code(a), search.item_code(b)) for a, b in pairs], np.int64),
+                         np.array([(key_hash(key[a]), key_hash(key[b])) for a, b in pairs], np.int64),
+                         np.array(checked, bool))
+
+
+def inputs_digest(codes, hashes, checked):
+    """same_inputs() of the pairs' item codes and file key hashes ([pair, 2]) and verdict flags."""
+    h = hashlib.blake2b(f"{DUPLICATE_CHECK}\n".encode(), digest_size=16)
+    for part in (np.ascontiguousarray(codes, "<i8"), np.ascontiguousarray(hashes, "<i8"),
+                 np.ascontiguousarray(checked, np.uint8)):
+        h.update(part.reshape(-1).tobytes())
+    return h.hexdigest()
+
+
+@functools.lru_cache(maxsize=None)
+def key_hash(file_key):
+    """An int64 standing for an item's key in frames.json."""
+    return int.from_bytes(hashlib.blake2b(file_key.encode(), digest_size=8).digest(), "little", signed=True)
+
+
+def has_verdict(saved):
+    """A frames.json entry is a pair's verdict of this DUPLICATE_CHECK."""
+    return isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK
 
 
 @functools.lru_cache(maxsize=None)
@@ -3421,15 +3542,27 @@ def save_unlike(path, known, found, pairs):
     os.replace(path + ".tmp.npy", path)
 
 
+def ordered_pairs(items, pairs, key):
+    """[(shorter, longer, pair key in frames.json)] of `pairs`; worked out once per prepare_duplicates, whose
+    combinations of types share most pairs."""
+    memo = {} if _RUN is None else _RUN.setdefault("ordered", {})
+    out = []
+    for pair in pairs:
+        got = memo.get(pair)
+        if got is None:
+            a, b = pair
+            short, long = (a, b) if (items[a]["duration"], _key_order(a)) <= (items[b]["duration"], _key_order(b)) \
+                else (b, a)
+            got = memo[pair] = (short, long, key[short] + "\n" + key[long])
+        out.append(got)
+    return out
+
+
 def checked_pairs(items, pairs, key, cache):
     """([(short, long, pair key)] already checked with this DUPLICATE_CHECK, {(short, long): None} still to check)."""
     found, todo = [], {}
-    for a, b in pairs:
-        short, long = (a, b) if (items[a]["duration"], _key_order(a)) <= (items[b]["duration"], _key_order(b)) \
-            else (b, a)
-        pair_key = key[short] + "\n" + key[long]
-        saved = cache.get(pair_key)
-        if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
+    for short, long, pair_key in ordered_pairs(items, pairs, key):
+        if has_verdict(cache.get(pair_key)):
             found.append((short, long, pair_key))
         else:
             todo[short, long] = None

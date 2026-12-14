@@ -24,7 +24,7 @@ What got faster and what it means for you. Current numbers: [Performance](perfor
 
 - **Updates compare only what changed.** Update search index keeps the pairs it has found and compares only new and changed items.
 - **An unchanged answer isn't worked out again.** Each combination of types keeps its answer with a fingerprint of what it came from; when the look-alike pairs, their files and the saved checks are the same, it is reused.
-- **Combinations share their work.** An update prepares every combination callers asked for; a pair two of them share is compared once. With one changed clip, an update took ~9 s instead of ~25 s.
+- **Combinations share their work.** An update prepares every combination callers asked for. It finds the look-alike pairs once for all of them, each takes its own, and a pair two of them share is compared once. With one changed clip, an update took ~7.5 s instead of ~25 s.
 - **The first `duplicates` call doesn't read clips.** Update search index already reads each new clip and saves its fingerprints; the call only compares them.
 - **Only the compared frames are decoded.**
 
