@@ -4235,7 +4235,13 @@ def studio(conn, args):
     nothing in Stash."""
     item, which, types, (offset, limit) = studio_args(args)
     root = data_dir(conn)
-    read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
+    with read_text_file(os.path.join(root, "search")) if READ_TEXT else contextlib.nullcontext({}) as read:
+        return studio_read(conn, args, (item, which, types, offset, limit), root, read)
+
+
+def studio_read(conn, args, asked, root, read):
+    """studio() with the text read so far (`read`) open."""
+    item, which, types, offset, limit = asked
     index = search.Index(np, root, CLIP_MODEL) if search_feature(root) is not False else None
     indexed = {"%s:%s" % search.item_of(c) for c in index.codes()} if index is not None and len(index) else set()
     code = f"{item['type']}:{item['id']}" if item else None
@@ -4393,7 +4399,13 @@ def text_mode(conn, args):
     offset, limit = page_arg(args)
     if not READ_TEXT:
         return {"problem": "ocr_off", "read": 0, "items": [], "total": 0}
-    read = read_text_file(os.path.join(data_dir(conn), "search"))
+    with read_text_file(os.path.join(data_dir(conn), "search")) as read:
+        return text_read(conn, args, (item, query, names, types, offset, limit), read)
+
+
+def text_read(conn, args, asked, read):
+    """text_mode() with the text read so far (`read`) open."""
+    item, query, names, types, offset, limit = asked
     if not read:
         return {"problem": "nothing_read", "read": 0, "items": [], "total": 0}
     code = f"{item['type']}:{item['id']}" if item else None
@@ -5153,8 +5165,8 @@ def last_update_at(state):
 def fill_search_health(conn, gallery, searching, face_problem, errors):
     """Fills health's search part; the ML server being away (`face_problem`) is search's problem too."""
     searching.update(search_health(conn), task_error=errors.get("update_search"))
-    searching["ocr"].update(read=len(read_text_file(os.path.join(data_dir(conn), "search"))),
-                            task_error=errors.get("update_text"))
+    with read_text_file(os.path.join(data_dir(conn), "search")) as read:
+        searching["ocr"].update(read=len(read), task_error=errors.get("update_text"))
     if search_feature(gallery.root) is False:
         searching["problem"] = "search_off"
     elif face_problem == "ml_unreachable":
