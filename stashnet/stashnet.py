@@ -864,13 +864,11 @@ def preview_frame_files(stash, frames):
 
 def zip_member(path):
     """(archive, name in it) when `path` names a file inside a ZIP the way Stash does (the archive's path, then the
-    file's path in it); else None."""
+    file's path in it), that is when a folder of it is a file; else None."""
     archive = path
     while os.path.dirname(archive) != archive:
         archive = os.path.dirname(archive)
-        if os.path.isfile(archive):
-            if not zipfile.is_zipfile(archive):
-                return None
+        if os.path.isfile(archive):  # read as a ZIP: one that isn't (or is damaged) fails with the reason
             return archive, os.path.relpath(path, archive).replace(os.sep, "/")
     return None
 
@@ -880,6 +878,28 @@ def file_exists(path):
     return os.path.exists(path) or zip_member(path) is not None
 
 
+# What Stash may have decoded a ZIP's file names with. Names not marked UTF-8 are bytes in some local character set
+# (Shift-JIS, GBK, Big5 from Japanese and Chinese Windows); Stash guesses it from all the archive's names and names
+# the files by what that gives, a wrong guess included. Python reads such a name as CP437, so its bytes are known.
+ZIP_NAME_ENCODINGS = ("utf-8", "cp932", "shift_jis", "euc_jp", "iso2022_jp", "gb18030", "gbk", "big5", "cp950",
+                      "big5hkscs", "euc_kr", "cp949", "cp1250", "cp1251", "cp1252", "cp1253", "cp1254", "cp1255",
+                      "cp1256", "iso8859_2", "iso8859_5", "iso8859_7", "iso8859_8", "iso8859_9", "koi8_r")
+
+
+def zip_entry(archive, name, path):
+    """The member of `archive` that Stash calls `name`: the one with that name, else the one whose name's bytes
+    decode to it in one of ZIP_NAME_ENCODINGS (as Stash's decoder does, unknown bytes as U+FFFD)."""
+    try:
+        return archive.getinfo(name)
+    except KeyError:
+        pass
+    for info in archive.infolist():
+        raw = info.filename.encode("utf-8" if info.flag_bits & 0x800 else "cp437")
+        if any(raw.decode(encoding, errors="replace") == name for encoding in ZIP_NAME_ENCODINGS):
+            return info
+    raise Unreadable(f"File is missing: {path}"[:200])
+
+
 @contextlib.contextmanager
 def on_disk(path):
     """`path` as a file ffmpeg can open: itself, or a file inside a ZIP copied out to a temporary file."""
@@ -887,13 +907,15 @@ def on_disk(path):
     if member is None:
         yield path
         return
-    with zipfile.ZipFile(member[0]) as archive, tempfile.NamedTemporaryFile(suffix=os.path.splitext(path)[1]) as f:
+    with tempfile.NamedTemporaryFile(suffix=os.path.splitext(path)[1]) as f:
         try:
-            src = archive.open(member[1])
-        except KeyError:
-            raise Unreadable(f"File is missing: {path}"[:200]) from None
-        with src:
-            shutil.copyfileobj(src, f)
+            with zipfile.ZipFile(member[0]) as archive, archive.open(zip_entry(archive, member[1], path)) as src:
+                shutil.copyfileobj(src, f)
+        except Unreadable:
+            raise
+        except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError, zlib.error) as e:
+            # a damaged archive, a compression method or encryption Python can't read: reported, not retried
+            raise Unreadable(f"Can't read it from its ZIP ({e}): {path}"[:200]) from None
         f.flush()
         yield f.name
 
