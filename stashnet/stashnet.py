@@ -10,7 +10,8 @@ The gallery is built in two phases (task "Update performer gallery", incremental
      performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
 
 Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a Stash link), `limit` caps results, and
-`problem` is null or why there is no answer; a failed call means a bad request or a bug.
+`problem` is null or why there is no answer; a failed call means a bad request or a bug. search, similar, for_you,
+studio and text also take `offset` (results to skip) and answer `total` (all results), for paging.
   identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, genders?,
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
@@ -3728,7 +3729,8 @@ def search_types(args):
 
 
 def search_text(conn, args):
-    """{text, types?, limit?, learned?} -> {problem, tag, results: [{type, id, score, at?}]}, best match first. A
+    """{text, types?, limit?, offset?, learned?} -> {problem, tag, results: [{type, id, score, at?}], total}, best
+    match first; total counts every result, for paging with offset. A
     text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false
     or Learn your tags is off; tag says which, else null."""
     text = str(args.get("text") or "").strip()
@@ -3736,20 +3738,22 @@ def search_text(conn, args):
         raise ValueError("search needs a text")
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
-        return {"problem": "index_empty", "tag": None, "results": []}
-    types, limit = search_types(args), int(args.get("limit") or 500)
+        return {"problem": "index_empty", "tag": None, "results": [], "total": 0}
+    types, (offset, limit) = search_types(args), page_arg(args, 500)
     use = LEARN_TAGS and args.get("learned", True) is not False
     tag = learned.Learned(np, index.dir, CLIP_MODEL).find(text) if use else None
     if tag:
         name, query, bias = tag
-        return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, limit)}
+        return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, offset + limit)[offset:],
+                "total": index.count(types)}
     try:
         query = ml_text_vector(text)
     except urllib.error.HTTPError as e:
-        return {"problem": ml_problem(e, "search"), "tag": None, "results": []}
+        return {"problem": ml_problem(e, "search"), "tag": None, "results": [], "total": 0}
     except (urllib.error.URLError, TimeoutError, ConnectionError):
-        return {"problem": "ml_unreachable", "tag": None, "results": []}
-    return {"problem": None, "tag": None, "results": index.rank(query, types, limit)}
+        return {"problem": "ml_unreachable", "tag": None, "results": [], "total": 0}
+    return {"problem": None, "tag": None, "results": index.rank(query, types, offset + limit)[offset:],
+            "total": index.count(types)}
 
 
 def item_picture(stash, item):
@@ -3808,12 +3812,12 @@ def code_order(code):
 
 
 def studio(conn, args):
-    """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
-    handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
+    """{item?, which?, types?, hosts?, limit?, offset?} -> {problem, read, items: [{type, id, studio, guess, watermark,
+    look, handles, text}], total}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
     of the items that look most alike (the look). With Text reading off, or before an item's text is read, the look
     alone answers; with Visual search off (the look needs its index), the watermarks alone. See text.py; changes
     nothing in Stash."""
-    item, which, types, limit = studio_args(args)
+    item, which, types, (offset, limit) = studio_args(args)
     root = data_dir(conn)
     read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
     index = search.Index(np, root, CLIP_MODEL) if search_feature(root) is not False else None
@@ -3821,7 +3825,7 @@ def studio(conn, args):
     code = f"{item['type']}:{item['id']}" if item else None
     problem = studio_problem(conn, read, index, indexed, code)
     if problem:
-        return {"problem": problem, "read": len(read), "items": []}
+        return {"problem": problem, "read": len(read), "items": [], "total": 0}
     universe = [code] if code else sorted(
         (c for c in indexed | set(read) if c.split(":")[0] in types),
         key=code_order)
@@ -3838,7 +3842,7 @@ def studio(conn, args):
     report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
     out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
     out.sort(key=guess_order)
-    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+    return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
 
 def studio_problem(conn, read, index, indexed, code):
@@ -3859,13 +3863,13 @@ def read_words(read, code):
 
 
 def studio_args(args):
-    """studio()'s arguments, checked: (item or None, which, types, limit or None)."""
+    """studio()'s arguments, checked: (item or None, which, types, (offset, limit or None))."""
     item = item_arg(args, "studio")
     which = args.get("which") or "missing"
     if which not in STUDIO_WHICH:
         raise ValueError(f"which takes missing, differs or all, not {which!r}")
     types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "studio's types are scene and image")
-    return item, which, types, limit_arg(args)
+    return item, which, types, page_arg(args)
 
 
 def item_arg(args, mode):
@@ -3886,8 +3890,17 @@ def list_arg(args, key, allowed, default, message):
     return values
 
 
-def limit_arg(args):
-    return int(args["limit"]) if args.get("limit") else None
+def page_arg(args, default=None):
+    """(offset, limit) for a mode that pages: limit defaults to `default`, None being all of them."""
+    offset = int(args.get("offset") or 0)
+    if offset < 0:
+        raise ValueError(f"offset can't be negative, not {offset}")
+    return offset, int(args["limit"]) if args.get("limit") else default
+
+
+def page(items, offset, limit):
+    """The page of `items` page_arg() asked for."""
+    return items[offset:offset + limit] if limit else items[offset:]
 
 
 def studio_chosen(which, found, stored, studios, host_ids):
@@ -3953,22 +3966,23 @@ def unread_problem(stash, code):
 
 
 def text_mode(conn, args):
-    """{item?, query?, names?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, text, found, handles}]}:
+    """{item?, query?, names?, types?, hosts?, limit?, offset?} -> {problem, read, items: [{type, id, text, found,
+    handles}], total}:
     the text read in scenes and images (Text reading), one item's, those whose text contains `query`
     (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
     stored text is used, so it answers in about a second for a whole library."""
     item, query = item_arg(args, "text"), query_arg(args)
     names = list_arg(args, "names", TEXT_NAMES, [], "names takes studio and performer")
     types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "text's types are scene and image")
-    limit = limit_arg(args)
+    offset, limit = page_arg(args)
     if not READ_TEXT:
-        return {"problem": "ocr_off", "read": 0, "items": []}
+        return {"problem": "ocr_off", "read": 0, "items": [], "total": 0}
     read = read_text_file(os.path.join(data_dir(conn), "search"))
     if not read:
-        return {"problem": "nothing_read", "read": 0, "items": []}
+        return {"problem": "nothing_read", "read": 0, "items": [], "total": 0}
     code = f"{item['type']}:{item['id']}" if item else None
     if code and code not in read:
-        return {"problem": unread_problem(Stash(conn), code), "read": len(read), "items": []}
+        return {"problem": unread_problem(Stash(conn), code), "read": len(read), "items": [], "total": 0}
     codes = [code] if code else text_codes(read, types, query)
     stash = Stash(conn)
     hosts = text.host_set(args.get("hosts"))
@@ -3987,7 +4001,7 @@ def text_mode(conn, args):
         out.append({"type": kind, "id": item_id, "text": texts, "found": found,
                     "handles": [{**h, "performer": performer_entry(by_handle.get(text.normalise(h["handle"])),
                                                                    performer_names)} for h in handles[c]]})
-    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+    return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
 
 def query_arg(args):
@@ -4070,7 +4084,7 @@ def performer_entry(pid, names):
 
 
 def similar(conn, args):
-    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
+    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?, offset?} -> like search_text, ranked by
     how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
     results come from other videos. With `image` (base64 JPEG, the frame on screen) that picture is compared;
     else a scene with `at` is compared by the frame nearest that moment, else by all its frames."""
@@ -4081,17 +4095,17 @@ def similar(conn, args):
         raise ValueError("similar needs an item: {type: marker|image|scene, id}")
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
-        return {"problem": "index_empty", "results": []}
+        return {"problem": "index_empty", "results": [], "total": 0}
     at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
     stash = Stash(conn)
     query = None if args.get("image") else index.vector_of(kind, item_id, at)
     if query is None:
         query, problem = picture_vector(stash, item, args)
         if problem:
-            return {"problem": problem, "results": []}
-    exclude = same_scene(stash, kind, item_id)
-    results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=exclude)
-    return {"problem": None, "results": results}
+            return {"problem": problem, "results": [], "total": 0}
+    exclude, types, (offset, limit) = same_scene(stash, kind, item_id), search_types(args), page_arg(args, 500)
+    results = index.rank(query, types, offset + limit, exclude=exclude)[offset:]
+    return {"problem": None, "results": results, "total": index.count(types, exclude)}
 
 
 def picture_vector(stash, item, args):
@@ -4153,22 +4167,24 @@ def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
 
 
 def for_you(conn, args):
-    """{types?, limit?, seed?} -> like search: what looks most like something you like. Each picture scores its
+    """{types?, limit?, offset?, seed?} -> like search: what looks most like something you like. Each picture scores its
     similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
     often), so the order changes from call to call; the same `seed` gives the same order. Liked items and the
     markers of liked scenes are left out: you know those already."""
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not len(index):
-        return {"problem": "index_empty", "results": []}
+        return {"problem": "index_empty", "results": [], "total": 0}
     liked, liked_markers = liked_items(Stash(conn))
     sample = liked_sample(index, liked, np.random.default_rng(args.get("seed")))
     if not sample:
-        return {"problem": "nothing_liked", "results": []}
+        return {"problem": "nothing_liked", "results": [], "total": 0}
     sample = np.stack(sample).T
     exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+    types, (offset, limit) = search_types(args), page_arg(args, 500)
     return {"problem": None,
-            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), search_types(args),
-                                     int(args.get("limit") or 500), exclude)}
+            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), types,
+                                     offset + limit, exclude)[offset:],
+            "total": index.count(types, exclude)}
 
 
 def ml_reachable(url=None):
@@ -4686,6 +4702,7 @@ def apply_features(root):
     SEARCH_LEVEL = search_feature(root) or "all"
 
 
+PAGED_MODES = ("search", "similar", "for_you", "studio", "text")  # take offset and answer a total
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "duplicates": ("search", "search_off")}
@@ -4714,7 +4731,7 @@ def empty_answer(mode, args, problem):
     if mode not in empty:
         raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
     frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}}
-    frames = frames.get(mode, {})
+    frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
 

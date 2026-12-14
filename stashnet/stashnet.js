@@ -79,10 +79,30 @@
   // the page's name, a link to the other StashNet page, and its docs
   // the version comes from the plugin's own answer (health), so a screenshot shows what actually runs
   const Title = ({ text, docs, to, toLabel, version }) => h("div", { className: "stashnet-title" },
-    h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`)),
+    h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`),
+      version && h(UpdateHint)),
     h("div", { className: "stashnet-links" },
       h(Link, { to }, toLabel),
       h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
+
+  // A newer StashNet in the plugin source it was installed from, as Stash's Plugins settings mark it (the source's
+  // date is later). Asked once per page load: Stash reads the source over the network. Says nothing when it can't tell.
+  let newerAsked;
+  const newerStashNet = () => newerAsked ??= gql(
+    "query { installedPackages(type: Plugin) { package_id date source_package { version date } } }")
+    .then((data) => {
+      const mine = (data.installedPackages || []).find((p) => p.package_id === PLUGIN);
+      const source = mine?.source_package;
+      return source?.date && mine.date && Date.parse(source.date) > Date.parse(mine.date) ? source.version : null;
+    })
+    .catch(() => null);
+
+  function UpdateHint() {
+    const [newer, setNewer] = React.useState(null);
+    React.useEffect(() => { let live = true; newerStashNet().then((v) => live && setNewer(v)); return () => { live = false; }; }, []);
+    return newer && h("small", { className: "stashnet-version stashnet-update" },
+      " · ", h(Link, { to: "/settings?tab=plugins" }, `${newer} available`));
+  }
 
   // One line of a card: badge, name with its description under it, value, buttons. The ? to its docs ends the
   // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.

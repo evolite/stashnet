@@ -392,6 +392,19 @@ class Index:
         query = self.np.asarray(query, self.np.float32)
         return self.rank_by(lambda vectors: vectors @ query, types, limit, exclude)
 
+    def count(self, types=TYPES, exclude=()):
+        """How many items rank and rank_by can return for these types and `exclude`: the `total` paging uses."""
+        np = self.np
+        kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
+        left_out = np.array([code_of(k, i) for k, i in exclude if k in KIND and str(i).isdigit()], np.int64)
+        total = 0
+        for seg in self.segments:
+            ok = seg.alive & np.isin(seg.gcodes >> ID_BITS, kinds)
+            if len(left_out):
+                ok &= ~np.isin(seg.gcodes, left_out)
+            total += int(ok.sum())
+        return total
+
     def rank_by(self, score, types=TYPES, limit=500, exclude=()):
         """Like rank, with score(float32 vectors) giving a score per vector."""
         np = self.np

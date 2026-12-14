@@ -4,7 +4,7 @@ StashNet's health check: what works, what's missing, and a button for each step 
 
 - **?** next to a heading or row opens its page in these docs.
 - **Playground** at the top opens the [Playground](../developers/playground.md).
-- The version next to the title is the one that runs; include it when you ask for help.
+- The version next to the title is the one that runs; include it when you ask for help. When the plugin source has a newer one, a link beside it goes to **Settings → Plugins** to update.
 
 ![Tools → StashNet: the features at the top, then General, then a column for each feature that's on, each row with a badge and a button for the step left](stashnet.svg)
 

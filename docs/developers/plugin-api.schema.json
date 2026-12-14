@@ -1,0 +1,1869 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://evolite.github.io/stashnet/developers/plugin-api.schema.json",
+  "title": "StashNet plugin API",
+  "description": "Arguments and answers of each StashNet mode, called through Stash's runPluginOperation (see Plugin API). Each mode has <Mode>Args and <Mode>Answer under $defs. Answers can gain fields without a new api; a breaking change raises api.",
+  "x-stashnet-api": 2,
+  "x-modes": {
+    "identify": {
+      "args": "#/$defs/IdentifyArgs",
+      "answer": "#/$defs/IdentifyAnswer"
+    },
+    "search": {
+      "args": "#/$defs/SearchArgs",
+      "answer": "#/$defs/SearchAnswer"
+    },
+    "similar": {
+      "args": "#/$defs/SimilarArgs",
+      "answer": "#/$defs/SimilarAnswer"
+    },
+    "for_you": {
+      "args": "#/$defs/ForYouArgs",
+      "answer": "#/$defs/ForYouAnswer"
+    },
+    "duplicates": {
+      "args": "#/$defs/DuplicatesArgs",
+      "answer": "#/$defs/DuplicatesAnswer"
+    },
+    "studio": {
+      "args": "#/$defs/StudioArgs",
+      "answer": "#/$defs/StudioAnswer"
+    },
+    "text": {
+      "args": "#/$defs/TextArgs",
+      "answer": "#/$defs/TextAnswer"
+    },
+    "health": {
+      "args": "#/$defs/HealthArgs",
+      "answer": "#/$defs/HealthAnswer"
+    },
+    "update_faces": {
+      "args": "#/$defs/UpdateFacesArgs",
+      "answer": "#/$defs/UpdateFacesAnswer"
+    },
+    "update_search": {
+      "args": "#/$defs/UpdateSearchArgs",
+      "answer": "#/$defs/UpdateSearchAnswer"
+    },
+    "update_text": {
+      "args": "#/$defs/UpdateTextArgs",
+      "answer": "#/$defs/UpdateTextAnswer"
+    },
+    "check_ml": {
+      "args": "#/$defs/CheckMlArgs",
+      "answer": "#/$defs/CheckMlAnswer"
+    },
+    "sources": {
+      "args": "#/$defs/SourcesArgs",
+      "answer": "#/$defs/SourcesAnswer"
+    },
+    "add_index": {
+      "args": "#/$defs/AddIndexArgs",
+      "answer": "#/$defs/AddIndexAnswer"
+    },
+    "remove_index": {
+      "args": "#/$defs/RemoveIndexArgs",
+      "answer": "#/$defs/RemoveIndexAnswer"
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/IdentifyArgs"
+    },
+    {
+      "$ref": "#/$defs/SearchArgs"
+    },
+    {
+      "$ref": "#/$defs/SimilarArgs"
+    },
+    {
+      "$ref": "#/$defs/ForYouArgs"
+    },
+    {
+      "$ref": "#/$defs/DuplicatesArgs"
+    },
+    {
+      "$ref": "#/$defs/StudioArgs"
+    },
+    {
+      "$ref": "#/$defs/TextArgs"
+    },
+    {
+      "$ref": "#/$defs/HealthArgs"
+    },
+    {
+      "$ref": "#/$defs/UpdateFacesArgs"
+    },
+    {
+      "$ref": "#/$defs/UpdateSearchArgs"
+    },
+    {
+      "$ref": "#/$defs/UpdateTextArgs"
+    },
+    {
+      "$ref": "#/$defs/CheckMlArgs"
+    },
+    {
+      "$ref": "#/$defs/SourcesArgs"
+    },
+    {
+      "$ref": "#/$defs/AddIndexArgs"
+    },
+    {
+      "$ref": "#/$defs/RemoveIndexArgs"
+    }
+  ],
+  "$defs": {
+    "Problem": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "null, or why there's no answer; see Problems and errors."
+    },
+    "ItemType": {
+      "enum": [
+        "scene",
+        "image",
+        "marker"
+      ]
+    },
+    "Item": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number",
+          "description": "Seconds into a scene."
+        },
+        "start": {
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ]
+    },
+    "ItemArg": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Item"
+        },
+        {
+          "type": "string",
+          "description": "A Stash link to a scene or image, such as http://localhost:9999/scenes/123?t=312."
+        }
+      ],
+      "description": "An item, or its Stash link."
+    },
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ]
+    },
+    "RefAt": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at"
+      ]
+    },
+    "SearchTypes": {
+      "description": "Any of marker, image and scene, or one of them. Default all.",
+      "anyOf": [
+        {
+          "enum": [
+            "marker",
+            "image",
+            "scene"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "enum": [
+              "marker",
+              "image",
+              "scene"
+            ]
+          }
+        }
+      ]
+    },
+    "StudioTypes": {
+      "description": "Any of scene and image, or one of them. Default both.",
+      "anyOf": [
+        {
+          "enum": [
+            "scene",
+            "image"
+          ]
+        },
+        {
+          "type": "array",
+          "items": {
+            "enum": [
+              "scene",
+              "image"
+            ]
+          }
+        }
+      ]
+    },
+    "Limit": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Most results to return."
+    },
+    "Offset": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Results to skip, for paging. Default 0."
+    },
+    "Total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Every result there is, on every page."
+    },
+    "Gender": {
+      "enum": [
+        "FEMALE",
+        "MALE",
+        "TRANSGENDER_FEMALE",
+        "TRANSGENDER_MALE",
+        "INTERSEX",
+        "NON_BINARY"
+      ]
+    },
+    "Hosts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Names or studio IDs to treat as hosts instead of the default list."
+    },
+    "StashId": {
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "stash_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "endpoint",
+        "stash_id"
+      ]
+    },
+    "Result": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "at": {
+          "type": "number",
+          "description": "The second of the best-matching frame."
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "score"
+      ]
+    },
+    "Handle": {
+      "type": "object",
+      "properties": {
+        "host": {
+          "type": "string"
+        },
+        "handle": {
+          "type": "string"
+        },
+        "performer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "host",
+        "handle",
+        "performer"
+      ]
+    },
+    "StudioRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "IdentifyArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "identify"
+        },
+        "image": {
+          "type": "string",
+          "description": "The frame on screen, plain base64 JPEG."
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "exclude_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "genders": {
+          "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Gender"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Most suggestions per person, default 3."
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "IdentifyAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "frames": {
+          "type": "integer"
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "description": "[x1, y1, x2, y2], or [] for the whole clip."
+              },
+              "matches": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "score": {
+                      "type": "number"
+                    },
+                    "local": {
+                      "type": "boolean"
+                    },
+                    "stash_ids": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/StashId"
+                      }
+                    },
+                    "image_url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "disambiguation": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "score"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "box",
+              "matches"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "frames",
+        "faces"
+      ]
+    },
+    "SearchArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "search"
+        },
+        "text": {
+          "type": "string"
+        },
+        "types": {
+          "$ref": "#/$defs/SearchTypes"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        },
+        "learned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mode",
+        "text"
+      ]
+    },
+    "SearchAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Result"
+          }
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        }
+      },
+      "required": [
+        "problem",
+        "tag",
+        "results",
+        "total"
+      ]
+    },
+    "SimilarArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "similar"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "image": {
+          "type": "string"
+        },
+        "types": {
+          "$ref": "#/$defs/SearchTypes"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode",
+        "item"
+      ]
+    },
+    "SimilarAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Result"
+          }
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        }
+      },
+      "required": [
+        "problem",
+        "results",
+        "total"
+      ]
+    },
+    "ForYouArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "for_you"
+        },
+        "types": {
+          "$ref": "#/$defs/SearchTypes"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        },
+        "seed": {
+          "type": "integer",
+          "description": "The same one gives the same order again; page with the same one."
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "ForYouAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Result"
+          }
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        }
+      },
+      "required": [
+        "problem",
+        "results",
+        "total"
+      ]
+    },
+    "DuplicatesArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "duplicates"
+        },
+        "of": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "scene",
+                "marker"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "image",
+                  "scene",
+                  "marker"
+                ]
+              }
+            }
+          ]
+        },
+        "against": {
+          "anyOf": [
+            {
+              "enum": [
+                "image",
+                "scene",
+                "marker"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "image",
+                  "scene",
+                  "marker"
+                ]
+              }
+            }
+          ]
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "DuplicatesAnswer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "$ref": "#/$defs/Problem"
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "keep": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/Ref"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "copies": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Ref"
+                    }
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/RefAt"
+                    }
+                  },
+                  "markers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Ref"
+                    }
+                  }
+                },
+                "required": [
+                  "keep",
+                  "copies",
+                  "cuts",
+                  "markers"
+                ]
+              }
+            }
+          },
+          "required": [
+            "problem",
+            "groups"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "$ref": "#/$defs/Problem"
+            },
+            "copies": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Ref"
+              }
+            },
+            "cut_of": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/RefAt"
+              }
+            },
+            "cuts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/RefAt"
+              }
+            },
+            "markers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Ref"
+              }
+            }
+          },
+          "required": [
+            "problem",
+            "copies",
+            "cut_of",
+            "cuts",
+            "markers"
+          ]
+        }
+      ]
+    },
+    "StudioArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "studio"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "which": {
+          "enum": [
+            "missing",
+            "differs",
+            "all"
+          ]
+        },
+        "types": {
+          "$ref": "#/$defs/StudioTypes"
+        },
+        "hosts": {
+          "$ref": "#/$defs/Hosts"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "StudioAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/ItemType"
+              },
+              "id": {
+                "type": "string"
+              },
+              "studio": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "host": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "host"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "guess": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "how": {
+                        "enum": [
+                          "watermark",
+                          "look"
+                        ]
+                      },
+                      "sure": {
+                        "type": "boolean"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "how",
+                      "sure",
+                      "share"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "watermark": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "key"
+                  ]
+                }
+              },
+              "look": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "share": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "share"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "handles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Handle"
+                }
+              },
+              "text": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "studio",
+              "guess",
+              "watermark",
+              "look",
+              "handles",
+              "text"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "read",
+        "total",
+        "items"
+      ]
+    },
+    "TextArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "text"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "query": {
+          "type": "string"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "enum": [
+                "studio",
+                "performer"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "studio",
+                  "performer"
+                ]
+              }
+            }
+          ]
+        },
+        "types": {
+          "$ref": "#/$defs/StudioTypes"
+        },
+        "hosts": {
+          "$ref": "#/$defs/Hosts"
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "TextAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/ItemType"
+              },
+              "id": {
+                "type": "string"
+              },
+              "text": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "found": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "studio",
+                        "performer"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "name",
+                    "key"
+                  ]
+                }
+              },
+              "handles": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Handle"
+                }
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "text",
+              "found",
+              "handles"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "read",
+        "total",
+        "items"
+      ]
+    },
+    "HealthArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "health"
+        },
+        "checks": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "true for every check, or a list of check ids."
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "Check": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "feature": {
+          "enum": [
+            "faces",
+            "search",
+            "text",
+            null
+          ]
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "warn",
+            "info",
+            "unknown"
+          ]
+        },
+        "ok": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "counts": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "feature",
+        "status",
+        "ok",
+        "total",
+        "items"
+      ]
+    },
+    "HealthAnswer": {
+      "type": "object",
+      "properties": {
+        "api": {
+          "type": "integer",
+          "description": "Raised on breaking changes."
+        },
+        "version": {
+          "type": "string"
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "One name per mode."
+        },
+        "ml_url": {
+          "type": "string"
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "faces": {
+              "enum": [
+                "off",
+                "databases",
+                "one",
+                "previews",
+                "all",
+                null
+              ]
+            },
+            "search": {
+              "enum": [
+                "quick",
+                "fewer",
+                "all",
+                false,
+                null
+              ]
+            },
+            "text": {
+              "enum": [
+                "previews",
+                "files",
+                false,
+                true,
+                null
+              ]
+            }
+          },
+          "required": [
+            "faces",
+            "search",
+            "text"
+          ]
+        },
+        "workers": {
+          "type": "integer"
+        },
+        "cpus": {
+          "type": "integer"
+        },
+        "match_threshold": {
+          "type": "number"
+        },
+        "suggest_genders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Gender"
+          }
+        },
+        "faces": {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "$ref": "#/$defs/Problem"
+            },
+            "performers": {
+              "type": "integer"
+            },
+            "learned": {
+              "type": "integer"
+            },
+            "people": {
+              "type": "integer"
+            },
+            "external": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "site": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "performers": {
+                    "type": "integer"
+                  },
+                  "source": {
+                    "enum": [
+                      "catalog",
+                      "link",
+                      "folder"
+                    ]
+                  },
+                  "version": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "site",
+                  "name",
+                  "performers",
+                  "source",
+                  "version",
+                  "updated_at"
+                ]
+              }
+            },
+            "built_at": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "learning": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "auto_update": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "boolean"
+                },
+                "next_at": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "on",
+                "next_at"
+              ]
+            },
+            "task_error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "problem",
+            "performers",
+            "learned",
+            "people",
+            "external",
+            "built_at",
+            "learning",
+            "auto_update",
+            "task_error"
+          ]
+        },
+        "search": {
+          "type": "object",
+          "properties": {
+            "problem": {
+              "$ref": "#/$defs/Problem"
+            },
+            "model": {
+              "type": "string"
+            },
+            "pictures": {
+              "type": "integer"
+            },
+            "marker": {
+              "type": "integer"
+            },
+            "image": {
+              "type": "integer"
+            },
+            "scene": {
+              "type": "integer"
+            },
+            "built_at": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "learned_tags": {
+              "type": "integer"
+            },
+            "ocr": {
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "boolean"
+                },
+                "read": {
+                  "type": "integer"
+                },
+                "problem": {
+                  "$ref": "#/$defs/Problem"
+                },
+                "task_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "on",
+                "read",
+                "problem",
+                "task_error"
+              ]
+            },
+            "task_error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "problem",
+            "model",
+            "pictures",
+            "marker",
+            "image",
+            "scene",
+            "built_at",
+            "ocr",
+            "task_error"
+          ]
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Check"
+          },
+          "description": "Only with checks."
+        }
+      },
+      "required": [
+        "api",
+        "version",
+        "capabilities",
+        "ml_url",
+        "features",
+        "faces",
+        "search"
+      ]
+    },
+    "UpdateFacesArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "update_faces"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "UpdateFacesAnswer": {
+      "type": "object",
+      "properties": {
+        "performers": {
+          "type": "integer"
+        },
+        "learned": {
+          "type": "integer"
+        },
+        "new": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "performers",
+        "learned",
+        "new",
+        "failed"
+      ]
+    },
+    "UpdateSearchArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "update_search"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "UpdateSearchAnswer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "pictures": {
+              "type": "integer"
+            },
+            "new": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "unreadable": {
+              "type": "integer"
+            },
+            "marker": {
+              "type": "integer"
+            },
+            "image": {
+              "type": "integer"
+            },
+            "scene": {
+              "type": "integer"
+            },
+            "duplicate_groups": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "learned_tags": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pictures",
+            "new",
+            "failed",
+            "unreadable",
+            "marker",
+            "image",
+            "scene",
+            "duplicate_groups",
+            "learned_tags"
+          ]
+        },
+        {
+          "description": "With Visual search off.",
+          "type": "object",
+          "properties": {
+            "off": {
+              "const": true
+            }
+          },
+          "required": [
+            "off"
+          ]
+        }
+      ]
+    },
+    "UpdateTextArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "update_text"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "UpdateTextAnswer": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "integer"
+            },
+            "new": {
+              "type": "integer"
+            },
+            "failed": {
+              "type": "integer"
+            },
+            "unreadable": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "read",
+            "new",
+            "failed",
+            "unreadable"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "off": {
+              "const": true
+            }
+          },
+          "required": [
+            "off"
+          ],
+          "description": "With Text reading off."
+        }
+      ]
+    },
+    "CheckMlArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "check_ml"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode",
+        "url"
+      ]
+    },
+    "CheckMlAnswer": {
+      "type": "object",
+      "properties": {
+        "reachable": {
+          "type": "boolean"
+        },
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        }
+      },
+      "required": [
+        "reachable",
+        "problem"
+      ]
+    },
+    "SourcesArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "sources"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "Catalog": {
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        }
+      },
+      "required": [
+        "url"
+      ]
+    },
+    "SourcesAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "catalogs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Catalog"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "site": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "performers": {
+                "type": "integer"
+              },
+              "bytes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "genders": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Gender"
+                }
+              },
+              "added": {
+                "type": "boolean"
+              },
+              "connected": {
+                "type": "boolean"
+              },
+              "catalog": {
+                "type": "string"
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "site",
+              "name",
+              "performers",
+              "added",
+              "catalog"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "catalogs",
+        "sources"
+      ]
+    },
+    "AddIndexArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "add_index"
+        },
+        "source": {
+          "type": "string"
+        },
+        "catalog": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "AddIndexAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "site": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "performers": {
+          "type": "integer"
+        },
+        "catalog": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "indexes": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "url",
+                "name",
+                "indexes"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "problem",
+        "site",
+        "performers",
+        "catalog"
+      ]
+    },
+    "RemoveIndexArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "remove_index"
+        },
+        "site": {
+          "type": "string"
+        },
+        "catalog": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "RemoveIndexAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        }
+      },
+      "required": [
+        "problem"
+      ]
+    }
+  }
+}

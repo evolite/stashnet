@@ -1,11 +1,12 @@
 # Plugin API
 
-**API 1**, StashNet 0.15.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
+**API 2**, StashNet 0.19.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
 - **Items** are `{type, id, at?}`. An `item` argument also takes a Stash link.
-- **`limit`** caps the results.
+- **Types:** [plugin-api.schema.json](plugin-api.schema.json) (JSON Schema) has each mode's `<Mode>Args` and `<Mode>Answer`, for generated types or checking calls.
+- **`limit`** caps the results. `search`, `similar`, `for_you`, `studio` and `text` also take **`offset`** (results to skip) and answer **`total`** (all results), for [paging](#paging).
 
 ## Calling StashNet
 
@@ -34,6 +35,18 @@ const usable = health.api >= 2 && health.capabilities.includes('duplicates');  /
 ```
 
 Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
+
+### Paging
+
+```js
+const page = n => ask({ mode: 'search', text: 'red dress', limit: 100, offset: n * 100 });
+const first = await page(0);
+const pages = Math.ceil(first.total / 100);
+```
+
+- `total` counts every result, on each page. Past the end, the list is empty.
+- `for_you` samples anew on each call: send the same `seed` with every page.
+- Without `total` in the answer, StashNet is older and ignores `offset`, so don't ask for page two.
 
 ---
 
@@ -155,6 +168,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
 | `text` | required | The description. |
 | `types` | optional | Any of `marker`, `image` and `scene`. Default all. |
 | `limit` | optional | Most results to return, default 500. |
+| `offset` | optional | Results to skip, for [paging](#paging). Default 0. |
 | `learned` | optional | `false` searches by the words even when they name a learned tag. |
 
 **Response**
@@ -171,6 +185,7 @@ await ask({ mode: 'search', text: 'red dress', types: ['marker', 'image', 'scene
       at,             // only for a scene, marker or clip: the second of its best-matching frame
     },                //   (in the scene's time for a marker, the clip's for a clip)
   ],
+  total,              // every result there is, for paging
 }
 ```
 
@@ -190,7 +205,7 @@ await ask({ mode: 'similar', item: { type: 'marker', id: '45' }, image: jpegBase
 | `item` | required | <code>{type: marker&#124;image&#124;scene, id, at?}</code>, or a Stash link to a scene or image. |
 | `image` | optional | The frame on screen, plain base64 JPEG. |
 | `types` | optional | As in `search`. |
-| `limit` | optional | As in `search`. |
+| `limit`, `offset` | optional | As in `search`. |
 
 Compares `image` when given, else the item (a scene at `at`, or whole). Leaves out the item and the rest of its scene.
 
@@ -224,7 +239,7 @@ No arguments.
 }
 ```
 
-Older versions also read the text and returned `text_read`. [`update_text`](#update_text) does that now.
+With **Visual search** off: `{ off: true }`. Older versions also read the text and returned `text_read`. [`update_text`](#update_text) does that now.
 
 ## update_text
 
@@ -319,8 +334,8 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 | Argument | Required | Meaning |
 |---|---|---|
 | `types` | optional | As in `search`. |
-| `limit` | optional | As in `search`. |
-| `seed` | optional | An integer. The same one gives the same order again. |
+| `limit`, `offset` | optional | As in `search`. |
+| `seed` | optional | An integer. The same one gives the same order again; page with the same one. |
 
 **Response**
 
@@ -345,6 +360,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 | `types` | optional | Any of `scene` and `image`. Default both. |
 | `hosts` | optional | Names or studio IDs to treat as hosts instead of the default list: video sites and social networks such as Instagram, Reddit, Twitter and TikTok. |
 | `limit` | optional | Most items to return. Default all. |
+| `offset` | optional | Items to skip, for [paging](#paging). Default 0. |
 
 **Response**
 
@@ -364,6 +380,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
       text,           // what was read
     },
   ],
+  total,              // every item there is, for paging
 }
 ```
 
@@ -390,7 +407,7 @@ await ask({ mode: 'text', names: ['studio', 'performer'] });            // items
 | `names` | optional | Any of `studio` and `performer`: fill in `found`. Without `item` or `query`, only items that name one are returned. |
 | `types` | optional | Any of `scene` and `image`. Default both. |
 | `hosts` | optional | As in [`studio`](#studio). |
-| `limit` | optional | Most items to return. Default all. |
+| `limit`, `offset` | optional | As in [`studio`](#studio). |
 
 With none of `item`, `query` and `names`, every item read is returned.
 
@@ -408,6 +425,7 @@ With none of `item`, `query` and `names`, every item read is returned.
       handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
     },
   ],
+  total,              // every item there is, for paging
 }
 ```
 
