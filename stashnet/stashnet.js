@@ -565,6 +565,18 @@
       accuracy: "reference/accuracy/#visual-search-levels", performance: "reference/performance/#first-updates",
       quality: "Search quality", qualityFrom: 90,
       gives: "Find scenes and moments by what they look like; similar items, For you and duplicates.",
+      // what the index holds, under the choices while the feature is on: at least one type
+      pick: {
+        setting: "searchTypes", name: "Index", docs: "features/content-indexing/#what-it-indexes",
+        options: [{ value: "scene", name: "Scenes" }, { value: "marker", name: "Markers" }, { value: "image", name: "Images" }],
+        value: (data) => data.search?.types || ["marker", "image", "scene"],
+        sub: (types) => (types.length === 3 ? "Everything. Take a type out to skip reading it."
+          : `Only ${types.map((t) => ({ scene: "scenes", marker: "markers", image: "images" })[t]).join(" and ")}: the rest isn't read, searched or compared for duplicates.`),
+        short: (types) => types.length < 3 && types.map((t) => ({ scene: "Scenes", marker: "Markers", image: "Images" })[t]).join(", "),
+        // the counts the bars are worked out from: only what's indexed
+        counts: (counts, types) => counts && { ...counts, scenes: types.includes("scene") ? counts.scenes : 0,
+          markers: types.includes("marker") ? counts.markers : 0, images: types.includes("image") ? counts.images : 0 },
+      },
       // a switch under the choices while the feature is on
       toggle: {
         setting: "learnTags", name: "Learn your tags", tag: "A few seconds an update", docs: "features/visual-search/#your-tags",
@@ -655,7 +667,7 @@
   const TEXT_CHECKS = ["text_pending", "text_failed"];
   const RECHECK = {
     mlUrl: ["ml_models"], faceLearning: FACE_CHECKS, visualSearch: SEARCH_CHECKS,
-    readText: ["ml_models", ...TEXT_CHECKS], textMaxMinutes: TEXT_CHECKS,
+    readText: ["ml_models", ...TEXT_CHECKS], textMaxMinutes: TEXT_CHECKS, searchTypes: SEARCH_CHECKS,
   };
 
   // health as it will be once the saved settings are read, until the next health answer comes
@@ -667,6 +679,7 @@
     if ("matchThreshold" in changes) next.match_threshold = changes.matchThreshold;
     if ("suggestGenders" in changes) next.suggest_genders = changes.suggestGenders ? changes.suggestGenders.split(",") : [];
     if ("learnTags" in changes) next.search = { ...next.search, learn_tags: changes.learnTags };
+    if ("searchTypes" in changes) next.search = { ...next.search, types: changes.searchTypes.split(",") };
     if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate };
     if ("mlUrl" in changes) next.ml_url = changes.mlUrl;
     if ("textMaxMinutes" in changes) next.text_max_minutes = changes.textMaxMinutes;
@@ -758,14 +771,15 @@
       choice = "Not chosen yet";
     } else if (on) {
       badge = h(Badge, { state: "ok" }, "On");
-      choice = [option?.name, feature.limit?.short(feature.limit.value(data))].filter(Boolean).join(" · ");
+      choice = [option?.name, feature.limit?.short(feature.limit.value(data)), feature.pick?.short(feature.pick.value(data))]
+        .filter(Boolean).join(" · ");
     }
     return h(FoldHead, { badge, name: feature.name, summary: choice, open, onToggle, attention: !chosen });
   }
 
   // the open feature's box, under the row: what it gives, its choices and the bars beside them
   function FeaturePanel({ feature, value, searchOff, counts, data, save, onSave, onSaved }) {
-    const flow = lanes(feature, counts);
+    const flow = lanes(feature, feature.pick ? feature.pick.counts(counts, feature.pick.value(data)) : counts);
     const quality = feature.options.some((o) => o.quality != null);
     const toast = useToast();
     const [saving, setSaving] = React.useState(false);
@@ -815,6 +829,7 @@
               quality && h(Lane, { share: lane.good || 0, before: lane.goodBefore, word: lane.goodWord, kind: "good" }),
               h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
         })),
+      feature.pick && value !== false && value != null && h(FeaturePick, { pick: feature.pick, data, save }),
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
       feature.limit && value !== false && value != null && h(FeatureLimit, { limit: feature.limit, data, save }),
       h("div", { className: "small text-muted" }, feature.note),
@@ -834,6 +849,25 @@
       h("div", { className: "stashnet-choice active stashnet-limit" },
         h("span", { className: "small text-muted" }, limit.sub(value)),
         h(Segments, { label: limit.name, options: limit.options, isOn: (v) => v === value, onPick: pick })));
+  }
+
+  // what a feature works on, under its choices (Visual search: Index): a box like a limit's, its types as buttons
+  // that each go on and off; the last one can't be taken out
+  function FeaturePick({ pick, data, save }) {
+    const toast = useToast();
+    const chosen = pick.value(data);
+    const flip = async (type) => {
+      const next = chosen.includes(type) ? chosen.filter((t) => t !== type) : [...chosen, type];
+      if (!next.length) return;
+      try { await save({ [pick.setting]: pick.options.map((o) => o.value).filter((t) => next.includes(t)).join(",") }); } catch (e) { failed(toast, e); }
+    };
+    return h("div", { className: "stashnet-feature-toggle" },
+      h("div", { className: "stashnet-also small text-muted" }, pick.name, h(Help, { docs: pick.docs, about: pick.name })),
+      h("div", { className: "stashnet-choice active stashnet-limit" },
+        h("span", { className: "small text-muted" }, pick.sub(chosen)),
+        h(Segments, { label: pick.name, multi: true, options: pick.options.map((o) => ({ ...o,
+          disabled: chosen.length === 1 && chosen.includes(o.value), title: chosen.length === 1 && chosen.includes(o.value) ? "At least one" : undefined })),
+          isOn: (v) => chosen.includes(v), onPick: flip })));
   }
 
   function FeatureToggle({ toggle, data, save }) {

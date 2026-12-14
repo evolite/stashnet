@@ -290,7 +290,7 @@ Videos in the library more than once: clips (videos Stash lists as images), scen
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `of`, `against` | optional | Lists of `image` (clips), `scene` and `marker`. `of` is compared with `against`. Give one and the other matches it. Default clips with clips. |
+| `of`, `against` | optional | Lists of `image` (clips), `scene` and `marker`. `of` is compared with `against`. Give one and the other matches it. Default clips with clips, or the first type the index holds. Only types in `health`'s `search.types` can be compared. |
 | `item` | optional | `{type, id}` or a Stash link: how other items relate to this one. `against` defaults to the item's own type, and `of` is ignored. |
 
 **Response**
@@ -318,6 +318,8 @@ Videos in the library more than once: clips (videos Stash lists as images), scen
       cuts: [],                                          // items that are cuts of this one, with `at`
       markers: [{ type: 'marker', id: '7' }] }
     ```
+
+`problem` is `null`, `index_empty`, or `type_not_indexed` when a type asked for isn't in the index (the user chose not to index it). With `item`, also `not_video` and `not_indexed`.
 
 The first call for new types takes a while. Later ones answer in seconds.
 
@@ -482,6 +484,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     problem,      // why visual search doesn't work, or null
     model,
     pictures,     // pictures in the index
+    types,        // what the index holds: ['marker', 'image', 'scene'] unless the user chose fewer
     marker,       // items of each type in the index
     image,
     scene,

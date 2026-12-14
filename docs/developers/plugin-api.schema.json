@@ -1394,6 +1394,16 @@
             "marker": {
               "type": "integer"
             },
+            "types": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "marker",
+                  "image",
+                  "scene"
+                ]
+              }
+            },
             "image": {
               "type": "integer"
             },

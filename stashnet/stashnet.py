@@ -284,6 +284,18 @@ AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "y
 # Learn your tags (the learnTags setting, on unless turned off): Update search index learns a query per tag
 # (learned.py, ~7 s for 16,000 tagged items, nothing when nothing changed); off, searches read tag names as words.
 LEARN_TAGS = os.environ.get("FACE_LEARN_TAGS", "").lower() not in ("0", "false", "no", "off")
+
+
+def search_types_setting(value):
+    """The searchTypes setting: what Update search index reads, as a tuple in search.TYPES' order. Empty, or nothing
+    it knows, means all of them."""
+    given = value if isinstance(value, (list, tuple)) else LIST_SPLIT.split(str(value or ""))
+    return tuple(t for t in search.TYPES if t in given) or tuple(search.TYPES)
+
+
+# What the search index holds (the searchTypes setting): markers, images and scenes unless only some are chosen. A
+# type taken out leaves the index at the next update, and isn't searched or compared for duplicates.
+SEARCH_TYPES = search_types_setting(os.environ.get("FACE_SEARCH_TYPES", ""))
 def text_choice(value):
     """The readText setting: "files" (true counts as files), "previews", or False for off."""
     value = str(value).strip().lower()
@@ -414,7 +426,7 @@ def configure(stash):
     """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, \
         AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN, LEARN_TAGS, \
-        TEXT_MAX_MINUTES
+        TEXT_MAX_MINUTES, SEARCH_TYPES
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
@@ -437,6 +449,8 @@ def configure(stash):
         READ_TEXT_CHOSEN = True
     if settings.get("textMaxMinutes") is not None:
         TEXT_MAX_MINUTES = text_minutes(settings["textMaxMinutes"])
+    if settings.get("searchTypes") is not None:
+        SEARCH_TYPES = search_types_setting(settings["searchTypes"])
     if settings.get("visualSearch") is not None:
         VISUAL_SEARCH = search_choice(settings["visualSearch"])
     if setting_text(settings, "databaseUrls"):
@@ -2835,7 +2849,10 @@ def listing_done(conn, task, mode, started, stamp):
 
 
 def search_stamp():
-    return f"{CLIP_MODEL}|{SEARCH_LEVEL}|{SCENE_RULES}|{CLIP_RULES}"
+    """What decides the reading: a change lists the whole library again. Choosing fewer types is in it, so the full
+    listing that follows drops what's no longer chosen; with all of them it's as before they could be chosen."""
+    chosen = "" if SEARCH_TYPES == tuple(search.TYPES) else "|" + ",".join(SEARCH_TYPES)
+    return f"{CLIP_MODEL}|{SEARCH_LEVEL}|{SCENE_RULES}|{CLIP_RULES}{chosen}"
 
 
 def update_search(conn, auto=False):
@@ -2956,7 +2973,7 @@ def update_search_from(conn, auto=False):
     if deleted:
         index.update([], drop=deleted)
     lister = SearchLister(stash, index, unreadable, mode == "full")
-    groups = listing_groups(stash, search.TYPES, stash.search_source_pages, mode, since, before)
+    groups = listing_groups(stash, SEARCH_TYPES, stash.search_source_pages, mode, since, before)
     progress = Progress("search index", sum(total for _, total, _ in groups))
     log("i", f"search index: {'listing everything' if mode == 'full' else 'reading what changed'} "
              f"({progress.total:,} items)")
@@ -3008,7 +3025,7 @@ def tag_tree(stash):
 
 def item_tag_pages(stash, parents, used):
     """Stash.item_tag_pages' pages."""
-    for kind in search.TYPES:
+    for kind in SEARCH_TYPES:
         for rows in prefetched(stash.pages(kind, TAG_FIELDS[kind], TAGGED[kind])):
             items = {}
             for row in rows:
@@ -3272,11 +3289,13 @@ def prepare_duplicates(conn):
     started = time.time()
     _RUN = {"items": {}}  # read once for every combination
     try:
-        asked = asked_duplicates(conn)
-        _RUN["types"] = {"image", *(t for of, against in asked for t in (*of, *against))} & set(DUPLICATE_TYPES)
+        asked = [(of, against) for of, against in asked_duplicates(conn)
+                 if set(of) <= set(SEARCH_TYPES) and set(against) <= set(SEARCH_TYPES)]
+        images = "image" in SEARCH_TYPES
+        _RUN["types"] = {*(("image",) if images else ()), *(t for of, against in asked for t in (*of, *against))}
         try:
             duplicate_items(Stash(conn), _RUN["types"])
-            groups = typed_duplicates(conn, ("image",), ("image",))
+            groups = typed_duplicates(conn, ("image",), ("image",)) if images else []
         except Exception as e:
             log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
             return None
@@ -3667,8 +3686,11 @@ def duplicates_of(conn, item, against):
     kind, item_id = item.get("type"), str(item.get("id") or "")
     if kind not in DUPLICATE_TYPES or not item_id.isdigit():
         raise ValueError("duplicates needs an item: {type: image|scene|marker, id}")
-    remember_duplicates(conn, [kind], against)
     out = {"problem": None, "copies": [], "cut_of": [], "cuts": [], "markers": []}
+    against = [t for t in against if t in SEARCH_TYPES]
+    if kind not in SEARCH_TYPES or not against:
+        return {**out, "problem": "type_not_indexed"}
+    remember_duplicates(conn, [kind], against)
     stash = Stash(conn)
     types = {kind} | set(against)
     items = duplicate_items(stash, types)
@@ -3822,7 +3844,10 @@ def duplicates(conn, args):
     if args.get("item") is not None:
         item = parse_item(args["item"])
         return duplicates_of(conn, item, against or [item.get("type")])
-    of, against = of or against or ["image"], against or of or ["image"]
+    default = [t for t in DUPLICATE_TYPES if t in SEARCH_TYPES][:1]  # images when they're indexed
+    of, against = of or against or default, against or of or default
+    if not set(of) <= set(SEARCH_TYPES) or not set(against) <= set(SEARCH_TYPES):
+        return {"problem": "type_not_indexed", "groups": []}
     if not len(search.Index(np, data_dir(conn), CLIP_MODEL)):
         return {"problem": "index_empty", "groups": []}
     remember_duplicates(conn, of, against)
@@ -4319,7 +4344,7 @@ def clip_quality(clip_id, f):
 
 
 def search_types(args):
-    types = args.get("types") or search.TYPES
+    types = args.get("types") or SEARCH_TYPES
     types = types if isinstance(types, (list, tuple)) else [types]
     unknown = [t for t in types if t not in search.TYPES]
     if unknown:
@@ -4734,6 +4759,7 @@ def picture_vector(stash, item, args):
 def search_health(conn):
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts(),
+            "types": list(SEARCH_TYPES),
             "learned_tags": len(learned.Learned(np, index.dir, CLIP_MODEL)), "learn_tags": LEARN_TAGS}
 
 
@@ -5043,7 +5069,7 @@ SEARCHABLE = {"marker": None, "image": None, "scene": {"file_count": {"value": 0
 def search_totals(stash, index_dir):
     """What a full index holds, for Info's "indexed / total": Stash's counts of the markers, images and scenes the
     update reads, and the tags learned (None with Learn your tags off)."""
-    totals = {kind: stash.count(kind, SEARCHABLE[kind]) for kind in search.TYPES}
+    totals = {kind: stash.count(kind, SEARCHABLE[kind]) if kind in SEARCH_TYPES else 0 for kind in search.TYPES}
     totals["tags"] = len(learned.Learned(np, index_dir, CLIP_MODEL)) if LEARN_TAGS else None
     return totals
 
@@ -5052,7 +5078,7 @@ def changed_waiting(stash, index, since, unreadable):
     """([item], changed): up to CHECK_ITEMS items Stash added or changed since `since` (the last listing) that the next
     update reads, and how many of them are indexed already (the rest are in Stash's count and not the index's)."""
     found, changed = [], 0
-    pages = (sources for kind in search.TYPES for where in (changed_since(kind, since) if since else [])
+    pages = (sources for kind in SEARCH_TYPES for where in (changed_since(kind, since) if since else [])
              for _, sources in stash.search_source_pages(kind, where))
     for sources in pages:
         for (item, (src, _)), known in zip(sources, index.lookup([item for item, _ in sources])):
@@ -5277,9 +5303,10 @@ def health_checks(conn, gallery, only=None):
                (("scene_previews", "clip_previews"), lambda: preview_checks(stash)),
                (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
                 lambda: performer_checks(stash, gallery))) if faces_on else ()),
-            *(((("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
-               (("image_thumbnails",), lambda: thumbnail_checks(stash)),
-               (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)))
+            *(((("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),)
+              if search_on and {"scene", "marker"} & set(SEARCH_TYPES) else ()),
+            *(((("image_thumbnails",), lambda: thumbnail_checks(stash)),) if search_on and "image" in SEARCH_TYPES else ()),
+            *(((("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)),)
               if search_on else ()),
             (("scan_options",), lambda: scan_option_checks(stash)),
             (("stashnet_update",), lambda: update_checks(stash)),
@@ -5317,7 +5344,7 @@ def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
              "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
-                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None, "task_error": None},
+                 **dict.fromkeys(search.TYPES, 0), "types": list(SEARCH_TYPES), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None, "task_error": None},
                  "task_error": None}
     result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
               "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "text_max_minutes": TEXT_MAX_MINUTES, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,

@@ -19,6 +19,14 @@ Chosen under **Visual search** on the StashNet page. Markers are read in full at
 
 Measured in [Accuracy](../reference/accuracy.md#visual-search-levels).
 
+## What it indexes
+
+Chosen under **Visual search → Index** on the StashNet page: **Scenes**, **Markers** and **Images**, all three unless you take one out. Images include clips, the videos Stash lists as images.
+
+- What isn't indexed isn't read, searched or compared for [Duplicates](duplicate-clips.md). Duplicates of clips need **Images**.
+- Taking a type out drops it from the index at the next update. Putting it back reads it again.
+- Plugin setting `searchTypes`: a comma list of `scene`, `marker` and `image`; empty means all.
+
 ## How it works
 
 1. **Pictures are collected:** a scene's sprite tiles (81, 27 or 9 by level), a marker's screenshot plus a frame every 4 seconds, frames across a clip, an image's thumbnail ([details](../getting-started/requirements.md#how-each-item-is-read)).
