@@ -2281,20 +2281,33 @@ def match_entry(score, person):
             "disambiguation": person.get("disambiguation") or ""}
 
 
-def relink(stash, match):
-    """A person the index doesn't know as yours, but whom Stash now has (e.g. created from a suggestion since the
-    index was built): returns them as your performer."""
-    for s in match["stash_ids"]:
-        query = ('{ findPerformers(performer_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, '
-                 'modifier: EQUALS}}, filter: {per_page: 1}) { performers { id name } } }'
-                 % (json.dumps(s["endpoint"]), json.dumps(s["stash_id"])))
-        try:
-            found = stash.query(query)["findPerformers"]["performers"]
-        except Exception:
-            return match
-        if found:
-            return {**match, "id": found[0]["id"], "name": found[0]["name"], "local": True}
-    return match
+def relink(stash, matches):
+    """Matches the index doesn't know as yours, but whom Stash now has (e.g. created from a suggestion since the
+    index was built), as your performers: one query, a findPerformers by stash_ids per endpoint."""
+    wanted = {}
+    for match in matches:
+        for s in match["stash_ids"] if not match["local"] else ():
+            wanted.setdefault(s["endpoint"], set()).add(s["stash_id"])
+    if not wanted:
+        return matches
+    endpoints = sorted(wanted)
+    query = "{ " + " ".join(
+        f"e{n}: findPerformers(performer_filter: {{stash_ids_endpoint: {{endpoint: {json.dumps(endpoint)}, "
+        f"stash_ids: {json.dumps(sorted(wanted[endpoint]))}, modifier: EQUALS}}}}, filter: {{per_page: -1}}) "
+        "{ performers { id name stash_ids { endpoint stash_id } } }" for n, endpoint in enumerate(endpoints)) + " }"
+    try:
+        data = stash.query(query)
+    except Exception as e:
+        log("w", f"couldn't look up suggested people in Stash: {e}")
+        return matches
+    yours = {(s["endpoint"], s["stash_id"]): performer for n in range(len(endpoints))
+             for performer in data[f"e{n}"]["performers"] for s in performer.get("stash_ids") or []}
+    out = []
+    for match in matches:
+        found = None if match["local"] else next(
+            (yours[key] for key in ((s["endpoint"], s["stash_id"]) for s in match["stash_ids"]) if key in yours), None)
+        out.append({**match, "id": found["id"], "name": found["name"], "local": True} if found else match)
+    return out
 
 
 def ml_problem(error, model):
@@ -2368,7 +2381,7 @@ def suggest_for_track(stash, index, track, weights, exclude, limit, genders=None
     threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
     found = index.top(index.score(track, weights), exclude, threshold, limit, genders)
     matches = [match_entry(score, person) for score, person in found]
-    matches = [m if m["local"] else relink(stash, m) for m in matches]
+    matches = relink(stash, matches)
     return [m for m in matches if not (m["local"] and m["id"] in exclude)]
 
 
