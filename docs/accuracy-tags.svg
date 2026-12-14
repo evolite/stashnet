@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 278" width="760" height="278" role="img" aria-label="Search for a tag, average precision, tag's name against learned: 30–59 tagged items 0.07 to 0.21; 60–119 0.06 to 0.16; 120–249 0.07 to 0.20; 250–499 0.09 to 0.31; 500–999 0.14 to 0.38; 1,000 or more 0.31 to 0.57.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="278" rx="10" fill="#110F1A"/>
+<circle cx="26" cy="48" r="6" fill="#e76624"/><text x="38" y="52" class="s">Tag's name</text>
+<circle cx="136" cy="48" r="6" fill="#9887ef"/><text x="148" y="52" class="s">Learned from your tags</text>
+<line x1="200.0" y1="62" x2="200.0" y2="264" stroke="#322C4A"/><text x="200.0" y="282" class="m s" text-anchor="middle">0.0</text>
+<line x1="370.0" y1="62" x2="370.0" y2="264" stroke="#322C4A"/><text x="370.0" y="282" class="m s" text-anchor="middle">0.2</text>
+<line x1="540.0" y1="62" x2="540.0" y2="264" stroke="#322C4A"/><text x="540.0" y="282" class="m s" text-anchor="middle">0.4</text>
+<line x1="710.0" y1="62" x2="710.0" y2="264" stroke="#322C4A"/><text x="710.0" y="282" class="m s" text-anchor="middle">0.6</text>
+<text x="710" y="300" class="m s" text-anchor="end">average precision (1.0 = every tagged item first)</text>
+<text x="186" y="80" text-anchor="end">30–59 items</text><text x="186" y="94" text-anchor="end" class="m s">26 tags</text>
+<line x1="259.5" y1="76" x2="378.5" y2="76" stroke="#4A4363" stroke-width="3"/>
+<circle cx="259.5" cy="76" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="378.5" cy="76" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="390.5" y="80" class="b s">0.21</text>
+<text x="186" y="114" text-anchor="end">60–119 items</text><text x="186" y="128" text-anchor="end" class="m s">34 tags</text>
+<line x1="251.0" y1="110" x2="336.0" y2="110" stroke="#4A4363" stroke-width="3"/>
+<circle cx="251.0" cy="110" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="336.0" cy="110" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="348.0" y="114" class="b s">0.16</text>
+<text x="186" y="148" text-anchor="end">120–249 items</text><text x="186" y="162" text-anchor="end" class="m s">23 tags</text>
+<line x1="259.5" y1="144" x2="370.0" y2="144" stroke="#4A4363" stroke-width="3"/>
+<circle cx="259.5" cy="144" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="370.0" cy="144" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="382.0" y="148" class="b s">0.20</text>
+<text x="186" y="182" text-anchor="end">250–499 items</text><text x="186" y="196" text-anchor="end" class="m s">31 tags</text>
+<line x1="276.5" y1="178" x2="463.5" y2="178" stroke="#4A4363" stroke-width="3"/>
+<circle cx="276.5" cy="178" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="463.5" cy="178" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="475.5" y="182" class="b s">0.31</text>
+<text x="186" y="216" text-anchor="end">500–999 items</text><text x="186" y="230" text-anchor="end" class="m s">8 tags</text>
+<line x1="319.0" y1="212" x2="523.0" y2="212" stroke="#4A4363" stroke-width="3"/>
+<circle cx="319.0" cy="212" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="523.0" cy="212" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="535.0" y="216" class="b s">0.38</text>
+<text x="186" y="250" text-anchor="end">1,000+ items</text><text x="186" y="264" text-anchor="end" class="m s">13 tags</text>
+<line x1="463.5" y1="246" x2="684.5" y2="246" stroke="#4A4363" stroke-width="3"/>
+<circle cx="463.5" cy="246" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/><circle cx="684.5" cy="246" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="696.5" y="250" class="b s">0.57</text>
+</svg>

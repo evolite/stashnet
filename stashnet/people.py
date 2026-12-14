@@ -1,0 +1,422 @@
+"""One index of people: your Stash performers (<data>/gallery/) plus everyone in the performer indexes
+under <data>/external/. All of them are folders in the same format (README, "Database format").
+
+Each person appears once. Joins:
+  1. Stash IDs: your performer linked to an entry of a source (same endpoint and ID) is that entry.
+  2. Name or alias (normalized) plus faces agreeing at the match threshold: an unlinked entry joins your performer,
+     or entries of two sources join. A person never holds two IDs from the same source, nor from the same stash-box
+     (a site's female, male and other databases are separate sources with one endpoint).
+  3. Your performer without faces or a Stash ID link: the one entry of a source with their name or alias.
+
+Index, in <data>/index/ (written files first, manifest last):
+  people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
+                 endpoints: {site: graphql url}, faces}
+  centroids-<n>.f32  each person's unit-length average face over all their faces, same order; a new name for
+                 each build (manifest "centroids"), since Windows can't replace a file that a reader has mapped
+  local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
+  manifest.json  {format, model, dim, people, built_at, centroids, sources: {source: faces}, built_from:
+                 {gallery: its updated_at, sites: {site: updated_at}}, stamp?}
+
+"""
+
+import importlib
+import json
+import os
+import re
+import subprocess
+import sys
+import sysconfig
+import time
+import unicodedata
+
+FORMAT = 2
+
+
+MANIFEST = "manifest.json"
+
+def ensure_numpy(db_dir):
+    """numpy for this Python and platform, pip-installed once into <data>/pylib/<python>-<platform>; None if that
+    isn't possible (e.g. no internet). Separate folders keep a copy built for another image from being loaded."""
+    try:
+        return importlib.import_module("numpy")
+    except ImportError:
+        pass
+    lib = os.path.join(db_dir, "pylib", f"{sys.implementation.cache_tag}-{sysconfig.get_platform()}")
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    for attempt in range(2):
+        try:
+            return importlib.import_module("numpy")
+        except ImportError:
+            if attempt:
+                return None
+        subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                        "--break-system-packages", "--target", lib, "numpy"], capture_output=True, timeout=600)
+        importlib.invalidate_caches()
+    return None
+
+
+def read_json(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def norm_name(name):
+    text = unicodedata.normalize("NFKD", name or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "", text)
+
+
+def site_dirs(db_dir, model):
+    root = os.path.join(db_dir, "external")
+    if not os.path.isdir(root):
+        return []
+    out = []
+    for name in sorted(os.listdir(root)):
+        manifest = read_json(os.path.join(root, name, MANIFEST), {})
+        if manifest.get("model") == model and manifest.get("performers"):
+            out.append((os.path.join(root, name), manifest))
+    return out
+
+
+def summary(db_dir, model):
+    return [{"site": m.get("site"), "folder": os.path.basename(path), "performers": m.get("performers", 0),
+             "genders": m.get("genders") or [], "updated_at": m.get("updated_at")}
+            for path, m in site_dirs(db_dir, model)]
+
+
+class Node:
+    """One source entry: a local performer or one site's performer, with the sum of their face embeddings."""
+    __slots__ = ("site", "key", "name", "aliases", "disambiguation", "image_url", "endpoint", "total", "faces",
+                 "gender")
+
+    def __init__(self, site, key, name, aliases, disambiguation, image_url, endpoint, total, faces, gender=None):
+        self.site, self.key, self.name, self.aliases = site, key, name, aliases
+        self.disambiguation, self.image_url, self.endpoint = disambiguation, image_url, endpoint
+        self.total, self.faces, self.gender = total, faces, gender
+
+
+def load_site(np, path, manifest):
+    """Nodes of one source folder, with their faces summed per performer."""
+    dim, performers, faces = manifest["dim"], manifest["performers"], manifest["faces"]
+    with open(os.path.join(path, "centroids.jsonl"), "rb") as f:
+        lines = f.read().split(b"\n", performers)[:performers]
+    rows = [json.loads(line) for line in lines]
+    rows = [r for r in rows if "offset" in r and r["offset"] + r["count"] <= faces]
+    if not rows:
+        return []
+    vectors = np.fromfile(os.path.join(path, "vectors.f16"), "<f2", count=faces * dim).reshape(faces, dim)
+    sums = np.add.reduceat(vectors.astype(np.float32), [r["offset"] for r in rows], axis=0)
+    aliases = read_json(os.path.join(path, "aliases.json"), {})
+    site = manifest["site"]
+    # A source needn't be a stash-box site: endpoint and stash_id are optional (then "id", or the name, keys a row).
+    endpoint = manifest.get("endpoint") or None
+    keys = [str(r.get("stash_id") or r.get("id") or r["name"]) for r in rows]
+    return [Node(site, keys[i], r["name"], aliases.get(keys[i]) or r.get("aliases") or [],
+                 r.get("disambiguation") or "", r.get("image_url"), endpoint if r.get("stash_id") else None,
+                 sums[i], r["count"], r.get("gender") or None)
+            for i, r in enumerate(rows)]
+
+
+def origin(node):
+    """Where an entry comes from, for "one entry per source": its stash-box endpoint, else its source folder. A site's
+    female, male and other databases ("stashdb.org", "stashdb.org-male", ...) share one endpoint."""
+    return (node.endpoint or "").rstrip("/") or node.site
+
+
+class Groups:
+    """Union-find over nodes; a group may hold at most one entry per origin."""
+
+    def __init__(self, nodes):
+        self.parent = list(range(len(nodes)))
+        self.sources = [{origin(n)} for n in nodes]
+
+    def find(self, i):
+        while self.parent[i] != i:
+            self.parent[i] = self.parent[self.parent[i]]
+            i = self.parent[i]
+        return i
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra == rb or self.sources[ra] & self.sources[rb]:
+            return False
+        self.parent[rb] = ra
+        self.sources[ra] |= self.sources[rb]
+        return True
+
+
+def site_host(site):
+    """The stash-box site a database belongs to: "stashdb.org-male" -> "stashdb.org"."""
+    return site.split("-", 1)[0]
+
+
+def unit(np, v):
+    n = float(np.linalg.norm(v))
+    return v / n if n else v
+
+
+def gallery_nodes(np, db_dir, model, local_performers, dim=None):
+    """Nodes of your gallery (<data>/gallery/, a source folder like any other): your performers, plus people from
+    the faces/ drop folder (ids "folder:<name>") as their own source. Performers without faces of their own still
+    take part, so a Stash ID link or a unique name makes an external entry theirs; `dim` (the performer indexes')
+    stands in when there is no gallery, as when faces aren't learned from your library."""
+    path = os.path.join(db_dir, "gallery")
+    manifest = read_json(os.path.join(path, MANIFEST), {})
+    loaded = load_site(np, path, manifest) if manifest.get("model") == model and manifest.get("performers") else []
+    by_id = {p["id"]: p for p in local_performers}
+    nodes = [n for n in loaded if name_gallery_node(n, by_id)]
+    have = {n.key for n in nodes if n.site == "local"}
+    dim = manifest.get("dim") or dim
+    if dim:
+        nodes += [Node("local", p["id"], p["name"], p.get("alias_list") or [], p.get("disambiguation") or "",
+                       None, None, np.zeros(dim, np.float32), 0, p.get("gender") or None)
+                  for p in local_performers if p["id"] not in have]
+    return nodes
+
+
+def name_gallery_node(n, by_id):
+    """Fill in a gallery node from the drop folder or from its Stash performer; False for a performer deleted since
+    the last update."""
+    if n.key.startswith("folder:"):
+        n.site, n.key = "folder", n.key[len("folder:"):]
+        return True
+    p = by_id.get(n.key)
+    if p is None:
+        return False
+    n.name, n.aliases, n.disambiguation = p["name"], p.get("alias_list") or [], p.get("disambiguation") or ""
+    n.gender = p.get("gender") or None
+    return True
+
+
+def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=None):
+    """Builds <data>/index from the gallery and the performer indexes. local_performers: [{id, name, alias_list,
+    stash_ids: [{endpoint, stash_id}]}]. Returns the manifest. totals, if given, is filled with each row's summed
+    faces and source keys (for evaluation). stamp, if given, is kept in the manifest: what it was built from."""
+    nodes, sources = load_nodes(np, db_dir, model, local_performers)
+    groups = Groups(nodes)
+    link_stash_ids(groups, nodes, local_performers)
+    link_names(np, groups, nodes, threshold)
+    link_faceless(groups, nodes)
+    people, vectors, local_rows = make_people(np, nodes, groups, totals)
+    dim = int(vectors[0].shape[0]) if vectors else 0
+    matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
+    manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
+                "centroids": f"centroids-{time.time_ns()}.f32", "local": len(local_rows), "sources": sources,
+                "built_from": built_from(db_dir, model),
+                **({"stamp": stamp} if stamp else {})}
+    write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
+    return manifest
+
+
+def load_nodes(np, db_dir, model, local_performers):
+    """Every person from the gallery and each performer index: (nodes, faces per source)."""
+    sites = site_dirs(db_dir, model)
+    nodes = gallery_nodes(np, db_dir, model, local_performers, next((m["dim"] for _, m in sites), None))
+    sources = {"local": sum(n.faces for n in nodes if n.site == "local"),
+               "folder": sum(n.faces for n in nodes if n.site == "folder")}
+    for path, manifest in sites:
+        site_nodes = load_site(np, path, manifest)
+        nodes += site_nodes
+        sources[manifest["site"]] = sum(n.faces for n in site_nodes)
+    return nodes, sources
+
+
+def link_stash_ids(groups, nodes, local_performers):
+    """Step 1: Stash IDs on your performers (also for performers without a face of their own: their crawled entry
+    then becomes theirs). An ID is looked up by endpoint, so it is found in whichever of the site's databases has it."""
+    own = {n.key: i for i, n in enumerate(nodes) if n.site == "local"}
+    index = {(n.endpoint.rstrip("/"), n.key): i for i, n in enumerate(nodes) if n.endpoint and n.site != "local"}
+    for p in local_performers:
+        i = own.get(p["id"])
+        for s in p.get("stash_ids") or []:
+            j = index.get(((s.get("endpoint") or "").rstrip("/"), s.get("stash_id")))
+            if i is not None and j is not None:
+                groups.union(i, j)
+
+
+def link_names(np, groups, nodes, threshold):
+    """Step 2: people from different sources with the same name or alias are one when their faces agree."""
+    directions = [unit(np, n.total) for n in nodes]
+    by_name = {}
+    for i, n in enumerate(nodes):
+        for name in {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}:
+            by_name.setdefault(name, []).append(i)
+    for members in by_name.values():
+        if len(members) < 2 or len({origin(nodes[i]) for i in members}) < 2:
+            continue
+        pairs = sorted(((float(directions[a] @ directions[b]), a, b) for x, a in enumerate(members)
+                        for b in members[x + 1:] if origin(nodes[a]) != origin(nodes[b])), reverse=True)
+        for score, a, b in pairs:
+            if score >= threshold:
+                groups.union(a, b)
+
+
+def link_faceless(groups, nodes):
+    """Step 3: your performer without a face (none learned, or faces not learned from your library) and without a
+    Stash ID link joins the entry with their name or alias, when a source (StashDB first) has only one."""
+    by_name = entries_by_name(nodes)
+    sites = sorted({n.site for n in nodes} - {"local", "folder"}, key=lambda s: site_host(s) != "stashdb.org")
+    for i, n in enumerate(nodes):
+        if n.site != "local" or n.faces or len(groups.sources[groups.find(i)]) > 1:
+            continue
+        names = node_names(n)
+        for site in sites:
+            found = set().union(*(by_name.get((site, name), set()) for name in names))
+            if len(found) == 1 and groups.union(i, found.pop()):
+                break  # one entry: two sources' entries of the same name join only when their faces agree
+
+
+def entries_by_name(nodes):
+    """{(site, normalized name or alias): node indexes} of the sources' entries (not your performers)."""
+    by_name = {}
+    for i, n in enumerate(nodes):
+        if n.site != "local":
+            for name in node_names(n):
+                by_name.setdefault((n.site, name), set()).add(i)
+    return by_name
+
+
+def node_names(n):
+    """A node's name and aliases, normalized, without empty ones."""
+    return {norm_name(n.name), *(norm_name(a) for a in n.aliases)} - {""}
+
+
+def make_people(np, nodes, groups, totals):
+    """One person per group with faces: (people, their face directions, row -> local performer id)."""
+    members_of = {}
+    for i in range(len(nodes)):
+        members_of.setdefault(groups.find(i), []).append(i)
+    people, vectors, local_rows = [], [], {}
+    for members in members_of.values():
+        if not any(nodes[i].faces for i in members):
+            continue
+        person = make_person(nodes, members)
+        if person["local_id"] is not None:
+            local_rows[len(people)] = person["local_id"]
+        people.append(person)
+        vectors.append(unit(np, sum(nodes[i].total for i in members)))
+        if totals is not None:
+            totals[len(people) - 1] = (sum(nodes[i].total for i in members), [(nodes[i].site, nodes[i].key) for i in members])
+    return people, vectors, local_rows
+
+
+def make_person(nodes, members):
+    """The person a group stands for: named after your performer if one is in it, else the first source (StashDB
+    before others); sorts `members` that way."""
+    order = {"local": 0, "stashdb.org": 1}
+    members.sort(key=lambda i: order.get(site_host(nodes[i].site), 2))
+    local_node = next((nodes[i] for i in members if nodes[i].site == "local"), None)
+    lead = local_node or nodes[members[0]]
+    site_nodes = [nodes[i] for i in members if nodes[i].site != "local"]
+    return {"local_id": local_node.key if local_node else None, "name": lead.name,
+            "disambiguation": lead.disambiguation,
+            "image_url": next((n.image_url for n in site_nodes if n.image_url), None),
+            "gender": next((nodes[i].gender for i in members if nodes[i].gender), None),
+            "ids": {n.site: n.key for n in site_nodes}, "endpoints": {n.site: n.endpoint for n in site_nodes},
+            "faces": sum(nodes[i].faces for i in members)}
+
+
+def write_index(out, matrix, people, local_rows, manifest):
+    """Writes the index files, each through a temporary file, the manifest last. The centroids go to a new file
+    each time (Windows can't replace one that is open in an Index); older ones are removed when nothing has them
+    open, else by a later build."""
+    os.makedirs(out, exist_ok=True)
+    for name, write in ((manifest["centroids"], lambda f: matrix.tofile(f)),
+                        ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
+                        ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
+                        (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
+        tmp = os.path.join(out, f".{name}.part")
+        with open(tmp, "wb") as f:
+            write(f)
+        os.replace(tmp, os.path.join(out, name))
+    for name in os.listdir(out):
+        if re.fullmatch(r"centroids(-\d+)?\.f32", name) and name != manifest["centroids"]:
+            try:
+                os.remove(os.path.join(out, name))
+            except OSError:
+                pass  # still open in an Index (Windows)
+
+
+def gallery_version(db_dir, model):
+    """When the gallery was last saved (its manifest's updated_at), 0 without one for this model."""
+    manifest = read_json(os.path.join(db_dir, "gallery", MANIFEST), {})
+    return (manifest.get("updated_at") or 0) if manifest.get("format") == 1 and manifest.get("model") == model else 0
+
+
+def built_from(db_dir, model):
+    """What an index is built from: the gallery's version and each performer index's, by site."""
+    return {"gallery": gallery_version(db_dir, model),
+            "sites": {m.get("site"): m.get("updated_at") or 0 for _, m in site_dirs(db_dir, model)}}
+
+
+def whole(db_dir, manifest):
+    """Whether the index's centroids file holds every person of its manifest (two builds at once could leave one
+    build's file with the other's manifest, before builds took a lock)."""
+    path = os.path.join(db_dir, "index", manifest.get("centroids", "centroids.f32"))
+    try:
+        return os.path.getsize(path) == manifest.get("people", 0) * manifest.get("dim", 0) * 4
+    except OSError:
+        return False
+
+
+def index_state(db_dir, model, gallery_mtime=None):
+    """(manifest or None, stale): stale when the gallery or a performer index isn't the version the index was
+    built from, newer or older (a restored backup), or a database was added or removed. gallery_mtime: the
+    gallery's version when the caller has it loaded, else read from its manifest."""
+    manifest = read_json(os.path.join(db_dir, "index", MANIFEST), None)
+    if (not manifest or manifest.get("format") != FORMAT or manifest.get("model") != model
+            or not whole(db_dir, manifest)):
+        return None, True
+    now = built_from(db_dir, model)
+    if gallery_mtime is not None:
+        now["gallery"] = gallery_mtime or 0
+    return manifest, manifest.get("built_from") != now
+
+
+class Index:
+    """The built index, memory-mapped for matching."""
+
+    def __init__(self, np, db_dir, manifest):
+        self.np, self.manifest = np, manifest
+        out = os.path.join(db_dir, "index")
+        n, dim = manifest["people"], manifest["dim"]
+        self.centroids = np.memmap(os.path.join(out, manifest.get("centroids", "centroids.f32")), np.float32, "r",
+                                   shape=(n, dim))
+        with open(os.path.join(out, "people.jsonl"), "rb") as f:
+            self.lines = f.read().split(b"\n", n)[:n]
+        self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
+
+    def score(self, frames, weights=None):
+        """Each person's score: their best face per frame, averaged over the frames (weighted if given)."""
+        np = self.np
+        weights = list(weights) if weights is not None else [1.0] * len(frames)
+        weights = [w for faces, w in zip(frames, weights) if faces]
+        frames = [faces for faces in frames if faces]
+        if not frames:
+            return np.zeros(len(self.lines), np.float32)
+        # every face of every frame in one multiply (much faster than one per frame), then the best per frame
+        embs = np.asarray([emb for faces in frames for _, emb in faces], np.float32)
+        starts = np.cumsum([0] + [len(faces) for faces in frames[:-1]])
+        best = np.maximum.reduceat(self.centroids @ embs.T, starts, axis=1)
+        return best @ (np.asarray(weights, np.float32) / sum(weights))
+
+    def top(self, scores, exclude, threshold, top_k, genders=None):
+        """The best people at or above the threshold. With genders, people of another gender are left out; people
+        whose gender isn't known stay in."""
+        np = self.np
+        scores = scores.copy()
+        for row, local_id in self.local.items():
+            if local_id in exclude:
+                scores[row] = -1.0
+        out = []
+        for row in np.argsort(-scores):
+            if len(out) >= top_k or scores[row] < threshold:
+                break
+            person = json.loads(self.lines[row])
+            if genders and person.get("gender") and person["gender"] not in genders:
+                continue
+            out.append((float(scores[row]), person))
+        return out

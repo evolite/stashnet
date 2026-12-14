@@ -1,0 +1,166 @@
+"""Search queries learned from your own tags, on top of the fixed CLIP model.
+
+For each tag on enough indexed items, a logistic regression learns which pictures carry it, from the items' CLIP
+vectors (each the average of its frames). The vectors are whitened first (a fixed transform learned from the
+library, so every direction counts the same), which is what makes this work: it ranks items about
+twice as well as the tag's name as text. What it learns folds back into one query vector and
+a bias per tag, so a search for the tag ranks the index like any query, by its items' average vectors.
+
+Saved in <data>/search/ by Update search index: learned.npy (a row per tag: the query vector, then the bias,
+float32) and learned.json ({model, trained_at, stamp, tags: [{name, aliases, items}]} in row order), written last;
+stamp says what they were learned from, so an update with nothing changed learns nothing again.
+Numpy only.
+"""
+import hashlib
+import json
+import os
+import time
+
+MIN_ITEMS = 30  # a tag on fewer indexed items, or on all but this many, keeps searching by its name
+MAX_TRAIN = 50000  # items trained on at most, picked at random from a bigger library
+WHITEN_EPS = 1e-2  # how far the smallest directions are lifted, as a share of the largest
+L2 = 1e-3
+EPOCHS = 30
+BATCH = 256
+RATE = 1e-3
+VECTORS, META = "learned.npy", "learned.json"
+PART = ".part"  # a file being written, renamed into place when done
+
+
+def train(np, X, Y, seed=0):
+    """(query vectors [tags, dim], biases [tags]) from unit vectors X [items, dim] and 0/1 labels Y [items, tags]:
+    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike."""
+    X = np.asarray(X, np.float32)
+    Y = np.asarray(Y, np.float32)
+    mu = X.mean(0)
+    values, vecs = np.linalg.eigh(np.cov((X - mu).T))
+    P = (vecs / np.sqrt(np.maximum(values, 0) + WHITEN_EPS * values.max())).astype(np.float32)
+    Z = (X - mu) @ P
+    rng = np.random.default_rng(seed)
+    W = np.zeros((Z.shape[1], Y.shape[1]), np.float32)
+    b = np.zeros(Y.shape[1], np.float32)
+    share = Y.mean(0)
+    weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
+    m_w, v_w, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
+    for _ in range(EPOCHS):  # Adam
+        for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
+            t += 1
+            grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
+            g_w, gb = Z[idx].T @ grad + L2 * W, grad.sum(0)
+            m_w, v_w = 0.9 * m_w + 0.1 * g_w, 0.999 * v_w + 0.001 * g_w ** 2
+            mb, vb = 0.9 * mb + 0.1 * gb, 0.999 * vb + 0.001 * gb ** 2
+            W -= RATE * (m_w / (1 - 0.9 ** t)) / (np.sqrt(v_w / (1 - 0.999 ** t)) + 1e-8)
+            b -= RATE * (mb / (1 - 0.9 ** t)) / (np.sqrt(vb / (1 - 0.999 ** t)) + 1e-8)
+    Q = P @ W  # (x - mu) P W + b = x Q + (b - mu Q)
+    return Q.T.copy(), (b - mu @ Q).astype(np.float32)
+
+
+def with_parents(items, parents):
+    """items ({item: {tag names}}) with each tag's parents added, up the tree, where the parent is on an item
+    itself: a kind of a tag counts as the tag (Sloppy Blowjob as Blowjob), while a category only used to sort
+    tags (Acts) isn't added. Offline this raised the tags it changed (Ass 0.29-0.35 to 0.36-0.44 average
+    precision) and left the rest as they were."""
+    used = set().union(*items.values()) if items else set()
+    lineage = {}
+
+    def up(name):
+        if name not in lineage:
+            lineage[name] = ancestors(name, parents, used)
+        return lineage[name]
+
+    return {item: names.union(*(up(n) for n in names)) for item, names in items.items()}
+
+
+def ancestors(name, parents, used):
+    """The parents of tag `name`, up the tree, that are in `used`; a parent not in `used` ends that branch."""
+    found, todo = set(), [name]
+    while todo:
+        for parent in parents.get(todo.pop(), []):
+            if parent in used and parent not in found:
+                found.add(parent)
+                todo.append(parent)
+    return found
+
+
+def learnable(labels, least=MIN_ITEMS):
+    """Tag names in `labels` (a set of names per item) on at least `least` items and missing from as many, most
+    used first."""
+    counts = {}
+    for names in labels:
+        for name in names:
+            counts[name] = counts.get(name, 0) + 1
+    return sorted((n for n, c in counts.items() if least <= c <= len(labels) - least), key=lambda n: -counts[n])
+
+
+def fit(np, X, labels, seed=0):
+    """(names, query vectors, biases, items per tag) for every learnable tag of items X with `labels`."""
+    names = learnable(labels)
+    if not names:
+        return [], np.zeros((0, X.shape[1]), np.float32), np.zeros(0, np.float32), []
+    column = {n: j for j, n in enumerate(names)}
+    Y = np.zeros((len(labels), len(names)), np.float32)
+    for i, item_names in enumerate(labels):
+        for name in item_names:
+            if name in column:
+                Y[i, column[name]] = 1
+    counts = [int(c) for c in Y.sum(0)]
+    if len(X) > MAX_TRAIN:
+        pick = np.random.default_rng(seed).choice(len(X), MAX_TRAIN, replace=False)
+        X, Y = X[pick], Y[pick]
+        keep = (Y.sum(0) > 0) & (Y.sum(0) < len(Y))
+        names, Y, counts = [n for n, k in zip(names, keep) if k], Y[:, keep], [c for c, k in zip(counts, keep) if k]
+    Q, bias = train(np, X, Y, seed)
+    return names, Q, bias, counts
+
+
+def stamp(tags, aliases, sources):
+    """A digest of what the queries are learned from: the items' tags, the tags' aliases, and what the index read
+    of each item (its src), so an update that changed none of them learns nothing again."""
+    data = json.dumps([sorted((k, sorted(v)) for k, v in tags.items()), sorted((k, sorted(v)) for k, v in aliases.items()),
+                       sorted(sources.items())], separators=(",", ":"))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def save(np, search_dir, model, names, weights, bias, counts, aliases=None, stamp=None):
+    aliases = aliases or {}
+    os.makedirs(search_dir, exist_ok=True)
+    rows = np.concatenate([np.asarray(weights, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
+    with open(os.path.join(search_dir, VECTORS + PART), "wb") as f:
+        np.save(f, rows)
+    os.replace(os.path.join(search_dir, VECTORS + PART), os.path.join(search_dir, VECTORS))
+    meta = {"model": model, "trained_at": int(time.time()), "stamp": stamp,
+            "tags": [{"name": n, "aliases": list(aliases.get(n, [])), "items": c} for n, c in zip(names, counts)]}
+    with open(os.path.join(search_dir, META + PART), "w") as f:
+        json.dump(meta, f)
+    os.replace(os.path.join(search_dir, META + PART), os.path.join(search_dir, META))
+
+
+def key(text):
+    return " ".join(str(text).lower().split())
+
+
+class Learned:
+    """The saved tag queries; find(text) -> (tag name, query vector, bias) when the text names a learned tag (its
+    name or an alias, any case), else None."""
+
+    def __init__(self, np, search_dir, model):
+        self.by_text, self.tags, self.stamp = {}, [], None
+        try:
+            with open(os.path.join(search_dir, META)) as f:
+                meta = json.load(f)
+            rows = np.load(os.path.join(search_dir, VECTORS))
+        except (OSError, ValueError):
+            return
+        if meta.get("model") != model or len(rows) != len(meta.get("tags") or []):
+            return
+        self.tags, self.stamp = meta["tags"], meta.get("stamp")
+        found = [(tag["name"], row[:-1], float(row[-1])) for row, tag in zip(rows, self.tags)]
+        for entry, tag in zip(found, self.tags):
+            self.by_text.update({key(a): entry for a in tag.get("aliases", [])})
+        self.by_text.update({key(entry[0]): entry for entry in found})  # a name wins over another tag's alias
+
+    def __len__(self):
+        return len(self.tags)
+
+    def find(self, text):
+        return self.by_text.get(key(text))

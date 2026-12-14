@@ -1,0 +1,107 @@
+/* Layout only: colours, fonts and borders come from Stash and the user's theme. */
+.stashnet-page { max-width: 1180px; padding-bottom: 2rem; }
+.stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+.stashnet-version { font-size: 0.55em; font-weight: normal; }
+.stashnet-links { display: flex; gap: 1rem; }
+.stashnet-card { display: block; padding: 0.25rem 0.9rem; margin-bottom: 0.5rem; }
+.stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
+  padding: 0.5rem 0; overflow-wrap: anywhere; }
+.stashnet-card > * + * { border-top: 1px solid rgba(128, 128, 128, 0.25); }
+.stashnet-below { grid-column: 2 / -1; }
+.stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
+.stashnet-actions { display: flex; gap: 0.4rem; }
+.stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; align-items: center; }
+.stashnet-add .btn, .stashnet-actions .btn, .stashnet-segments .btn { white-space: nowrap; }
+.stashnet-list summary { cursor: pointer; list-style: none; }
+.stashnet-list summary::-webkit-details-marker { display: none; }
+.stashnet-tests, .stashnet-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+.stashnet-tests { margin-top: 0.75rem; }
+.stashnet-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+.stashnet-panels > .card { display: block; padding: 0.9rem; margin: 0; }
+.stashnet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.stashnet-thumb { position: relative; aspect-ratio: 16 / 9; background: rgba(128, 128, 128, 0.15); }
+.stashnet-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.stashnet-thumb .badge { position: absolute; right: 0.3rem; bottom: 0.3rem; }
+.stashnet-name { margin-top: 0.3rem; overflow-wrap: anywhere; }
+.stashnet-score { height: 4px; margin-top: 0.3rem; background: rgba(128, 128, 128, 0.25); }
+.stashnet-score i { display: block; height: 100%; background: currentColor; }
+.stashnet-query { text-align: center; font-size: 1.1rem; padding: 1.5rem 0; }
+.stashnet-field { display: flex; gap: 0.4rem; }
+.stashnet-within { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.6rem; }
+.stashnet-within label { margin: 0; }
+.stashnet-field select { width: auto; }
+.stashnet-match { display: flex; gap: 0.5rem; align-items: center; width: 100%; padding: 0.3rem 0; background: none;
+  border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; }
+.stashnet-match img { width: 3rem; height: 2rem; object-fit: contain; }
+.stashnet-picked { margin-top: 0.75rem; }
+.stashnet-picked .btn { display: block; margin-top: 0.5rem; }
+.stashnet-code { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; margin: 0; }
+@media (max-width: 900px) {
+  .stashnet-panels { grid-template-columns: minmax(0, 1fr); }
+}
+.stashnet-picker { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 0; }
+.stashnet-choice { display: grid; grid-template-columns: 1rem minmax(0, 1fr); gap: 0.75rem; align-items: start; width: 100%;
+  text-align: left; color: inherit; background: none; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 0.5rem;
+  padding: 0.7rem 0.9rem; }
+.stashnet-choice:hover { background: rgba(128, 128, 128, 0.08); }
+.stashnet-choice.active { border-color: var(--primary, #8b5cf6); background: rgba(128, 128, 128, 0.12); }
+.stashnet-dot { width: 0.9rem; height: 0.9rem; margin-top: 0.2rem; border-radius: 50%; border: 2px solid rgba(128, 128, 128, 0.6); }
+.stashnet-choice.active .stashnet-dot { border-color: var(--primary, #8b5cf6); background: var(--primary, #8b5cf6); }
+.stashnet-choice-name { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+/* features: chosen first, each folds to one line once chosen */
+.stashnet-features { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
+.stashnet-features-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; }
+.stashnet-features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0.75rem; align-items: start; }
+.stashnet-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.3); background: var(--card, rgba(128, 128, 128, 0.06)); color: inherit; }
+.stashnet-feature-choose { border-color: var(--primary, #8b5cf6); }
+.stashnet-feature-closed { flex-direction: row; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+  padding: 0.6rem 0.9rem; cursor: pointer; }
+.stashnet-feature-closed:hover { background: rgba(128, 128, 128, 0.12); }
+.stashnet-feature-head { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; color: inherit;
+  background: none; border: 0; padding: 0; }
+.stashnet-feature-head:disabled { cursor: default; }
+.stashnet-feature-name { font-weight: 600; flex: 0 0 auto; }
+.stashnet-feature-head .stashnet-feature-name { flex: 1; }
+.stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stashnet-feature .stashnet-picker { padding: 0.25rem 0; }
+.stashnet-choice:disabled { opacity: 0.5; cursor: default; }
+.stashnet-inline-form { margin: 0.35rem 0; }
+.stashnet-stepper { flex-wrap: nowrap; width: auto; }
+.stashnet-stepper-value { flex: 0 0 5.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.stashnet-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
+.stashnet-section { margin-top: 1.5rem; }
+.stashnet-section > h5 { margin-bottom: 0; }
+.stashnet-progress { height: 4px; margin: 0.3rem 0; }
+.stashnet-tasks-link { padding: 0.4rem 0; }
+.stashnet-flow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; }
+.stashnet-flow-wide { grid-column: 1 / -1; }
+.stashnet-flow-legend { display: flex; justify-content: flex-end; gap: 0.9rem; color: var(--text-muted, #a39cbd); margin-bottom: -0.25rem; }
+.stashnet-flow-legend i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.3rem; }
+.stashnet-flow-legend i.good, .stashnet-flow-bars.active .stashnet-lane.good .stashnet-lane-step { background: var(--primary, #8b5cf6); }
+.stashnet-flow-legend i.time, .stashnet-flow-bars.active .stashnet-lane.time .stashnet-lane-step { background: #e76624; }
+.stashnet-flow-bars { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
+.stashnet-lane { position: relative; display: block; height: 1rem; }
+.stashnet-lane-before, .stashnet-lane-step { position: absolute; top: 0.25rem; height: 0.5rem; }
+.stashnet-lane-before { left: 0; background: rgba(128, 128, 128, 0.2); border-radius: 0.25rem 0 0 0.25rem; }
+.stashnet-lane-step { border-radius: 0 0.25rem 0.25rem 0; }
+.stashnet-lane-step:first-child { border-radius: 0.25rem; }
+.stashnet-lane.good .stashnet-lane-step { background: rgba(160, 150, 200, 0.45); }
+.stashnet-lane.time .stashnet-lane-step { background: rgba(231, 102, 36, 0.4); }
+.stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--text-muted, #a39cbd); }
+.stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
+.stashnet-feature-closed.open { border-color: var(--primary, #8b5cf6); background: rgba(128, 128, 128, 0.12); }
+.stashnet-feature-toggle { padding: 0 0 0.5rem; }
+.stashnet-limit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.stashnet-also { text-transform: uppercase; letter-spacing: 0.05em; margin: 0.25rem 0 0.4rem; }
+.stashnet-feature-panel .stashnet-flow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.stashnet-source { margin-top: 0.2rem; }
+.stashnet-source::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
+  margin-right: 0.4rem; background: currentColor; }
+.stashnet-source.none { color: #5ed3a0; }
+.stashnet-source.generated, .stashnet-source.mixed, .stashnet-source.previewsClips { color: #e8b44a; }
+.stashnet-source.files { color: #f08a5d; }
+/* a fold-out box outside Features (Face databases): the box, then its ? */
+.stashnet-fold { margin: 0.75rem 0 0.5rem; }
+.stashnet-add .input-group { flex: 1; }

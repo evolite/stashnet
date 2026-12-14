@@ -1,0 +1,38 @@
+name: StashNet
+description: "Performer suggestions, visual search and text reading for Stash. Set it up in Settings → Tools → StashNet: features and settings are chosen there, not here."
+url: https://github.com/evolite/stashnet
+version: 0.19.1
+exec:
+  - python3
+  - "{pluginDir}/stashnet.py"
+interface: raw
+ui:
+  javascript:
+    - stashnet.js
+  css:
+    - stashnet.css
+tasks:
+  - name: Update performer gallery
+    description: "Performers: learns what your performers look like for performer suggestions, as much as chosen on Settings → Tools → StashNet, and updates the performer indexes you added. Only what's new is read again."
+    defaultArgs:
+      mode: update_faces
+  - name: Update search index
+    description: "Visual search: learns what each scene, marker and image looks like. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    defaultArgs:
+      mode: update_search
+  - name: Read text
+    description: "Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    defaultArgs:
+      mode: update_text
+hooks:
+  - name: Auto-update
+    description: "Runs the updates of the features that are on, after edits and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."
+    triggeredBy:
+      - Performer.Create.Post
+      - Performer.Update.Post
+      - Scene.Create.Post
+      - Scene.Update.Post
+      - Image.Create.Post
+      - Image.Update.Post
+      - SceneMarker.Create.Post
+      - SceneMarker.Update.Post

@@ -1,0 +1,90 @@
+site_name: StashNet
+site_description: Machine learning for your self-hosted media library, on your own GPU or CPU
+site_url: https://evolite.github.io/stashnet/
+repo_url: https://github.com/evolite/stashnet
+repo_name: evolite/stashnet
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  variant: classic
+  logo: icon.svg
+  favicon: favicon.svg
+  font: false  # Sora and Martian Mono are self-hosted (slashdir design system)
+  palette:
+    # dark only: the slashdir design system has no light tokens yet
+    - scheme: slate
+      primary: custom
+      accent: custom
+  features:
+    - navigation.sections
+    - navigation.instant
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Quick start: getting-started/tldr.md
+      - System Requirements: getting-started/requirements.md
+      - Your Stash Library: getting-started/stash-library.md
+      - Installation (Linux): getting-started/installation-linux.md
+      - Installation (Windows): getting-started/installation-windows.md
+      - Installation (Mac): getting-started/installation-mac.md
+      - Installation without Docker: getting-started/installation-no-docker.md
+      - Configuration: getting-started/configuration.md
+  - Features:
+      - Performer Learning: features/performer-learning.md
+      - Content Indexing: features/content-indexing.md
+      - Text Reading (OCR): features/text-reading.md
+      - Performer Suggestions: features/performer-suggestions.md
+      - Visual Search: features/visual-search.md
+      - Similar: features/similar.md
+      - For You: features/for-you.md
+      - Duplicates: features/duplicate-clips.md
+  - Tools:
+      - StashNet: tools/stashnet.md
+      - StashNet Playground: tools/playground.md
+  - Developers:
+      - Plugin API: developers/plugin-api.md
+      - Problems and errors: developers/plugin-api-troubleshooting.md
+      - Index Format: developers/index-format.md
+  - Reference:
+      - Accuracy: reference/accuracy.md
+      - Performance: reference/performance.md
+      - Speed Improvements: reference/speed.md
+      - stashnet-ml: reference/stashnet-ml.md
+      - Troubleshooting: reference/troubleshooting.md
+
+extra_css:
+  - assets/slashdir/slashdir.css
+  - stylesheets/slashdir-docs.css
+
+plugins:
+  - glightbox  # click a diagram to see it full size, built into Zensical
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/evolite/stashnet
+
+copyright: StashNet is MIT licensed. Models are licensed separately - buffalo_l (performers) for non-commercial use only; SigLIP (search) and PP-OCRv5 (text) Apache-2.0.

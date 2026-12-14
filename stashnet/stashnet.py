@@ -1,0 +1,4551 @@
+"""StashNet: machine learning for Stash: performer suggestions, visual search and text reading (raw-interface plugin; numpy is pip-installed on first run).
+
+Face detection and embeddings come from an Immich machine-learning container (CUDA / ROCm / OpenVINO / CPU),
+reached at the "mlUrl" plugin setting (or FACE_ML_URL). This script keeps a gallery of face embeddings per performer
+(<data>/gallery/, in the same format as a performer index) and matches faces against it.
+
+The gallery is built in two phases (task "Update performer gallery", incremental):
+  1. profile pictures and the faces/ drop folder
+  2. mining: frames from scenes and images the performer is tagged in. A face is only learned when it matches the
+     performer's existing faces and nobody else better (see accept_faces), so untagged co-stars are never learned.
+
+Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a Stash link), `limit` caps results, and
+`problem` is null or why there is no answer; a failed call means a bad request or a bug.
+  identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, genders?,
+            limit?: per face};
+            needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
+            without an image: scores span all frames, box is [])
+  search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
+            at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
+            marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
+            is false or Learn your tags (the learnTags setting) is off
+  similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
+  for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
+            images, leaving those out; a random sample of them each call, so the order changes
+  duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],
+                  markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
+                  other, both to clips), best copy first; what to do with the others is up to the caller
+            {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
+  check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved
+  health    {checks?: true or [check ids], only those} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
+            search: quick|fewer|all|false|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
+            external: [{site, name, performers, source: stashnet|index|link|folder, version, updated_at}],
+            built_at, learning: databases|one|all|null (not chosen), auto_update: {on, next_at}, task_error}, search: {problem, model,
+            pictures, marker, image, scene, built_at, learned_tags, learn_tags, task_error}, checks?: [{id, feature, status, ok, total, items}]}
+  update_faces   updates the performer gallery -> {performers, learned, new, failed}; reads as much of the library as
+            the faceLearning setting says (all, one item per performer, databases: the performer indexes alone)
+  update_search  builds the visual search index (search.py): CLIP vectors of several frames across each marker (its
+            screenshot and frames up to its end, or 20 s) and each clip, an image's thumbnail, and each tile of a
+            scene's scrubber sprite (decoded frames for a scene without one), then learns a query per tag on
+            enough items (learned.py)
+  update_text    reads the text in new and changed scenes and images (OCR) into search/text.json, for the studio and
+            text modes -> {read, new, failed, unreadable}; needs Text reading on, not Visual search
+  sources   {} -> {problem, catalogs: [{url, name, problem}], sources: [{site, name, performers, bytes, genders,
+            added, connected, catalog, version, updated_at}]}: the performer indexes that can be added, those of each
+            catalog added
+  add_index     {source, catalog} or {url} -> {problem, site, performers, catalog}: adds an index from a catalog, or
+            by link an index .zip or a catalog ({url, name, indexes}), and downloads an index now
+  remove_index  {site} or {catalog} -> {problem}: removes an index added by link or from a catalog, with its files;
+            or a catalog with its indexes. faces.external says which can be removed (source "link" or "catalog")
+  (hook)    args.hookContext from Stash: with the autoUpdate setting, any edit queues "Update performer gallery",
+            "Update search index" and "Read text" (after the search index), each once it has been run by hand; edits
+            while they run queue them once more after. health queues them when they haven't run for a day
+
+Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
+StashNet), ml_unreachable, faces_model and search_model (the model doesn't
+run), gallery_empty, index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
+(catalogs), not_removable (remove_index).
+"""
+
+import base64
+import collections
+import contextlib
+import functools
+import hashlib
+import io
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import zipfile
+import zlib
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# Sibling modules: one file lock on Linux, macOS and Windows; the unified people index; the visual search index.
+import filelock  # noqa: E402
+import learned  # noqa: E402
+import people  # noqa: E402
+import search  # noqa: E402
+import text  # noqa: E402
+
+np = None  # numpy, set by main() (people.ensure_numpy)
+PLUGIN_ID = "stashnet"
+VERSION = "0.19.1"
+API = 2  # reported by health; raised when a change breaks callers (2: 0.19 renamed the index modes)
+# What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
+# one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
+CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "health", "update_faces", "update_search",
+                "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text"]
+DATA_DIR = "stashnet"
+MANIFEST = people.MANIFEST
+IMAGE_KEY = "image:"
+SCENE_KEY = "scene:"
+PART = ".part"  # a file being written, renamed into place when done
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+ONE_FRAME = ("-frames:v", "1")
+LIST_SPLIT = re.compile(r"[\s,]+")
+
+
+def env(name, default, kind=float):
+    return kind(os.environ.get(name, default))
+
+
+ML_URL = os.environ.get("FACE_ML_URL", "http://immich-ml:3003").rstrip("/")
+RETRY_FILE = "retry.json"  # what failed for a reason that can pass; tried again next update
+FAILED_FILE = "failed.json"  # what can never be read
+LEARN_FROM_SCENES = True  # off only in tests
+MODEL = "buffalo_l"  # every performer index (yours and those you add) is built with it; not a setting
+# Visual search. SigLIP ViT-B-16 at 384 px: SigLIP2 and the SO400M models have text encoders of 1.1 GB and more,
+# which Immich ML couldn't prepare for an AMD GPU next to the face models in 32 GB of RAM.
+CLIP_MODEL = "ViT-B-16-SigLIP-384__webli"
+SCENE_FRAME_EVERY = env("SEARCH_SCENE_FRAME_EVERY", "60")  # seconds of video per indexed frame
+SCENE_FRAMES = (3, env("SEARCH_SCENE_FRAMES_MAX", "12", int))  # fewest and most frames per scene without a sprite
+# A scene is read from Stash's scrubber sprite: 81 tiles of 160 px, one every duration/81 seconds. Measured on one
+# scene, each tile's vector is closest to the full 1280 px frame of its moment (0.83-0.87, against at most 0.82 for
+# the scene's other frames), so tiles keep what is shown while covering the whole scene, without decoding video.
+# Bump when the way scenes are read changes: they are read again.
+SCENE_RULES = 2
+# A marker or clip is read from frames spread over it, so a search finds what it shows after its first moment: one
+# per CLIP_FRAME_EVERY seconds, within CLIP_SEARCH_FRAMES. A marker without an end covers MARKER_LENGTH seconds.
+CLIP_FRAME_EVERY = env("SEARCH_CLIP_FRAME_EVERY", "4")
+CLIP_SEARCH_FRAMES = (3, env("SEARCH_CLIP_FRAMES_MAX", "8", int))
+MARKER_LENGTH = 20  # also the length of Stash's marker preview, which a marker's first 20 s are read from
+# Bump when the way markers and clips are read changes: they are read again (pictures already in the index that are
+# read the same way keep their vectors).
+CLIP_RULES = 1
+# Visual search levels (Tools → StashNet): every how-many-th sprite tile of a scene is read, and the most frames of
+# a clip. Markers are read in full at every level. Measured on 158k pictures (Accuracy): fewer reads 77k with 97% of
+# the tag search quality, quick 51k with 95%; a scene's moment is placed to ~1 min and ~4 min instead of 26 s.
+SEARCH_LEVELS = {"all": (1, CLIP_SEARCH_FRAMES[1]), "fewer": (3, 3), "quick": (9, 2)}
+SEARCH_LEVEL = "all"
+# The model sees 384 px, so frames for search are decoded with their short side at most SEARCH_SIDE (faces need
+# more: FACE_SCALE). Measured on a 1080p file: ~15% less ffmpeg CPU and faster Immich ML calls than 1280 px.
+SEARCH_SIDE = 448
+SEARCH_SCALE = (f"scale='if(gt(iw,ih),-2,min({SEARCH_SIDE},iw))':'if(gt(iw,ih),min({SEARCH_SIDE},ih),-2)'"
+                ":flags=bilinear")
+FACE_SCALE = "scale='min(1280,iw)':-2"
+# A clip or a short stretch of a scene is decoded by one ffmpeg run (its keyframes, keeping the ones needed): about
+# 3x less CPU than a run per frame for clips, 1.5x for 20 s of a scene. Past these lengths, decoding every keyframe
+# costs more than seeking to each frame: scenes are larger files (53 s of one took 2.7 s, seeking 1.0 s).
+ONE_RUN_UPTO = {"clip": 120, "scene": 30}
+# The search index build decodes on the CPU and embeds on Immich ML's GPU; with 3 workers both sat half idle, so
+# it reads WORKERS items at once. Immich ML takes one picture per request, and 4 at once already reach its
+# throughput, so more are held back (leaving room for identify and search calls during a build).
+ML_SEARCH_SLOTS = threading.Semaphore(env("SEARCH_ML_REQUESTS", "4", int))
+MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
+# Text in frames (the studio mode, text.py): PaddleOCR's PP-OCRv5 mobile, which Immich ML downloads by default and
+# stashnet-ml serves too, with the options measured in #29
+OCR_MODEL = "PP-OCRv5_mobile"
+OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxResolution": 736, "minScore": 0.5}},
+                       "recognition": {"modelName": OCR_MODEL, "options": {"minScore": 0.8}}}}
+TEXT_FRAMES = (0.03, 0.25, 0.5, 0.75, 0.97)  # where a video is read: averaged into one picture, else one by one
+TEXT_FILE, TEXT_RETRY_FILE, TEXT_FAILED_FILE = "text.json", "text-retry.json", "text-failed.json"
+# Matching compares faces with each performer's average face, averaged over CLIP_FRAMES frames of a clip. The
+# default 0.25 favours finding the performer, since a person picks from the list; 0.35 and 0.40 put fewer wrong
+# performers on top (docs: Configuration, Choosing a match threshold).
+MATCH_THRESHOLD = env("FACE_MATCH_THRESHOLD", "0.25")
+MATCH_THRESHOLD_CLIP = env("FACE_MATCH_THRESHOLD_CLIP", "0.25")
+CLIP_FRAMES = env("FACE_CLIP_FRAMES", "8", int)
+SAVE_SECONDS = 60  # every update (faces, search index, text) stores what it has read at least this often
+SEARCH_SLOW_SECONDS = 600  # an item read for longer than this is named in the log, once
+SEARCH_FAILS_IN_A_ROW = 20  # items failing in a row (not for good) that stop an update: the ML server is down
+SEARCH_TIMEOUTS = 3  # updates in a row an item times out in before it waits until it changes (failed.json)
+MINE_SCENES = env("FACE_MINE_SCENES", "8", int)
+MINE_IMAGES = env("FACE_MINE_IMAGES", "12", int)
+MINE_FRAMES = (0.15, 0.38, 0.62, 0.85)[: env("FACE_MINE_FRAMES", "4", int)]
+MAX_PER_PERFORMER = env("FACE_MAX_PER_PERFORMER", "16", int)
+# Face learning, speed against accuracy: how much of your library Update performer gallery reads. all (up to MINE_SCENES
+# scenes and MINE_IMAGES images per performer, from the files), previews (as many, from what Stash generated), one
+# (their profile picture and one scene, else one image, from what Stash generated: ~9 times less) or databases
+# (nothing: the performer indexes alone). How they compare: docs, Accuracy.
+# Chosen on the Tools page (the faceLearning setting); until then nothing is read, unless faces were learned before.
+LEARNING_MODES = ("off", "databases", "one", "previews", "all")
+PREVIEW_MARK = "~preview"  # an item in mined.json read from what Stash generated: "all" reads its file again
+FACE_LEARNING = os.environ.get("FACE_LEARNING", "").strip().lower()
+FACE_LEARNING = FACE_LEARNING if FACE_LEARNING in LEARNING_MODES else ""
+
+
+def learning(root):
+    """The Performers feature: the setting (off, databases, one, previews, all), else "all" where faces were learned before it
+    existed, else None (not chosen yet: nothing is read)."""
+    if FACE_LEARNING:
+        return FACE_LEARNING
+    return "all" if people.read_json(os.path.join(root, "gallery", MANIFEST), {}).get("performers") else None
+
+
+def reads_nothing(root):
+    return learning(root) in (None, "off", "databases")
+
+
+# The Visual search and Text reading features once chosen (visualSearch: a level of SEARCH_LEVELS or False; readText:
+# "files", "previews" or False), else None. A library with a search index from before they could be chosen has Visual search at
+# "all" and Text reading as it was.
+VISUAL_SEARCH = None
+READ_TEXT_CHOSEN = "FACE_READ_TEXT" in os.environ
+
+
+def search_choice(value):
+    """The visualSearch setting: a level (quick, fewer, all), or False for off; true counts as all."""
+    text = str(value).strip().lower()
+    if value is True or text == "true":
+        return "all"
+    if text in SEARCH_LEVELS:
+        return text
+    return False
+
+
+def search_feature(root):
+    if VISUAL_SEARCH is not None:
+        return VISUAL_SEARCH
+    return "all" if os.path.exists(os.path.join(root, "search", MANIFEST)) else None
+
+
+def text_feature(root):
+    """Text reading's choice; it doesn't need Visual search (it has its own task, Read text)."""
+    if READ_TEXT_CHOSEN:
+        return READ_TEXT
+    return False if os.path.exists(os.path.join(root, "search", MANIFEST)) else None
+
+
+def features(root):
+    """What health reports: each feature's choice, None while not chosen."""
+    return {"faces": learning(root), "search": search_feature(root), "text": text_feature(root)}
+
+
+def cpu_limit(cgroup="/sys/fs/cgroup"):
+    """The CPUs a container limit (docker --cpus, cgroup v2 or v1) allows, or None without one."""
+    try:
+        with open(os.path.join(cgroup, "cpu.max")) as f:
+            quota, period = f.read().split()[:2]
+        if quota != "max":
+            return max(1, -(-int(quota) // int(period)))
+    except (OSError, ValueError):
+        pass
+    try:
+        with open(os.path.join(cgroup, "cpu", "cpu.cfs_quota_us")) as f:
+            quota = int(f.read())
+        with open(os.path.join(cgroup, "cpu", "cpu.cfs_period_us")) as f:
+            period = int(f.read())
+        if quota > 0 and period > 0:
+            return max(1, -(-quota // period))
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def available_cpus():
+    """The CPU cores Stash may use: those it's pinned to (--cpuset-cpus), within a container's CPU limit (--cpus)."""
+    try:
+        count = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        count = os.cpu_count() or 2
+    limit = cpu_limit()
+    return min(count, limit) if limit else count
+
+
+def worker_count(value):
+    """Items read at once by the performer gallery and search index updates; 0 (the default) is half the CPU cores
+    Stash may use."""
+    count = int(float(value))
+    return count if count > 0 else max(1, available_cpus() // 2)
+
+
+WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
+search.THREADS = WORKERS
+AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
+    env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
+# Learn your tags (the learnTags setting, on unless turned off): Update search index learns a query per tag
+# (learned.py, ~7 s for 16,000 tagged items, nothing when nothing changed); off, searches read tag names as words.
+LEARN_TAGS = os.environ.get("FACE_LEARN_TAGS", "").lower() not in ("0", "false", "no", "off")
+def text_choice(value):
+    """The readText setting: "files" (true counts as files), "previews", or False for off."""
+    value = str(value).strip().lower()
+    if value in ("1", "true", "yes", "on", "files"):
+        return "files"
+    return "previews" if value == "previews" else False
+
+
+READ_TEXT = text_choice(os.environ.get("FACE_READ_TEXT", ""))
+
+
+def text_minutes(value):
+    """The textMaxMinutes setting: Read text reads scenes and clips up to this many minutes long; 0 reads all."""
+    try:
+        return max(0, int(float(value)))
+    except (TypeError, ValueError):
+        return 0
+
+
+TEXT_MAX_MINUTES = text_minutes(os.environ.get("FACE_TEXT_MAX_MINUTES", "0"))
+
+
+def text_to_read(sources, read):
+    """What Read text works on, from Stash.text_sources: all of it, but with a longest length (textMaxMinutes) a
+    longer scene or clip only when its text is already read, so that text is kept rather than dropped."""
+    if not TEXT_MAX_MINUTES:
+        return sources
+    limit = TEXT_MAX_MINUTES * 60
+    return {code: source for code, source in sources.items()
+            if not source[2] or source[2] <= limit or (read.get(code) or {}).get("src") == source[0]}
+AUTO_DAILY = 24 * 3600  # with nothing edited, auto-update still runs this often (new performer indexes)
+FACE_TASK = "Update performer gallery"
+SEARCH_TASK = "Update search index"
+TEXT_TASK = "Read text"  # auto-update queues it after SEARCH_TASK has ended, not beside it
+TASKS = {"update_faces": FACE_TASK, "update_search": SEARCH_TASK, "update_text": TEXT_TASK}
+AUTO_STALE = 20 * 60  # updates queued or last heard from this long ago are taken as dead (killed, cancelled)
+# A suggestion fetches all its clip frames at once: ffmpeg decodes on the CPU (16 cores here), Immich runs on the
+# GPU, so 7 frames take one round instead of three (4K: 1.3 s -> 0.6 s).
+# the frame on screen was picked by the user, so it counts this many times; the other frames come from the
+# CLIP_WINDOW seconds around it when its time is known
+CURRENT_WEIGHT = env("FACE_CURRENT_WEIGHT", "2", float)
+TRACK_SIMILARITY = env("FACE_TRACK_SIMILARITY", "0.4", float)  # how alike a face in another frame must be to count as the same person
+CLIP_WINDOW = env("FACE_CLIP_WINDOW", "12", float)
+IDENTIFY_WORKERS = env("FACE_IDENTIFY_WORKERS", str(max(1, CLIP_FRAMES - 1)), int)
+# Tagging already confirms who is in an item, so a face only has to resemble the tagged performer: different
+# people score >= 0.25 against each other in under 0.1% of pairs (buffalo_l). It's still rejected when it
+# resembles another tagged performer, or an untagged known performer clearly better (UNTAGGED_GUARD).
+ACCEPT_SOLO = env("FACE_ACCEPT_SOLO", "0.25")
+ACCEPT_MULTI = env("FACE_ACCEPT_MULTI", "0.30")
+MULTI_MARGIN = 0.05
+UNTAGGED_GUARD = 0.35
+DUPLICATE = 0.92
+BOOTSTRAP_FRAMES = 3
+BOOTSTRAP_AGREE = 0.40
+PROFILE_MIN_SCORE = 0.5
+PROFILE_UPSCALE_BELOW = 480
+# Bump when the learning rules change: items examined under older rules are examined again.
+RULES = 2
+LEARN_MIN_HEIGHT = env("FACE_LEARN_MIN_HEIGHT", "90")
+LEARN_MIN_SCORE = env("FACE_LEARN_MIN_SCORE", "0.8")
+
+
+def learnable(box):
+    """Only sharp, reasonably large faces are learned; small or doubtful ones give noisy embeddings."""
+    return box[3] - box[1] >= LEARN_MIN_HEIGHT and box[5] >= LEARN_MIN_SCORE
+
+
+def log(level, msg):
+    print(f"\x01{level}\x02{msg}", file=sys.stderr, flush=True)
+
+
+def unit(v):
+    n = float(np.linalg.norm(v))
+    return v / n if n else v
+
+
+# links from before databases were managed in Tools → StashNet, moved into databases.json once
+LEGACY_DATABASE_URLS = [u for u in LIST_SPLIT.split(os.environ.get("FACE_DATABASE_URLS", "")) if u]
+GENDERS = {"FEMALE", "MALE", "TRANSGENDER_FEMALE", "TRANSGENDER_MALE", "INTERSEX", "NON_BINARY"}
+
+
+def parse_genders(value):
+    """Stash genders from a list or a comma-separated text, any case, spaces or underscores; empty: everyone."""
+    items = value if isinstance(value, list) else re.split(r"[,;]+", str(value or ""))
+    chosen = {re.sub(r"[\s-]+", "_", str(g).strip()).upper() for g in items if str(g).strip()}
+    unknown = chosen - GENDERS
+    if unknown:
+        raise ValueError(f"unknown gender {', '.join(sorted(unknown))}: use {', '.join(sorted(GENDERS))}")
+    return chosen
+
+
+SUGGEST_GENDERS = parse_genders(os.environ.get("FACE_SUGGEST_GENDERS", ""))
+
+
+def auto_update_setting(settings, current):
+    if settings.get("autoUpdate") is not None:
+        return settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
+    if settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
+        return float(settings["autoUpdateHours"]) > 0
+    return current
+
+
+def face_learning_setting(settings, current):
+    mode = (setting_text(settings, "faceLearning") or "").lower()
+    if not mode:
+        return current
+    if mode not in LEARNING_MODES:
+        log("w", f"Performers: {mode!r} isn't one of {', '.join(LEARNING_MODES)}; using {current or 'none'}")
+        return current
+    return mode
+
+
+def genders_setting(settings, current):
+    if not setting_text(settings, "suggestGenders"):
+        return current
+    try:
+        return parse_genders(settings["suggestGenders"])
+    except ValueError as e:
+        log("w", f"Suggest genders: {e}")
+        return current
+
+
+def configure(stash):
+    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
+    global ML_URL, MATCH_THRESHOLD, MATCH_THRESHOLD_CLIP, WORKERS, LEGACY_DATABASE_URLS, \
+        AUTO_UPDATE, SUGGEST_GENDERS, READ_TEXT, FACE_LEARNING, VISUAL_SEARCH, READ_TEXT_CHOSEN, LEARN_TAGS, \
+        TEXT_MAX_MINUTES
+    try:
+        settings = (stash.query(f'{{ configuration {{ plugins(include: ["{PLUGIN_ID}"]) }} }}')
+                    ["configuration"]["plugins"] or {}).get(PLUGIN_ID) or {}
+    except Exception as e:
+        log("w", f"couldn't read plugin settings, using environment: {e}")
+        return
+    if setting_text(settings, "mlUrl"):
+        ML_URL = setting_text(settings, "mlUrl").rstrip("/")
+    if settings.get("matchThreshold"):
+        MATCH_THRESHOLD = MATCH_THRESHOLD_CLIP = float(settings["matchThreshold"])
+    if setting_text(settings, "workers"):
+        WORKERS = worker_count(settings["workers"])
+        search.THREADS = WORKERS
+    AUTO_UPDATE = auto_update_setting(settings, AUTO_UPDATE)
+    if settings.get("learnTags") is not None:
+        LEARN_TAGS = settings["learnTags"] is not False and str(settings["learnTags"]).lower() != "false"
+    FACE_LEARNING = face_learning_setting(settings, FACE_LEARNING)
+    if settings.get("readText") is not None:
+        READ_TEXT = text_choice(settings["readText"])
+        READ_TEXT_CHOSEN = True
+    if settings.get("textMaxMinutes") is not None:
+        TEXT_MAX_MINUTES = text_minutes(settings["textMaxMinutes"])
+    if settings.get("visualSearch") is not None:
+        VISUAL_SEARCH = search_choice(settings["visualSearch"])
+    if setting_text(settings, "databaseUrls"):
+        LEGACY_DATABASE_URLS = LEGACY_DATABASE_URLS + [u for u in LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
+    SUGGEST_GENDERS = genders_setting(settings, SUGGEST_GENDERS)
+
+
+def setting_text(settings, key):
+    """A plugin setting as stripped text; "" when it isn't set."""
+    value = settings.get(key)
+    return "" if value is None else str(value).strip()
+
+
+def data_dir(conn):
+    """<stash config>/stashnet."""
+    return os.path.join(conn.get("Dir") or ".", DATA_DIR)
+
+
+
+def text_source(kind, row, field, previews):
+    """(src, path, duration or None) a scene or image's text is read from (see Stash.text_sources); None without a
+    file to read."""
+    f = (row.get(field) or [None])[0] or {}
+    if not (f.get("path") and (kind == "image" or f.get("duration"))):
+        return None
+    src, path = f"{f['path']}#{f.get('size')}#{text.RULES}", f["path"]
+    paths = row.get("paths") or {}
+    if previews and kind == "scene" and paths.get("preview"):
+        src, path = src + "#preview", (paths["preview"], "preview")
+    elif previews and kind == "image" and not f.get("duration") and paths.get("thumbnail"):
+        src, path = src + "#thumbnail", (paths["thumbnail"], "thumbnail")
+    return src, path, f.get("duration") or None
+
+class Stash:
+    def __init__(self, conn):
+        self.base = f"{conn.get('Scheme', 'http')}://localhost:{conn.get('Port', 9999)}"
+        cookie = conn.get("SessionCookie") or {}
+        self.headers = {"Cookie": f"{cookie['Name']}={cookie['Value']}"} if cookie.get("Name") else {}
+        if self.headers:  # the session cookie expires (Stash's default: 1 hour) while a long task still runs
+            try:
+                key = self.query("{ configuration { general { apiKey } } }")["configuration"]["general"]["apiKey"]
+            except Exception:
+                key = ""
+            if key:
+                self.headers = {"ApiKey": key}
+
+    def get(self, url):
+        with urllib.request.urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as resp:
+            return resp.read()
+
+    def query(self, query, variables=None):
+        req = urllib.request.Request(
+            f"{self.base}/graphql",
+            data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+            headers={**self.headers, "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            body = json.load(resp)
+        if body.get("errors"):
+            raise RuntimeError(body["errors"][0].get("message", "graphql error"))
+        return body["data"]
+
+    def performers(self):
+        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name disambiguation "
+                          "alias_list image_path gender stash_ids { endpoint stash_id } } } }")[
+            "findPerformers"
+        ]["performers"]
+
+    def tagged_items(self, previews=True):
+        """Scenes and images with at least one performer: [(item key, [performer ids], [(path, seconds|None)])].
+        With `previews`, frames come from what Stash generated (scene_frames, image_frames), else the files."""
+        has_performers = "performer_count: {value: 0, modifier: GREATER_THAN}"
+        scenes = self.query(
+            f"{{ findScenes(filter: {{per_page: -1}}, scene_filter: {{{has_performers}}}) "
+            "{ scenes { id performers { id } paths { screenshot preview } scene_markers { screenshot } "
+            "files { path duration } } } }"
+        )["findScenes"]["scenes"]
+        images = self.query(
+            f"{{ findImages(filter: {{per_page: -1}}, image_filter: {{{has_performers}}}) "
+            "{ images { id performers { id } paths { thumbnail preview } visual_files { ... on ImageFile { path } "
+            "... on VideoFile { path duration } } } } }"
+        )["findImages"]["images"]
+        items = []
+        for s in scenes:
+            f = (s.get("files") or [None])[0]
+            if f and f.get("duration"):
+                frames = scene_frames(s, f, previews)
+                items.append((f"scene:{s['id']}", [p["id"] for p in s["performers"]], frames))
+        for i in images:
+            f = (i.get("visual_files") or [None])[0]
+            if f and f.get("path"):
+                frames = image_frames(i, f, previews)
+                items.append((f"image:{i['id']}", [p["id"] for p in i["performers"]], frames))
+        return items
+
+    def item_tags(self):
+        """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}). A
+        marker's tags include its primary tag, and an item's tags their parents that are tags in use themselves
+        (learned.with_parents: Sloppy Blowjob counts as Blowjob, a category like Acts isn't a tag)."""
+        data = self.query(
+            "{ findScenes(filter: {per_page: -1}) { scenes { id tags { name } } } "
+            "findImages(filter: {per_page: -1}) { images { id tags { name } } } "
+            "findSceneMarkers(filter: {per_page: -1}) { scene_markers { id primary_tag { name } tags { name } } } "
+            "findTags(filter: {per_page: -1}) { tags { name aliases parents { name } } } }")
+        items = {}
+        for kind, field, rows in (("scene", "findScenes", "scenes"), ("image", "findImages", "images"),
+                                  ("marker", "findSceneMarkers", "scene_markers")):
+            for row in data[field][rows]:
+                names = {t["name"] for t in row.get("tags") or []} | (
+                    {row["primary_tag"]["name"]} if row.get("primary_tag") else set())
+                if names:
+                    items[f"{kind}:{row['id']}"] = names
+        tags = data["findTags"]["tags"]
+        parents = {t["name"]: [p["name"] for p in t.get("parents") or []] for t in tags}
+        return learned.with_parents(items, parents), {t["name"]: t.get("aliases") or [] for t in tags}
+
+    def duration(self, kind, item_id):
+        """A scene's or clip's length in seconds; None for a still image or an item without a file."""
+        if kind == "scene":
+            scene = self.query("query($i: ID!) { findScene(id: $i) { files { duration } } }", {"i": item_id})["findScene"]
+            files = (scene or {}).get("files") or []
+        else:
+            image = self.query("query($i: ID!) { findImage(id: $i) { visual_files { ... on VideoFile { duration } } } }",
+                               {"i": item_id})["findImage"]
+            files = (image or {}).get("visual_files") or []
+        return (files[0] if files else {}).get("duration") or None
+
+    def text_sources(self):
+        """What text is read from, per scene and image with a file: {"scene:3" / "image:2": (src, path, duration
+        or None for a still)}; src changes when the file does, and with the Text reading choice. With "previews",
+        a scene is read from its preview and a still from its thumbnail (path: (url, "preview" or "thumbnail"),
+        read_item_text downloads it); a clip from its file, as its preview is only its first 30 s."""
+        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { preview } files { path duration "
+                          "size } } } findImages(filter: {per_page: -1}) { images { id paths { thumbnail } visual_files { "
+                          "... on ImageFile { path size } ... on VideoFile { path duration size } } } } }")
+        previews = READ_TEXT == "previews"
+        out = {}
+        for kind, rows, field in (("scene", data["findScenes"]["scenes"], "files"),
+                                  ("image", data["findImages"]["images"], "visual_files")):
+            for row in rows:
+                source = text_source(kind, row, field, previews)
+                if source:
+                    out[f"{kind}:{row['id']}"] = source
+        return out
+
+    def studios(self):
+        return self.query("{ findStudios(filter: {per_page: -1}) { studios { id name aliases urls "
+                          "parent_studio { id } scene_count image_count } } }")["findStudios"]["studios"]
+
+    def item_studios(self):
+        """{"scene:3" / "image:2": studio id or None} of every scene and image."""
+        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id studio { id } } } "
+                          "findImages(filter: {per_page: -1}) { images { id studio { id } } } }")
+        return {f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None
+                for kind, rows in (("scene", data["findScenes"]["scenes"]), ("image", data["findImages"]["images"]))
+                for row in rows}
+
+    def performer_urls(self):
+        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[
+            "findPerformers"]["performers"]
+
+    def search_sources(self):
+        """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)}; src changes
+        when what the item shows does. how is ("url", url) for an image thumbnail (or the screenshot of a marker
+        whose scene has no file), ("frame", path, None) for a still to decode, ("clip", screenshot url or None,
+        marker preview url or None, path, file size, start, end) for frames spread over a marker or a clip, or for a scene ("sprite", sprite
+        url, vtt url, path, duration): the tiles of Stash's scrubber sprite, or decoded frames when the scene has
+        no sprite."""
+        return {**self.marker_sources(), **self.image_sources(), **self.scene_sources()}
+
+    def marker_sources(self):
+        markers = self.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id screenshot stream "
+                             "seconds end_seconds scene { files { path duration size } } } } }")
+        out = {}
+        for m in markers["findSceneMarkers"]["scene_markers"]:
+            shot = m.get("screenshot")
+            f = ((m.get("scene") or {}).get("files") or [None])[0] or {}
+            start = float(m.get("seconds") or 0)
+            if f.get("path") and f.get("duration") and start < f["duration"]:
+                end = marker_end(m, start, f["duration"])
+                out[f"marker:{m['id']}"] = (f"{shot}#{f['path']}#{f.get('size')}#{start}-{end}#{CLIP_RULES}",
+                                            ("clip", shot, m.get("stream"), f["path"], f.get("size"), start, end))
+            elif shot and not (f.get("duration") and start >= f["duration"]):  # past the end: only a placeholder
+                out[f"marker:{m['id']}"] = (shot, ("url", shot))
+        return out
+
+    def image_sources(self):
+        images = self.query("{ findImages(filter: {per_page: -1}) { images { id paths { thumbnail } "
+                            "visual_files { ... on ImageFile { path } ... on VideoFile { path duration size } } } } }")
+        out = {}
+        for i in images["findImages"]["images"]:
+            thumb = (i.get("paths") or {}).get("thumbnail")
+            f = (i.get("visual_files") or [None])[0] or {}
+            if f.get("path") and f.get("duration"):
+                out[f"{IMAGE_KEY}{i['id']}"] = (f"{f['path']}#{f.get('size')}#{f['duration']}#{CLIP_RULES}{level_mark()}",
+                                                ("clip", None, None, f["path"], f.get("size"), 0.0, f["duration"]))
+            elif thumb:
+                out[f"{IMAGE_KEY}{i['id']}"] = (thumb, ("url", thumb))
+            elif f.get("path"):
+                out[f"{IMAGE_KEY}{i['id']}"] = (f["path"], ("frame", f["path"], None))
+        return out
+
+    def scene_sources(self):
+        scenes = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id paths { sprite vtt } "
+                            "files { path duration size } } } }")
+        out = {}
+        for s in scenes["findScenes"]["scenes"]:
+            f = (s.get("files") or [None])[0]
+            if f and f.get("path") and f.get("duration"):
+                paths = s.get("paths") or {}
+                out[f"scene:{s['id']}"] = (f"{f['path']}#{f.get('size')}#{SCENE_RULES}{level_mark()}",
+                                           ("sprite", paths.get("sprite"), paths.get("vtt"), f["path"], f["duration"],
+                                            f.get("size")))
+        return out
+
+
+def level_mark():
+    """What a scene's or clip's src adds for the visual search level: nothing at all, so a change of level reads
+    them again, and an index from before levels stays as it is."""
+    return "" if SEARCH_LEVEL == "all" else f"#{SEARCH_LEVEL}"
+
+
+def marker_end(m, start, duration):
+    """Where a marker ends: at its end_seconds, or MARKER_LENGTH seconds after its start without one, within its
+    scene's `duration`."""
+    end = min(float(m.get("end_seconds") or 0) or start + MARKER_LENGTH, duration)
+    return end if end > start else min(start + MARKER_LENGTH, duration)
+
+
+def spread(values, count):
+    """Up to `count` items evenly spread over `values`."""
+    if len(values) <= count:
+        return list(values)
+    return [values[round(i * (len(values) - 1) / max(count - 1, 1))] for i in range(count)]
+
+
+def scene_frames(scene, file, previews=True):
+    """Frames to read from a scene, all from what Stash generated when it has: its full-size cover and marker
+    screenshots, then frames of its preview video (12 short parts across the scene) for what's still missing to
+    reach len(MINE_FRAMES); the video file only when Stash made no preview. Learning from the previews names the
+    right performer as often as from the files (Accuracy), and doesn't read the files: on a NAS, over the network."""
+    paths = scene.get("paths") or {}
+    cover = paths.get("screenshot")
+    markers = [m["screenshot"] for m in scene.get("scene_markers") or [] if m.get("screenshot")]
+    stored = ([cover] if cover else []) + spread(markers, len(MINE_FRAMES))
+    missing = spread(MINE_FRAMES, max(len(MINE_FRAMES) + 1 - len(stored), 0))
+    if previews and paths.get("preview"):
+        decoded = [(paths["preview"], PreviewAt(frac)) for frac in missing]
+    else:
+        decoded = [(file["path"], round(file["duration"] * frac, 1)) for frac in missing]
+    return [(url, None) for url in stored] + decoded
+
+
+def image_frames(image, file, previews=True):
+    """Frames to read from an image: a clip's preview (else its file), a still image's thumbnail (else its file:
+    a still image no bigger than the thumbnail has none, and Stash serves the file itself)."""
+    paths = image.get("paths") if previews else {}
+    paths = paths or {}
+    if file.get("duration"):
+        if paths.get("preview"):
+            return [(paths["preview"], PreviewAt(frac)) for frac in MINE_FRAMES]
+        return [(file["path"], round(file["duration"] * frac, 1)) for frac in MINE_FRAMES]
+    return [(paths["thumbnail"], None)] if paths.get("thumbnail") else [(file["path"], None)]
+
+
+class PreviewAt(float):
+    """Where in a preview video a frame is, as a share of its length: known once the preview is downloaded."""
+
+
+def preview_frame_files(stash, frames):
+    """{preview url: its file} for the previews `frames` read from, downloaded once each; the caller removes them."""
+    files = {}
+    for url, at in frames:
+        if isinstance(at, PreviewAt) and url not in files:
+            f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+            with f:
+                f.write(stash.get(url))
+            files[url] = f.name
+    return files
+
+
+def video_length(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                         capture_output=True, text=True, timeout=60)
+    try:
+        return float(out.stdout.strip())
+    except ValueError:
+        raise Unreadable(out.stderr.strip()[:200] or "not a video") from None
+
+
+def vtt_cues(text):
+    """Cues of Stash's scrubber .vtt: [(start s, end s, x, y, w, h)], each the place of a tile in the sprite."""
+    def seconds(stamp):
+        parts = [float(p) for p in stamp.strip().replace(",", ".").split(":")]
+        return sum(p * 60 ** i for i, p in enumerate(reversed(parts)))
+    cues = []
+    for m in re.finditer(r"([\d:.,]+)\s*-->\s*([\d:.,]+)\s*\n[^\n#]*#xywh=(\d+),(\d+),(\d+),(\d+)", text):
+        cues.append((seconds(m.group(1)), seconds(m.group(2)), *map(int, m.groups()[2:])))
+    return cues
+
+
+def sprite_tiles(sprite, cues):
+    """The sprite cut into its tiles: [(seconds in the middle of the tile's cue, jpeg)], in time order. One ffmpeg
+    run (untile) for all of them; tiles without a cue (the empty end of the grid) are skipped."""
+    w, h = cues[0][4], cues[0][5]
+    cols, rows = max(c[2] for c in cues) // w + 1, max(c[3] for c in cues) // h + 1
+    at = {(c[2], c[3]): round((c[0] + c[1]) / 2, 1) for c in cues}
+    with tempfile.TemporaryDirectory() as tmp:
+        out = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"untile={cols}x{rows}", "-q:v", "2",
+                              os.path.join(tmp, "%03d.jpg")], input=sprite, capture_output=True, timeout=60)
+        if out.returncode != 0:
+            raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg couldn't cut the sprite")
+        tiles = []
+        for k in range(cols * rows):
+            place = ((k % cols) * w, (k // cols) * h)
+            path = os.path.join(tmp, f"{k + 1:03d}.jpg")
+            if place in at and os.path.exists(path):
+                with open(path, "rb") as f:
+                    tiles.append((at[place], f.read()))
+    return sorted(tiles)
+
+
+def search_pictures(stash, item, how, reuse=()):
+    """The pictures of one item to index: [(key, picture, image bytes)]. A scene's, marker's or clip's keys carry
+    the second of each frame. picture names what was read, when it can be told before reading: then a picture in
+    `reuse` (an index's pictures()) isn't read again and its bytes are None. Otherwise picture is None."""
+    kind = how[0]
+    if kind == "url":
+        return [(item, how[1], None if how[1] in reuse else stash.get(how[1]))]
+    if kind == "frame":
+        return [(item, None, extract_frame(how[1], how[2], SEARCH_SCALE))]
+    if kind == "clip":
+        return clip_pictures(stash, item, how, reuse)
+    _, sprite, vtt, path, duration, *size = how
+    step = SEARCH_LEVELS[SEARCH_LEVEL][0]
+    # a moment of a scene is named by its file and second: what an index from before names it by (Index.pictures)
+    name = f"{path}#{size[0] if size else None}#{SCENE_RULES}@"
+    pictures = sprite_pictures(stash, item, sprite, vtt, name, step, reuse) if sprite and vtt else None
+    if pictures:
+        return pictures
+    times = scene_search_times(duration)
+    times = spread(times, -(-len(times) // step))
+    return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else extract_frame(path, at, SEARCH_SCALE))
+            for at in times]
+
+
+def sprite_pictures(stash, item, sprite, vtt, name, step, reuse):
+    """A scene's pictures cut from its sprite (every `step`th tile), None when the sprite can't be used."""
+    try:
+        cues = vtt_cues(stash.get(vtt).decode(errors="replace"))
+        if not cues:
+            return None
+        tiles = sprite_tiles(stash.get(sprite), cues)[step // 2::step]
+        return [(f"{item}@{at}", name + str(at), None if name + str(at) in reuse else tile) for at, tile in tiles]
+    except Exception as e:
+        log("d", f"search index: {item}: no usable sprite ({e}), decoding frames instead")
+        return None
+
+
+def clip_pictures(stash, item, how, reuse=()):
+    """A marker's or clip's pictures: its screenshot (no decoding) and frames spread from `start` to `end`, the
+    first MARKER_LENGTH seconds of a marker from its preview (small, so cheap to decode) when Stash made one. Two
+    times that land on the same frame give one picture."""
+    _, shot, preview, path, size, start, end = how
+    pictures = []
+    if shot:
+        pictures.append((f"{item}@{round(start, 1)}", shot, None if shot in reuse else stash.get(shot)))
+    frames = clip_frames_over(stash, item, preview, path, start, end)
+    keys, seen = {k for k, _, _ in pictures}, set()
+    for at, jpeg in frames:
+        key, picture = f"{item}@{at}", f"{path}#{size}@{at}"
+        if key not in keys and jpeg not in seen:
+            keys.add(key)
+            seen.add(jpeg)
+            pictures.append((key, picture, None if picture in reuse else jpeg))
+    return pictures
+
+
+def clip_frames_over(stash, item, preview, path, start, end):
+    """[(second, jpeg)] spread from `start` to `end`: the first MARKER_LENGTH seconds from the marker's preview when
+    there is a usable one, the rest from the video."""
+    times = search_times(start, end, CLIP_FRAME_EVERY, CLIP_SEARCH_FRAMES)
+    if not item.startswith("marker:"):  # picked from the full schedule: a change of level keeps what it still reads
+        times = spread(times, SEARCH_LEVELS[SEARCH_LEVEL][1])
+    frames, rest = [], start
+    if preview:
+        try:
+            frames = preview_frames(stash, preview, [t for t in times if t < start + MARKER_LENGTH], start)
+            rest = start + MARKER_LENGTH
+        except Exception as e:
+            log("d", f"search index: {item}: no usable marker preview ({e}), decoding the scene instead")
+    later = [t for t in times if t >= rest]
+    if later:
+        kind = "scene" if item.startswith("marker:") else "clip"
+        frames += video_frames(path, later, rest, end, ONE_RUN_UPTO[kind])
+    return frames
+
+
+def preview_frames(stash, url, times, start):
+    """[(second, jpeg)] at `times` from a marker's preview mp4 (MARKER_LENGTH seconds from `start`): exact frames,
+    one ffmpeg run."""
+    if not times:
+        return []
+    with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+        f.write(stash.get(url))
+        f.flush()
+        frames = extract_frames(f.name, [t - start for t in times], 0, MARKER_LENGTH, keyframes=False)
+    if not frames:
+        raise RuntimeError("no frames in the preview")
+    return [(round(start + at, 1), jpeg) for at, jpeg in frames]
+
+
+def video_frames(path, times, start, end, one_run_upto):
+    """[(second, jpeg)] of the keyframes at or after each of `times`, within `start` to `end`. Every frame is
+    decoded when that finds none (a short clip often has a single keyframe, at 0: ffmpeg then fails, as its JPEG
+    encoder never gets a frame); a range longer than `one_run_upto` seconds seeks per frame."""
+    if end - start > one_run_upto:
+        return [(at, extract_frame(path, at, SEARCH_SCALE)) for at in times]
+    try:
+        frames = extract_frames(path, times, start, end)
+    except Unreadable:
+        frames = []
+    return frames or extract_frames(path, times, start, end, keyframes=False)
+
+
+def extract_frames(path, times, start, end, keyframes=True):
+    """[(second, jpeg)]: one ffmpeg run over `start` to `end` keeping the first frame (keyframe when `keyframes`)
+    at or after each of `times`, with the second it is at; a frame two times land on comes once."""
+    rel = [round(t - start, 3) for t in sorted(times)]
+    pick = "+".join(f"gte(t,{r})*lt(if(isnan(prev_selected_t),-1,prev_selected_t),{r})" for r in rel)
+    with tempfile.TemporaryDirectory() as tmp:
+        cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
+               *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", path,
+               "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-q:v", "3",
+               os.path.join(tmp, "%03d.jpg")]
+        out = subprocess.run(cmd, capture_output=True, timeout=120)
+        log_text = out.stderr.decode(errors="replace")
+        if out.returncode != 0:
+            raise Unreadable(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
+        ats = [float(a) for a in re.findall(r"Parsed_showinfo.*?pts_time:\s*(-?[\d.]+)", log_text)]
+        names = sorted(os.listdir(tmp))
+        if len(ats) != len(names):
+            raise RuntimeError(f"ffmpeg wrote {len(names)} frames for {len(ats)} times")
+        frames = []
+        for at, name in zip(ats, names):
+            with open(os.path.join(tmp, name), "rb") as f:
+                frames.append((round(start + at, 1), f.read()))
+    return frames
+
+
+def search_times(start, end, every, counts):
+    """Seconds of indexed frames from `start` to `end`: one per `every` seconds, within (fewest, most) `counts`,
+    centred in equal parts (so never a scene's black first frame)."""
+    count = min(max(round((end - start) / every), counts[0]), counts[1])
+    return [round(start + (end - start) * (k + 0.5) / count, 1) for k in range(count)]
+
+
+def scene_search_times(duration):
+    return search_times(0, duration, SCENE_FRAME_EVERY, SCENE_FRAMES)
+
+
+PIL_SIGNATURES = (b"\xff\xd8\xff", PNG_SIGNATURE, b"GIF87a", b"GIF89a", b"BM")
+
+
+class Unreadable(RuntimeError):
+    """A file or picture that can't be read as it is: reading it again won't help until it changes."""
+
+
+def as_picture(data):
+    """Bytes Immich ML can open: JPEG, PNG, GIF, WebP and BMP as they are; anything else ffmpeg can read (AVIF,
+    HEIC, a video clip's first frame, ...) as a JPEG. Raises with the reason otherwise, so Immich ML never gets
+    bytes it can't open (it answers those with a stack trace in its log)."""
+    if not data:
+        raise Unreadable("empty picture")
+    if data.startswith(PIL_SIGNATURES) or (data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
+        return data
+    try:
+        with tempfile.NamedTemporaryFile() as f:  # a file, not stdin: ffmpeg can't probe some formats from a pipe
+            f.write(data)
+            f.flush()
+            out = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, *ONE_FRAME, "-f", "image2pipe",
+                                  "-c:v", "mjpeg", "-q:v", "2", "-"], capture_output=True, timeout=60)
+        if out.returncode == 0 and out.stdout:
+            return out.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    head = data[:256].lstrip().lower()
+    if head.startswith((b"<!doctype html", b"<html")):
+        raise RuntimeError("got a web page instead of a picture (does Stash want a login? check the API key)")
+    if head.startswith((b"<svg", b"<?xml")):
+        raise Unreadable("SVG pictures can't be read")
+    raise Unreadable(f"not a picture ffmpeg can read (starts with {data[:12]!r})")
+
+
+def ml_predict(entries, image_bytes=None, text=None):
+    """One Immich ML /predict call, with an image or a text; returns its JSON."""
+    if image_bytes is not None:
+        image_bytes = as_picture(image_bytes)
+    boundary = uuid.uuid4().hex
+    part = f'--{boundary}\r\nContent-Disposition: form-data; name='
+    body = f'{part}"entries"\r\n\r\n{json.dumps(entries)}\r\n'.encode()
+    if image_bytes is not None:
+        body += (f'{part}"image"; filename="frame.jpg"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+                 + image_bytes + b"\r\n")
+    if text is not None:
+        body += f'{part}"text"\r\n\r\n'.encode() + text.encode() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    req = urllib.request.Request(
+        f"{ML_URL}/predict", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
+    )
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return json.load(resp)
+
+
+def as_vector(value):
+    """Immich ML sends embeddings as a JSON string of floats (or a list); returns a unit numpy vector."""
+    return unit(np.asarray(json.loads(value) if isinstance(value, str) else value, np.float32))
+
+
+def ml_image_vector(image_bytes):
+    return as_vector(ml_predict({"clip": {"visual": {"modelName": CLIP_MODEL}}}, image_bytes=image_bytes)["clip"])
+
+
+def ml_text_vector(text):
+    return as_vector(ml_predict({"clip": {"textual": {"modelName": CLIP_MODEL}}}, text=text)["clip"])
+
+
+def ml_text(image_bytes):
+    """The text OCR reads in a picture, in reading order: [str]."""
+    found = ml_predict(OCR_ENTRIES, image_bytes=image_bytes).get("ocr") or {}
+    return [t for t in found.get("text") or [] if str(t).strip()]
+
+
+def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
+    """Returns [(box, unit embedding)] from Immich ML, highest-confidence face first."""
+    entries = {
+        "facial-recognition": {
+            "detection": {"modelName": MODEL, "options": {"minScore": min_score}},
+            "recognition": {"modelName": MODEL},
+        }
+    }
+    faces = ml_predict(entries, image_bytes=image_bytes).get("facial-recognition") or []
+    out = []
+    for face in sorted(faces, key=lambda f: f.get("score", 0), reverse=True):
+        emb = as_vector(face["embedding"])
+        b = face["boundingBox"]
+        area = (b["x2"] - b["x1"]) * (b["y2"] - b["y1"])
+        box = [round(b["x1"]), round(b["y1"]), round(b["x2"]), round(b["y2"]), area, face.get("score", 0)]
+        out.append((box, emb))
+    return out
+
+
+JPEG = ("-c:v", "mjpeg", "-q:v", "3")
+PPM = ("-c:v", "ppm", "-pix_fmt", "rgb24")  # raw RGB with a short header, to average frames (text_frames)
+
+
+def extract_frame(path, seconds, scale=FACE_SCALE, encode=JPEG):
+    """JPEG of one frame (or a still image), scaled by `scale` (by default 1280 px wide at most). Videos give the
+    keyframe nearest to `seconds` (no decoding forward from it, ~5x less CPU than an exact seek), on one
+    thread. `encode=PPM` gives raw RGB instead."""
+    def grab(seek):
+        cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", path, *ONE_FRAME,
+               "-vf", scale, "-f", "image2pipe", *encode, "-"]
+        return subprocess.run(cmd, capture_output=True, timeout=60)
+    if seconds is None:
+        out = grab([])
+    else:
+        out = grab(["-ss", str(seconds), "-skip_frame", "nokey"])
+        if out.returncode != 0 or not out.stdout:
+            # no keyframe after `seconds` (short clips often have one, at 0): ffmpeg gets no frame and the JPEG
+            # encoder fails with a misleading "Non full-range YUV" error. Decode up to the exact time instead.
+            out = grab(["-ss", str(seconds)])
+    if out.returncode != 0 or not out.stdout:
+        if not os.path.exists(path):  # Stash still lists a file that was moved or deleted: a Scan or Clean fixes it
+            raise Unreadable(f"File is missing: {path}"[:200])
+        raise Unreadable(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg produced no frame")
+    return out.stdout
+
+
+def text_frames(path, duration, times=TEXT_FRAMES):
+    """The keyframes at `times` (shares of `duration`) as RGB arrays [height, width, 3], scaled as extract_frame does;
+    a frame of another size than the first (a file that changes resolution) is left out. Five single extractions
+    take ~0.6 s where ffmpeg's mix filter over five inputs took ~1.5 s, and they're needed anyway when the average
+    names no studio. A time that gives no frame is left out too, so a truncated file (a broken download) is read from
+    the part that decodes; only a file with no readable frame at all fails."""
+    frames, error = [], None
+    for share in times:
+        try:
+            frames.append(ppm_array(extract_frame(path, round(duration * share, 1), encode=PPM)))
+        except Unreadable as e:
+            error = error or e
+    if not frames:
+        raise error
+    return [f for f in frames if f.shape == frames[0].shape]
+
+
+def ppm_array(data):
+    """An RGB array from a binary PPM (P6, 8 bits) as ffmpeg writes it."""
+    m = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+    if not m:
+        raise Unreadable("ffmpeg gave no picture")
+    width, height = int(m.group(1)), int(m.group(2))
+    return np.frombuffer(data, np.uint8, width * height * 3, m.end()).reshape(height, width, 3)
+
+
+def mean_png(frames):
+    """PNG of the average of `frames`: a watermark stays sharp while the picture blurs, so one OCR call reads it
+    (#29: right in 39 of 60 scenes, vs 32 from the middle frame alone)."""
+    total = np.zeros(frames[0].shape, np.uint16)  # integer sums: ~5x faster than a float mean
+    for frame in frames:
+        total += frame
+    return png(((total + len(frames) // 2) // len(frames)).astype(np.uint8))
+
+
+def png(frame):
+    """PNG of an RGB array, lightly compressed: it goes to the ML server and no further."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    height, width = frame.shape[:2]
+    rows = np.concatenate([np.zeros((height, 1), np.uint8), frame.reshape(height, width * 3)], axis=1)
+    return (PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows.tobytes(), 1)) + chunk(b"IEND", b""))
+
+
+def upscale_small(image_bytes):
+    """Small pictures (thumbnails) enlarged so the detector finds their faces; others unchanged."""
+    side = PROFILE_UPSCALE_BELOW
+    cmd = ["ffmpeg", "-v", "error", "-i", "-", *ONE_FRAME,
+           "-vf", f"scale='if(lt(max(iw,ih),{side}),iw*{side * 2}/max(iw,ih),iw)':-2:flags=lanczos",
+           "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"]
+    out = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=60)
+    return out.stdout if out.returncode == 0 and out.stdout else image_bytes
+
+
+def profile_face(image_bytes):
+    """The performer's face in a profile picture: the largest one, at a lower detection score than frames need
+    (the picture is known to show the performer)."""
+    faces = ml_faces(upscale_small(image_bytes), PROFILE_MIN_SCORE)
+    return max(faces, key=lambda f: f[0][4])[1] if faces else None
+
+
+def local_profile_pictures(performers):
+    """Source: each performer's Stash profile picture. Yields (key, performer id, name, image url)."""
+    for p in performers:
+        path = p.get("image_path") or ""
+        if path and "default=true" not in path:
+            yield f"local:{p['id']}", p["id"], p["name"], path
+
+
+FACES_DIR = "faces"
+FOLDER_PREFIX = "folder:"
+PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def folder_pictures(root, performers):
+    """Source: photos people drop in <data>/faces/<person>/. A folder named after one of your performers (name or
+    alias) adds to their faces; any other name is a new person, id "folder:<name>". The url carries the file's
+    size and mtime, so a changed photo is read again."""
+    base = os.path.join(root, FACES_DIR)
+    if not os.path.isdir(base):
+        return
+    person_of = folder_people(performers)
+    for folder in sorted(os.listdir(base)):
+        path = os.path.join(base, folder)
+        if not os.path.isdir(path) or folder.startswith("."):
+            continue
+        person = person_of(folder)
+        if person is None:
+            continue
+        pid, name = person
+        for photo, file, st in folder_photos(path):
+            yield f"{FOLDER_PREFIX}{folder}/{photo}", pid, name, f"file:{file}#{st.st_size}-{st.st_mtime_ns}"
+
+
+def folder_people(performers):
+    """folder name -> (performer id, name): the performer named so (name first, then alias), a new folder person
+    when nobody is, or None (with a warning) when the name fits more than one performer."""
+    by_name, exact = {}, {}
+    for p in performers:
+        exact.setdefault(people.norm_name(p["name"]), set()).add(p["id"])
+        for name in {p["name"], *(p.get("alias_list") or [])}:
+            by_name.setdefault(people.norm_name(name), set()).add(p["id"])
+    names = {p["id"]: p["name"] for p in performers}
+
+    def person_of(folder):
+        key = people.norm_name(folder)
+        ids = exact.get(key) or by_name.get(key) or set()
+        if len(ids) > 1:
+            log("w", f"faces/{folder}: matches {len(ids)} performers; rename the folder to tell them apart")
+            return None
+        if not ids:
+            return FOLDER_PREFIX + folder, folder
+        pid = next(iter(ids))
+        return pid, names[pid]
+    return person_of
+
+
+def folder_photos(path):
+    """(name, path, stat) of the photos in one drop folder, by name."""
+    for photo in sorted(os.listdir(path)):
+        file = os.path.join(path, photo)
+        if os.path.splitext(photo)[1].lower() in PHOTO_EXTENSIONS and os.path.isfile(file):
+            yield photo, file, os.stat(file)
+
+
+def is_folder_person(pid):
+    return str(pid).startswith(FOLDER_PREFIX)
+
+
+class Gallery:
+    """<data>/gallery/: your faces, in the performer index format (manifest.json, centroids.jsonl with one line
+    per performer id, vectors.f16 grouped by performer), plus what an update needs to be incremental:
+    entries.jsonl, one line per picture read ({key, id, name, url, source, face}, faces in vectors.f16 order), and
+    mined.json ({performer id: [item keys already examined]})."""
+
+    def __init__(self, conn):
+        self.root = data_dir(conn)
+        self.dir = os.path.join(self.root, "gallery")
+        self.rows, self.vectors, self.mined, self.rules, self.updated_at = [], np.zeros((0, 0), np.float32), {}, 0, 0
+        manifest = people.read_json(os.path.join(self.dir, MANIFEST), {})
+        if manifest.get("format") == 1 and manifest.get("model") == MODEL:
+            with open(os.path.join(self.dir, "entries.jsonl")) as f:
+                self.rows = [json.loads(line) for line in f if line.strip()]
+            faces, dim = manifest["faces"], manifest["dim"]
+            self.vectors = np.fromfile(os.path.join(self.dir, "vectors.f16"), "<f2",
+                                       count=faces * dim).reshape(faces, dim).astype(np.float32)
+            self.rules, self.updated_at = manifest.get("rules", 1), manifest.get("updated_at", 0)
+            if self.rules == RULES:
+                self.mined = people.read_json(os.path.join(self.dir, "mined.json"), {})
+
+    def embeddings(self):
+        faces = iter(self.vectors)
+        for row in self.rows:
+            if row["face"]:
+                yield row, next(faces)
+
+    def save(self, rows, mined):
+        """rows: [(row, embedding or None)]. Faces are stored grouped by performer, as the format needs."""
+        rows = sorted(rows, key=lambda r: (r[1] is None, str(r[0]["id"])))
+        with_face = [(row, emb) for row, emb in rows if emb is not None]
+        vectors = np.asarray([emb for _, emb in with_face], np.float32) if with_face else np.zeros((0, 0), np.float32)
+        performers = []
+        for i, (row, _) in enumerate(with_face):
+            if not performers or performers[-1]["id"] != row["id"]:
+                performers.append({"id": row["id"], "name": row["name"], "offset": i, "count": 0})
+            performers[-1]["count"] += 1
+        entries = [{**row, "face": emb is not None} for row, emb in rows]
+        files = (("vectors.f16", vectors.astype("<f2").tobytes()),
+                 ("centroids.jsonl", "".join(json.dumps(p) + "\n" for p in performers).encode()),
+                 ("entries.jsonl", "".join(json.dumps(e) + "\n" for e in entries).encode()),
+                 ("mined.json", json.dumps(mined).encode()))
+        digest = hashlib.blake2b(b"".join(hashlib.blake2b(data).digest() for _, data in files)).hexdigest()
+        before = people.read_json(os.path.join(self.dir, MANIFEST), {})
+        if before.get("digest") == digest and before.get("rules") == RULES and before.get("model") == MODEL:
+            # unchanged: not written, so updated_at stays and the people database needn't be built again
+            self.rows, self.vectors, self.mined = entries, vectors, mined
+            return
+        manifest = {"format": 1, "model": MODEL, "dim": int(vectors.shape[1]) if len(vectors) else 0,
+                    "site": "local", "performers": len(performers), "faces": len(with_face),
+                    "updated_at": time.time(), "rules": RULES, "digest": digest}
+        os.makedirs(self.dir, exist_ok=True)
+        for name, data in (*files, (MANIFEST, json.dumps(manifest).encode())):  # manifest last
+            with open(os.path.join(self.dir, name + PART), "wb") as f:
+                f.write(data)
+            os.replace(os.path.join(self.dir, name + PART), os.path.join(self.dir, name))
+        # keep this object in step with the files: the people database is built from them right after an update
+        self.rows, self.vectors, self.mined = entries, vectors, mined
+        self.rules, self.updated_at = RULES, manifest["updated_at"]
+
+
+def refresh_profiles(stash, gallery, performers):
+    """Phase 1: profile pictures and the faces/ drop folder. Returns (rows, failed, changed performer ids)."""
+    known_emb = {row["key"]: emb for row, emb in gallery.embeddings()}
+    known_url = {row["key"]: row["url"] for row in gallery.rows}
+    wanted = [*local_profile_pictures(performers), *folder_pictures(gallery.root, performers)]
+    rows, failed, changed = [], 0, set()
+    for n, (key, pid, name, url) in enumerate(wanted):
+        log("p", 0.2 * n / max(len(wanted), 1))
+        emb = known_emb.get(key)
+        if known_url.get(key) != url or (emb is None and gallery.rules != RULES):
+            changed.add(pid)
+            try:
+                emb = read_profile(stash, key, url)
+            except Exception as e:
+                url = None
+                failed += 1
+                log("w", f"{key}: {e}")
+        rows.append(({"key": key, "id": pid, "name": name, "url": url,
+                      "source": "folder" if key.startswith(FOLDER_PREFIX) else "profile"}, emb))
+    return rows, failed, changed
+
+
+def read_profile(stash, key, url):
+    """The face of one profile picture: a Stash URL, or a drop-folder file ("file:" URL)."""
+    if not url.startswith("file:"):
+        return profile_face(stash.get(url))
+    with open(url[5:].rsplit("#", 1)[0], "rb") as f:
+        emb = profile_face(f.read())
+    if emb is None:
+        log("w", f"{key}: no performer found")
+    return emb
+
+
+def stable_order(pid, key):
+    return hashlib.sha1(f"{pid}:{key}".encode(), usedforsecurity=False).hexdigest()
+
+
+def pick_items(items, refs, mined, names, mode="all"):
+    """Per performer, the next items to examine (solo first), within the per-performer caps."""
+    by_performer = {}
+    for item in items:
+        for pid in item[1]:
+            if pid in names:
+                by_performer.setdefault(pid, []).append(item)
+    picked = {}
+    for pid, candidates in by_performer.items():
+        if len(refs.get(pid, [])) >= MAX_PER_PERFORMER:
+            continue
+        for key, performer_ids, frames in items_for(pid, candidates, refs, set(mined.get(pid, [])), mode):
+            picked.setdefault(key, (performer_ids, frames, set()))[2].add(pid)
+    return picked
+
+
+def items_for(pid, candidates, refs, seen, mode="all"):
+    """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
+    profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
+    # an item read from what Stash generated counts as seen, except for "all", which reads the files
+    seen = ({k for k in seen if not k.endswith(PREVIEW_MARK)} if mode == "all"
+            else {k.removesuffix(PREVIEW_MARK) for k in seen})
+    if mode == "one":
+        if seen:
+            return []
+        scenes_left = images_left = 1
+    else:
+        scenes_left = MINE_SCENES - sum(k.startswith(SCENE_KEY) for k in seen)
+        images_left = MINE_IMAGES - sum(k.startswith(IMAGE_KEY) for k in seen)
+    candidates = [c for c in candidates if c[0] not in seen and (refs.get(pid) or len(c[1]) == 1)]
+    candidates.sort(key=lambda c: (len(c[1]) != 1, mode == "one" and not c[0].startswith(SCENE_KEY),
+                                   stable_order(pid, c[0])))
+    if mode == "one":
+        candidates = candidates[:1]
+    return within_caps(candidates, scenes_left, images_left)
+
+
+def within_caps(candidates, scenes_left, images_left):
+    """The candidates, in order, up to `scenes_left` scenes and `images_left` images."""
+    chosen = []
+    for candidate in candidates:
+        if candidate[0].startswith(SCENE_KEY) and scenes_left > 0:
+            scenes_left -= 1
+        elif candidate[0].startswith(IMAGE_KEY) and images_left > 0:
+            images_left -= 1
+        else:
+            continue
+        chosen.append(candidate)
+    return chosen
+
+
+def read_item(stash, frames):
+    """Learnable faces per frame: [[(box, emb), ...], ...] (frames are kept in memory for the second learning
+    pass). Raises if every frame failed."""
+    result, errors, lengths = [], [], {}
+    try:
+        previews = preview_frame_files(stash, frames)
+    except Exception as e:
+        previews, errors = {}, [f"preview: {e}"]
+    try:
+        for path, seconds in frames:
+            try:
+                if isinstance(seconds, PreviewAt):
+                    if path not in previews:
+                        continue
+                    local = previews[path]
+                    lengths[local] = lengths.get(local) or video_length(local)
+                    image = extract_frame(local, round(lengths[local] * seconds, 2))
+                elif path.startswith(("http://", "https://")):
+                    image = stash.get(path)
+                else:
+                    image = extract_frame(path, seconds)
+                faces = ml_faces(image)
+                result.append([(box, emb) for box, emb in faces if learnable(box)])
+            except Exception as e:
+                errors.append(str(e))
+    finally:
+        for local in previews.values():
+            os.unlink(local)
+    if errors and not result:
+        raise RuntimeError(errors[0])
+    return result
+
+
+class Matcher:
+    """Snapshot of the gallery at the start of mining, so one run can't learn from its own guesses."""
+
+    def __init__(self, refs):
+        self.refs = {pid: np.asarray(embs, np.float32) for pid, embs in refs.items() if len(embs)}
+        self.ids = list(self.refs)
+        self.centroids = np.asarray([unit(e.mean(axis=0)) for e in self.refs.values()], np.float32)
+
+    def best(self, emb, pid):
+        refs = self.refs.get(pid)
+        return float((refs @ emb).max()) if refs is not None else -1.0
+
+    def best_untagged(self, emb, tagged):
+        scores = self.centroids @ emb if self.ids else []
+        return max((float(sc) for pid, sc in zip(self.ids, scores) if pid not in tagged), default=-1.0)
+
+
+def accept_faces(matcher, tagged, wanted, frames):
+    """Faces of the tagged performers in `wanted` from one item: {pid: [(score, emb, frame index)]}.
+    A face goes to the tagged performer it resembles most; it needs ACCEPT_SOLO/ACCEPT_MULTI, a margin over the
+    other tagged performers, and no untagged known performer that resembles it clearly better. At most one face
+    per performer per frame."""
+    accepted = {}
+    known = [pid for pid in tagged if pid in matcher.refs]
+    threshold = ACCEPT_SOLO if len(tagged) == 1 else ACCEPT_MULTI
+    tagged_set = set(tagged)
+    for index, faces in enumerate(frames):
+        best_in_frame = {}
+        for box, emb in faces:
+            owner = face_owner(matcher, emb, known, tagged_set, threshold) if learnable(box) else None
+            if owner and owner[1] in wanted and owner[0] > best_in_frame.get(owner[1], (-1.0,))[0]:
+                best_in_frame[owner[1]] = (owner[0], emb, index)
+        for pid, face in best_in_frame.items():
+            accepted.setdefault(pid, []).append(face)
+    return accepted
+
+
+def face_owner(matcher, emb, known, tagged, threshold):
+    """(score, performer id) of the tagged performer a face clearly belongs to, or None: the best match must reach
+    `threshold`, beat the next tagged performer by MULTI_MARGIN, and not lose clearly to an untagged one."""
+    scores = sorted(((matcher.best(emb, pid), pid) for pid in known), reverse=True)
+    if not scores:
+        return None
+    score, pid = scores[0]
+    margin = score - scores[1][0] if len(scores) > 1 else 1.0
+    if score < threshold or margin < MULTI_MARGIN:
+        return None
+    untagged = matcher.best_untagged(emb, tagged)
+    if untagged >= UNTAGGED_GUARD and untagged >= score + MULTI_MARGIN:
+        return None
+    return score, pid
+
+
+def bootstrap_faces(frames_by_item):
+    """Faces for a performer with no reference yet, from solo items only: the largest face per frame, then the
+    biggest group that agrees with each other across at least BOOTSTRAP_FRAMES frames (one clip is enough)."""
+    candidates = []
+    for key, frames in frames_by_item.items():
+        for index, faces in enumerate(frames):
+            faces = [f for f in faces if learnable(f[0])]
+            if faces:
+                _, emb = max(faces, key=lambda f: f[0][4])
+                candidates.append((key, index, emb))
+    best_group = []
+    for _, _, emb in candidates:
+        group = [c for c in candidates if float(emb @ c[2]) >= BOOTSTRAP_AGREE]
+        if len(group) > len(best_group):
+            best_group = group
+    if len(best_group) < BOOTSTRAP_FRAMES:
+        return []
+    return [(1.0, emb, (key, index)) for key, index, emb in best_group]
+
+
+def add_diverse(existing, new, cap):
+    """Appends faces from `new` (best first) that aren't near-duplicates of `existing`, up to `cap` in total."""
+    added = []
+    for item in sorted(new, key=lambda n: n[0], reverse=True):
+        if len(existing) + len(added) >= cap:
+            break
+        emb = item[1]
+        if all(float(emb @ e) < DUPLICATE for e in existing) and all(float(emb @ a[1]) < DUPLICATE for a in added):
+            added.append(item)
+    return added
+
+
+def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all", reading=None):
+    """Phase 2. Returns (new rows, failed items)."""
+    refs = {}
+    for row, emb in profile_rows + kept_rows:
+        if emb is not None:
+            refs.setdefault(row["id"], []).append(emb)
+    # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
+    picked = pick_items(stash.tagged_items(previews=False) if mode == "all" else stash.tagged_items(),
+                        refs, mined, names, mode)
+    read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else PREVIEW_MARK, reading)
+    learned = Learned(refs, names)
+    matcher, bootstrap = Matcher(refs), {}
+    for key, tagged, wanted, frames in read:
+        learned.add_item(key, accept_faces(matcher, tagged, wanted, frames))
+        if len(tagged) == 1 and tagged[0] in wanted and tagged[0] not in refs:
+            bootstrap.setdefault(tagged[0], {})[key] = frames
+    for pid, frames_by_item in bootstrap.items():
+        learned.add(pid, bootstrap_faces(frames_by_item))
+    # Second pass over the same frames: faces learned above (other angles, bootstrapped performers) let more of
+    # them be recognised. The matcher is still a fixed snapshot, so this pass can't feed on itself.
+    matcher = Matcher(learned.faces)
+    for key, tagged, wanted, frames in read:
+        learned.add_item(key, accept_faces(matcher, tagged, wanted, frames))
+    return learned.rows, failed
+
+
+def write_errors(path, errors):
+    """{item: error} of what the last update failed to read and will try again, for health's checks."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + PART, "w") as f:
+        json.dump(errors, f)
+    os.replace(path + PART, path)
+
+
+READING = "reading"  # <data>/gallery/reading.jsonl and .f32: faces read by an update that hasn't finished yet
+
+
+class Reading:
+    """The faces an update has read so far, appended every SAVE_SECONDS: a stopped or failed update leaves them, and
+    the next one takes an item from here instead of reading it again, when the frames it would read are the same.
+    Each save appends only what was read since the last (reading.f32: the embeddings; reading.jsonl: a header, then
+    one line per item, written after its embeddings so a cut-off save loses only its own items). Removed once the
+    gallery is saved. The learning that follows reads everything as before, so the faces learned don't change."""
+
+    def __init__(self, folder, mark):
+        self.base, self.header = os.path.join(folder, READING), {"rules": RULES, "model": MODEL, "mark": mark}
+        self.lines, self.vectors = self.base + ".jsonl", self.base + ".f32"
+        self.saved, self.pending, self.at = {}, [], time.time()
+        try:
+            self.saved = self.load()
+        except (OSError, ValueError, KeyError):
+            self.saved = {}
+        if not self.saved:
+            self.remove()
+
+    def load(self):
+        """The items saved, up to the first one a cut-off save left incomplete; both files are cut back to there,
+        so what's appended next follows whole items."""
+        with open(self.lines, "rb") as f:
+            raw = f.read().split(b"\n")[:-1]  # what follows the last newline is incomplete
+        try:
+            header = json.loads(raw[0]) if raw else None
+        except ValueError:
+            header = None
+        if header != self.header:
+            return {}
+        vectors, out = np.fromfile(self.vectors, "<f4"), {}
+        lines_end, at = len(raw[0]) + 1, 0
+        for line in raw[1:]:
+            try:
+                item = json.loads(line)
+                size = sum(len(boxes) for boxes in item["boxes"]) * item["dim"]
+            except (ValueError, KeyError, TypeError):
+                break
+            if at + size > len(vectors):
+                break
+            embs = iter(vectors[at:at + size].reshape(-1, item["dim"]) if size else [])
+            out[item["key"]] = (item["spec"], [[(list(box), next(embs)) for box in boxes] for boxes in item["boxes"]])
+            at, lines_end = at + size, lines_end + len(line) + 1
+        os.truncate(self.lines, lines_end)
+        os.truncate(self.vectors, at * 4)
+        return out
+
+    @staticmethod
+    def spec(frames):
+        """What an item's frames are, to tell whether a saved read still stands."""
+        return [[path, None if at is None else float(at), isinstance(at, PreviewAt)] for path, at in frames]
+
+    def get(self, key, frames):
+        saved = self.saved.get(key)
+        return saved[1] if saved and saved[0] == self.spec(frames) else None
+
+    def add(self, key, frames, faces):
+        self.pending.append((key, self.spec(frames), faces))
+        if time.time() - self.at >= SAVE_SECONDS:
+            self.flush()
+
+    def flush(self):
+        self.at = time.time()
+        if not self.pending:
+            return
+        os.makedirs(os.path.dirname(self.base), exist_ok=True)
+        new = not os.path.exists(self.lines)
+        embs = [np.asarray(emb, "<f4") for _, _, faces in self.pending for frame in faces for _, emb in frame]
+        with open(self.vectors, "wb" if new else "ab") as f:
+            for emb in embs:
+                f.write(emb.tobytes())
+        lines = [json.dumps(self.header)] if new else []
+        for key, spec, faces in self.pending:
+            dims = [len(emb) for frame in faces for _, emb in frame]
+            lines.append(json.dumps({"key": key, "spec": spec, "dim": dims[0] if dims else 0,
+                                     "boxes": [[list(box) for box, _ in frame] for frame in faces]}))
+        with open(self.lines, "a") as f:
+            f.write("".join(line + "\n" for line in lines))
+        self.pending = []
+
+    def remove(self):
+        for path in (self.lines, self.vectors):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+
+
+def read_picked(stash, picked, mined, errors, mark="", reading=None):
+    """Reads the faces of each picked item, in order, and marks it examined for the performers it was picked for
+    (its key and `mark`: PREVIEW_MARK when read from what Stash generated). An item `reading` (a Reading) already
+    has is taken from it. Returns ([(key, tagged, wanted, frames)], failed items)."""
+    def work(entry):
+        key, (tagged, frames, wanted) = entry
+        return key, tagged, wanted, read_item(stash, frames)
+
+    read, failed, keys = [], 0, list(picked)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        futures = [saved_or_read(pool, work, entry, reading) for entry in picked.items()]
+        try:
+            for n, future in enumerate(futures):
+                log("p", 0.2 + 0.8 * n / max(len(futures), 1))
+                try:
+                    key, tagged, wanted, faces = future if isinstance(future, tuple) else future.result()
+                except Exception as e:
+                    failed += 1
+                    errors[keys[n]] = str(e)[:200]
+                    log("w", f"{keys[n]}: {e}")
+                    continue
+                read.append((key, tagged, wanted, faces))
+                if reading and not isinstance(future, tuple):
+                    reading.add(key, picked[key][1], faces)
+                for pid in wanted:
+                    mined.setdefault(pid, []).append(key + mark)
+        finally:
+            if reading:
+                reading.flush()  # an update that fails here keeps what it read
+    return read, failed
+
+
+def saved_or_read(pool, work, entry, reading):
+    """read_picked's item: what `reading` already has, as (key, tagged, wanted, faces), or its read, queued."""
+    key, (tagged, frames, wanted) = entry
+    saved = reading.get(key, frames) if reading else None
+    return (key, tagged, wanted, saved) if saved is not None else pool.submit(work, entry)
+
+
+class Learned:
+    """The faces each performer has while mining, and the gallery rows of the ones learned on the way."""
+    def __init__(self, refs, names):
+        self.faces = {pid: list(embs) for pid, embs in refs.items()}
+        self.names, self.rows = names, []
+
+    def add_item(self, key, accepted):
+        """Faces accept_faces found in one item: {pid: [(score, emb, frame index)]}."""
+        for pid, faces in accepted.items():
+            self.add(pid, [(score, emb, (key, index)) for score, emb, index in faces])
+
+    def add(self, pid, faces):
+        """Keeps the faces [(score, emb, (item key, frame index))] that add something new, up to the cap."""
+        for _, emb, (key, index) in add_diverse(self.faces.setdefault(pid, []), faces, MAX_PER_PERFORMER):
+            self.faces[pid].append(emb)
+            self.rows.append(({"key": f"{key}#{index}:{pid}", "id": pid, "name": self.names[pid], "url": key,
+                               "source": "mined"}, emb))
+
+
+class WrongModel(ValueError):
+    pass
+
+
+class SiteTaken(ValueError):
+    pass
+
+
+def install_index(root, data, fallback_name, allowed=None):
+    """Unpacks a premade index (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
+    Raises ValueError when the zip isn't one database made with our model, and SiteTaken when `allowed` (site -> bool)
+    says another database already holds that site."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == MANIFEST]
+        if len(manifests) != 1:
+            raise ValueError("the zip must hold exactly one manifest.json")
+        prefix = manifests[0][: -len(MANIFEST)]
+        manifest = json.loads(z.read(manifests[0]))
+        if manifest.get("model") != MODEL:
+            raise WrongModel(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
+        site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or fallback_name))
+        if allowed and not allowed(site):
+            raise SiteTaken(f"another index already uses {site}")
+        target = os.path.join(root, "external", site)
+        tmp = target + ".download"
+        shutil.rmtree(tmp, ignore_errors=True)
+        os.makedirs(tmp)
+        for member in z.namelist():
+            rel = member[len(prefix):]
+            if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == MANIFEST:
+                continue
+            with open(os.path.join(tmp, rel), "wb") as f:
+                f.write(z.read(member))
+        with open(os.path.join(tmp, MANIFEST), "wb") as f:  # written last, like a source should be
+            f.write(z.read(manifests[0]))
+    shutil.rmtree(target, ignore_errors=True)
+    os.replace(tmp, target)
+    return site, manifest
+
+
+def database_name(url):
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", url.split("://", 1)[-1]).strip("-")[:80]
+
+
+def download_state_path(root, url):
+    return os.path.join(root, "external", f".{database_name(url)}.download.json")
+
+
+def download_index(root, url, force=False):
+    """Fetches one premade index (a .zip of one external/ folder) into external/<site>/, unless the server says
+    it hasn't changed (ETag / Last-Modified; `force` asks anyway). Returns (problem, site, manifest): manifest is None
+    when nothing new was installed."""
+    state_path = download_state_path(root, url)
+    state = {} if force else read_json_file(state_path, {})
+    request = urllib.request.Request(url, headers={k: v for k, v in (("If-None-Match", state.get("etag")),
+                                                                      ("If-Modified-Since", state.get("modified")))
+                                                   if v})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as r:
+            data, etag, modified = r.read(), r.headers.get("ETag"), r.headers.get("Last-Modified")
+    except urllib.error.HTTPError as e:
+        if e.code == 304:
+            return None, state.get("site"), None
+        log("w", f"catalog {url}: {e}")
+        return "index_unreachable", None, None
+    except Exception as e:
+        log("w", f"catalog {url}: {e}")
+        return "index_unreachable", None, None
+    try:
+        site, manifest = install_index(root, data, database_name(url))
+    except WrongModel as e:
+        log("w", f"catalog {url}: {e}")
+        return "wrong_model", None, None
+    except Exception as e:
+        log("w", f"catalog {url}: {e}")
+        return "not_an_index", None, None
+    write_json_file(state_path, {"url": url, "site": site, "etag": etag, "modified": modified})
+    log("i", f"index {site}: {manifest.get('performers', '?')} people from {url}")
+    return None, site, manifest
+
+
+def download_databases(root, urls):
+    """Fetches each premade index that changed. Returns how many were updated."""
+    return sum(1 for url in urls if download_index(root, url)[2] is not None)
+
+
+def read_json_file(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json_file(path, value):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump(value, f)
+    os.replace(path + ".tmp", path)
+
+
+def linked_path(root):
+    return os.path.join(root, "external", "databases.json")
+
+
+def linked_indexes(root):
+    """The premade indexes added by link in Tools → StashNet: [{url, site}]. The first time, the links of the old
+    Premade indexes setting (and FACE_DATABASE_URLS) are moved in; after that only this list counts."""
+    path = linked_path(root)
+    entries = read_json_file(path, None)
+    if entries is None:
+        entries = [{"url": url, "site": read_json_file(download_state_path(root, url), {}).get("site")}
+                   for url in dict.fromkeys(LEGACY_DATABASE_URLS)]
+        write_json_file(path, entries)
+    return entries
+
+
+def add_index(conn, args):
+    """Adds an index from a catalog ({source, catalog}) or a premade index by link ({url}) and downloads it now, so a problem
+    is reported at once."""
+    if args.get("source") and args.get("catalog"):
+        return add_from_catalog(conn, str(args["catalog"]), str(args["source"]))
+    if args.get("source"):
+        raise ValueError("add_index needs a catalog with a source, or a url")
+    url = str(args.get("url") or "").strip()
+    if not re.match(r"https?://", url):
+        raise ValueError("add_index needs a source, or a url (http or https)")
+    root = data_dir(conn)
+    problem, site, manifest = download_index(root, url, force=True)
+    if problem == "not_an_index":  # perhaps a catalog of indexes instead
+        added = add_catalog(root, url)
+        if added:
+            return {"problem": None, "site": None, "performers": 0, "catalog": added}
+    if problem:
+        return {"problem": problem, "site": None, "performers": 0, "catalog": None}
+    entries = [e for e in linked_indexes(root) if e["url"] != url] + [{"url": url, "site": site}]
+    write_json_file(linked_path(root), entries)
+    return {"problem": None, "site": site, "performers": manifest.get("performers", 0), "catalog": None}
+
+
+def index_source(root, site):
+    """Where an external/ folder came from: "catalog" (from a catalog), "link" (added by link) or "folder" (put there
+    by hand or another tool; StashNet leaves it alone)."""
+    if os.path.exists(os.path.join(root, "external", site, "state.json")):
+        return "folder"
+    if any(e.get("site") == site for e in from_catalogs(root)):
+        return "catalog"
+    if any(e.get("site") == site for e in linked_indexes(root)):
+        return "link"
+    return "folder"
+
+
+def external_entry(root, db):
+    """One database for health: where it came from, and its version and date when known."""
+    source = index_source(root, db["folder"])
+    name, version = db["site"], None
+    if source == "catalog":
+        sub = next(e for e in from_catalogs(root) if e.get("site") == db["folder"])
+        name, version = sub.get("name") or name, sub.get("version")
+    return {"site": db["site"], "name": name, "performers": db["performers"], "source": source,
+            "version": version, "updated_at": db.get("updated_at")}
+
+
+def remove_index(conn, args):
+    """Removes a database added by link, or from an index, with its files; or ({index}) an index
+    with its databases."""
+    root = data_dir(conn)
+    if args.get("catalog"):
+        return remove_catalog(root, str(args["catalog"]))
+    folders = {db["site"]: db["folder"] for db in people.summary(root, MODEL)}
+    if args.get("site") not in folders:
+        raise ValueError("remove_index needs the site of an index, as health lists it in faces.external")
+    site = folders[args["site"]]
+    source = index_source(root, site)
+    if source == "folder":
+        return {"problem": "not_removable"}
+    entries = linked_indexes(root)
+    for e in entries:
+        if e.get("site") == site:
+            try:
+                os.remove(download_state_path(root, e["url"]))
+            except OSError:
+                pass
+    write_json_file(linked_path(root), [e for e in entries if e.get("site") != site])
+    write_json_file(from_catalogs_path(root), [e for e in from_catalogs(root) if e.get("site") != site])
+    shutil.rmtree(os.path.join(root, "external", site), ignore_errors=True)
+    log("i", f"index {site}: removed")
+    return {"problem": None}
+
+
+# Catalogs: anyone can publish performer indexes, the way Stash plugin sources publish plugins. A catalog is a JSON file
+# (StashNet 0.18 and older read the list as "databases"):
+#   {"format": 1, "name": "...", "indexes": {"<id>": {"name", "file", "sha256", "bytes", "model", "performers",
+#    "genders", "version", "updated_at"}}}
+# `file` is relative to the catalog (or a full link). Each update reads the catalog and downloads an index again only
+# when its sha256 changed, and checks the download against it.
+
+def catalogs_path(root):
+    return os.path.join(root, "external", "indexes.json")
+
+
+def from_catalogs_path(root):
+    return os.path.join(root, "external", "indexed.json")
+
+
+def catalog_links(root):
+    """The index links added in Tools → StashNet: [{url, name}]."""
+    return read_json_file(catalogs_path(root), [])
+
+
+def from_catalogs(root):
+    """The databases added from an index: [{index, id, site, name, sha256, version}]."""
+    return read_json_file(from_catalogs_path(root), [])
+
+
+def fetch_catalog(url):
+    """The databases an index lists ({id: entry}, each with a full `url`) and its name. Raises when it can't be read
+    or isn't an index."""
+    req = urllib.request.Request(url, headers={"User-Agent": f"StashNet/{VERSION}"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = json.loads(r.read())
+    listed = (data.get("indexes") or data.get("databases")) if isinstance(data, dict) else None
+    if not isinstance(listed, dict):
+        raise ValueError("not a catalog")
+    entries = {}
+    for key, entry in listed.items():
+        if isinstance(entry, dict) and (entry.get("file") or entry.get("url")) and entry.get("sha256"):
+            entries[str(key)] = {**entry, "url": urllib.parse.urljoin(url, entry.get("url") or entry["file"])}
+    return entries, str(data.get("name") or urllib.parse.urlparse(url).hostname or url)
+
+
+def add_catalog(root, url):
+    """Adds a catalog link; returns {url, name, indexes}, or None when the link isn't a catalog."""
+    try:
+        entries, name = fetch_catalog(url)
+    except Exception as e:
+        log("w", f"catalog {url}: {e}")
+        return None
+    write_json_file(catalogs_path(root), [i for i in catalog_links(root) if i["url"] != url]
+                    + [{"url": url, "name": name}])
+    log("i", f"catalog {name}: {len(entries)} indexes, from {url}")
+    return {"url": url, "name": name, "indexes": len(entries)}
+
+
+def remove_catalog(root, url):
+    """Removes an index link and the databases added from it."""
+    if url not in [i["url"] for i in catalog_links(root)]:
+        raise ValueError("remove_index needs the url of a catalog, as sources lists it in catalogs")
+    for sub in from_catalogs(root):
+        if sub["index"] == url and sub.get("site"):
+            shutil.rmtree(os.path.join(root, "external", sub["site"]), ignore_errors=True)
+    write_json_file(from_catalogs_path(root), [e for e in from_catalogs(root) if e["index"] != url])
+    write_json_file(catalogs_path(root), [i for i in catalog_links(root) if i["url"] != url])
+    log("i", f"catalog {url}: removed, with its indexes")
+    return {"problem": None}
+
+
+def catalog_listing(root):
+    """For sources: each index ({url, name, problem}) and the databases it lists."""
+    added = {(e["index"], e["id"]) for e in from_catalogs(root)}
+    indexes, listed = [], []
+    for index in catalog_links(root):
+        try:
+            entries, _ = fetch_catalog(index["url"])
+        except Exception as e:
+            log("w", f"catalog {index['url']}: {e}")
+            indexes.append({**index, "problem": "catalog_unreachable"})
+            continue
+        indexes.append({**index, "problem": None})
+        listed += [{"site": key, "name": str(entry.get("name") or key), "performers": entry.get("performers", 0),
+                    "bytes": entry.get("bytes", 0), "genders": entry.get("genders") or [],
+                    "added": (index["url"], key) in added, "connected": True, "catalog": index["url"],
+                    "version": entry.get("version"), "updated_at": entry.get("updated_at")}
+                   for key, entry in sorted(entries.items())]
+    return indexes, listed
+
+
+def install_from_catalog(root, sub, entry):
+    """Downloads one database from an index, checks it against its sha256 and installs it. Returns a problem or
+    None; on success `sub` gets the site, sha256, name and version."""
+    if entry.get("model") and entry["model"] != MODEL:
+        return "wrong_model"
+    try:
+        req = urllib.request.Request(entry["url"], headers={"User-Agent": f"StashNet/{VERSION}"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            data = r.read()
+    except Exception as e:
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "index_unreachable"
+    if hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        log("w", f"catalog index {sub['id']}: download is damaged (checksum mismatch)")
+        return "index_damaged"
+    owners = {e["site"] for e in from_catalogs(root) if e.get("site") and (e["index"], e["id"]) != (sub["index"], sub["id"])}
+    owners |= {e.get("site") for e in linked_indexes(root)}
+    def allowed(site):
+        folder = os.path.join(root, "external", site)
+        return site == sub.get("site") or (site not in owners and not os.path.exists(folder))
+    try:
+        site, manifest = install_index(root, data, sub["id"], allowed)
+    except SiteTaken as e:
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "site_taken"
+    except WrongModel as e:
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "wrong_model"
+    except Exception as e:
+        log("w", f"catalog index {sub['id']}: {e}")
+        return "not_an_index"
+    if sub.get("site") and sub["site"] != site:  # the new version names another site: drop the old folder
+        shutil.rmtree(os.path.join(root, "external", sub["site"]), ignore_errors=True)
+    sub.update(site=site, sha256=entry["sha256"], name=str(entry.get("name") or site), version=entry.get("version"))
+    log("i", f"catalog index {site}: {manifest.get('performers', '?')} people, version {entry.get('version') or '-'}")
+    return None
+
+
+def add_from_catalog(conn, url, key):
+    """Adds one database from an index and downloads it now."""
+    root = data_dir(conn)
+    if url not in [i["url"] for i in catalog_links(root)]:
+        raise ValueError("add_index needs a catalog that sources lists")
+    try:
+        entries, _ = fetch_catalog(url)
+    except Exception as e:
+        log("w", f"catalog {url}: {e}")
+        return {"problem": "catalog_unreachable", "site": None, "performers": 0, "catalog": None}
+    if key not in entries:
+        raise ValueError(f"the catalog doesn't list {key}")
+    subs = from_catalogs(root)
+    sub = next((e for e in subs if (e["index"], e["id"]) == (url, key)), {"index": url, "id": key})
+    problem = install_from_catalog(root, sub, entries[key])
+    if problem:
+        return {"problem": problem, "site": None, "performers": 0, "catalog": None}
+    write_json_file(from_catalogs_path(root), [e for e in subs if (e["index"], e["id"]) != (url, key)] + [sub])
+    manifest = read_json_file(os.path.join(root, "external", sub["site"], MANIFEST), {})
+    return {"problem": None, "site": sub["site"], "performers": manifest.get("performers", 0), "catalog": None}
+
+
+def update_from_catalogs(root):
+    """Downloads each database added from an index whose sha256 changed. An index that can't be read, or no longer
+    lists a database, keeps the copy you have. Returns how many were updated."""
+    subs, updated = from_catalogs(root), 0
+    for url in dict.fromkeys(e["index"] for e in subs):
+        try:
+            entries, _ = fetch_catalog(url)
+        except Exception as e:
+            log("w", f"catalog {url}: {e}; keeping the indexes you have")
+            continue
+        for sub in (e for e in subs if e["index"] == url):
+            entry = entries.get(sub["id"])
+            if not entry:
+                log("w", f"catalog index {sub['id']}: no longer listed; keeping the copy you have")
+            elif entry["sha256"] != sub.get("sha256") or not os.path.exists(
+                    os.path.join(root, "external", sub.get("site") or "-", MANIFEST)):
+                updated += install_from_catalog(root, sub, entry) is None
+    write_json_file(from_catalogs_path(root), subs)
+    return updated
+
+
+def list_sources(conn):
+    """The performer indexes that can be added: those of each catalog added."""
+    indexes, listed = catalog_listing(data_dir(conn))
+    return {"problem": None, "sources": listed, "catalogs": indexes}
+
+
+def refresh(conn):
+    with auto_state(conn) as state:
+        state["started_at"] = time.time()
+    try:
+        return update_gallery(conn)
+    finally:
+        with auto_state(conn) as state:
+            state["finished_at"] = time.time()
+
+
+class auto_state:
+    """<data>/auto_update.json, read and written under a lock: hooks of a bulk edit run at the same time.
+    started_at, finished_at: the last performer gallery update; round: {at, left: [tasks]} the updates auto-update queued
+    and that haven't ended; again: edits came in while they ran."""
+    def __init__(self, conn):
+        self.path = os.path.join(data_dir(conn), "auto_update.json")
+
+    def __enter__(self):
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self.file = open(self.path, "a+")
+        filelock.lock(self.file)
+        self.file.seek(0)
+        try:
+            self.state = json.loads(self.file.read() or "{}")
+        except ValueError:
+            self.state = {}
+        self.before = json.loads(json.dumps(self.state))  # deep: round is changed in place
+        return self.state
+
+    def __exit__(self, *exc):
+        if self.state != self.before:
+            self.file.seek(0)
+            self.file.truncate()
+            json.dump(self.state, self.file)
+            self.file.flush()
+        self.file.close()
+
+
+def in_flight(state, now):
+    """Whether updates auto-update queued are waiting or running: taken as dead AUTO_STALE after they were queued
+    or a running one was last heard from (it beats at its start and at each save), as a killed task never ends."""
+    round_ = state.get("round") or {}
+    return bool(round_.get("left")) and now - max(round_.get("at") or 0, state.get("beat") or 0) < AUTO_STALE
+
+
+def beat(conn):
+    """A running update is alive: auto-update doesn't take its round as dead."""
+    with auto_state(conn) as state:
+        state["beat"] = time.time()
+
+
+def update_due(state, now):
+    """Auto-update is on, nothing it queued is running, and the last update is a day old."""
+    if not AUTO_UPDATE or in_flight(state, now):
+        return False
+    last = max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
+    return now - last >= AUTO_DAILY
+
+
+def ever_run(conn):
+    """The updates that have been run before (each has to be run by hand once): what an auto-update may queue.
+    Read from the files they leave, without numpy, as a bulk edit runs one hook per item. Learning no faces, the
+    face update reads nothing and takes seconds: a performer index added is enough to keep it up to date."""
+    root = data_dir(conn)
+    external = os.path.join(root, "external")
+    faces = learning(root) != "off" and (os.path.exists(os.path.join(root, "gallery", MANIFEST)) or (
+        reads_nothing(root) and os.path.isdir(external)
+        and any(os.path.isdir(os.path.join(external, name)) for name in os.listdir(external))))
+    searching = search_feature(root) is not False and os.path.exists(os.path.join(root, "search", MANIFEST))
+    # Read text leaves text.json, as Update search index did before 0.19.0 with Text reading on: either counts
+    reading = bool(text_feature(root)) and os.path.exists(os.path.join(root, "search", TEXT_FILE))
+    return [task for task, done in ((FACE_TASK, faces), (SEARCH_TASK, searching), (TEXT_TASK, reading)) if done]
+
+
+def queue_task(conn, task):
+    """Queues a StashNet task in Stash; returns whether it was."""
+    try:
+        Stash(conn).query("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }",
+                          {"p": PLUGIN_ID, "t": task})
+    except Exception as e:
+        log("w", f"auto-update couldn't start {task}: {e}")
+        return False
+    log("i", f"auto-update: queued {task}")
+    return True
+
+
+def queue_updates(conn, state, now):
+    """Queues the updates that have been run before; under auto_state. Returns whether any was queued. Read text
+    waits for Update search index to end (`then`), as both read the library and use the ML server."""
+    tasks = ever_run(conn)
+    if not tasks:
+        return False
+    later = [TEXT_TASK] if TEXT_TASK in tasks and SEARCH_TASK in tasks else []
+    queued = [task for task in tasks if task not in later and queue_task(conn, task)]
+    if SEARCH_TASK not in queued:  # the search update couldn't be queued: Read text needn't wait for it
+        queued += [task for task in later if queue_task(conn, task)]
+        later = []
+    state["round"] = {"at": now, "left": queued + later, "then": later} if queued else None
+    state["again"] = False
+    return bool(queued)
+
+
+def start_update(conn, edited):
+    """An edit (edited) or a health call: queues the updates when auto-update is on. An edit while they wait or run
+    queues them once more when they end, so a bulk edit runs them twice at most; with no edit, they run once a day.
+    Returns whether it queued them."""
+    if not AUTO_UPDATE:
+        return False
+    now = time.time()
+    with auto_state(conn) as state:
+        if in_flight(state, now):
+            if edited:
+                state["again"] = True
+            return False
+        if not edited and not update_due(state, now):
+            return False
+        return queue_updates(conn, state, now)
+
+
+def start_update_if_due(conn):
+    """health: queues the updates when auto-update is on and they haven't run for a day."""
+    return start_update(conn, edited=False)
+
+
+def update_ended(conn, task):
+    """A task ended: when it was the last of the updates auto-update queued and edits came in meanwhile, queues
+    them again."""
+    now = time.time()
+    with auto_state(conn) as state:
+        round_ = state.get("round") or {}
+        if task not in (round_.get("left") or []):
+            return
+        round_["left"] = [t for t in round_["left"] if t != task]
+        if task == SEARCH_TASK and round_.get("then"):  # Read text, waiting for the search update to end
+            round_["left"] = [t for t in round_["left"] if t not in round_["then"] or queue_task(conn, t)]
+            round_["then"] = []
+        state["round"] = round_
+        if not round_["left"] and state.get("again") and AUTO_UPDATE:
+            queue_updates(conn, state, now)
+
+
+def hook(conn):
+    """A Stash hook: any add or edit starts the auto-update."""
+    return {"queued": start_update(conn, edited=True)}
+
+
+def lower_priority():
+    """A background update runs at a lower priority, and ffmpeg children inherit it. Windows has no os.nice."""
+    if hasattr(os, "nice"):
+        os.nice(10)
+
+
+def update_gallery(conn):
+    lower_priority()
+    mode = learning(data_dir(conn))
+    if mode == "off":
+        log("i", "Performers is off (Tools → StashNet): nothing to update")
+        return {"performers": 0, "learned": 0, "new": 0, "failed": 0}
+    if mode not in (None, "databases") and not ml_reachable():
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
+    stash, gallery = Stash(conn), Gallery(conn)
+    os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
+    download_databases(gallery.root, [e["url"] for e in linked_indexes(gallery.root)])
+    update_from_catalogs(gallery.root)
+    performers = stash.performers()
+    if mode in (None, "databases"):
+        return update_without_learning(gallery, performers)
+    names = {p["id"]: p["name"] for p in performers}
+    profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
+    mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
+    kept_rows = [(row, emb) for row, emb in gallery.embeddings()
+                 if row.get("source") == "mined" and row["id"] in mined]
+    for row, _ in kept_rows:
+        row["name"] = names[row["id"]]
+    errors = {}
+    reading = Reading(gallery.dir, "" if mode == "all" else PREVIEW_MARK)
+    new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading)
+                             if LEARN_FROM_SCENES else ([], 0))
+    write_errors(os.path.join(gallery.root, "gallery", RETRY_FILE), errors)
+    rows = profile_rows + kept_rows + new_rows
+    gallery.save(rows, mined)
+    reading.remove()  # the gallery has it all now
+    built = build_index(gallery, performers, reuse=True)
+    log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
+    performers_with_face = len({r["id"] for r, e in rows if e is not None})
+    faces = sum(1 for _, e in rows if e is not None)
+    failed += mine_failed
+    retry = f", {failed} failed and will be retried next update" if failed else ""
+    log("i", f"performer gallery: {performers_with_face} performers · {faces} pictures "
+             f"({len(new_rows)} new from scenes/images{retry})")
+    return {"performers": performers_with_face, "learned": faces, "new": len(new_rows), "failed": failed}
+
+
+def update_without_learning(gallery, performers):
+    """Performers: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
+    people database is built again from them and the performer indexes."""
+    faces = iter(gallery.vectors)
+    gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
+    built = build_index(gallery, performers, reuse=True)
+    log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
+             "faces aren't learned from your library (Performers: performer indexes only, or not chosen yet)")
+    learned = [row for row in gallery.rows if row["face"]]
+    return {"performers": len({row["id"] for row in learned}), "learned": len(learned), "new": 0, "failed": 0}
+
+
+def parse_item(item):
+    """The item as {type, id, ...}. Also takes a Stash link such as ".../scenes/123?t=312" or ".../images/45"
+    (t becomes `at`)."""
+    if isinstance(item, dict):
+        return item
+    m = re.search(r"/(scene|image)s/(\d+)", str(item or ""))
+    if not m:
+        return {}
+    t = re.search(r"[?&]t=(\d+(?:\.\d+)?)", str(item))
+    return {"type": m.group(1), "id": m.group(2), **({"at": float(t.group(1))} if t else {})}
+
+
+def item_file(stash, item):
+    """The item's first file: {path, duration} for a video, {path} for a still image, {} if unknown."""
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if not item_id.isdigit():
+        return {}
+    if kind == "scene":
+        files = stash.query(f"{{ findScene(id: {item_id}) {{ files {{ path duration }} }} }}")["findScene"]
+        files = (files or {}).get("files") or []
+    elif kind == "image":
+        image = stash.query(f"{{ findImage(id: {item_id}) {{ visual_files {{ ... on ImageFile {{ path }} "
+                            "... on VideoFile { path duration } } } }")
+        files = (image["findImage"] or {}).get("visual_files") or []
+    else:
+        return {}
+    return files[0] if files else {}
+
+
+def clip_frames(stash, item, count=None):
+    """(path, seconds) of `count` (default CLIP_FRAMES - 1) keyframes of the post's video: a scene (within the
+    played start/end range) or an image that is a clip. Spread over the CLIP_WINDOW seconds around `at` (the
+    moment on screen) when given, else over the whole range. Empty for still images and unknown items."""
+    item = item or {}
+    file = item_file(stash, item)
+    if not file.get("path") or not file.get("duration"):
+        return []
+    start = max(float(item.get("start") or 0), 0.0)
+    end = min(float(item.get("end") or file["duration"]), file["duration"])
+    if end <= start:
+        start, end = 0.0, file["duration"]
+    at = item.get("at")
+    if isinstance(at, (int, float)) and start <= at <= end and end - start > CLIP_WINDOW:
+        start = min(max(at - CLIP_WINDOW / 2, start), end - CLIP_WINDOW)
+        end = start + CLIP_WINDOW
+    count = count or CLIP_FRAMES - 1
+    return [(file["path"], round(start + (end - start) * (k + 0.5) / count, 1)) for k in range(count)]
+
+
+def item_frames(stash, item):
+    """Frames to read when the caller sends no image: CLIP_FRAMES frames of a video, or the still image itself."""
+    frames = clip_frames(stash, item, CLIP_FRAMES)
+    if frames:
+        return frames
+    file = item_file(stash, item)
+    return [(file["path"], None)] if file.get("path") and not file.get("duration") else []
+
+
+def clip_faces(frames):
+    """Faces of each readable frame; unreadable frames are skipped (the current frame alone still works)."""
+    def read(frame):
+        try:
+            return ml_faces(extract_frame(*frame))
+        except Exception as e:
+            log("w", f"identify: skipping frame {frame[1]}s: {e}")
+            return None
+    with ThreadPoolExecutor(max(1, min(IDENTIFY_WORKERS, len(frames)))) as pool:
+        return [faces for faces in pool.map(read, frames) if faces is not None]
+
+
+def build_index(gallery, performers, reuse=False, if_stale=False):
+    """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
+    performer indexes (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
+    it is up to date. One process builds at a time: requests that find the index stale together would otherwise
+    write over each other's files, and one waiting for another's build uses it. Returns its manifest."""
+    sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, MODEL)]
+    mine = sorted(([p["id"], p["name"], p.get("disambiguation"), p.get("gender"), sorted(p.get("alias_list") or []),
+                    sorted((s["endpoint"], s["stash_id"]) for s in p.get("stash_ids") or [])] for p in performers),
+                  key=lambda p: str(p[0]))
+    stamp = hashlib.blake2b(json.dumps([people.FORMAT, MODEL, MATCH_THRESHOLD, gallery.updated_at, sites, mine],
+                                       sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
+    os.makedirs(gallery.root, exist_ok=True)
+    with open(os.path.join(gallery.root, "index.lock"), "a+") as lock:
+        filelock.lock(lock)
+        if reuse or if_stale:
+            manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
+            if manifest and not stale and (if_stale or manifest.get("stamp") == stamp):
+                return manifest
+        return people.build(np, gallery.root, MODEL, MATCH_THRESHOLD, performers, stamp=stamp)
+
+
+def load_index(stash, gallery):
+    """The people index, rebuilt first when it's missing or stale; None when it holds nobody."""
+    for attempt in range(2):
+        manifest, stale = people.index_state(gallery.root, MODEL, gallery.updated_at)
+        if stale:
+            manifest = build_index(gallery, stash.performers(), if_stale=True)
+        if not manifest or not manifest.get("people"):
+            return None
+        try:
+            return people.Index(np, gallery.root, manifest)
+        except FileNotFoundError:  # a build replaced it after its manifest was read: read the new one
+            if attempt:
+                raise
+    return None
+
+
+def match_entry(score, person):
+    stash_ids = [{"endpoint": person["endpoints"][site], "stash_id": sid} for site, sid in person["ids"].items()
+                 if person["endpoints"].get(site)]
+    if person.get("local_id") is not None:
+        return {"id": person["local_id"], "name": person["name"], "score": round(score, 3), "local": True,
+                "stash_ids": stash_ids, "disambiguation": person.get("disambiguation") or ""}
+    site, sid = next(iter(person["ids"].items()))
+    return {"id": f"person:{site}:{sid}", "name": person["name"], "score": round(score, 3), "local": False,
+            "stash_ids": stash_ids, "image_url": person.get("image_url"),
+            "disambiguation": person.get("disambiguation") or ""}
+
+
+def relink(stash, match):
+    """A person the index doesn't know as yours, but whom Stash now has (e.g. created from a suggestion since the
+    index was built): returns them as your performer."""
+    for s in match["stash_ids"]:
+        query = ('{ findPerformers(performer_filter: {stash_id_endpoint: {endpoint: %s, stash_id: %s, '
+                 'modifier: EQUALS}}, filter: {per_page: 1}) { performers { id name } } }'
+                 % (json.dumps(s["endpoint"]), json.dumps(s["stash_id"])))
+        try:
+            found = stash.query(query)["findPerformers"]["performers"]
+        except Exception:
+            return match
+        if found:
+            return {**match, "id": found[0]["id"], "name": found[0]["name"], "local": True}
+    return match
+
+
+def ml_problem(error, model):
+    """The problem an HTTP error from Immich ML stands for: it answers 500 when a model can't run, 422 for one it
+    doesn't have."""
+    return f"{model}_model" if error.code in (422, 500) else "ml_unreachable"
+
+
+def identify(conn, args):
+    """Suggests who each face on screen is. With an item (`{type: scene|image, id, start, end, at}`) that is a
+    video, frames around the moment are added: each face on screen is followed through them (the most alike face
+    per frame) and scored by its person's average face over that track, which is steadier than one frame and
+    ignores other people in the clip. One threshold for everyone."""
+    gallery = Gallery(conn)
+    exclude = {str(i) for i in args.get("exclude_ids") or []}
+    limit = int(args.get("limit") or 3)
+    genders = parse_genders(args["genders"]) if args.get("genders") else SUGGEST_GENDERS
+    stash = Stash(conn)
+    item = parse_item(args.get("item"))
+    if not args.get("image") and not item:
+        raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+
+    def answer(problem, faces=(), frames=0):
+        return {"problem": problem, "faces": list(faces), "frames": frames}
+
+    index = load_index(stash, gallery)
+    if index is None:
+        return answer("gallery_empty")
+    try:
+        read = identify_frames(stash, args, item)
+    except urllib.error.HTTPError as e:
+        return answer(ml_problem(e, "faces"))
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        read = None
+    if read is None:
+        return answer("ml_unreachable")
+    current, frames, weights = read
+    if frames is None:
+        return answer("unreadable")
+    if not any(frames):
+        return answer(None)
+    # anchored on the faces on screen; with none there, everyone in the clip is pooled (no box to show)
+    tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
+    faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit, genders)}
+             for box, track in tracks]
+    return answer(None, faces, sum(1 for f in frames if f))
+
+
+def identify_frames(stash, args, item):
+    """(faces on screen, faces per frame, weights) for identify, None when Immich ML isn't reachable, with faces per
+    frame None when nothing of the item can be read. The frame
+    from the caller counts most; without one, all frames are read from the item's file (no faces on screen then,
+    since the caller has no image to put boxes on)."""
+    if args.get("image"):
+        current = ml_faces(base64.b64decode(args["image"]))
+        frames = [current] + clip_faces(clip_frames(stash, item))
+        return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1)
+    targets = item_frames(stash, item)
+    if not targets:
+        return [], None, []  # no such item, or no file to read
+    if not ml_reachable():
+        return None
+    frames = clip_faces(targets)
+    if not frames:
+        return [], None, []
+    return [], frames, [1.0] * len(frames)
+
+
+def suggest_for_track(stash, index, track, weights, exclude, limit, genders=None):
+    """The best matches for one face followed through the frames; a longer track gets the clip threshold."""
+    threshold = MATCH_THRESHOLD_CLIP if sum(1 for faces in track if faces) >= 3 else MATCH_THRESHOLD
+    found = index.top(index.score(track, weights), exclude, threshold, limit, genders)
+    matches = [match_entry(score, person) for score, person in found]
+    matches = [m if m["local"] else relink(stash, m) for m in matches]
+    return [m for m in matches if not (m["local"] and m["id"] in exclude)]
+
+
+def face_tracks(current, others):
+    """One track per face on screen: that face, and in each other frame the face most like it (if alike enough).
+    Other people in the clip stay out of the track, so they can't outscore the face being looked at."""
+    tracks = []
+    for face in sorted(current, key=lambda f: f[0][4], reverse=True):
+        track = [[face]]
+        for faces in others:
+            sims = [float(np.dot(face[1], emb)) for _, emb in faces]
+            best = max(range(len(sims)), key=sims.__getitem__) if sims else None
+            track.append([faces[best]] if best is not None and sims[best] >= TRACK_SIMILARITY else [])
+        tracks.append((face[0][:4], track))
+    return tracks
+
+
+def build_search(conn):
+    """Task "Update search index", incremental: reads only what is new or changed since the last update, and drops
+    what is gone, then prepares the duplicates mode (prepare_duplicates()). A failed item is left out and tried again next time, except one that can't be read as it is
+    (Unreadable): it waits in failed.json until it changes or StashNet's version does. One update at a time."""
+    lower_priority()
+    if search_feature(data_dir(conn)) is False:
+        log("i", "Visual search is off (Tools → StashNet): nothing to update")
+        return {"off": True}
+    if not ml_reachable():
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
+    with search.update_lock(data_dir(conn)):
+        return update_search(conn)
+
+
+def scenes_with_new_sprite(stash, index, sources, stored):
+    """Scenes that were read from decoded frames and have a sprite now. Decoding gives at most SCENE_FRAMES[1]
+    pictures, so only scenes with that few are asked about, and only a sprite with more counts."""
+    found = set()
+    for item, count in index.picture_counts("scene").items():
+        src, how = sources.get(item, (None, None))
+        if count > SCENE_FRAMES[1] or src is None or stored.get(item) != src or how[0] != "sprite":
+            continue
+        _, sprite, vtt, *_ = how
+        try:
+            step = SEARCH_LEVELS[SEARCH_LEVEL][0]  # the tiles the level reads, not the sprite's all
+            if sprite and vtt and len(vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count:
+                found.add(item)
+        except Exception:
+            pass  # no sprite yet
+    return found
+
+
+def update_search(conn):
+    stash = Stash(conn)
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    stored, sources = index.sources(), stash.search_sources()
+    sprited = scenes_with_new_sprite(stash, index, sources, stored)
+    todo = [(item, src, how) for item, (src, how) in sources.items() if stored.get(item) != src or item in sprited]
+    stale = [item for item, src in stored.items() if item not in sources or sources[item][0] != src]
+    unreadable = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
+    waiting = {item: unreadable[item] for item, src, _ in todo
+               if (unreadable.get(item) or {}).get("src") == src and unreadable[item].get("version") == VERSION}
+    todo = [entry for entry in todo if entry[0] not in waiting]
+    skipped = f"; {len(waiting)} unreadable items skipped until they change (failed.json)" if waiting else ""
+    log("i", f"search index: {len(stored) - len(stale)} items up to date, {len(todo)} items to read{skipped}")
+    started = time.time()
+    reuse = index.pictures(set(stale))  # a re-read item keeps the vectors of pictures it still has
+    reading = {item for item, _, _ in todo}
+    index.update([], drop=[item for item in stale if item not in reading])  # gone, or waiting until they change
+    added, failed, stopped = read_into_index(stash, index, todo, reuse, on_save=lambda: beat(conn),
+                                             drop=[item for item in stale if item in reading])
+    before = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
+    failed = [(item, src, *timed_out(error, before.get(item))) if not lasting else (item, src, error, lasting)
+              for item, src, error, lasting in failed]
+    unreadable = {**waiting, **{item: {"src": src, "version": VERSION, "error": error}
+                                for item, src, error, lasting in failed if lasting}}
+    os.makedirs(index.dir, exist_ok=True)
+    with open(os.path.join(index.dir, FAILED_FILE + PART), "w") as f:
+        json.dump(unreadable, f)
+    os.replace(os.path.join(index.dir, FAILED_FILE + PART), os.path.join(index.dir, FAILED_FILE))
+    write_errors(os.path.join(index.dir, RETRY_FILE), {item: error for item, _, error, lasting in failed if not lasting})
+    retry = sum(1 for *_, lasting in failed if not lasting)
+    if stopped:
+        raise RuntimeError(f"Update search index stopped: {stopped}. What it read is kept; check that the ML server "
+                           "and Stash are up, then run it again")
+    log("i", f"search index: {len(index)} pictures ({added} new from {len(todo) - len(failed)} items in "
+             f"{time.time() - started:.0f} s; {retry} items failed and will be retried next update, "
+             f"{len(unreadable)} unreadable until they change)")
+    changed = bool(todo or stale)
+    with auto_state(conn) as state:
+        groups = state.get("duplicate_groups")
+    if changed or groups is None:  # with nothing new or gone, the groups are as last time (65 s saved here)
+        groups = prepare_duplicates(conn)
+        with auto_state(conn) as state:
+            state["duplicate_groups"] = groups
+    return {"pictures": len(index), "new": added, "failed": retry, "unreadable": len(unreadable), **index.counts(),
+            "duplicate_groups": groups, "learned_tags": learn_tags(stash, index)}
+
+
+def learn_tags(stash, index):
+    """Learns a search query for each tag on enough indexed items (learned.py), so searching for a tag's name or
+    alias finds what your tagged items look like. Part of Update search index; a failure doesn't fail the update,
+    as search then uses the queries learned before. Returns the number of tags, None after a failure; 0 with Learn
+    your tags off, keeping what was learned for when it's turned on again."""
+    if not LEARN_TAGS:
+        return 0
+    started = time.time()
+    try:
+        tags, aliases = stash.item_tags()
+        stamp = learned.stamp(tags, aliases, index.sources())
+        before = learned.Learned(np, index.dir, CLIP_MODEL)
+        if before.stamp == stamp:  # neither the tags nor the indexed items changed
+            return len(before)
+        found, X = index.item_vectors()
+        keep = [n for n, (kind, item_id) in enumerate(found) if f"{kind}:{item_id}" in tags]
+        names, Q, bias, counts = learned.fit(np, X[keep], [tags["%s:%s" % found[n]] for n in keep])
+        learned.save(np, index.dir, CLIP_MODEL, names, Q, bias, counts, aliases, stamp)
+    except Exception as e:
+        log("w", f"learned tags: not updated ({e}); search uses the ones learned before")
+        return None
+    log("i", f"learned tags: {len(names)} tags on {learned.MIN_ITEMS}+ of {len(keep)} tagged items, "
+             f"in {time.time() - started:.0f} s")
+    return len(names)
+
+
+def build_text(conn):
+    """Task "Read text": reads the text in new and changed scenes and images (read_text). It needs Text reading on,
+    not Visual search; the text still goes in <data>/search (created if there's no search index). One at a time."""
+    lower_priority()
+    if not READ_TEXT:
+        log("i", "Text reading is off (Tools → StashNet): nothing to read")
+        return {"off": True}
+    folder = os.path.join(data_dir(conn), "search")
+    with text_lock(folder):
+        return read_text(Stash(conn), folder, on_save=lambda: beat(conn))
+
+
+@contextlib.contextmanager
+def text_lock(folder):
+    """Held while Read text runs: a second one at the same time would read everything twice. Raises RuntimeError
+    when another holds it."""
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "text.lock"), "a+") as f:
+        try:
+            filelock.lock(f, blocking=False)
+        except OSError:
+            raise RuntimeError("Read text is already running") from None
+        yield  # closing the file releases the lock
+
+
+def read_text(stash, folder, on_save=None):
+    """Reads the text in new and changed scenes and images (OCR) into <folder>/text.json: a video from one picture
+    averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is. Only
+    the text is kept; the studio mode matches it (text.py). With nothing new it asks Stash for its scenes and images,
+    compares, and writes nothing. Saves every SAVE_SECONDS (on_save after each), so a stopped run keeps
+    what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
+    Returns {read: items whose text is stored, new: read now, failed: to retry, unreadable: waiting until they change}."""
+    started = time.time()
+    stored = read_text_file(folder)
+    sources = text_to_read(stash.text_sources(), stored)
+    items = {code: entry for code, entry in stored.items() if code in sources and sources[code][0] == entry.get("src")}
+    lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+    waiting = {code: entry for code, entry in lasting.items()
+               if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
+    todo = [(code, source) for code, source in sources.items() if code not in items and code not in waiting]
+    skipped = f"; {len(waiting)} unreadable items skipped until they change (text-failed.json)" if waiting else ""
+    log("i", f"text: {len(items)} items up to date, {len(todo)} to read{skipped}")
+    if not todo:
+        retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
+        if len(items) != len(stored) or waiting != lasting or retry or not os.path.exists(os.path.join(folder, TEXT_FILE)):
+            save_text(folder, items, waiting, {})  # items gone from Stash are dropped
+        return {"read": len(items), "new": 0, "failed": 0, "unreadable": len(waiting)}
+    if not ml_reachable():
+        raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
+    try:
+        ml_text(blank_picture())  # the model runs at all, before reading the whole library
+    except Exception as e:
+        raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
+    keys, _ = text.studio_keys(stash.studios(), text.host_set())
+    failed, done, stopped = read_texts(stash, todo, keys, items, folder, on_save)
+    save_text(folder, items, {**waiting, **{code: {k: v for k, v in entry.items() if k != "lasting"}
+                                            for code, entry in failed.items() if entry["lasting"]}},
+              {code: entry["error"] for code, entry in failed.items() if not entry["lasting"]})
+    retry = sum(1 for entry in failed.values() if not entry["lasting"])
+    unreadable = len(waiting) + len(failed) - retry
+    if stopped:
+        raise RuntimeError(f"Read text stopped: {stopped}. What it read is kept; check that the ML server and Stash "
+                           "are up, then run it again")
+    log("i", f"text: read {done} items in {time.time() - started:.0f} s; {retry} failed and will be retried next "
+             f"time, {unreadable} unreadable until they change")
+    return {"read": len(items), "new": done, "failed": retry, "unreadable": unreadable}
+
+
+def read_texts(stash, todo, keys, items, folder, on_save):
+    """read_text's reading: each item of `todo` into `items`, several at once, in order. Returns ({code: {src,
+    version, error, lasting}} of those that failed, items read, why it stopped early or None)."""
+    failed, done, in_a_row, stopped, saved = {}, 0, 0, None, time.time()
+    pool = ThreadPoolExecutor(WORKERS)
+    try:
+        futures = [pool.submit(read_item_text, source, keys, stash) for _, source in todo]
+        for n, future in enumerate(futures):
+            code, (src, _, _) = todo[n]
+            try:
+                items[code] = {"src": src, **future.result()}
+                done, in_a_row = done + 1, 0
+            except Exception as e:
+                failed[code] = text_failure(code, src, e)
+                in_a_row = 0 if failed[code]["lasting"] else in_a_row + 1
+                if in_a_row >= SEARCH_FAILS_IN_A_ROW:
+                    stopped = f"{in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+                    break
+            if (n + 1) * 100 // len(todo) > n * 100 // len(todo):  # Stash's progress bar, at most 100 steps
+                log("p", (n + 1) / len(todo))
+            saved = save_text_now_and_then(saved, folder, items, on_save)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # stopped: don't read the rest first
+    return failed, done, stopped
+
+
+def text_failure(code, src, e):
+    """read_texts' record of an item it couldn't read; lasting: the item itself can't be read (not worth retrying)."""
+    log("w", f"text: {code}: {e}")
+    return {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": isinstance(e, Unreadable)}
+
+
+def save_text_now_and_then(saved, folder, items, on_save):
+    """Saves text.json once SAVE_SECONDS have passed since `saved`, so a long first read keeps what it has if it is
+    stopped. Returns when it last saved."""
+    if time.time() - saved < SAVE_SECONDS:
+        return saved
+    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+    if on_save:
+        on_save()
+    return time.time()
+
+
+def save_text(folder, items, unreadable, retry):
+    """Writes text.json, text-failed.json ({code: {src, version, error}}) and text-retry.json ({code: error})."""
+    write_json_file(os.path.join(folder, TEXT_FILE), {"rules": text.RULES, "items": items})
+    write_json_file(os.path.join(folder, TEXT_FAILED_FILE), unreadable)
+    write_errors(os.path.join(folder, TEXT_RETRY_FILE), retry)
+
+
+def read_item_text(source, keys, stash=None):
+    """{text, frames} of one scene or image: frames is "mean", "single" (the mean named no studio, so each frame
+    was read too) or "image". A preview or thumbnail (path: (url, kind)) is downloaded from Stash first."""
+    _, path, duration = source
+    if isinstance(path, tuple):
+        url, kind = path
+        data = stash.get(url)
+        if not data:
+            raise Unreadable(f"Stash has no {kind}")
+        if kind == "thumbnail":
+            with ML_SEARCH_SLOTS:
+                return {"text": ml_text(data), "frames": "image"}
+        f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
+        try:
+            with f:
+                f.write(data)
+            return read_item_text((None, f.name, video_length(f.name)), keys)
+        finally:
+            os.unlink(f.name)
+    if not duration:
+        picture = extract_frame(path, None)
+        with ML_SEARCH_SLOTS:
+            return {"text": ml_text(picture), "frames": "image"}
+    frames = text_frames(path, duration)
+    with ML_SEARCH_SLOTS:
+        texts = ml_text(mean_png(frames))
+    if text.watermarks(texts, keys):
+        return {"text": texts, "frames": "mean"}
+    for frame in frames:
+        picture = png(frame)
+        with ML_SEARCH_SLOTS:
+            texts += ml_text(picture)
+    return {"text": list(dict.fromkeys(texts)), "frames": "single"}
+
+
+def read_text_file(folder):
+    """{item code: {src, text, frames}} read so far; nothing when the reading rules changed since."""
+    stored = people.read_json(os.path.join(folder, TEXT_FILE), {})
+    return stored.get("items") or {} if stored.get("rules") == text.RULES else {}
+
+
+def prepare_duplicates(conn):
+    """Reads what the duplicates mode needs from new and changed clips (their openings, and the middles of pairs that
+    open alike), so the call itself only compares saved hashes and answers in seconds: for clips against clips, and
+    for each other combination a caller has asked for (duplicates.json). Part of Update search index,
+    which reads every new clip anyway; a failure here doesn't fail the update, as the call then reads what's missing
+    itself. Returns the number of groups, None after a failure."""
+    global _RUN
+    started = time.time()
+    _RUN = {"items": {}, "vectors": {}}  # read once for every combination
+    try:
+        try:
+            groups = typed_duplicates(conn, ("image",), ("image",))
+        except Exception as e:
+            log("w", f"duplicates: not prepared ({e}); the duplicates call will read what it needs")
+            return None
+        for of, against in asked_duplicates(conn):
+            try:
+                typed_duplicates(conn, of, against)
+            except Exception as e:
+                log("w", f"duplicates {of} against {against}: not prepared ({e})")
+    finally:
+        _RUN = None
+    log("i", f"duplicates: {len(groups)} groups of clips, prepared in {time.time() - started:.0f} s")
+    return len(groups)
+
+
+_RUN = None  # while prepare_duplicates runs: {"items": {kind: items}, "vectors": {kind: (found, vectors)}, index?}
+
+
+def run_index(conn):
+    """The search index, opened once per prepare_duplicates."""
+    if _RUN is None:
+        return search.Index(np, data_dir(conn), CLIP_MODEL)
+    if "index" not in _RUN:
+        _RUN["index"] = search.Index(np, data_dir(conn), CLIP_MODEL)
+    return _RUN["index"]
+
+
+def kind_vectors(index, kind):
+    """index.item_vectors(kind), read once per prepare_duplicates."""
+    if _RUN is None:
+        return index.item_vectors(kind)
+    if kind not in _RUN["vectors"]:
+        _RUN["vectors"][kind] = index.item_vectors(kind)
+    return _RUN["vectors"][kind]
+
+
+def timed_out(error, last):
+    """(error, lasting) of an item that failed to read again: an ffmpeg timeout counts the updates in a row it timed
+    out in (from `last`, its error the update before), and after SEARCH_TIMEOUTS it waits until the item changes,
+    so a file that hangs ffmpeg doesn't cost minutes of every update."""
+    if not error.startswith("ffmpeg timed out"):
+        return error, False
+    m = re.search(r"\((\d+) updates in a row\)$", last or "")
+    if m:
+        times = int(m.group(1)) + 1
+    else:
+        times = 2 if (last or "").startswith("ffmpeg timed out") else 1
+    return f"{error} ({times} updates in a row)", times >= SEARCH_TIMEOUTS
+
+
+def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
+    """Reads each item of `todo` into the index, storing them now and then; returns (pictures added, [(item, src,
+    error, lasting)] of the items that failed: lasting when the item can't be read as it is, stopped: why it
+    stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in `drop` (stored
+    before, changed since) keeps its old entry until its new one is stored, or it fails to read for good."""
+    reader = IndexReader(stash, index, todo, reuse, on_save, drop)
+    # items are stored as they finish, not in order: one slow item mustn't hold back the saves and progress of the
+    # thousands the other workers read meanwhile
+    with ThreadPoolExecutor(WORKERS) as pool:
+        pending = {pool.submit(reader.read, n): n for n in range(len(todo))}
+        try:
+            while pending and not reader.stopped:
+                finished, _ = wait(pending, timeout=60, return_when=FIRST_COMPLETED)
+                for future in finished:
+                    reader.finished(pending.pop(future), future)
+                reader.name_slow()
+                reader.save_now_and_then()
+        finally:
+            # leaving early (stopped, or a save failed) mustn't wait for the whole library to be read first
+            pool.shutdown(wait=False, cancel_futures=True)
+    reader.save()  # also turns a format-1 index into segments
+    return reader.added, reader.failed, reader.stopped
+
+
+class IndexReader:
+    """read_into_index's work: reading items (in worker threads), and keeping what finished until it's saved."""
+
+    def __init__(self, stash, index, todo, reuse, on_save, drop):
+        self.stash, self.index, self.todo, self.on_save = stash, index, todo, on_save
+        self.reuse, self.drop = reuse or {}, set(drop)
+        self.started = {}  # item number: when a worker started reading it
+        self.failed, self.added, self.batch, self.gone, self.saved = [], 0, [], [], time.time()
+        self.done, self.named, self.in_a_row, self.stopped = 0, set(), 0, None
+
+    def read(self, n):
+        item, _, how = self.todo[n]
+        self.started[n] = time.time()
+        out = []
+        try:
+            for key, picture, image in search_pictures(self.stash, item, how, self.reuse):
+                if image is None:
+                    vector = self.reuse[picture]
+                else:
+                    with ML_SEARCH_SLOTS:
+                        vector = ml_image_vector(image)
+                out.append((key, vector, picture))
+        except subprocess.TimeoutExpired as e:
+            raise TimeoutError(f"ffmpeg timed out after {e.timeout:.0f} s") from None
+        return out
+
+    def finished(self, n, future):
+        item, src, _ = self.todo[n]
+        self.started.pop(n, None)
+        try:
+            new = future.result()
+            self.batch.append((item, src, new))
+            self.gone.append(item)
+            self.added += len(new)
+            self.in_a_row = 0
+        except Exception as e:
+            self.failed_one(item, src, e)
+        self.done += 1
+        if self.done % 50 == 0:
+            log("p", self.done / len(self.todo))
+
+    def failed_one(self, item, src, e):
+        lasting = isinstance(e, Unreadable)
+        self.failed.append((item, src, str(e)[:200], lasting))
+        log("w", f"search index: {item}: {e}")
+        if lasting:
+            self.gone.append(item)
+        self.in_a_row = 0 if lasting else self.in_a_row + 1
+        if self.in_a_row >= SEARCH_FAILS_IN_A_ROW:  # the ML server or Stash is down: don't read on
+            self.stopped = f"{self.in_a_row} items in a row failed, the last with: {str(e)[:200]}"
+
+    def name_slow(self):
+        """Logs each item that has been read for SEARCH_SLOW_SECONDS, once."""
+        for n, at in list(self.started.items()):  # a copy: workers add to `started` meanwhile
+            if n not in self.named and time.time() - at >= SEARCH_SLOW_SECONDS:
+                self.named.add(n)
+                log("w", f"search index: {self.todo[n][0]} has been read for {(time.time() - at) / 60:.0f} minutes")
+
+    def save_now_and_then(self):
+        # a long first update keeps what it has if it is stopped: on a CPU 500 scenes take hours
+        if len(self.batch) >= 500 or (self.batch and time.time() - self.saved >= SAVE_SECONDS):
+            self.save()
+
+    def save(self):
+        self.index.update(self.batch, drop=[item for item in self.gone if item in self.drop])
+        if self.on_save:
+            self.on_save()
+        self.batch, self.gone, self.saved = [], [], time.time()
+
+
+DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
+DUPLICATE_BITS = 10  # most differing bits (of 64) for two frames to count as the same
+DUPLICATE_LENGTH = 0.1  # clips within this much of each other's length count as equally long when picking the keeper
+DUPLICATE_RATE = 4  # frames per second read from a clip
+DUPLICATE_WINDOW = 10  # seconds read from the start of each clip: a cut must start within this much of the longer
+DUPLICATE_CUT_SECONDS = 3  # the opening a shorter clip must share with the longer one; shorter clips never count
+DUPLICATE_SHARE = 0.8  # share of those opening frames that must match
+DUPLICATE_MIDDLE = (0.35, 0.75)  # where in the shorter clip a cut is checked again against the longer one
+DUPLICATE_MIDDLE_SECONDS = 2  # read at each of those points, with 1 s of slack either side in the longer clip
+DUPLICATE_MIDDLE_BITS = 9  # most differing bits there, on average, for the cut to hold
+DUPLICATE_BARS = 0.8  # a clip whose picture fills less of its width or height than this has black bars
+DUPLICATE_CHECK = 2  # version of middle_matches(): saved verdicts of another version are checked again
+DUPLICATE_FLAT = 8  # a frame hash with fewer bits set (or more than 64 minus this) is a flat picture: black, a fade
+DUPLICATE_COMMON = 10  # an item that opens like more items than this has an intro (a studio's), so look past it
+DUPLICATE_SAVE = 500  # checks further in between saves of frames.json, so a stopped run keeps most of its work
+
+
+def _dhash_rows(raw):
+    """64-bit difference hashes of the 9x8 grey frames in `raw`: the same clip at another resolution or bitrate
+    hashes alike."""
+    px = np.frombuffer(raw, np.uint8)
+    px = px[:px.size // 72 * 72].reshape(-1, 8, 9).astype(int)
+    return [int("".join("1" if d else "0" for d in (f[:, 1:] > f[:, :-1]).ravel()), 2) for f in px]
+
+
+def hashes_at(path, at, seconds):
+    """Hashes of `seconds` of the clip from `at` seconds in, DUPLICATE_RATE a second. Frames no other frame refers to
+    aren't decoded: 1.46x faster on 12 clips, with hashes within 7 bits of every frame decoded (0.4 on average), so
+    hashes saved either way still compare."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame", "noref",
+                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
+                        "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=120)
+    return np.array(_dhash_rows(r.stdout), np.uint64)
+
+
+def frame_hashes(path):
+    """{"seq": hex hashes of the clip's first DUPLICATE_WINDOW seconds, 16 digits each}."""
+    return {"seq": _seq_text(hashes_at(path, 0, DUPLICATE_WINDOW))}
+
+
+def _seq_text(hashes):
+    return "".join(f"{int(h):016x}" for h in hashes)
+
+
+@functools.lru_cache(maxsize=None)
+def _parse_seq(text):
+    """The hashes in a saved "seq": parsed once per clip, as a duplicates call compares each clip in many pairs."""
+    return np.frombuffer(bytes.fromhex(text), ">u8").astype(np.uint64)
+
+
+def _seq(h):
+    return _parse_seq(h["seq"])
+
+
+def _distances(short, long):
+    """Differing bits of each of `short`'s frames against `long` shifted by each possible offset:
+    [offset, frame]."""
+    n = len(short)
+    if len(long) < n:
+        return np.zeros((0, n), np.int64)
+    diff = np.lib.stride_tricks.sliding_window_view(long, n) ^ short  # [offset, frame]
+    if hasattr(np, "bitwise_count"):  # numpy 2
+        return np.bitwise_count(diff).astype(np.int64)
+    return np.unpackbits(diff.view(np.uint8), axis=-1).reshape(diff.shape + (64,)).sum(-1)
+
+
+def cut_start(short, long, after=0):
+    """Seconds into the longer clip where the shorter one's opening DUPLICATE_CUT_SECONDS turn up (within its first
+    DUPLICATE_WINDOW seconds, DUPLICATE_SHARE of the frames matching), None if they don't. Cheap, from cached
+    hashes, but clips that only share an opening pass too: middle_matches() tells them apart. The shorter clip's
+    opening is looked for from `after` frames in (see _opening()); None when it has no picture there."""
+    opening, skipped = _opening(short["seq"], after)
+    long = _seq(long)
+    n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
+    if len(opening) < n or len(long) < n:
+        return None
+    d = _distances(opening, long)
+    ok = (d <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE
+    if not ok.any():
+        return None
+    start = int(np.where(ok, d.mean(1), np.inf).argmin()) - skipped
+    return max(start, 0) / DUPLICATE_RATE if start > -DUPLICATE_RATE else None
+
+
+@functools.lru_cache(maxsize=None)
+def _opening(text, after=0):
+    """(hashes, frames skipped) of the shorter item's opening that cut_start() looks for: the first
+    DUPLICATE_CUT_SECONDS of its saved seconds, from `after` frames in, where the picture isn't flat and changes.
+    Many scenes open with their studio's logo or a fade from black, the same in every scene of that studio; looking
+    past it, scenes that only share the intro don't open alike. Without such a stretch, the first one that isn't
+    flat; none (no hashes) when it's all flat, as a black opening is no clue."""
+    seq = _parse_seq(text)
+    n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
+    if len(seq) < n:
+        return seq, 0
+    bits = _bit_counts(seq)
+    flat = (bits < DUPLICATE_FLAT) | (bits > 64 - DUPLICATE_FLAT)
+    starts = np.arange(after, len(seq) - n + 1)
+    if not len(starts):
+        return seq[:0], 0
+    plain = np.convolve(flat, np.ones(n, np.int64), "valid")[starts] * 4 <= n
+    # changed[a, b]: frame b differs from frame a; summed from a over the window by a running total
+    changed = (_bit_counts((seq[:, None] ^ seq[None, :]).ravel()).reshape(len(seq), len(seq)) > DUPLICATE_BITS)
+    total = np.concatenate([np.zeros((len(seq), 1), np.int64), np.cumsum(changed, axis=1)], axis=1)
+    lively = plain & ((total[starts, starts + n] - total[starts, starts]) * 4 >= n)
+    if not plain.any():
+        return seq[:0], 0
+    s = int(starts[np.argmax(lively)] if lively.any() else starts[np.argmax(plain)])
+    return seq[s:s + n], s
+
+
+def _bit_counts(x):
+    """Bits set in each of the uint64 hashes `x`."""
+    if hasattr(np, "bitwise_count"):  # numpy 2
+        return np.bitwise_count(x).astype(np.int64)
+    return np.unpackbits(x.view(np.uint8)).reshape(len(x), 64).sum(-1)
+
+
+def unboxed_hashes_at(path, at, seconds):
+    """(hashes, has bars) like hashes_at(), but of the picture inside the black bars around it, if any: in a clip
+    that's mostly bars, the 9x8 hash of the whole frame is mostly the bars, so different clips hash alike."""
+    r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame", "noref",
+                        *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", path, "-t", str(seconds),
+                        "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True, timeout=120)
+    px = np.frombuffer(r.stdout, np.uint8)
+    px = px[:px.size // 3072 * 3072].reshape(-1, 48, 64).astype(float)
+    if not len(px):
+        return np.zeros(0, np.uint64), False
+    lit = px.max(0) > 24
+    rows, cols = np.flatnonzero(lit.any(1)), np.flatnonzero(lit.any(0))
+    bars = len(rows) >= 8 and len(cols) >= 9 and (rows[-1] - rows[0] + 1 < DUPLICATE_BARS * 48
+                                                  or cols[-1] - cols[0] + 1 < DUPLICATE_BARS * 64)
+    if bars:
+        px = px[:, rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    grid = np.stack([np.stack([c.mean((1, 2)) for c in np.array_split(band, 9, axis=2)], -1)
+                     for band in np.array_split(px, 8, axis=1)], 1)  # each frame shrunk to 9x8
+    bits = (grid[:, :, 1:] > grid[:, :, :-1]).reshape(len(px), 64)
+    return np.packbits(bits, axis=1).view(">u8").ravel().astype(np.uint64), bars
+
+
+def _close(a, b):
+    """Two seconds `a` turn up in `b`, allowing the slack `b` has: DUPLICATE_MIDDLE_BITS on average at the best
+    offset."""
+    return len(a) >= DUPLICATE_RATE and len(b) >= len(a) and _distances(a, b).mean(1).min() <= DUPLICATE_MIDDLE_BITS
+
+
+def middle_matches(short, long, start):
+    """The shorter item still matches the longer one, `start` seconds into it, at DUPLICATE_MIDDLE of its length:
+    rules out clips that share only an opening, like a compilation or another cut from the same shoot. A point
+    that matches is checked again inside the black bars when either item has them: different clips with the same
+    bars (and an ad spliced in) otherwise match. Clips without bars need no second read. An item's `offset` is
+    where it starts in its file (a marker's start in its scene)."""
+    for frac in DUPLICATE_MIDDLE:
+        at = max(0.0, min(frac * short["duration"], short["duration"] - DUPLICATE_MIDDLE_SECONDS))
+        spans = ((short["path"], short.get("offset", 0) + at, DUPLICATE_MIDDLE_SECONDS),
+                 (long["path"], long.get("offset", 0) + start + at - 1, DUPLICATE_MIDDLE_SECONDS + 2))
+        if not _close(*(hashes_at(*span) for span in spans)):
+            return False
+        (a, bars_a), (b, bars_b) = (unboxed_hashes_at(*span) for span in spans)
+        if (bars_a or bars_b) and not _close(a, b):
+            return False
+    return True
+
+
+DUPLICATE_TYPES = ("image", "scene", "marker")
+DUPLICATE_RANK = {"image": 0, "scene": 1}  # which file is kept when two are otherwise equal
+VIDEO_FIELDS = "path duration width height bit_rate size mod_time"
+
+
+def typed_duplicates(conn, of, against):
+    """[{keep, copies, cuts: [{type, id, at}], markers}] of the items of the types `of` that are also in the library
+    as items of the types `against`. A copy is within DUPLICATE_LENGTH of the length of `keep`, a cut is shorter and
+    starts `at` seconds into it; markers are never kept, copies or cuts, and a group of only markers has no keep."""
+    items, groups = duplicate_groups(conn, of, against)
+    out = []
+    for files, markers, pos in groups:
+        keep = files[0] if files else None
+        long_enough = (1 - DUPLICATE_LENGTH) * items[keep]["duration"] if keep else 0
+        out.append({"keep": _ref(items, keep) if keep else None,
+                    "copies": [_ref(items, c) for c in files[1:] if items[c]["duration"] >= long_enough],
+                    "cuts": [{**_ref(items, c), "at": round(pos.get(c, 0.0), 1)} for c in files[1:]
+                             if items[c]["duration"] < long_enough],
+                    "markers": [_ref(items, c) for c in markers]})
+    return sorted(out, key=lambda g: _order(*(g["keep"] or g["markers"][0]).values()))
+
+
+def duplicate_groups(conn, of, against):
+    """(items, [(files best first, markers, {member: seconds into the first where it starts})]) of the items of the
+    types `of` that are in the library more than once, as items of the types `against`. Candidates are items that
+    look alike in the search index. One counts as the other, or a cut of it, when its opening turns up early in the
+    other and the two still match further in (same-length copies are cuts that start at 0). The first file is the
+    longest (within 10 %), then the best copy (resolution, bitrate, size, length, a scene before an image, lowest
+    id). Frame hashes and pair verdicts are kept between runs."""
+    stash = Stash(conn)
+    types = set(of) | set(against)
+    items = duplicate_items(stash, types)
+    index = run_index(conn)
+    saved = os.path.join(index.dir, "lookalikes", f"{'+'.join(sorted(of))}-{'+'.join(sorted(against))}.json")
+    found = same_items(stash, index, items, {k for k, v in items.items() if v["type"] in of},
+                       {k for k, v in items.items() if v["type"] in against}, types, saved)
+    groups = []
+    for members in same_clip_groups([(s, l) for s, l, _ in found]):
+        files = keeper_order(items, members)
+        markers = sorted((c for c in members if items[c]["type"] == "marker"), key=lambda c: _order(*c.split(":")))
+        groups.append((files, markers, positions(found, files[0] if files else markers[0])))
+    return items, groups
+
+
+def duplicates_of(conn, item, against):
+    """How the items of the types `against` relate to one item: {copies, cut_of, cuts, markers}. cut_of lists what
+    it is a cut of, `at` seconds in; cuts what is a cut of it; markers the markers showing the same."""
+    item = parse_item(item)
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if kind not in DUPLICATE_TYPES or not item_id.isdigit():
+        raise ValueError("duplicates needs an item: {type: image|scene|marker, id}")
+    remember_duplicates(conn, [kind], against)
+    out = {"problem": None, "copies": [], "cut_of": [], "cuts": [], "markers": []}
+    stash = Stash(conn)
+    types = {kind} | set(against)
+    items = duplicate_items(stash, types)
+    key = f"{kind}:{item_id}"
+    if key not in items:
+        return {**out, "problem": "not_video"}
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not index.item_vectors(kind, [(kind, item_id)])[0]:
+        return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
+    for short, long, at in same_items(stash, index, items, {key},
+                                      {k for k, v in items.items() if v["type"] in against}, types):
+        file_duplicate(out, items, key, short, long, at)
+    for refs in list(out.values())[1:]:
+        refs.sort(key=lambda r: _order(r["type"], r["id"]))
+    return out
+
+
+def _ref(items, c):
+    return {"type": items[c]["type"], "id": items[c]["id"]}
+
+
+def _order(kind, item_id):
+    return kind, int(item_id)
+
+
+def keeper_order(items, members):
+    """The members that are files (not markers), the one to keep first."""
+    files = [c for c in members if items[c]["type"] != "marker"]
+    if not files:
+        return []
+    longest = max(items[c]["duration"] for c in files)
+
+    def rank(c):
+        quality = clip_quality(items[c]["id"], items[c])
+        return (items[c]["duration"] >= (1 - DUPLICATE_LENGTH) * longest, quality[:-1],
+                DUPLICATE_RANK[items[c]["type"]], quality[-1])
+    return sorted(files, key=rank, reverse=True)
+
+
+def positions(found, root):
+    """{item: seconds into `root` where it starts}, following the pairs (shorter, longer, at) found to be the
+    same."""
+    steps = {}
+    for short, long, at in found:
+        steps.setdefault(short, []).append((long, -at))
+        steps.setdefault(long, []).append((short, at))
+    pos, todo = {root: 0.0}, [root]
+    while todo:
+        c = todo.pop()
+        for other, step in steps.get(c, []):
+            if other not in pos:
+                pos[other] = pos[c] + step
+                todo.append(other)
+    return pos
+
+
+def same_items(stash, index, items, of, against, types, saved=None):
+    """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs between the keys `of`
+    and `against` that are the same clip; saved: where to keep the look-alike pairs between runs."""
+    pairs = lookalike_pairs(index, items, of, against, saved)
+    return same_clip_pairs(stash, index.dir, items, pairs, types) if pairs else []
+
+
+def duplicates(conn, args):
+    """The duplicates mode: {item, against?}, or {of?, against?} with clips against clips when neither is given."""
+    of, against = _duplicate_types(args.get("of"), "of"), _duplicate_types(args.get("against"), "against")
+    if args.get("item") is not None:
+        item = parse_item(args["item"])
+        return duplicates_of(conn, item, against or [item.get("type")])
+    of, against = of or against or ["image"], against or of or ["image"]
+    if not len(search.Index(np, data_dir(conn), CLIP_MODEL)):
+        return {"problem": "index_empty", "groups": []}
+    remember_duplicates(conn, of, against)
+    return {"problem": None, "groups": typed_duplicates(conn, of, against)}
+
+
+def _duplicate_types(value, name):
+    if value is None:
+        return None
+    given = value if isinstance(value, list) else [value]
+    types = [t for t in DUPLICATE_TYPES if t in given]
+    if not types or any(t not in DUPLICATE_TYPES for t in given):
+        raise ValueError(f"duplicates: {name} takes image, scene and marker")
+    return types
+
+
+def remember_duplicates(conn, of, against):
+    """Keeps the types a caller asked to compare in duplicates.json, so Update search index prepares them too."""
+    path = os.path.join(data_dir(conn), "search", "duplicates.json")
+    asked = asked_duplicates(conn)
+    pair = [sorted(of), sorted(against)]
+    if pair in asked or pair == [["image"], ["image"]]:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        json.dump({"asked": asked + [pair]}, f)
+    os.replace(path + ".tmp", path)
+
+
+def asked_duplicates(conn):
+    """[[of, against]] that callers asked to compare, besides clips against clips."""
+    asked = people.read_json(os.path.join(data_dir(conn), "search", "duplicates.json"), {}).get("asked")
+    return [p for p in asked or [] if isinstance(p, list) and len(p) == 2]
+
+
+def video_clips(stash):
+    """{image id: video file} of every image that is a video clip."""
+    clips = {}
+    for i in stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
+                         f"{VIDEO_FIELDS} }} }} }} }} }}")["findImages"]["images"]:
+        f = (i.get("visual_files") or [None])[0] or {}
+        if f.get("duration") and f.get("path"):
+            clips[i["id"]] = f
+    return clips
+
+
+def file_duplicate(out, items, key, short, long, at):
+    """Put the other item of a same-clip pair into out's markers, copies, cut_of or cuts, as seen from `key`."""
+    other = long if short == key else short
+    if items[other]["type"] == "marker":
+        out["markers"].append(_ref(items, other))
+    elif items[short]["duration"] >= (1 - DUPLICATE_LENGTH) * items[long]["duration"]:
+        out["copies"].append(_ref(items, other))
+    else:
+        out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
+
+
+def duplicate_items(stash, types):
+    """{"image:12" / "scene:5" / "marker:7": item} of the videos of `types`: clips, scenes with a file and markers
+    in one. An item is its file's fields plus type, id and offset (where it starts in the file); a marker also has
+    its scene's id and preview (the url of the mp4 Stash makes of it), its length running to its end or for
+    MARKER_LENGTH seconds."""
+    items = {}
+    for kind, read in (("image", duplicate_clips), ("scene", duplicate_scenes), ("marker", duplicate_markers)):
+        if kind in types:
+            if _RUN is None:
+                items.update(read(stash))
+            else:
+                if kind not in _RUN["items"]:
+                    _RUN["items"][kind] = read(stash)
+                items.update(_RUN["items"][kind])
+    return items
+
+
+def duplicate_clips(stash):
+    return {f"image:{i}": {**f, "type": "image", "id": str(i), "offset": 0} for i, f in video_clips(stash).items()}
+
+
+def duplicate_scenes(stash):
+    items = {}
+    for s in stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { "
+                         f"{VIDEO_FIELDS} }} }} }} }}")["findScenes"]["scenes"]:
+        f = (s.get("files") or [None])[0] or {}
+        if f.get("duration") and f.get("path"):
+            items[f"scene:{s['id']}"] = {**f, "type": "scene", "id": str(s["id"]), "offset": 0}
+    return items
+
+
+def duplicate_markers(stash):
+    items = {}
+    for m in stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds end_seconds "
+                         f"stream scene {{ id files {{ {VIDEO_FIELDS} }} }} }} }} }}"
+                         )["findSceneMarkers"]["scene_markers"]:
+        scene = m.get("scene") or {}
+        f = (scene.get("files") or [None])[0] or {}
+        start = float(m.get("seconds") or 0)
+        if f.get("path") and f.get("duration") and start < f["duration"]:
+            items[f"marker:{m['id']}"] = {**f, "type": "marker", "id": str(m["id"]), "offset": start,
+                                          "duration": marker_end(m, start, f["duration"]) - start,
+                                          "scene": str(scene.get("id")), "preview": m.get("stream")}
+    return items
+
+
+def same_video(a, b):
+    """A marker and its own scene, or two markers of one scene: they look alike but aren't copies."""
+    if "marker" not in (a["type"], b["type"]):
+        return False
+    scene_a, scene_b = (x["id"] if x["type"] == "scene" else x.get("scene") for x in (a, b))
+    return scene_a is not None and scene_a == scene_b
+
+
+def lookalike_pairs(index, items, of, against, saved=None):
+    """Pairs of items (keys of `items`), one in `of` and the other in `against`, whose search-index pictures
+    (averaged over each item's frames) look alike (DUPLICATE_LOOK), each pair once, shorter first by key; [] when
+    none of them is in the index. With `saved` (a file), the pairs are kept there with what the index read of each
+    item, and the next run compares only new and changed items with the rest: a minute less per update on 16,000
+    items, as comparing everything with everything is most of the work."""
+    keys, vectors = indexed_vectors(index, items, of | against)
+    rows_of = np.array([n for n, k in enumerate(keys) if k in of], np.int64)
+    rows_against = np.array([n for n, k in enumerate(keys) if k in against], np.int64)
+    if not len(rows_of) or not len(rows_against):
+        return []
+    look = Lookalikes(np.concatenate(vectors), keys, items)
+    sources = index_sources(index) if saved else {}
+    stamps = {k: sources.get(k) for k in keys} if saved else {}
+    before = people.read_json(saved, {}) if saved else {}
+    if before.get("look") == DUPLICATE_LOOK and isinstance(before.get("stamps"), dict):
+        same = {k for k in keys if k in before["stamps"] and before["stamps"][k] == stamps[k]}
+        new = np.array([n for n, k in enumerate(keys) if k not in same], np.int64)
+        pairs = {(a, b) for a, b in before.get("pairs") or [] if a in same and b in same
+                 and ((a in of and b in against) or (a in against and b in of))}
+        pairs |= look.between(np.intersect1d(rows_of, new), rows_against)
+        pairs |= look.between(rows_of, np.intersect1d(rows_against, new))
+    else:
+        pairs = look.between(rows_of, rows_against)
+    pairs = sorted(pairs, key=lambda p: (_order(*p[0].split(":")), _order(*p[1].split(":"))))
+    if saved:
+        save_lookalikes(saved, before, stamps, pairs)
+    return [tuple(p) for p in pairs]
+
+
+def indexed_vectors(index, items, codes):
+    """(keys, [vectors per type]) of the `items` that are in the search index, for the types in `codes`."""
+    keys, vectors = [], []
+    for kind in sorted({k.split(":")[0] for k in codes}):
+        found, vecs = kind_vectors(index, kind)
+        rows = [n for n, (t, i) in enumerate(found) if f"{t}:{i}" in items]
+        keys += [f"{found[n][0]}:{found[n][1]}" for n in rows]
+        vectors.append(vecs[rows])
+    return keys, vectors
+
+
+def index_sources(index):
+    """index.sources(), read once per run."""
+    if _RUN is None:
+        return index.sources()
+    if _RUN.get("sources") is None:
+        _RUN["sources"] = index.sources()
+    return _RUN["sources"]
+
+
+def save_lookalikes(saved, before, stamps, pairs):
+    """Saves lookalike_pairs' pairs and stamps, when they changed."""
+    if (before.get("stamps") == stamps and before.get("pairs") == [list(p) for p in pairs]
+            and before.get("look") == DUPLICATE_LOOK):
+        return
+    os.makedirs(os.path.dirname(saved), exist_ok=True)
+    with open(saved + ".tmp", "w") as f:
+        json.dump({"look": DUPLICATE_LOOK, "stamps": stamps, "pairs": pairs}, f)
+    os.replace(saved + ".tmp", saved)
+
+
+class Lookalikes:
+    """Search-index vectors of items (`keys`), compared to find the pairs that look alike."""
+
+    def __init__(self, vectors, keys, items):
+        self.vectors, self.items = vectors, items
+        order = sorted(range(len(keys)), key=lambda n: _order(*keys[n].split(":")))
+        self.rank = np.argsort(np.array(order))  # rank[row]: the row's place in key order
+        self.by_rank = [keys[n] for n in order]
+        self.marker = np.array([items[k]["type"] == "marker" for k in self.by_rank])
+
+    def between(self, rows_a, rows_b):
+        """{(key, key)} of rows in `rows_a` and `rows_b` that look alike, lower key first; a marker and the scene
+        (or marker) of the same video don't count."""
+        out = set()
+        if not len(rows_a) or not len(rows_b):
+            return out
+        others = self.vectors[rows_b].T
+        for start in range(0, len(rows_a), 2000):
+            chunk = rows_a[start:start + 2000]
+            a, b = np.nonzero(self.vectors[chunk] @ others > DUPLICATE_LOOK)
+            ra, rb = self.rank[chunk[a]], self.rank[rows_b[b]]
+            lo, hi = np.minimum(ra, rb), np.maximum(ra, rb)
+            keep = lo != hi
+            out.update(self.pairs(lo[keep].tolist(), hi[keep].tolist()))
+        return out
+
+    def pairs(self, lows, highs):
+        for x, y in zip(lows, highs):
+            first, second = self.by_rank[x], self.by_rank[y]
+            if not ((self.marker[x] or self.marker[y]) and same_video(self.items[first], self.items[second])):
+                yield first, second
+
+
+def clip_cache_key(f):
+    """The key of an item's hashes in frames.json: its file, for a scene and a marker with its type, for a marker
+    with its span too, so a moved marker is read again (a clip's key is the one it always had)."""
+    key = f"{f['path']}#{f.get('size')}#{f.get('mod_time')}"
+    kind = f.get("type", "image")
+    if kind == "marker":
+        return f"marker:{key}#{f['offset']:g}-{f['offset'] + f['duration']:g}"
+    return key if kind == "image" else f"{kind}:{key}"
+
+
+def _cache_key_type(part):
+    head = part.split(":", 1)[0]
+    return head if head in ("scene", "marker") else "image"
+
+
+def same_clip_pairs(stash, folder, items, pairs, types):
+    """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs that are the same clip.
+    Each item's opening is read once (cut_start()); only pairs whose openings match have their middles read
+    (middle_matches()). Both are kept in frames.json between runs, for items that still exist (of `types`; those of
+    other types are kept as they are); an item that can't be read is tried again next run."""
+    cache_path = os.path.join(folder, "frames.json")
+    cache = people.read_json(cache_path, {})
+    key = {c: clip_cache_key(items[c]) for pair in pairs for c in pair}
+    todo = sorted({c for c in key if "seq" not in (cache.get(key[c]) or [])}, key=lambda c: _order(*c.split(":")))
+    live = {clip_cache_key(f) for f in items.values()}
+
+    def save():
+        alive = {k: v for k, v in cache.items()
+                 if all(part in live or _cache_key_type(part) not in types for part in k.split("\n"))}
+        with open(cache_path + ".tmp", "w") as f:
+            json.dump(alive, f)
+        os.replace(cache_path + ".tmp", cache_path)
+    log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
+    with ThreadPoolExecutor(max(WORKERS, 8)) as pool:
+        read_openings(pool, stash, items, todo, key, cache)
+        if todo:
+            save()
+        found, starts = checked_pairs(items, pairs, key, cache)
+        openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
+        unlike_path = os.path.join(folder, "lookalikes", f"unlike-{'+'.join(sorted(types))}.npy")
+        digest = {pair: pair_digest(key[pair[0]] + "\n" + key[pair[1]]) for pair in starts}
+        known, unlike = unlike_digests(unlike_path), set()
+        starts = opening_starts(starts, openings, {pair for pair, d in digest.items() if d in known}, unlike)
+        save_unlike(unlike_path, known, {digest[pair] for pair in unlike}, len(digest))
+        pending = {pool.submit(middle_matches, items[short], items[long], start):
+                   (short, long, key[short] + "\n" + key[long], start)
+                   for (short, long), start in starts.items() if start is not None}
+        log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
+        for n, (future, (short, long, pair_key, start)) in enumerate(pending.items()):
+            if n % DUPLICATE_SAVE == DUPLICATE_SAVE - 1:
+                log("p", n / len(pending))
+                save()
+            try:
+                cache[pair_key] = {"same": future.result(), "check": DUPLICATE_CHECK, "at": start}
+                found.append((short, long, pair_key))
+            except Exception as e:
+                log("w", f"duplicates: {pair_key!r}: {e}")
+    if todo or pending:  # unchanged otherwise: 8 MB not written again
+        save()
+    return same_pairs(found, key, cache)
+
+
+def pair_digest(pair_key):
+    """8 bytes standing for a pair's files (their keys in frames.json), as an int."""
+    return int.from_bytes(hashlib.blake2b(pair_key.encode(), digest_size=8).digest(), "little", signed=True)
+
+
+def unlike_digests(path):
+    """The pairs known not to open alike (lookalikes/unlike-<types>.npy, for this DUPLICATE_CHECK), as a set of
+    digests."""
+    try:
+        saved = np.load(path)
+    except (OSError, ValueError):
+        return set()
+    return set(saved[1:].tolist()) if len(saved) and int(saved[0]) == DUPLICATE_CHECK else set()
+
+
+def save_unlike(path, known, found, pairs):
+    """Saves the unlike pairs: those known before and those found now. Only those found now once they've grown to 4
+    times the pairs there are, as pairs of files that are gone or changed pile up (a digest can't tell whose it is),
+    and every combination of types adds its own."""
+    if found <= known:
+        return
+    digests = known | found if len(known | found) <= 4 * max(pairs, 1000) else found
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    np.save(path + ".tmp.npy", np.array([DUPLICATE_CHECK, *sorted(digests)], np.int64))
+    os.replace(path + ".tmp.npy", path)
+
+
+def checked_pairs(items, pairs, key, cache):
+    """([(short, long, pair key)] already checked with this DUPLICATE_CHECK, {(short, long): None} still to check)."""
+    found, todo = [], {}
+    for a, b in pairs:
+        short, long = sorted((a, b), key=lambda c: (items[c]["duration"], _order(*c.split(":"))))
+        pair_key = key[short] + "\n" + key[long]
+        saved = cache.get(pair_key)
+        if isinstance(saved, dict) and saved.get("check") == DUPLICATE_CHECK:
+            found.append((short, long, pair_key))
+        else:
+            todo[short, long] = None
+    return found, todo
+
+
+def same_pairs(found, key, cache):
+    """[(short, long, seconds in)] of the checked pairs whose verdict is the same clip."""
+    out = []
+    for short, long, pair_key in found:
+        verdict = cache[pair_key]
+        if verdict["same"]:
+            at = verdict.get("at")  # verdicts saved before `at` was
+            if at is None:
+                at = cut_start(cache[key[short]], cache[key[long]])
+            out.append((short, long, at or 0.0))
+    return out
+
+
+def opening_starts(pairs, openings, unlike=frozenset(), found_unlike=None):
+    """{(shorter, longer): seconds into the longer where the shorter starts, or None} of `pairs`, from the saved
+    `openings`. An item that opens like more than DUPLICATE_COMMON others opens with an intro (a studio's animated
+    logo): where it's the shorter one, it's looked for again further in, until its saved seconds run out. Pairs in
+    `unlike` are known not to open alike from their start (an earlier run), so their openings aren't compared
+    again; found_unlike, a set, gets every pair that doesn't."""
+    after = {}
+    starts = {pair: None if pair in unlike else cut_start(openings[pair[0]], openings[pair[1]]) for pair in pairs}
+    if found_unlike is not None:
+        found_unlike.update(pair for pair, start in starts.items() if start is None)
+    for _ in range(DUPLICATE_WINDOW // DUPLICATE_CUT_SECONDS):
+        common = collections.Counter(c for pair, start in starts.items() if start is not None for c in pair)
+        again = {c for c, n in common.items() if n > DUPLICATE_COMMON}
+        if not again:
+            break
+        for c in again:
+            opening, skipped = _opening(openings[c]["seq"], after.get(c, 0))
+            after[c] = skipped + len(opening)
+        for (short, long) in starts:
+            if short in again:
+                starts[short, long] = cut_start(openings[short], openings[long], after[short])
+    return starts
+
+
+def opening_hashes(stash, item):
+    """{"seq": ...} of the item's opening, as frame_hashes(). A marker's is read from its start for DUPLICATE_WINDOW
+    seconds (at most its length): from its preview when Stash made one (small, so cheap to decode), else from the
+    scene's file."""
+    if item["type"] != "marker":
+        return frame_hashes(item["path"])
+    seconds = min(DUPLICATE_WINDOW, item["duration"])
+    hashes = []
+    if item.get("preview"):
+        try:
+            with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+                f.write(stash.get(item["preview"]))
+                f.flush()
+                hashes = hashes_at(f.name, 0, seconds)
+        except Exception as e:
+            log("d", f"duplicates: marker {item['id']}: no usable preview ({e}), reading the scene instead")
+    if len(hashes) < DUPLICATE_RATE:
+        hashes = hashes_at(item["path"], item["offset"], seconds)
+    return {"seq": _seq_text(hashes)}
+
+
+def read_openings(pool, stash, items, todo, key, cache):
+    """Reads the opening hashes of the items in `todo` into cache[key[item]]; one that can't be read is left out."""
+    futures = {pool.submit(opening_hashes, stash, items[c]): c for c in todo}
+    for n, future in enumerate(futures):
+        if n % 100 == 0:
+            log("p", n / max(len(todo), 1))
+        try:
+            cache[key[futures[future]]] = future.result()
+        except Exception as e:
+            log("w", f"duplicates: {futures[future]}: {e}")
+
+
+def same_clip_groups(pairs):
+    """Groups of clips joined by `pairs`, transitively."""
+    parent = {}
+
+    def root(x):
+        while parent.setdefault(x, x) != x:
+            x = parent[x]
+        return x
+    for a, b in pairs:
+        parent[root(a)] = root(b)
+    groups = {}
+    for c in parent:
+        groups.setdefault(root(c), []).append(c)
+    return list(groups.values())
+
+
+def clip_quality(clip_id, f):
+    """Which copy to keep: resolution, then bitrate, size, length, lowest id."""
+    return ((f.get("width") or 0) * (f.get("height") or 0), f.get("bit_rate") or 0, f.get("size") or 0,
+            f.get("duration") or 0, -int(clip_id))
+
+
+def search_types(args):
+    types = args.get("types") or search.TYPES
+    types = types if isinstance(types, (list, tuple)) else [types]
+    unknown = [t for t in types if t not in search.TYPES]
+    if unknown:
+        raise ValueError(f"types takes marker, image and scene, not {unknown[0]!r}")
+    return tuple(types)
+
+
+def search_text(conn, args):
+    """{text, types?, limit?, learned?} -> {problem, tag, results: [{type, id, score, at?}]}, best match first. A
+    text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false
+    or Learn your tags is off; tag says which, else null."""
+    text = str(args.get("text") or "").strip()
+    if not text:
+        raise ValueError("search needs a text")
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "tag": None, "results": []}
+    types, limit = search_types(args), int(args.get("limit") or 500)
+    use = LEARN_TAGS and args.get("learned", True) is not False
+    tag = learned.Learned(np, index.dir, CLIP_MODEL).find(text) if use else None
+    if tag:
+        name, query, bias = tag
+        return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, limit)}
+    try:
+        query = ml_text_vector(text)
+    except urllib.error.HTTPError as e:
+        return {"problem": ml_problem(e, "search"), "tag": None, "results": []}
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return {"problem": "ml_unreachable", "tag": None, "results": []}
+    return {"problem": None, "tag": None, "results": index.rank(query, types, limit)}
+
+
+def item_picture(stash, item):
+    """A picture of an item that isn't in the index yet: the marker's screenshot, the image's thumbnail, or the
+    scene's frame at `at` (else its middle). None when it has none."""
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if not item_id.isdigit():
+        raise ValueError(f"unknown item {item}")
+    read = {"marker": marker_picture, "image": image_picture, "scene": scene_picture}.get(kind)
+    return read(stash, item_id, item) if read else None
+
+
+def marker_picture(stash, item_id, _item):
+    marker = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ screenshot }} }} }}")
+    found = marker["findSceneMarkers"]["scene_markers"]
+    return stash.get(found[0]["screenshot"]) if found and found[0].get("screenshot") else None
+
+
+def image_picture(stash, item_id, _item):
+    image = stash.query(f"{{ findImage(id: {item_id}) {{ paths {{ thumbnail }} }} }}")["findImage"]
+    return stash.get(image["paths"]["thumbnail"]) if image and image["paths"].get("thumbnail") else None
+
+
+def scene_picture(stash, _item_id, item):
+    """The scene's frame at `at`, else its middle."""
+    file = item_file(stash, item)
+    if not (file.get("path") and file.get("duration")):
+        return None
+    at = item.get("at")
+    at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
+    return extract_frame(file["path"], round(at, 1), SEARCH_SCALE)
+
+
+def same_scene(stash, kind, item_id):
+    """The item and everything from its scene: the scene itself and all its markers. An image is only itself."""
+    scene = None
+    if kind == "marker":
+        found = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ scene {{ id scene_markers {{ id }} }} }} }} }}")
+        scene = (found["findSceneMarkers"]["scene_markers"] or [{}])[0].get("scene")
+    elif kind == "scene":
+        scene = stash.query(f"{{ findScene(id: {item_id}) {{ id scene_markers {{ id }} }} }}")["findScene"]
+    items = {(kind, item_id)}
+    if scene:
+        items |= {("scene", scene["id"])} | {("marker", m["id"]) for m in scene.get("scene_markers") or []}
+    return items
+
+
+STUDIO_TYPES = ("scene", "image")
+STUDIO_WHICH = ("missing", "differs", "all")
+
+
+def code_order(code):
+    """Sorts item codes ("scene:12") by type, then by id as a number."""
+    kind, _, item_id = code.partition(":")
+    return kind, int(item_id) if item_id.isdigit() else 0
+
+
+def studio(conn, args):
+    """{item?, which?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, studio, guess, watermark, look,
+    handles, text}]}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
+    of the items that look most alike (the look). With Text reading off, or before an item's text is read, the look
+    alone answers; with Visual search off (the look needs its index), the watermarks alone. See text.py; changes
+    nothing in Stash."""
+    item, which, types, limit = studio_args(args)
+    root = data_dir(conn)
+    read = read_text_file(os.path.join(root, "search")) if READ_TEXT else {}
+    index = search.Index(np, root, CLIP_MODEL) if search_feature(root) is not False else None
+    indexed = set(index.sources()) if index is not None and len(index) else set()
+    code = f"{item['type']}:{item['id']}" if item else None
+    problem = studio_problem(conn, read, index, indexed, code)
+    if problem:
+        return {"problem": problem, "read": len(read), "items": []}
+    universe = [code] if code else sorted(
+        (c for c in indexed | set(read) if c.split(":")[0] in types),
+        key=code_order)
+    stash = Stash(conn)
+    studios = {str(s["id"]): s for s in stash.studios()}
+    hosts = text.host_set(args.get("hosts"))
+    keys, host_ids = text.studio_keys(studios.values(), hosts)
+    sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
+    stored = stash.item_studios()
+    found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
+    chosen = [code] if code else studio_chosen(which, found, stored, studios, host_ids)
+    report = StudioReport(stash, studios, host_ids, stored, read, found)
+    report.seen = item_looks(index, chosen, stored, host_ids) if indexed else {}
+    report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
+    out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
+    out.sort(key=guess_order)
+    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def studio_problem(conn, read, index, indexed, code):
+    """Why studio() can't answer, or None: nothing read and no look (Visual search off or its index empty), or the
+    item asked about is in neither."""
+    if index is None and not read:
+        return "nothing_read" if READ_TEXT else "ocr_off"
+    if index is not None and not len(index) and not read:
+        return "index_empty"
+    if code and code not in indexed and code not in read:
+        return "not_indexed" if index is not None else unread_problem(Stash(conn), code)
+    return None
+
+
+def read_words(read, code):
+    """The text read in an item, from read_text_file()'s {code: {text}}; None before it's read."""
+    return (read.get(code) or {}).get("text")
+
+
+def studio_args(args):
+    """studio()'s arguments, checked: (item or None, which, types, limit or None)."""
+    item = item_arg(args, "studio")
+    which = args.get("which") or "missing"
+    if which not in STUDIO_WHICH:
+        raise ValueError(f"which takes missing, differs or all, not {which!r}")
+    types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "studio's types are scene and image")
+    return item, which, types, limit_arg(args)
+
+
+def item_arg(args, mode):
+    """A scene or image given as `item`, or None."""
+    item = parse_item(args.get("item")) if args.get("item") is not None else None
+    if item is not None and (item.get("type") not in STUDIO_TYPES or not str(item.get("id") or "").isdigit()):
+        raise ValueError(f"{mode}'s item is a scene or an image: {{type: scene|image, id}} or its Stash link")
+    return item
+
+
+def list_arg(args, key, allowed, default, message):
+    """A list argument (one value counts as a list of it), each value one of `allowed`."""
+    values = args.get(key) or default
+    values = values if isinstance(values, (list, tuple)) else [values]
+    wrong = [v for v in values if v not in allowed]
+    if wrong:
+        raise ValueError(f"{message}, not {wrong[0]!r}")
+    return values
+
+
+def limit_arg(args):
+    return int(args["limit"]) if args.get("limit") else None
+
+
+def studio_chosen(which, found, stored, studios, host_ids):
+    """The items of `found` ({code: watermarks}) that studio() answers for: with no studio in Stash (or a host),
+    with a watermark of another studio than Stash's, or all."""
+    if which == "missing":
+        return [c for c in found if stored.get(c) is None or stored[c] in host_ids]
+    if which == "differs":
+        return [c for c in found if found[c] and stored.get(c) is not None
+                and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}]
+    return list(found)
+
+
+def guess_order(entry):
+    """studio()'s order: sure guesses first, then watermarks, then by the look's share."""
+    guess = entry["guess"] or {}
+    return not guess.get("sure"), guess.get("how") != "watermark", entry["guess"] is None, -(guess.get("share") or 0)
+
+
+class StudioReport:
+    """studio()'s answer for each item: what Stash has, the guess, the watermarks, the look and the handles."""
+
+    def __init__(self, stash, studios, host_ids, stored, read, found):
+        self.stash, self.studios, self.host_ids, self.stored = stash, studios, host_ids, stored
+        self.read, self.found, self.seen, self.handles = read, found, {}, {}
+        self.performers, self.names = {}, {}
+
+    def read_handles(self, chosen, hosts):
+        """The handles read in `chosen`, and the performers they may be."""
+        self.handles = {c: text.handles(read_words(self.read, c), hosts) for c in chosen}
+        people_found = self.stash.performer_urls() if any(self.handles.values()) else []
+        self.performers = text.performer_handles(people_found)
+        self.names = {str(p["id"]): p["name"] for p in people_found}
+
+    def entry(self, c):
+        studios, found, seen = self.studios, self.found[c], self.seen.get(c)
+        guess = text.combine(found[0][0] if found else None, seen)
+        kind, item_id = c.split(":", 1)
+        return {"type": kind, "id": item_id,
+                "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
+                "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
+                "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
+                "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
+                "handles": [{**h, "performer": performer_entry(self.performers.get(text.normalise(h["handle"])),
+                                                               self.names)} for h in self.handles[c]],
+                "text": read_words(self.read, c) or []}
+
+
+TEXT_NAMES = ("studio", "performer")
+
+
+def unread_problem(stash, code):
+    """Why an item has no text: "too_long" when it's longer than Longest scene or clip (Read text leaves it out),
+    else "not_read". Asks Stash for that one item's length, only with a limit set."""
+    if TEXT_MAX_MINUTES:
+        kind, item_id = code.split(":", 1)
+        try:
+            if (stash.duration(kind, item_id) or 0) > TEXT_MAX_MINUTES * 60:
+                return "too_long"
+        except Exception as e:
+            log("w", f"couldn't read the length of {code}: {e}")
+    return "not_read"
+
+
+def text_mode(conn, args):
+    """{item?, query?, names?, types?, hosts?, limit?} -> {problem, read, items: [{type, id, text, found, handles}]}:
+    the text read in scenes and images (Text reading), one item's, those whose text contains `query`
+    (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
+    stored text is used, so it answers in about a second for a whole library."""
+    item, query = item_arg(args, "text"), query_arg(args)
+    names = list_arg(args, "names", TEXT_NAMES, [], "names takes studio and performer")
+    types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "text's types are scene and image")
+    limit = limit_arg(args)
+    if not READ_TEXT:
+        return {"problem": "ocr_off", "read": 0, "items": []}
+    read = read_text_file(os.path.join(data_dir(conn), "search"))
+    if not read:
+        return {"problem": "nothing_read", "read": 0, "items": []}
+    code = f"{item['type']}:{item['id']}" if item else None
+    if code and code not in read:
+        return {"problem": unread_problem(Stash(conn), code), "read": len(read), "items": []}
+    codes = [code] if code else text_codes(read, types, query)
+    stash = Stash(conn)
+    hosts = text.host_set(args.get("hosts"))
+    handles = {c: text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()}) for c in codes}
+    people_found = stash.performer_urls() if "performer" in names or any(handles.values()) else []
+    performer_names = {str(p["id"]): p["name"] for p in people_found}
+    finders = name_finders(stash, names, hosts, people_found, performer_names)
+    by_handle = text.performer_handles(people_found)
+    out = []
+    for c in codes:
+        texts = read[c].get("text") or []
+        found = names_found(texts, finders)
+        if names and not code and not query and not found:
+            continue  # asked only for names: the items that name something
+        kind, item_id = c.split(":", 1)
+        out.append({"type": kind, "id": item_id, "text": texts, "found": found,
+                    "handles": [{**h, "performer": performer_entry(by_handle.get(text.normalise(h["handle"])),
+                                                                   performer_names)} for h in handles[c]]})
+    return {"problem": None, "read": len(read), "items": out[:limit] if limit else out}
+
+
+def query_arg(args):
+    """text()'s `query`, normalized; None without one."""
+    if args.get("query") is None:
+        return None
+    query = text.normalise(args["query"])
+    if not query:
+        raise ValueError("text's query needs letters or digits")
+    return query
+
+
+def text_codes(read, types, query):
+    """The items of `types` whose text was read, those containing `query` when one is given."""
+    return [c for c in read if c.split(":")[0] in types and (
+        query is None or query in text.normalise(" ".join(read[c].get("text") or [])))]
+
+
+def name_finders(stash, names, hosts, people_found, performer_names):
+    """{kind: (keys, sizes, {id: name})} to find studios and performers named in text, for the kinds in `names`."""
+    finders = {}
+    if "studio" in names:
+        studios = {str(s["id"]): s for s in stash.studios()}
+        keys, _ = text.studio_keys(studios.values(), hosts)
+        sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
+        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()})
+    if "performer" in names:
+        finders["performer"] = (text.performer_keys(people_found, hosts), {}, performer_names)
+    return finders
+
+
+def names_found(texts, finders):
+    """[{kind, id, name, key}] of what `finders` find in `texts`."""
+    return [{"kind": kind, "id": found_id, "name": label.get(found_id, ""), "key": key}
+            for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
+
+
+def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
+    """{item code: (studio id, share)} of the look of each item in `codes`: the studios of the k items of its type
+    whose average picture is most like its own (the item itself left out)."""
+    looks = {}
+    for kind in STUDIO_TYPES:
+        wanted = [c for c in codes if c.startswith(f"{kind}:")]
+        if not wanted:
+            continue
+        found, vectors = index.item_vectors(kind)
+        position = {f"{t}:{i}": n for n, (t, i) in enumerate(found)}
+        rows = [position[c] for c in wanted if c in position]
+        labels = [stored.get(f"{t}:{i}") for t, i in found]
+        keep = min(k, len(found) - 1)
+        for start in range(0, len(rows) if keep > 0 else 0, chunk):
+            part = rows[start:start + chunk]
+            scores = vectors[part] @ vectors.T
+            scores[np.arange(len(part)), part] = -np.inf
+            top = np.argpartition(-scores, keep - 1, axis=1)[:, :keep]
+            for row, near in zip(part, top):
+                guess = text.look([labels[n] for n in near], host_ids)
+                if guess:
+                    looks[f"{found[row][0]}:{found[row][1]}"] = guess
+    return looks
+
+
+def studio_family(sid, studios):
+    """The studio, its parent and its children: a watermark of any of them doesn't differ from it."""
+    parent = str(((studios.get(sid) or {}).get("parent_studio") or {}).get("id") or "")
+    children = {i for i, s in studios.items() if str((s.get("parent_studio") or {}).get("id") or "") == sid}
+    return {sid, *children} | ({parent} if parent else set())
+
+
+def studio_name(sid, studios):
+    return (studios.get(sid) or {}).get("name") or ""
+
+
+def studio_entry(sid, studios, host_ids):
+    return None if sid is None else {"id": sid, "name": studio_name(sid, studios), "host": sid in host_ids}
+
+
+def performer_entry(pid, names):
+    return None if pid is None else {"id": pid, "name": names.get(pid, "")}
+
+
+def similar(conn, args):
+    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?} -> like search_text, ranked by
+    how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
+    results come from other videos. With `image` (base64 JPEG, the frame on screen) that picture is compared;
+    else a scene with `at` is compared by the frame nearest that moment, else by all its frames."""
+    item = args.get("item")
+    item = item if isinstance(item, dict) else parse_item(item)
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if kind not in search.TYPES or not item_id:
+        raise ValueError("similar needs an item: {type: marker|image|scene, id}")
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": []}
+    at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
+    stash = Stash(conn)
+    query = None if args.get("image") else index.vector_of(kind, item_id, at)
+    if query is None:
+        query, problem = picture_vector(stash, item, args)
+        if problem:
+            return {"problem": problem, "results": []}
+    exclude = same_scene(stash, kind, item_id)
+    results = index.rank(query, search_types(args), int(args.get("limit") or 500), exclude=exclude)
+    return {"problem": None, "results": results}
+
+
+def picture_vector(stash, item, args):
+    """(vector, None) for the picture sent with the call, else the item's own picture; (None, problem) if that fails."""
+    try:
+        picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
+        if picture is None:
+            return None, "unreadable"
+        return ml_image_vector(picture), None
+    except urllib.error.HTTPError as e:
+        return None, ml_problem(e, "search")
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return None, "ml_unreachable"
+
+
+def search_health(conn):
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    return {"model": CLIP_MODEL, "pictures": len(index), "built_at": index.updated_at or None, **index.counts(),
+            "learned_tags": len(learned.Learned(np, index.dir, CLIP_MODEL)), "learn_tags": LEARN_TAGS}
+
+
+FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
+
+
+def liked_items(stash):
+    """([(kind, id, weight)], {marker ids}) for every scene and image rated above 60 or with an O-count, weighted
+    rating/100 + 0.3 per O (up to five) like StashGifs does, and the markers of those scenes."""
+    rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
+    loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
+    every = "filter: {per_page: -1}"
+    scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
+    image = "{ images { id rating100 o_counter } }"
+    data = stash.query(
+        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") " + scene + " "
+        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") " + scene + " "
+        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") " + image + " "
+        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") " + image + " }")
+    out, markers = {}, set()
+    for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
+                              ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
+        for row in (data.get(field) or {}).get(rows) or []:
+            weight = (row.get("rating100") or 0) / 100 + 0.3 * min(row.get("o_counter") or 0, 5)
+            if weight > 0:
+                out[(kind, str(row["id"]))] = weight
+                markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
+
+
+def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
+    """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
+    often. An item with several frames is the average of them."""
+    stored, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in liked])
+    weight = {(kind, item_id): w for kind, item_id, w in liked}
+    found = [(vectors[n], weight[item]) for n, item in enumerate(stored)]
+    if len(found) > size:
+        weights = np.array([w for _, w in found])
+        found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
+    return [vector for vector, _ in found]
+
+
+def for_you(conn, args):
+    """{types?, limit?, seed?} -> like search: what looks most like something you like. Each picture scores its
+    similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
+    often), so the order changes from call to call; the same `seed` gives the same order. Liked items and the
+    markers of liked scenes are left out: you know those already."""
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": []}
+    liked, liked_markers = liked_items(Stash(conn))
+    sample = liked_sample(index, liked, np.random.default_rng(args.get("seed")))
+    if not sample:
+        return {"problem": "nothing_liked", "results": []}
+    sample = np.stack(sample).T
+    exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+    return {"problem": None,
+            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), search_types(args),
+                                     int(args.get("limit") or 500), exclude)}
+
+
+def ml_reachable(url=None):
+    try:
+        with urllib.request.urlopen(f"{(url or ML_URL).rstrip('/')}/ping", timeout=5) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def check_ml(args):
+    """Whether an ML server answers at `url`, before it is saved as the ML server address (Tools → StashNet)."""
+    url = str(args.get("url") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return {"reachable": False, "problem": "not_a_url"}
+    return {"reachable": ml_reachable(url), "problem": None}
+
+
+CHECK_ITEMS = 50  # most items a health check lists; its ok and total count them all
+
+
+def check_result(name, total, failing, status="warn"):
+    """One health check of `total` things: `failing` are those that don't pass, `status` what they make of it."""
+    failing = list(failing)
+    return {"id": name, "status": status if failing else "ok", "ok": total - len(failing), "total": total,
+            "items": failing[:CHECK_ITEMS]}
+
+
+def count_check(name, ok, total):
+    """A check that only counts: some things not passing is how a library is, not a fault."""
+    return {"id": name, "status": "ok" if ok == total else "info", "ok": ok, "total": total, "items": []}
+
+
+def unknown_check(name):
+    """A check that couldn't be made, which says nothing about whether it would pass."""
+    return {"id": name, "status": "unknown", "ok": 0, "total": 0, "items": []}
+
+
+def video_file(scene, kind):
+    """(duration, file hash named by `kind`) of a scene's first file; Nones when it has none."""
+    f = ((scene or {}).get("files") or [None])[0] or {}
+    return f.get("duration"), next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == kind), None)
+
+
+def sprite_files(scenes, root, kind):
+    """(videos, scenes with a hash, [those without their scrubber sprite files])."""
+    videos, sprites, missing = 0, 0, []
+    for scene in scenes:
+        duration, name = video_file(scene, kind)
+        videos += bool(duration)
+        if duration and name:
+            sprites += 1
+            base = os.path.join(root, "vtt", name)
+            if not (os.path.isfile(f"{base}_sprite.jpg") and os.path.isfile(f"{base}_thumbs.vtt")):
+                missing.append({"type": "scene", "id": str(scene["id"])})
+    return videos, sprites, missing
+
+
+def marker_shots(markers, root, kind):
+    """(markers on a video, markers with a hash, [those without a screenshot], [those past their video's end])."""
+    timed, shots, missing, past = 0, 0, [], []
+    for marker in markers:
+        duration, name = video_file(marker.get("scene"), kind)
+        if not duration:
+            continue
+        timed += 1
+        item = {"type": "marker", "id": str(marker["id"]), "scene": str(marker["scene"]["id"])}
+        seconds = float(marker.get("seconds") or 0)
+        if seconds >= duration:
+            past.append(item)
+        elif name:
+            shots += 1
+            if not os.path.isfile(os.path.join(root, "markers", name, f"{int(seconds)}.jpg")):
+                missing.append(item)
+    return timed, shots, missing, past
+
+
+def generated_checks(stash):
+    """Scrubber sprites and marker screenshots, looked up as files: Stash answers the URL of a missing screenshot
+    with a placeholder. "unknown" when the generated folder or the files' hashes can't be found."""
+    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
+    general = general["configuration"]["general"]
+    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
+    files = "files { duration fingerprints { type value } }"
+    scenes = stash.query(f"{{ findScenes(filter: {{per_page: -1}}) {{ scenes {{ id {files} }} }} }}")
+    markers = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id seconds "
+                          f"scene {{ id {files} }} }} }} }}")
+    videos, sprites, no_sprite = sprite_files(scenes["findScenes"]["scenes"], root, kind)
+    timed, shots, no_shot, past = marker_shots(markers["findSceneMarkers"]["scene_markers"], root, kind)
+    return [check_result("scrubber_sprites", sprites, no_sprite)
+            if (sprites or not videos) and os.path.isdir(os.path.join(root, "vtt"))
+            else unknown_check("scrubber_sprites"),
+            check_result("marker_screenshots", shots, no_shot)
+            if (shots or not timed) and os.path.isdir(os.path.join(root, "markers"))
+            else unknown_check("marker_screenshots"),
+            check_result("markers_past_end", timed, past)]
+
+
+THUMBNAIL = 640  # Stash makes an image thumbnail when a side is longer than this
+SCAN_OPTIONS = ("scanGenerateCovers", "scanGenerateSprites", "scanGenerateThumbnails", "scanGeneratePreviews",
+                "scanGenerateClipPreviews")
+
+
+def preview_checks(stash):
+    """Scene previews and clip previews, looked up as files: face learning reads them instead of the video files
+    (scene_frames, image_frames). "unknown" when the generated folder can't be found."""
+    general = stash.query("{ configuration { general { generatedPath videoFileNamingAlgorithm } } }")
+    general = general["configuration"]["general"]
+    root, kind = general.get("generatedPath") or "", (general.get("videoFileNamingAlgorithm") or "").lower()
+    if not os.path.isdir(root):
+        return [unknown_check("scene_previews"), unknown_check("clip_previews")]
+    return [scene_preview_check(stash, root, kind), clip_preview_check(stash, root)]
+
+
+def scene_preview_check(stash, root, kind):
+    """Scenes with a video file but no preview in the generated folder `root`."""
+    scenes = stash.query("{ findScenes(filter: {per_page: -1}) { scenes { id files { duration fingerprints { type "
+                         "value } } } } }")["findScenes"]["scenes"]
+    videos, no_preview = 0, []
+    for scene in scenes:
+        duration, name = video_file(scene, kind)
+        if duration and name:
+            videos += 1
+            if not os.path.isfile(os.path.join(root, "screenshots", f"{name}.mp4")):
+                no_preview.append({"type": "scene", "id": str(scene["id"])})
+    return check_result("scene_previews", videos, no_preview)
+
+
+def clip_preview_check(stash, root):
+    """Clips (video files shown as images) without a preview in the generated folder `root`."""
+    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { ... on VideoFile { "
+                         "duration fingerprints { type value } } } } } }")["findImages"]["images"]
+    clips, no_clip_preview = 0, []
+    for image in images:
+        f = (image.get("visual_files") or [None])[0] or {}
+        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+        if md5 and f.get("duration"):  # a clip: a video file shown as an image
+            clips += 1
+            if not os.path.isfile(os.path.join(root, "thumbnails", md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.webm")):
+                no_clip_preview.append({"type": "image", "id": str(image["id"])})
+    return check_result("clip_previews", clips, no_clip_preview)
+
+
+def cover_checks(stash):
+    """Scenes without a cover, which Stash can list itself."""
+    missing = stash.query('{ all: findScenes(filter: {per_page: 0}) { count } missing: findScenes(filter: '
+                          '{per_page: -1}, scene_filter: {is_missing: "cover"}) { scenes { id } } }')
+    return [check_result("scene_covers", missing["all"]["count"],
+                         [{"type": "scene", "id": str(s["id"])} for s in missing["missing"]["scenes"]])]
+
+
+def thumbnail_checks(stash):
+    """Still images large enough to get a thumbnail, looked up as files."""
+    root = stash.query("{ configuration { general { generatedPath } } }")["configuration"]["general"]["generatedPath"]
+    folder = os.path.join(root or "", "thumbnails")  # Stash makes it with the first thumbnail
+    if not os.path.isdir(root or ""):
+        return [unknown_check("image_thumbnails")]
+    images = stash.query("{ findImages(filter: {per_page: -1}) { images { id visual_files { "
+                         "... on ImageFile { width height fingerprints { type value } } } } } }")
+    total, missing = 0, []
+    for image in images["findImages"]["images"]:
+        f = (image.get("visual_files") or [None])[0] or {}
+        md5 = next((p["value"] for p in f.get("fingerprints") or [] if p["type"] == "md5"), None)
+        if md5 and max(f.get("width") or 0, f.get("height") or 0) > THUMBNAIL:
+            total += 1
+            if not os.path.isfile(os.path.join(folder, md5[:2], md5[2:4], f"{md5}_{THUMBNAIL}.jpg")):
+                missing.append({"type": "image", "id": str(image["id"])})
+    return [check_result("image_thumbnails", total, missing, "info")]
+
+
+def scan_option_checks(stash):
+    """Whether Stash's saved Scan options make the pictures StashNet reads for new files."""
+    ui = stash.query("{ configuration { ui } }")["configuration"].get("ui") or {}
+    scan = (ui.get("taskDefaults") or {}).get("scan") or {}  # none saved: Scan makes none of them
+    return [check_result("scan_options", len(SCAN_OPTIONS),
+                         [{"type": "option", "id": name} for name in SCAN_OPTIONS if not scan.get(name)])]
+
+
+def missing_file(source):
+    """The video or picture file a search source is read from, when it's gone from disk; else None."""
+    what = source[1]
+    if what[0] in ("clip", "sprite"):
+        path = what[3]
+    elif what[0] == "frame":
+        path = what[1]
+    else:
+        return None
+    return path if path and not os.path.exists(path) else None
+
+
+def search_totals(stash, stored, sources):
+    """What a full index holds, for Info's "indexed / total": the markers, images and scenes the update reads, and
+    the tags on enough indexed items to be learned (None with Learn your tags off, or when Stash didn't answer)."""
+    totals = dict.fromkeys(search.TYPES, 0)
+    for item in sources:
+        kind = item.split(":", 1)[0]
+        if kind in totals:
+            totals[kind] += 1
+    totals["tags"] = None
+    if LEARN_TAGS:
+        try:
+            tags, _ = stash.item_tags()
+            totals["tags"] = len(learned.learnable([tags[item] for item in stored if item in tags]))
+        except Exception as e:
+            log("w", f"learned tags: couldn't count your tags ({e})")
+    return totals
+
+
+def search_index_checks(stash, conn):
+    """What the next "Update search index" would read, and what it skips as unreadable."""
+    index = search.Index(np, data_dir(conn), CLIP_MODEL)
+    stored, sources = index.sources(), stash.search_sources()
+    failed = people.read_json(os.path.join(index.dir, FAILED_FILE), {})
+    skipped = {item: entry.get("error") for item, entry in failed.items()
+               if item in sources and entry.get("src") == sources[item][0] and entry.get("version") == VERSION}
+
+    def as_item(key):
+        kind, item_id = key.split(":", 1)
+        return {"type": kind, "id": item_id}
+
+    sprited = scenes_with_new_sprite(stash, index, sources, stored)
+    waiting = [item for item, (src, _) in sources.items()
+               if (stored.get(item) != src or item in sprited) and item not in skipped]
+    retry = people.read_json(os.path.join(index.dir, RETRY_FILE), {})
+
+    def why(item, error):
+        gone = missing_file(sources[item])  # ffmpeg's own message names neither the file nor the fix
+        return f"File is missing: {gone}" if gone else error
+
+    pending = check_result("search_pending", len(sources), [as_item(item) for item in waiting], "info")
+    pending["counts"] = search_totals(stash, stored, sources)
+    return [pending,
+            check_result("search_failed", len(sources),
+                         [{**as_item(item), "error": why(item, retry[item])} for item in waiting if item in retry]),
+            check_result("search_unreadable", len(sources),
+                         [{**as_item(item), "error": why(item, error)} for item, error in skipped.items()])]
+
+
+def text_checks(stash, conn):
+    """With Text reading on: the scenes and images the next Read text reads, and those it couldn't."""
+    folder = os.path.join(data_dir(conn), "search")
+    read = read_text_file(folder)
+    sources = text_to_read(stash.text_sources(), read)
+    failed = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
+    failed = {code: entry.get("error") for code, entry in failed.items()
+              if code in sources and entry.get("src") == sources[code][0] and entry.get("version") == VERSION}
+    retry = people.read_json(os.path.join(folder, TEXT_RETRY_FILE), {})
+    waiting = [code for code, (src, _, _) in sources.items()
+               if (read.get(code) or {}).get("src") != src and code not in failed]
+
+    def as_item(code, error=None):
+        kind, item_id = code.split(":", 1)
+        return {"type": kind, "id": item_id, **({"error": error} if error is not None else {})}
+
+    # per kind, like Visual search's indexed counts: {"scene": {"read", "total"}, "image": ...}
+    pending, counts, left = check_result("text_pending", len(sources), [as_item(c) for c in waiting], "info"), {}, set(waiting)
+    for code in sources:
+        kind = counts.setdefault(code.split(":", 1)[0], {"read": 0, "total": 0})
+        kind["total"] += 1
+        kind["read"] += code not in left
+    pending["counts"] = counts
+    return [pending,
+            check_result("text_failed", len(sources),
+                         [*(as_item(c, retry[c]) for c in waiting if c in retry),
+                          *(as_item(c, e) for c, e in failed.items())])]
+
+
+def face_update_checks(stash, gallery):
+    """What the next "Update performer gallery" would read (new profile pictures, scenes and images), picked the way the
+    update picks it, and why the last one couldn't read some. Learning no faces, it reads nothing."""
+    if reads_nothing(gallery.root):
+        return [check_result("faces_pending", 0, [], "info"), check_result("faces_failed", 0, [])]
+    performers = stash.performers()
+    names = {p["id"]: p["name"] for p in performers}
+    known = {row["key"]: row["url"] for row in gallery.rows}
+    wanted = [*local_profile_pictures(performers), *folder_pictures(gallery.root, performers)]
+    changed = {pid for key, pid, _, url in wanted if known.get(key) != url}
+    mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
+    refs = {}
+    for row, emb in gallery.embeddings():
+        if emb is not None:
+            refs.setdefault(row["id"], []).append(emb)
+    tagged = stash.tagged_items() if LEARN_FROM_SCENES else []
+    picked = pick_items(tagged, refs, mined, names, learning(gallery.root))
+
+    def as_item(key):
+        kind, item_id = key.split(":", 1)
+        return {"type": kind, "id": item_id}
+
+    pending = [{"type": "performer", "id": str(pid)} for pid in changed] + [as_item(key) for key in picked]
+    retry = people.read_json(os.path.join(gallery.root, "gallery", RETRY_FILE), {})
+    total = len(wanted) + len(tagged)
+    return [check_result("faces_pending", total, pending, "info"),
+            check_result("faces_failed", total,
+                         [{**as_item(key), "error": error} for key, error in retry.items() if key in picked])]
+
+
+def blank_picture(side=64):
+    """A grey PNG, to ask Immich ML for an answer."""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = (b"\x00" + b"\x80" * side) * side
+    return (PNG_SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def model_checks(root):
+    """Whether Immich ML can load and run the models of the features that are on: it answers /ping without them.
+    The first call loads them, and downloads them when they are new."""
+    if not ml_reachable():
+        return [unknown_check("ml_models")]
+    picture, failing = blank_picture(), []
+    models = (*((("search", ml_image_vector),) if search_feature(root) is not False else ()),
+              *((("faces", ml_faces),) if learning(root) != "off" else ()),
+              *((("ocr", ml_text),) if READ_TEXT else ()))
+    for name, run in models:
+        try:
+            run(picture)
+        except Exception as e:
+            failing.append({"type": "model", "id": name, "error": str(e)[:200]})
+    return [check_result("ml_models", len(models), failing)]
+
+
+def performer_checks(stash, gallery):
+    """Who has a face, who has a picture to start from, and how much of the library names its performers."""
+    performers = stash.performers()
+    learned = {row["id"] for row in gallery.rows if row["face"]}
+    pictured = {pid for _, pid, _, _ in local_profile_pictures(performers)}
+
+    def without(ids):
+        return [{"type": "performer", "id": str(p["id"]), "name": p["name"]} for p in performers if p["id"] not in ids]
+
+    tagged = "performer_count: {value: 0, modifier: GREATER_THAN}"
+    counts = stash.query(
+        "{ scenes: findScenes(filter: {per_page: 0}) { count } "
+        f"taggedScenes: findScenes(filter: {{per_page: 0}}, scene_filter: {{{tagged}}}) {{ count }} "
+        "images: findImages(filter: {per_page: 0}) { count } "
+        f"taggedImages: findImages(filter: {{per_page: 0}}, image_filter: {{{tagged}}}) {{ count }} }}")
+    people_checks = [check_result("performer_faces", len(performers), without(learned), "info"),
+                     check_result("performer_pictures", len(performers), without(pictured), "info")]
+    if reads_nothing(gallery.root):  # nobody's face is learned on purpose: not worth listing
+        people_checks.pop(0)
+    if not performers:  # nobody to learn: not a pass
+        for entry in people_checks:
+            entry["status"] = "warn"
+    return [*people_checks,
+            count_check("scenes_with_performers", counts["taggedScenes"]["count"], counts["scenes"]["count"]),
+            count_check("images_with_performers", counts["taggedImages"]["count"], counts["images"]["count"])]
+
+
+def name_markers(stash, checks):
+    """A marker's number says little: the markers listed also get their `name` (title, else primary tag) and scene."""
+    listed = [item for check in checks for item in check["items"] if item["type"] == "marker"]
+    if not listed:
+        return
+    ids = ", ".join(sorted({item["id"] for item in listed}))
+    found = stash.query(f"{{ findSceneMarkers(ids: [{ids}]) {{ scene_markers {{ id title primary_tag {{ name }} "
+                        "scene { id } } } }")
+    markers = {str(m["id"]): m for m in found["findSceneMarkers"]["scene_markers"]}
+    for item in listed:
+        marker = markers.get(item["id"])
+        if marker:
+            item["name"] = marker.get("title") or (marker.get("primary_tag") or {}).get("name") or ""
+            item["scene"] = str((marker.get("scene") or {}).get("id") or "")
+
+
+# which feature a check is about; the rest are about both
+CHECK_FEATURES = {
+    **dict.fromkeys(("faces_pending", "faces_failed", "scene_covers", "scene_previews", "clip_previews",
+                     "performer_faces", "performer_pictures",
+                     "scenes_with_performers", "images_with_performers"), "faces"),
+    **dict.fromkeys(("scrubber_sprites", "marker_screenshots", "markers_past_end", "image_thumbnails",
+                     "search_pending", "search_failed", "search_unreadable"), "search"),
+    **dict.fromkeys(("text_pending", "text_failed"), "text"),
+}
+
+
+def health_checks(conn, gallery, only=None):
+    """health's `checks`, one entry per check; with `only` (check ids), just the groups that make one of those. A group
+    that fails reports "unknown" instead of failing health."""
+    stash = Stash(conn)
+    faces_on, search_on = learning(gallery.root) != "off", search_feature(gallery.root) is not False
+    out = []
+    for names, run in (
+            (("ml_models",), lambda: model_checks(gallery.root)),
+            *(((("faces_pending", "faces_failed"), lambda: face_update_checks(stash, gallery)),
+               (("scene_covers",), lambda: cover_checks(stash)),
+               (("scene_previews", "clip_previews"), lambda: preview_checks(stash)),
+               (("performer_faces", "performer_pictures", "scenes_with_performers", "images_with_performers"),
+                lambda: performer_checks(stash, gallery))) if faces_on else ()),
+            *(((("scrubber_sprites", "marker_screenshots", "markers_past_end"), lambda: generated_checks(stash)),
+               (("image_thumbnails",), lambda: thumbnail_checks(stash)),
+               (("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)))
+              if search_on else ()),
+            (("scan_options",), lambda: scan_option_checks(stash)),
+            (("library",), lambda: library_counts(stash)),
+            *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if READ_TEXT else ())):
+        if only is not None and not set(names) & only:
+            continue
+        try:
+            out += run()
+        except Exception as e:
+            log("w", f"health checks {', '.join(names)}: {e}")
+            out += [unknown_check(name) for name in names]
+    try:
+        name_markers(stash, out)
+    except Exception as e:
+        log("w", f"health checks: marker names: {e}")
+    for check in out:
+        check["feature"] = CHECK_FEATURES.get(check["id"])
+    return out
+
+
+def library_counts(stash):
+    """How much a feature would read, for the time each choice takes on Tools → StashNet: performers, scenes,
+    images and markers (info, never failing)."""
+    counts = stash.query("{ performers: findPerformers(filter: {per_page: 0}) { count } "
+                         "scenes: findScenes(filter: {per_page: 0}) { count } "
+                         "images: findImages(filter: {per_page: 0}) { count } "
+                         "markers: findSceneMarkers(filter: {per_page: 0}) { count } }")
+    check = check_result("library", 0, [], "info")
+    check["counts"] = {kind: counts[kind]["count"] for kind in ("performers", "scenes", "images", "markers")}
+    return [check]
+
+
+def health(conn, args=None):
+    faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
+             "learning": learning(data_dir(conn)), "auto_update": {"on": AUTO_UPDATE, "next_at": None}, "task_error": None}
+    searching = {"problem": "needs_numpy", "model": CLIP_MODEL, "pictures": 0, "built_at": None,
+                 **dict.fromkeys(search.TYPES, 0), "ocr": {"on": bool(READ_TEXT), "read": 0, "problem": None, "task_error": None},
+                 "task_error": None}
+    result = {"api": API, "version": VERSION, "capabilities": CAPABILITIES, "ml_url": ML_URL, "faces": faces,
+              "search": searching, "features": features(data_dir(conn)), "workers": WORKERS, "text_max_minutes": TEXT_MAX_MINUTES, "cpus": available_cpus(), "match_threshold": MATCH_THRESHOLD,
+              "suggest_genders": sorted(SUGGEST_GENDERS)}
+    if np is None:
+        return result
+    gallery = Gallery(conn)
+    with_face = [row for row in gallery.rows if row["face"]]
+    performers = len({row["id"] for row in with_face if not is_folder_person(row["id"])})
+    index = people_index(conn, gallery)
+    problem = faces_problem(index, performers)
+    if not problem:
+        start_update_if_due(conn)  # health is asked whenever StashGifs opens
+    with auto_state(conn) as state:
+        last = last_update_at(state)
+        errors = state.get("errors") or {}
+    faces.update(problem=problem, performers=performers, learned=len(with_face),
+                 people=index.manifest["people"] if index else performers,
+                 external=[external_entry(gallery.root, db) for db in people.summary(gallery.root, MODEL)],
+                 built_at=gallery.updated_at or None,
+                 task_error=errors.get("update_faces"))
+    if AUTO_UPDATE:  # at the latest: any edit runs it sooner
+        faces["auto_update"]["next_at"] = last + AUTO_DAILY
+    fill_search_health(conn, gallery, searching, problem, errors)
+    if learning(gallery.root) == "off":
+        faces["problem"] = "faces_off"
+    if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
+        checks = (args or {}).get("checks")
+        add_health_checks(result, conn, gallery, set(checks) if isinstance(checks, list) else None)
+    return result
+
+
+def last_update_at(state):
+    """When the auto-update last started, finished or did a round; 0 if never."""
+    return max(state.get("started_at") or 0, state.get("finished_at") or 0, (state.get("round") or {}).get("at") or 0)
+
+
+def fill_search_health(conn, gallery, searching, face_problem, errors):
+    """Fills health's search part; the ML server being away (`face_problem`) is search's problem too."""
+    searching.update(search_health(conn), task_error=errors.get("update_search"))
+    searching["ocr"].update(read=len(read_text_file(os.path.join(data_dir(conn), "search"))),
+                            task_error=errors.get("update_text"))
+    if search_feature(gallery.root) is False:
+        searching["problem"] = "search_off"
+    elif face_problem == "ml_unreachable":
+        searching["problem"] = "ml_unreachable"
+    else:
+        searching["problem"] = None if searching["pictures"] else "index_empty"
+
+
+def people_index(conn, gallery):
+    try:
+        return load_index(Stash(conn), gallery)
+    except Exception as e:
+        log("w", f"people database unavailable: {e}")
+        return None
+
+
+def faces_problem(index, performers):
+    if not ml_reachable():
+        return "ml_unreachable"
+    if not index and not performers:  # performer indexes alone are enough to suggest from
+        return "gallery_empty"
+    return None
+
+
+def add_health_checks(result, conn, gallery, only=None):
+    result["checks"] = health_checks(conn, gallery, only)
+    # only the checks try the models, so only they can say one doesn't run
+    for check in result["checks"]:
+        for model in check["items"] if check["id"] == "ml_models" else []:
+            feature = result["search"]["ocr"] if model["id"] == "ocr" else result[model["id"]]
+            feature["problem"] = f"{model['id']}_model"
+
+
+BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
+
+
+def apply_features(root):
+    """Text is read only while Text reading is on (Visual search needn't be). The search index is read at the
+    chosen level."""
+    global READ_TEXT, SEARCH_LEVEL
+    READ_TEXT = text_feature(root) or False
+    SEARCH_LEVEL = search_feature(root) or "all"
+
+
+FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
+                 "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
+                 "duplicates": ("search", "search_off")}
+
+
+def feature_off(root, mode):
+    """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
+    feature, problem = FEATURE_MODES.get(mode, (None, None))
+    if feature == "faces" and learning(root) == "off":
+        return problem
+    if feature == "search" and search_feature(root) is False:
+        return problem
+    return None
+
+
+def without_numpy(mode, args):
+    """What a mode answers when numpy couldn't be installed; a task fails, so that Stash says why."""
+    return empty_answer(mode, args, "needs_numpy")
+
+
+def empty_answer(mode, args, problem):
+    """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
+    empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
+             "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
+             "studio": ("items",), "text": ("items",)}
+    if mode not in empty:
+        raise RuntimeError("numpy couldn't be installed (pip needs internet on the first run)")
+    frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}}
+    frames = frames.get(mode, {})
+    return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
+
+
+def run_task(conn, mode, run):
+    """A task's error only reaches Stash's log, so keep the last one for health to show, until a run succeeds."""
+    error = None
+    log("i", f"StashNet {VERSION}: {TASKS.get(mode, mode)} started")
+    if mode in TASKS:
+        beat(conn)
+    try:
+        return run(conn)
+    except Exception as e:
+        error = str(e)
+        raise
+    finally:
+        with auto_state(conn) as state:
+            errors = {key: value for key, value in (state.get("errors") or {}).items() if key != mode}
+            state["errors"] = {**errors, mode: error} if error else errors
+        task = TASKS.get(mode)
+        if task:
+            update_ended(conn, task)
+
+
+def main():
+    global np
+    payload = json.load(sys.stdin)
+    conn, args = payload.get("server_connection") or {}, payload.get("args") or {}
+    mode = args.get("mode", "health")
+    try:
+        configure(Stash(conn))
+        apply_features(data_dir(conn))
+        if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
+            print(json.dumps({"output": hook(conn)}))
+            return
+        for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
+            os.environ.setdefault(name, str(WORKERS))
+        np = people.ensure_numpy(data_dir(conn))
+        handlers = {"identify": lambda: identify(conn, args), "update_faces": lambda: run_task(conn, mode, refresh),
+                    "health": lambda: health(conn, args),
+                    "update_search": lambda: run_task(conn, mode, build_search),
+                    "update_text": lambda: run_task(conn, mode, build_text),
+                    "search": lambda: search_text(conn, args), "similar": lambda: similar(conn, args),
+                    "for_you": lambda: for_you(conn, args),
+                    "duplicates": lambda: duplicates(conn, args),
+                    "studio": lambda: studio(conn, args),
+                    "text": lambda: text_mode(conn, args),
+                    "sources": lambda: list_sources(conn),
+                    "add_index": lambda: add_index(conn, args),
+                    "remove_index": lambda: remove_index(conn, args),
+                    "check_ml": lambda: check_ml(args)}
+        if mode not in handlers:
+            raise ValueError(f"unknown mode {mode}")
+        if np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml"):
+            print(json.dumps({"output": without_numpy(mode, args)}))
+            return
+        off = feature_off(data_dir(conn), mode)
+        if off:
+            print(json.dumps({"output": empty_answer(mode, args, off)}))
+            return
+        print(json.dumps({"output": handlers[mode]()}))
+    except Exception as e:
+        print(json.dumps({"error": f"StashNet {VERSION}: {e}"}))
+
+
+if __name__ == "__main__":
+    main()

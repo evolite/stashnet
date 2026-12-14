@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 210" width="760" height="210" role="img" aria-label="Right performer on top, by model: buffalo_l 92.6%, buffalo_l with FaceNet512 and ArcFace 90.2%, FaceNet512 with ArcFace 81.4%, FaceNet512 79.7%, ArcFace 77.2%.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="210" rx="10" fill="#110F1A"/>
+<line x1="250.0" y1="38" x2="250.0" y2="204" stroke="#322C4A"/>
+<text x="250.0" y="228" class="m s" text-anchor="middle">0%</text>
+<line x1="360.0" y1="38" x2="360.0" y2="204" stroke="#322C4A"/>
+<text x="360.0" y="228" class="m s" text-anchor="middle">25%</text>
+<line x1="470.0" y1="38" x2="470.0" y2="204" stroke="#322C4A"/>
+<text x="470.0" y="228" class="m s" text-anchor="middle">50%</text>
+<line x1="580.0" y1="38" x2="580.0" y2="204" stroke="#322C4A"/>
+<text x="580.0" y="228" class="m s" text-anchor="middle">75%</text>
+<line x1="690.0" y1="38" x2="690.0" y2="204" stroke="#322C4A"/>
+<text x="690.0" y="228" class="m s" text-anchor="middle">100%</text>
+<text x="238" y="59" text-anchor="end" class="b">buffalo_l</text>
+<path d="M250 44 H653.44 a4 4 0 0 1 4 4 V60 a4 4 0 0 1 -4 4 H250 Z" fill="#9887ef"/>
+<text x="665.44" y="59" class="b">92.6%</text>
+<text x="238" y="93" text-anchor="end" class="m">buffalo_l + FaceNet512 + ArcFace</text>
+<path d="M250 78 H642.88 a4 4 0 0 1 4 4 V94 a4 4 0 0 1 -4 4 H250 Z" fill="#4A4363"/>
+<text x="654.88" y="93" class="m">90.2%</text>
+<text x="238" y="127" text-anchor="end" class="m">FaceNet512 + ArcFace</text>
+<path d="M250 112 H604.1600000000001 a4 4 0 0 1 4 4 V128 a4 4 0 0 1 -4 4 H250 Z" fill="#4A4363"/>
+<text x="616.1600000000001" y="127" class="m">81.4%</text>
+<text x="238" y="161" text-anchor="end" class="m">FaceNet512</text>
+<path d="M250 146 H596.6800000000001 a4 4 0 0 1 4 4 V162 a4 4 0 0 1 -4 4 H250 Z" fill="#4A4363"/>
+<text x="608.6800000000001" y="161" class="m">79.7%</text>
+<text x="238" y="195" text-anchor="end" class="m">ArcFace</text>
+<path d="M250 180 H585.6800000000001 a4 4 0 0 1 4 4 V196 a4 4 0 0 1 -4 4 H250 Z" fill="#4A4363"/>
+<text x="597.6800000000001" y="195" class="m">77.2%</text>
+</svg>

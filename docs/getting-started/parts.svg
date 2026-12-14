@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 450" width="1160" height="450" role="img" aria-label="StashNet's two parts, both on your own computer. 1, Stash, in Docker or installed directly, runs the StashNet plugin, which learns performers, keeps the search index and answers the Playground and other plugins; it reads your library and keeps its data (performer gallery, search index) in Stash's config folder under stashnet. 2, the ML server, Immich ML in Docker or stashnet-ml without, on port 3003: the plugin sends it pictures and words and gets numbers back. It runs the model buffalo_l and the search model SigLIP, on a GPU or the CPU.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .v{font-size:13px;font-weight:700;fill:#f5f8fa}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#48aff0}
+  </style>
+  <defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#48aff0"/></marker></defs>
+  <rect x="1" y="1" width="1158" height="448" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="h" x="24" y="44">StashNet's two parts</text>
+  <text x="24" y="80" class="k" fill="#48aff0">YOUR COMPUTER · nothing leaves it</text>
+  <rect x="24" y="100" width="452" height="326" rx="12" fill="none" stroke="#48aff0" stroke-width="2"/>
+  <circle cx="49" cy="124" r="11" fill="#48aff0"/><text x="49" y="129" text-anchor="middle" class="n">1</text>
+  <text x="68" y="129" class="t">Stash</text><text x="68" y="148" class="m">Docker, or installed directly</text>
+  <rect x="44" y="168" width="412" height="106" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="60" y="194" class="t" style="font-size:15px">StashNet plugin</text>
+  <text x="60" y="218" class="m">learns performers, keeps the search index,</text>
+  <text x="60" y="237" class="m">answers the Playground and other plugins</text>
+  <text x="60" y="258" class="c">Python 3 + numpy</text>
+  <rect x="44" y="290" width="198" height="116" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="60" y="316" class="t" style="font-size:15px">Your library</text>
+  <text x="60" y="340" class="m">scenes, images, markers,</text>
+  <text x="60" y="359" class="m">covers, sprites, thumbnails</text>
+  <text x="60" y="390" class="c">made by Stash</text>
+  <rect x="258" y="290" width="198" height="116" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="274" y="316" class="t" style="font-size:15px">StashNet's data</text>
+  <text x="274" y="340" class="m">performer gallery,</text>
+  <text x="274" y="359" class="m">search index</text>
+  <text x="274" y="390" class="c">&lt;config&gt;/stashnet/</text>
+  <rect x="684" y="100" width="452" height="326" rx="12" fill="none" stroke="#48aff0" stroke-width="2"/>
+  <circle cx="709" cy="124" r="11" fill="#48aff0"/><text x="709" y="129" text-anchor="middle" class="n">2</text>
+  <text x="728" y="129" class="t">ML server</text><text x="728" y="148" class="m">Immich ML in Docker, or stashnet-ml without</text>
+  <rect x="704" y="168" width="198" height="106" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="720" y="194" class="t" style="font-size:15px">Model</text>
+  <text x="720" y="218" class="m">finds people, turns</text>
+  <text x="720" y="237" class="m">each into numbers</text>
+  <text x="720" y="258" class="c">buffalo_l, 512-d</text>
+  <rect x="918" y="168" width="198" height="106" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="934" y="194" class="t" style="font-size:15px">Search model</text>
+  <text x="934" y="218" class="m">pictures and words</text>
+  <text x="934" y="237" class="m">into numbers</text>
+  <text x="934" y="258" class="c">SigLIP, 768-d</text>
+  <rect x="704" y="290" width="412" height="116" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <text x="720" y="316" class="t" style="font-size:15px">GPU or CPU</text>
+  <text x="720" y="340" class="m">A CPU is enough; a GPU makes the first</text>
+  <text x="720" y="359" class="m">update faster. Models download on first use.</text>
+  <text x="720" y="390" class="c">NVIDIA · AMD · Apple · Intel</text>
+  <path d="M480 205 H678" stroke="#48aff0" stroke-width="2.5" marker-end="url(#ma)"/>
+  <path d="M680 241 H482" stroke="#a7b6c2" stroke-width="2.5" marker-end="url(#ma)" style="opacity:.8"/>
+  <text x="580" y="196" class="v" text-anchor="middle">pictures, words</text>
+  <text x="580" y="262" class="m" text-anchor="middle">numbers</text>
+  <text x="580" y="300" class="c" text-anchor="middle">port 3003</text>
+  <text x="580" y="318" class="c" text-anchor="middle">Immich ML API</text>
+</svg>

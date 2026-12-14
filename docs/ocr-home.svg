@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 400" width="1160" height="400" role="img" aria-label="How StashNet reads what's on screen. Five frames of a video differ, but its watermark is in the same place in each; averaged into one picture, the picture blurs and the watermark stays sharp, so OCR reads it in one go. Only the text is kept, such as NORTHLIGHT.COM and instagram.com/ann_rose. From it StashNet finds scenes by their words, names the studios and performers they mention, and suggests a studio.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#ffb366}
+  </style>
+<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffb366"/></marker></defs>
+<rect x="1" y="1" width="1158" height="398" rx="14" fill="#202b33" stroke="#394b59"/>
+<text x="24" y="44" class="h">How StashNet reads what's on screen</text>
+<g transform="translate(0 30)">
+<defs><filter id="blur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter><clipPath id="big"><rect x="300" y="95" width="240" height="150" rx="8"/></clipPath></defs>
+<rect x="24" y="85" width="160" height="100" rx="6" fill="#5c3d2e" opacity="1.0"/><circle cx="84" cy="155" r="34" fill="#d9a066" opacity="1.0"/><circle cx="134" cy="125" r="22" fill="#8f563b" opacity="1.0"/><rect x="24" y="85" width="160" height="100" rx="6" fill="none" stroke="#394b59"/><text x="176" y="177" text-anchor="end" style="font-size:11px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<rect x="38" y="103" width="160" height="100" rx="6" fill="#1f4e5f" opacity="1.0"/><circle cx="78" cy="143" r="30" fill="#48aff0" opacity="1.0"/><circle cx="158" cy="178" r="26" fill="#d9a066" opacity="1.0"/><rect x="38" y="103" width="160" height="100" rx="6" fill="none" stroke="#394b59"/><text x="190" y="195" text-anchor="end" style="font-size:11px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<rect x="52" y="121" width="160" height="100" rx="6" fill="#3d2e5c" opacity="1.0"/><circle cx="142" cy="176" r="38" fill="#c274c2" opacity="1.0"/><circle cx="92" cy="201" r="14" fill="#f5f8fa" opacity="1.0"/><rect x="52" y="121" width="160" height="100" rx="6" fill="none" stroke="#394b59"/><text x="204" y="213" text-anchor="end" style="font-size:11px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<rect x="66" y="139" width="160" height="100" rx="6" fill="#2e5c3d" opacity="1.0"/><circle cx="126" cy="184" r="30" fill="#7ab87a" opacity="1.0"/><circle cx="191" cy="209" r="20" fill="#d9a066" opacity="1.0"/><rect x="66" y="139" width="160" height="100" rx="6" fill="none" stroke="#394b59"/><text x="218" y="231" text-anchor="end" style="font-size:11px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<rect x="80" y="157" width="160" height="100" rx="6" fill="#5c2e3d" opacity="1.0"/><circle cx="180" cy="207" r="32" fill="#e06c75" opacity="1.0"/><circle cx="125" cy="232" r="18" fill="#ffb366" opacity="1.0"/><rect x="80" y="157" width="160" height="100" rx="6" fill="none" stroke="#394b59"/><text x="232" y="249" text-anchor="end" style="font-size:11px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<text x="24" y="300" class="m">5 frames of a video:</text><text x="24" y="318" class="m">each different, the watermark the same</text>
+<path d="M250 170H292" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<g clip-path="url(#big)"><rect x="300" y="95" width="240" height="150" fill="#2b2b33"/><g filter="url(#blur)"><rect x="300" y="95" width="240" height="150" rx="6" fill="#5c3d2e" opacity="0.35"/><circle cx="390" cy="200" r="51" fill="#d9a066" opacity="0.35"/><circle cx="465" cy="155" r="33" fill="#8f563b" opacity="0.35"/><rect x="300" y="95" width="240" height="150" rx="6" fill="#1f4e5f" opacity="0.35"/><circle cx="360" cy="155" r="45" fill="#48aff0" opacity="0.35"/><circle cx="480" cy="208" r="39" fill="#d9a066" opacity="0.35"/><rect x="300" y="95" width="240" height="150" rx="6" fill="#3d2e5c" opacity="0.35"/><circle cx="435" cy="178" r="57" fill="#c274c2" opacity="0.35"/><circle cx="360" cy="215" r="21" fill="#f5f8fa" opacity="0.35"/><rect x="300" y="95" width="240" height="150" rx="6" fill="#2e5c3d" opacity="0.35"/><circle cx="390" cy="162" r="45" fill="#7ab87a" opacity="0.35"/><circle cx="488" cy="200" r="30" fill="#d9a066" opacity="0.35"/><rect x="300" y="95" width="240" height="150" rx="6" fill="#5c2e3d" opacity="0.35"/><circle cx="450" cy="170" r="48" fill="#e06c75" opacity="0.35"/><circle cx="368" cy="208" r="27" fill="#ffb366" opacity="0.35"/></g></g>
+<rect x="300" y="95" width="240" height="150" rx="8" fill="none" stroke="#394b59"/><text x="530" y="234" text-anchor="end" style="font-size:15px;font-weight:800;fill:#f5f8fa;letter-spacing:.5px">NORTHLIGHT.COM</text>
+<rect x="390" y="218" width="144" height="22" rx="4" fill="none" stroke="#ffb366" stroke-width="2"/>
+<text x="300" y="300" class="m">averaged: the picture blurs,</text><text x="300" y="318" class="m">the watermark stays sharp</text>
+<path d="M548 170H600" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/><text x="574" y="160" text-anchor="middle" class="k" fill="#ffb366">OCR</text>
+<rect x="608" y="135" width="122" height="30" rx="6" fill="#30404d" stroke="#394b59"/><text x="616" y="155" class="c">NORTHLIGHT.COM</text>
+<rect x="608" y="179" width="183" height="30" rx="6" fill="#30404d" stroke="#394b59"/><text x="616" y="199" class="c">instagram.com/ann_rose</text>
+<text x="608" y="300" class="m">only the text is kept</text>
+<path d="M790 170H826" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="834" y="85" width="302" height="52" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/><text x="850" y="107" class="t" style="font-size:15px">Find by words</text><text x="850" y="126" class="m">scenes that show 'northlight.com'</text>
+<rect x="834" y="147" width="302" height="52" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/><text x="850" y="169" class="t" style="font-size:15px">Name who's mentioned</text><text x="850" y="188" class="m">Northlight, and Ann Rose from a handle</text>
+<rect x="834" y="209" width="302" height="52" rx="10" fill="#30404d" stroke="#ffb366" stroke-width="2"/><text x="850" y="231" class="t" style="font-size:15px">Suggest a studio</text><text x="850" y="250" class="m">with the scenes that look alike</text>
+</g></svg>

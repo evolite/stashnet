@@ -1,0 +1,56 @@
+# Quick start
+
+Five steps from nothing to suggestions. Each one links to the full page if you need more.
+
+## 1. Run an ML server
+
+StashNet sends pictures to an ML server next to Stash. A CPU is enough; a GPU is faster.
+
+=== "Linux"
+
+    Copy the Compose file or Quadlet for your hardware (CPU, NVIDIA, AMD or Intel) from [Installation (Linux)](installation-linux.md#1-run-immich-ml) and start it.
+
+=== "Windows"
+
+    Follow [Installation (Windows)](installation-windows.md): WSL 2, Docker Desktop and one Compose file.
+
+=== "Mac"
+
+    Follow [Installation (Mac)](installation-mac.md): Immich ML in Docker, or stashnet-ml natively.
+
+=== "No Docker"
+
+    Install [stashnet-ml](installation-no-docker.md), the ML server without containers.
+
+## 2. Install the plugin
+
+In Stash, open **Settings → Plugins → Available Plugins**, add this source and install **StashNet**:
+
+```text
+https://surging9143.codeberg.page/index.yml
+```
+
+## 3. Choose features
+
+Open **Settings → Tools → StashNet**:
+
+- Turn on **Performers**, **Visual search** and **Text reading**.
+- Set the **ML server address** if it isn't `http://immich-ml:3003`, and press **Test**.
+- Turn on **Auto-update** to keep everything up to date after every change.
+
+!!! tip "On a NAS or a CPU"
+    Pick **One scene per performer**: it reads what Stash generated, not your video files. For visual search, pick **Quick** on a NAS and **Fewer frames** on a CPU.
+
+## 4. Work down the page
+
+Press each **Fix** or **Run** on the same page, top to bottom. You're done when nothing you need shows either.
+
+The first update takes minutes on a GPU and hours on a CPU. Later ones read only what's new.
+
+## 5. Try it
+
+- **Settings → Tools → StashNet Playground**: choose a test and press **Run**.
+- [StashGifs](https://github.com/evolite/stashgifs): turn on the features under **ML** in its settings.
+
+!!! question "Stuck?"
+    See [Troubleshooting](../reference/troubleshooting.md), or [Configuration](configuration.md) for every setting.

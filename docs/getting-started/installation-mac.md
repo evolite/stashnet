@@ -1,0 +1,168 @@
+# Installation (Mac)
+
+StashNet has two parts: the plugin, which runs inside Stash, and an **ML server**, which runs the picture, performer and text models. On a Mac, the ML server is either **Immich ML** in Docker or **stashnet-ml** running natively. Both give the same results, so you can switch later.
+
+![StashNet's two parts: the plugin in Stash sends pictures and words to the ML server on port 3003 (Immich ML in Docker, or stashnet-ml), which runs the performer and search models on a GPU or the CPU and sends numbers back](parts.svg)
+
+This guide is for Stash installed as a normal Mac app. If Stash runs in Docker too, see [Troubleshooting](#troubleshooting).
+
+**You'll need:** a Mac with macOS 12 or later and ~2.5 GB of free disk space. See [System requirements](requirements.md).
+
+## Choose a path
+
+| | Path A: Immich ML in Docker | Path B: stashnet-ml, native |
+|---|---|---|
+| **Works on** | Apple silicon and Intel | Apple silicon |
+| **Setup** | Docker Desktop and one compose file | Two Terminal commands |
+| **Runs on** | CPU (Docker can't reach the Apple GPU) | Apple GPU and Neural Engine through CoreML, else CPU |
+| **Updates** | Docker pulls the new image | `uv tool upgrade stashnet-ml` |
+
+**Path A** suits you if you use Docker or have an Intel Mac. **Path B** suits you if you don't want Docker, or want faster first updates on Apple silicon. Either works. The CPU is slower only on the first update ([Performance](../reference/performance.md)).
+
+---
+
+## Path A: Immich ML in Docker
+
+### A1. Install Docker Desktop
+
+1. Download **Docker Desktop for Mac** from [docker.com](https://www.docker.com/products/docker-desktop/). Pick **Apple silicon** or **Intel chip** to match your Mac (**Apple menu → About This Mac** shows which).
+2. Open the `.dmg`, drag **Docker** into **Applications**, and open it. Allow any helper-tool install macOS asks for.
+3. Wait until the bottom-left corner says **Engine running**.
+4. Check it works. Open Terminal (Cmd+Space, type `Terminal`, Enter) and run:
+
+    ```bash
+    docker run --rm hello-world
+    ```
+
+    You should see `Hello from Docker!`.
+
+### A2. Make the compose file
+
+1. Create a folder named `StashNet` in your home folder.
+2. Open **TextEdit** and choose **Format → Make Plain Text** (Cmd+Shift+T) if it's rich text. Paste the file below, then save it as `compose.yml` in `~/StashNet`. Make sure the name ends in `.yml`, not `.txt`.
+
+```yaml
+services:
+  immich-ml:
+    image: ghcr.io/immich-app/immich-machine-learning:release
+    container_name: immich-ml
+    restart: unless-stopped
+    volumes:
+      - immich-ml-cache:/cache
+    ports:
+      - "127.0.0.1:3003:3003"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://localhost:3003/ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  immich-ml-cache:
+```
+
+The `release` image works on both Apple silicon and Intel. The port line `127.0.0.1:3003:3003` lets only this Mac reach Immich ML. Immich ML has no login, so keep it that way.
+
+### A3. Start Immich ML
+
+1. In Finder, right-click the `StashNet` folder and choose **New Terminal at Folder**. (If you don't see that, open Terminal and run `cd ~/StashNet`.)
+2. Run:
+
+    ```bash
+    docker compose up -d
+    ```
+
+    The first run downloads the image, so it can take a few minutes.
+
+3. After ~1 minute, `docker compose ps` should show `immich-ml` as `running (healthy)`.
+4. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
+
+Immich ML runs only while Docker Desktop is running. To stop it, run `docker compose stop` in `~/StashNet`. To start it again, run `docker compose up -d`.
+
+---
+
+## Path B: stashnet-ml, native
+
+[stashnet-ml](https://github.com/evolite/stashnet-ml) runs natively on macOS and can use the Apple GPU and Neural Engine.
+
+### B1. Install uv
+
+`uv` installs the Python that stashnet-ml needs, so you don't need to install Python for it. Open Terminal (Cmd+Space, type `Terminal`, Enter) and run:
+
+```bash
+brew install uv
+```
+
+If you don't have Homebrew, install `uv` from [docs.astral.sh/uv](https://docs.astral.sh/uv/getting-started/installation/) instead.
+
+### B2. Install and start stashnet-ml
+
+```bash
+uv tool install git+https://github.com/evolite/stashnet-ml
+stashnet-ml
+```
+
+1. The first start downloads the models (about 1 GB) into `~/Library/Application Support/stashnet-ml/models`.
+2. The window says what it runs on (`running on ...`). On Apple silicon that should be CoreML.
+3. Open <http://localhost:3003/ping> in a browser. It should show `pong`.
+
+It keeps running until you press Ctrl+C or close the window. To start it at login, use the LaunchAgent in [stashnet-ml's install guide](https://github.com/evolite/stashnet-ml/blob/master/docs/install.md#start-with-the-computer). To update it, run `uv tool upgrade stashnet-ml`.
+
+---
+
+## Both paths
+
+### Check Python for Stash
+
+Stash runs StashNet with `python3`. Stash doesn't include Python, so you may already have it. In Terminal, run:
+
+```bash
+python3 --version
+```
+
+- If it prints `Python 3.x`, you're done.
+- If macOS asks to install **Command Line Developer Tools**, accept, wait for it to finish, then run the command again. That install provides `python3`.
+- If it still fails, install Python 3 from [python.org](https://www.python.org/downloads/macos/), then restart Stash.
+
+### Install the plugin in Stash
+
+1. In Stash, open **Settings → Plugins → Available Plugins** and add the source `https://surging9143.codeberg.page/index.yml`.
+2. Install **StashNet**.
+3. Open **Settings → Tools → StashNet**, set **ML server address** under **General** to `http://localhost:3003`, and **Save**.
+
+Both paths use this address. The default works only when Stash runs in Docker, so on a Mac it must be `localhost`. The first run installs numpy into StashNet's folder, which needs internet access. See [Configuration](configuration.md) for the other settings.
+
+### Generate Stash's pictures
+
+Run **Settings → Tasks → Generate** with **Scrubber sprites**, **Scene covers**, **Image thumbnails** and, if you use markers, **Markers** with **Marker screenshots**. Tick the same options under **Scan**.
+
+StashNet reads these files instead of decoding video, and doesn't make its own. Skip this step if Stash has already made them. See [Your Stash library](stash-library.md).
+
+### Build the performer gallery and search index
+
+1. Run **Settings → Tasks → StashNet: Update performer gallery**. The first run takes a while on a large library. See [Performers](../features/performer-learning.md).
+2. Run **Settings → Tasks → StashNet: Update search index** to [index your content](../features/content-indexing.md). On a CPU, the first run can take hours on a large library, so start it when you won't need the Mac for a while. After that, [Auto-update](../features/performer-learning.md#auto-update) keeps it current.
+
+Optional: turn on **Text reading** under **Features** on Tools → StashNet, then run **Read text** to read the text in scenes, clips and images. Path B needs stashnet-ml 0.3 or later. See [Text reading](../features/text-reading.md).
+
+!!! success "Check it works"
+    Open [Settings → Tools → StashNet](../tools/stashnet.md) in Stash ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). It shows StashNet's health and what's left, with a button for each step. Then run each feature in the [Playground](../tools/playground.md).
+
+---
+
+## Troubleshooting
+
+**`docker` command not found** (Path A). Docker Desktop isn't running, or Terminal was open before you installed it. Start Docker Desktop, then open a new Terminal window.
+
+**`http://localhost:3003/ping` doesn't load.** For Path A, run `docker compose ps` in `~/StashNet`. If `immich-ml` isn't running, run `docker compose logs immich-ml` and read the last error. For Path B, check the Terminal window where stashnet-ml is running.
+
+**Port 3003 is already in use.** Path A: change the first `3003` in the `ports:` line to another number, such as `3103`, then run `docker compose up -d` again. Path B: start `stashnet-ml --port 3103`. In both cases, set **ML server address** to match.
+
+**Stash says `ml_unreachable`.** Path A: make sure Docker Desktop is running. Path B: make sure `stashnet-ml` is still running. In both cases, check that **ML server address** matches the port.
+
+**Stash's log says `python3` isn't found.** Follow the Python step above, then restart Stash.
+
+**Stash runs in Docker too?** Path A: use `http://immich-ml:3003` as the address and put both containers on the same Docker network, as shown in [Installation (Linux)](installation-linux.md). Path B: start `stashnet-ml --host 0.0.0.0` and use `http://host.docker.internal:3003`.
+
+**Path B runs on the CPU.** Check the `running on ...` line at start. CoreML needs Apple silicon. `stashnet-ml --device gpu` stops with an error instead of falling back to the CPU.

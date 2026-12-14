@@ -1,0 +1,67 @@
+# Troubleshooting
+
+Start with [Tools → StashNet](../tools/stashnet.md). It shows what's wrong and has a button for each fix. The plugin's log is under **Settings → Logs**.
+
+## The ML server isn't reachable
+
+`ml_unreachable`
+
+- The container runs: `docker ps | grep immich-ml`.
+- **ML server address** is right. In Docker, the default `http://immich-ml:3003` uses the container name, so both containers need to share a network.
+- `<address>/ping` answers `pong` from the Stash container.
+
+## A model doesn't load
+
+`faces_model`, `search_model` or `ocr_model`
+
+- [Tools → StashNet](../tools/stashnet.md) says which model and why. `docker logs immich-ml` has more.
+- The first use downloads the models. It needs internet and 2.4 GB free.
+- On a GPU image, try the CPU image (`release`).
+- `ocr_model`: only with **Text reading** on. Update Immich ML, or use [stashnet-ml](stashnet-ml.md) 0.3 or later.
+
+## numpy couldn't be installed
+
+`needs_numpy`
+
+StashNet installs numpy into `<stash config>/stashnet/pylib/` on first run, using `pip` and internet. If that fails, install numpy for Stash's Python yourself.
+
+## Performer gallery is empty
+
+`gallery_empty`: run **Update performers**, with performers that have a profile picture or are added to scenes.
+
+## Few or wrong suggestions
+
+- Adjust **Match threshold** ([Configuration](../getting-started/configuration.md)).
+- Send the scene along with the frame.
+- Add the performer to more scenes, then **Update performers**.
+
+## Visual search finds nothing
+
+`index_empty`: run **Update index**. One update runs at a time.
+
+Failed items are retried on the next update. Files that can't be read, or that make ffmpeg time out 3 updates in a row, are listed with the reason in `<stash config>/stashnet/search/failed.json` and skipped until they change.
+
+## The search index update seems stuck
+
+- **It's slow, not stuck.** On a CPU, one scene takes seconds to a minute (9 to 81 pictures, by level). The progress bar moves every 50 items. The ETA starts low because markers and images, which come first, are quicker than scenes.
+- **The Tools page counts what's saved,** every minute. Markers and images come first, so the scene count stays at 0 until they're done.
+- **Stopping keeps what's saved.** The next update carries on from there.
+- **An item over 10 minutes is named in the log** as a warning. Items are saved as they finish, so one slow item doesn't hold back the rest.
+- **It stops by itself after 20 items in a row fail,** such as when the ML server is down. The last error is in the log and on the Tools page. What it read is kept.
+- **Cancelling is safe.** Auto-update treats a cancelled update as ended within 20 minutes.
+- **A GPU** makes the first update minutes instead of a day ([Requirements](../getting-started/requirements.md#gpu)).
+
+## Text search finds nothing
+
+`ocr_off`, `nothing_read`, `not_read` or `too_long`
+
+- `ocr_off`: **Text reading** is off. Turn it on under **Features** on Tools → StashNet, then run **Read text**.
+- `faces_off`, `search_off`: **Performers** or **Visual search** is off. Turn it on under **Features** on Tools → StashNet.
+- `nothing_read`: no text has been read yet. Run **Read text**.
+- `not_read`: the item changed since its text was read. Run **Read text**.
+- `too_long`: the scene is longer than **Longest scene or clip** under Text reading, so its text isn't read. Choose a longer value, or **All**, then run **Read text**.
+- [Tools → StashNet](../tools/stashnet.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
+
+## Still stuck?
+
+[Open an issue](https://github.com/evolite/stashnet/issues) with a screenshot of **Tools → StashNet** and the log lines.

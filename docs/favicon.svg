@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" width="180" height="180" role="img" aria-label="StashNet">
+  <rect width="180" height="180" rx="34" fill="#252525"/>
+  <g stroke="#A18169" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M60 46 L60 134 L136 90 Z M60 46 L84 90 M60 134 L84 90 M136 90 L84 90"/>
+  </g>
+  <g fill="#A18169"><circle cx="60" cy="46" r="14"/><circle cx="60" cy="134" r="14"/><circle cx="136" cy="90" r="14"/><circle cx="84" cy="90" r="10"/></g>
+</svg>

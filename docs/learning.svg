@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 400" width="1160" height="400" role="img" aria-label="How a performer is learned. 1, a scene or image with performers added in Stash. 2, pictures in its frames that are large and clear, 90 pixels or more. 3, a picture fits when it looks like one of its performers (cosine 0.25, or 0.30 with several), clearly more than its other performers, and no known performer who isn't on it looks more like it. 4, it is learned, up to 16 pictures per performer, without near-copies. A performer with no pictures yet starts from pictures that agree across 3 or more frames where they're the only performer.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .v{font-size:13px;font-weight:700;fill:#f5f8fa}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#48aff0}
+  </style>
+  <defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#48aff0"/></marker></defs>
+  <rect x="1" y="1" width="1158" height="398" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="h" x="24" y="44">How a performer is learned</text>
+  <text x="24" y="80" class="k" fill="#48aff0">BUILD · Update performer gallery</text>
+  <rect x="24" y="100" width="242" height="236" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <circle cx="49" cy="121" r="11" fill="#48aff0"/><text x="49" y="126" text-anchor="middle" class="n">1</text>
+  <text x="68" y="126" class="t">Your library</text>
+  <path d="M274 218.0 H306" stroke="#48aff0" stroke-width="2" marker-end="url(#ma)"/>
+  <rect x="44" y="146" width="202" height="94" rx="8" fill="#202b33"/>
+  <circle cx="123.0" cy="182" r="11" fill="#a7b6c2"/><path d="M104.0 213 a19 17 0 0 1 38 0 Z" fill="#a7b6c2"/>
+  <circle cx="167.0" cy="182" r="11" fill="#738694"/><path d="M148.0 213 a19 17 0 0 1 38 0 Z" fill="#738694"/>
+  <rect x="91.0" y="250" width="108" height="24" rx="12" fill="#9179f2"/><text x="145.0" y="266" text-anchor="middle" class="v" style="font-size:12px">+ Performer</text>
+  <text x="44" y="300" class="m">a scene or image with</text><text x="44" y="318" class="m">its performers added</text>
+  <rect x="314" y="100" width="242" height="236" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <circle cx="339" cy="121" r="11" fill="#48aff0"/><text x="339" y="126" text-anchor="middle" class="n">2</text>
+  <text x="358" y="126" class="t">Find performers</text>
+  <path d="M564 218.0 H596" stroke="#48aff0" stroke-width="2" marker-end="url(#ma)"/>
+  <rect x="334" y="146" width="202" height="94" rx="8" fill="#202b33"/>
+  <circle cx="413.0" cy="182" r="11" fill="#48aff0"/><path d="M394.0 213 a19 17 0 0 1 38 0 Z" fill="#48aff0"/>
+  <circle cx="457.0" cy="182" r="11" fill="#48aff0"/><path d="M438.0 213 a19 17 0 0 1 38 0 Z" fill="#48aff0"/>
+  <text x="334" y="268" class="v">large and clear pictures</text>
+  <text x="334" y="288" class="m">in its frames</text>
+  <text x="334" y="314" class="c">≥ 90 px, buffalo_l</text>
+  <rect x="604" y="100" width="242" height="236" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+  <circle cx="629" cy="121" r="11" fill="#48aff0"/><text x="629" y="126" text-anchor="middle" class="n">3</text>
+  <text x="648" y="126" class="t">Fits a performer?</text>
+  <path d="M854 218.0 H886" stroke="#48aff0" stroke-width="2" marker-end="url(#ma)"/>
+  <path d="M626 157 l5 5 l10 -11" stroke="#3dcc91" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="650" y="162" class="m">looks like its performer</text>
+  <path d="M626 191 l5 5 l10 -11" stroke="#3dcc91" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="650" y="196" class="m">clearly the best match</text>
+  <path d="M626 225 l5 5 l10 -11" stroke="#3dcc91" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><text x="650" y="230" class="m">no look-alike elsewhere</text>
+  <text x="624" y="288" class="m">its match score:</text>
+  <text x="624" y="314" class="c">cos ≥ 0.25 · 0.30 if several</text>
+  <rect x="894" y="100" width="242" height="236" rx="10" fill="#30404d" stroke="#48aff0" stroke-width="2"/>
+  <circle cx="919" cy="121" r="11" fill="#48aff0"/><text x="919" y="126" text-anchor="middle" class="n">4</text>
+  <text x="938" y="126" class="t">Learned</text>
+  <path d="M977.0 206 v14 a38 10 0 0 0 76 0 v-14" fill="#2a9d6f"/><ellipse cx="1015.0" cy="206" rx="38" ry="10" fill="#2a9d6f"/>
+  <path d="M977.0 186 v14 a38 10 0 0 0 76 0 v-14" fill="#34b47f"/><ellipse cx="1015.0" cy="186" rx="38" ry="10" fill="#34b47f"/>
+  <path d="M977.0 166 v14 a38 10 0 0 0 76 0 v-14" fill="#3dcc91"/><ellipse cx="1015.0" cy="166" rx="38" ry="10" fill="#5ee0a8"/>
+  <text x="914" y="268" class="v">the performer's album</text>
+  <text x="914" y="288" class="m">no near-copies</text>
+  <text x="914" y="314" class="c">up to 16 per performer</text>
+  <text x="24" y="372" class="v">New performer, no pictures yet:</text><text x="220" y="372" class="m">starts from pictures that agree across 3+ frames where they're the only performer.</text>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 236" width="760" height="236" role="img" aria-label="Performers choices, right and wrong performer on top: indexes only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="236" rx="10" fill="#110F1A"/>
+<text x="210" y="56" class="m s">right performer on top</text>
+<text x="520" y="56" class="m s">wrong performer on top</text>
+<line x1="210.0" y1="68" x2="210.0" y2="214" stroke="#322C4A"/><text x="210.0" y="230" class="m s" text-anchor="middle">70%</text>
+<line x1="345.0" y1="68" x2="345.0" y2="214" stroke="#322C4A"/><text x="345.0" y="230" class="m s" text-anchor="middle">85%</text>
+<line x1="480.0" y1="68" x2="480.0" y2="214" stroke="#322C4A"/><text x="480.0" y="230" class="m s" text-anchor="middle">100%</text>
+<line x1="520.0" y1="68" x2="520.0" y2="214" stroke="#322C4A"/><text x="520.0" y="230" class="m s" text-anchor="middle">0%</text>
+<line x1="620.0" y1="68" x2="620.0" y2="214" stroke="#322C4A"/><text x="620.0" y="230" class="m s" text-anchor="middle">10%</text>
+<line x1="720.0" y1="68" x2="720.0" y2="214" stroke="#322C4A"/><text x="720.0" y="230" class="m s" text-anchor="middle">20%</text>
+<text x="198" y="90" text-anchor="end" class="m">Indexes only</text>
+<path d="M210 74 H293.3 a4 4 0 0 1 4 4 V92 a4 4 0 0 1 -4 4 H210 Z" fill="#4A4363"/>
+<text x="303.3" y="90" class="m s">79.7%</text>
+<path d="M520 74 H669.0 a4 4 0 0 1 4 4 V92 a4 4 0 0 1 -4 4 H520 Z" fill="#4A4363"/>
+<text x="679.0" y="90" class="m s">15.3%</text>
+<text x="198" y="128" text-anchor="end" class="b">One scene per performer</text>
+<path d="M210 112 H396.80000000000007 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H210 Z" fill="#9887ef"/>
+<text x="406.80000000000007" y="128" class="b s">91.2%</text>
+<path d="M520 112 H578.0 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H520 Z" fill="#9887ef"/>
+<text x="588.0" y="128" class="b s">6.2%</text>
+<text x="198" y="166" text-anchor="end" class="m">All scenes and images</text>
+<path d="M210 150 H412.1 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H210 Z" fill="#4A4363"/>
+<text x="422.1" y="166" class="m s">92.9%</text>
+<path d="M520 150 H563.0 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H520 Z" fill="#4A4363"/>
+<text x="573.0" y="166" class="m s">4.7%</text>
+<text x="198" y="204" text-anchor="end" class="m">All, full size</text>
+<path d="M210 188 H414.80000000000007 a4 4 0 0 1 4 4 V206 a4 4 0 0 1 -4 4 H210 Z" fill="#4A4363"/>
+<text x="424.80000000000007" y="204" class="m s">93.2%</text>
+<path d="M520 188 H563.0 a4 4 0 0 1 4 4 V206 a4 4 0 0 1 -4 4 H520 Z" fill="#4A4363"/>
+<text x="573.0" y="204" class="m s">4.7%</text>
+<text x="740" y="254" class="m s" text-anchor="end">recommended in colour</text>
+</svg>

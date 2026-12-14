@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 480" width="1160" height="480" role="img" aria-label="How StashNet searches by what is shown. In the background it takes a few stills of every marker, clip, scene and image, turns each into a fingerprint with a picture ML model, and saves them in a search index; it also notes how new clips start, to spot duplicates, and learns a query for each of your tags from the items that carry it. When you search, the name of a learned tag uses that tag's query; other words, a frame, an item or your favourites are turned into the same kind of fingerprint. It compares the query with every picture in the index and ranks each item by its best matching picture. Dashed boxes mark what you send, what StashNet does, what the ML server does, and the response.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .v{font-size:13px;font-weight:700;fill:#f5f8fa}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#3dcc91}
+  </style>
+  <defs><marker id="m3dcc91" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3dcc91"/></marker></defs>
+  <rect x="1" y="1" width="1158" height="478" rx="14" fill="#202b33" stroke="#394b59"/>
+  <text class="h" x="24" y="44">How the search index is built and used</text>
+  <g transform="translate(0 30)">
+<!-- zones --><path d="M28 309H182a14 14 0 0 1 14 14V412a14 14 0 0 1 -14 14H28a14 14 0 0 1 -14 -14V323a14 14 0 0 1 14 -14Z" fill="none" stroke="#738694" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="84" y="417" width="42" height="18" rx="9" fill="#202b33"/><text x="105.0" y="430.5" text-anchor="middle" class="k" fill="#a7b6c2">YOU</text><path d="M428 64H592a14 14 0 0 1 14 14V412a14 14 0 0 1 -14 14H428a14 14 0 0 1 -14 -14V78a14 14 0 0 1 14 -14Z" fill="none" stroke="#738694" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="463" y="417" width="93" height="18" rx="9" fill="#202b33"/><text x="510.0" y="430.5" text-anchor="middle" class="k" fill="#a7b6c2">ML SERVER</text><path d="M1028 309H1132a14 14 0 0 1 14 14V412a14 14 0 0 1 -14 14H1028a14 14 0 0 1 -14 -14V323a14 14 0 0 1 14 -14Z" fill="none" stroke="#738694" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="1038" y="417" width="85" height="18" rx="9" fill="#202b33"/><text x="1080.0" y="430.5" text-anchor="middle" class="k" fill="#a7b6c2">RESPONSE</text><path d="M228 64H382a14 14 0 0 1 14 14V412a14 14 0 0 1 -14 14H228a14 14 0 0 1 -14 -14V78a14 14 0 0 1 14 -14Z" fill="none" stroke="#738694" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="263" y="417" width="85" height="18" rx="9" fill="#202b33"/><text x="305.0" y="430.5" text-anchor="middle" class="k" fill="#a7b6c2">STASHNET</text><path d="M634 64H1146V181H1006V426H634Z" fill="none" stroke="#738694" stroke-width="1.5" stroke-dasharray="5 4"/><rect x="778" y="417" width="85" height="18" rx="9" fill="#202b33"/><text x="820" y="430.5" text-anchor="middle" class="k" fill="#a7b6c2">STASHNET</text><!-- /zones -->
+
+
+<text x="20" y="50" class="k" fill="#3dcc91" style="paint-order:stroke;stroke:#202b33;stroke-width:8px;stroke-linejoin:round">BUILD · Update search index</text>
+<text x="20" y="303" class="k" fill="#3dcc91" style="paint-order:stroke;stroke:#202b33;stroke-width:8px;stroke-linejoin:round">SEARCH · search, similar, for_you, duplicates</text>
+<rect x="20" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="91" r="11" fill="#3dcc91"/>
+<text x="45" y="96" text-anchor="middle" class="n">1</text>
+<text x="64" y="96" class="t">Your library</text>
+<text x="34" y="122" class="m">every scene, marker,</text>
+<text x="34" y="141" class="m">clip and image</text>
+<rect x="220" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="245" cy="91" r="11" fill="#3dcc91"/>
+<text x="245" y="96" text-anchor="middle" class="n">2</text>
+<text x="264" y="96" class="t">Grab stills</text>
+<text x="234" y="122" class="v">~1 every 4 s</text>
+<text x="234" y="141" class="c">ffmpeg + sprites</text>
+<rect x="640" y="70" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="665" cy="91" r="11" fill="#3dcc91"/>
+<text x="665" y="96" text-anchor="middle" class="n">4</text>
+<text x="684" y="96" class="t">Save</text>
+<text x="654" y="122" class="m">one per still</text>
+<text x="654" y="141" class="c">float16, mmap</text>
+<rect x="840" y="70" width="160" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="865" cy="91" r="11" fill="#3dcc91"/>
+<text x="865" y="96" text-anchor="middle" class="n">5</text>
+<text x="884" y="96" class="t">Spot copies</text>
+<text x="854" y="122" class="m">compares how</text>
+<text x="854" y="141" class="m">clips start</text>
+<text x="854" y="160" class="c">3 s in first 10 s</text>
+<rect x="1020" y="70" width="120" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="1045" cy="91" r="11" fill="#3dcc91"/>
+<text x="1045" y="96" text-anchor="middle" class="n">6</text>
+<text x="1064" y="96" class="t">Learn</text>
+<text x="1034" y="122" class="m">your tags from</text>
+<text x="1034" y="141" class="m">tagged items</text>
+<text x="1034" y="160" class="c">30+ items</text>
+<rect x="20" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="336" r="11" fill="#3dcc91"/>
+<text x="45" y="341" text-anchor="middle" class="n">1</text>
+<text x="64" y="341" class="t">You ask</text>
+<text x="34" y="367" class="m">type words or use</text>
+<text x="34" y="386" class="m">the frame on screen</text>
+<rect x="220" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="245" cy="336" r="11" fill="#3dcc91"/>
+<text x="245" y="341" text-anchor="middle" class="n">2</text>
+<text x="264" y="341" class="t">Make a query</text>
+<text x="234" y="367" class="m">a learned tag, or</text>
+<text x="234" y="386" class="m">the same kind as stills</text>
+<text x="234" y="405" class="c">tag query / encoder</text>
+<rect x="640" y="315" width="170" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="665" cy="336" r="11" fill="#3dcc91"/>
+<text x="665" y="341" text-anchor="middle" class="n">4</text>
+<text x="684" y="341" class="t">Compare</text>
+<text x="654" y="367" class="m">with every still</text>
+<text x="654" y="386" class="c">vectors @ query</text>
+<rect x="840" y="315" width="160" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="865" cy="336" r="11" fill="#3dcc91"/>
+<text x="865" y="341" text-anchor="middle" class="n">5</text>
+<text x="884" y="341" class="t">Rank</text>
+<text x="854" y="367" class="m">each item by</text>
+<text x="854" y="386" class="m">its best still</text>
+<text x="854" y="405" class="c">max per item</text>
+<rect x="1020" y="315" width="120" height="105" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="2"/>
+<circle cx="1045" cy="336" r="11" fill="#3dcc91"/>
+<text x="1045" y="341" text-anchor="middle" class="n">6</text>
+<text x="1064" y="341" class="t">Answer</text>
+<text x="1034" y="367" class="v">closest first</text>
+<text x="1034" y="386" class="m">or copy groups</text>
+<rect x="420" y="70" width="180" height="350" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="2"/>
+<circle cx="445" cy="91" r="11" fill="#3dcc91"/>
+<text x="445" y="96" text-anchor="middle" class="n">3</text>
+<text x="464" y="96" class="t">Picture ML</text>
+<text x="434" y="122" class="v">SigLIP ViT-B/16</text>
+<text x="434" y="141" class="c">runs locally</text>
+<text x="434" y="160" class="m"></text>
+<text x="434" y="179" class="m">turns pictures and</text>
+<text x="434" y="198" class="m">words into the same</text>
+<text x="434" y="217" class="m">kind of fingerprint</text>
+<text x="434" y="236" class="c">768-d vector</text>
+<text x="434" y="255" class="m"></text>
+<text x="434" y="274" class="m">so words can</text>
+<text x="434" y="293" class="m">find pictures</text>
+<rect x="640" y="200" width="360" height="90" rx="10" fill="#30404d" stroke="#3dcc91" stroke-width="2"/>
+<text x="654" y="226" class="t">Search index</text>
+<text x="654" y="252" class="v">every still in your library, and your tags' queries</text>
+<text x="654" y="271" class="c">segments of unit vectors, ~1.7 KB each</text>
+<path d="M190 122H218" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M390 122H418" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M600 122H638" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M190 367H218" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M390 367H418" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M600 367H638" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M810 122H838" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M725 175V198" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M725 290V313" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M810 367H838" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M1000 122H1018" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M1080 175V275H1002" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+<path d="M1000 367H1018" fill="none" stroke="#3dcc91" stroke-width="2" marker-end="url(#m3dcc91)"/>
+
+  </g>
+</svg>

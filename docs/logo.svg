@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140" width="520" height="140" role="img" aria-label="StashNet">
+  <g transform="translate(10 10) scale(0.6667)">
+    <g stroke="#A18169" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M60 46 L60 134 L136 90 Z M60 46 L84 90 M60 134 L84 90 M136 90 L84 90"/>
+    </g>
+    <g fill="#A18169"><circle cx="60" cy="46" r="14"/><circle cx="60" cy="134" r="14"/><circle cx="136" cy="90" r="14"/><circle cx="84" cy="90" r="10"/></g>
+  </g>
+  <text x="150" y="82" fill="#f5f8fa" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="58" font-weight="800" letter-spacing="-1.5">StashNet</text>
+  <text x="152" y="112" fill="#A18169" font-family="-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif" font-size="19" font-weight="600">Machine learning for your library</text>
+</svg>

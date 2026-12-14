@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 600" width="1160" height="600" role="img" aria-label="How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words (case, spaces and punctuation ignored), or the studios and performers each item names, by name, alias, website or handle, never a host's.">
+  <style>
+    text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
+    .h{font-size:22px;font-weight:800;fill:#f5f8fa}
+    .t{font-size:16px;font-weight:800;fill:#f5f8fa}
+    .n{font-size:13px;font-weight:800;fill:#202b33}
+    .m{font-size:13px;fill:#a7b6c2}
+    .k{font-size:13px;font-weight:800;letter-spacing:.5px}
+    .c{font-size:12px;font-family:ui-monospace,'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;fill:#ffb366}
+  </style>
+<defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffb366"/></marker></defs>
+<rect x="1" y="1" width="1158" height="598" rx="14" fill="#202b33" stroke="#394b59"/>
+<text x="24" y="44" class="h">How text in frames is read and found</text>
+<g transform="translate(0 30)">
+<text x="20" y="50" class="k" fill="#ffb366">READ · the Read text task, with Text reading on</text>
+<rect x="20" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="91" r="11" fill="#ffb366"/><text x="45" y="96" text-anchor="middle" class="n">1</text><text x="64" y="96" class="t">Frames</text>
+<text x="34" y="122" class="m">5 keyframes, start to end, averaged:</text>
+<text x="34" y="141" class="m">the picture blurs, a watermark stays sharp</text>
+<text x="34" y="160" class="c">one OCR call per video</text>
+<path d="M370 122H403" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="405" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="430" cy="91" r="11" fill="#ffb366"/><text x="430" y="96" text-anchor="middle" class="n">2</text><text x="449" y="96" class="t">OCR</text>
+<text x="419" y="122" class="m">PP-OCRv5 mobile on the ML server;</text>
+<text x="419" y="141" class="m">each frame too if the average names no studio</text>
+<text x="419" y="160" class="c">Immich ML or stashnet-ml</text>
+<path d="M755 122H788" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="790" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="815" cy="91" r="11" fill="#ffb366"/><text x="815" y="96" text-anchor="middle" class="n">3</text><text x="834" y="96" class="t">Stored</text>
+<text x="804" y="122" class="m">only the text, per scene and image;</text>
+<text x="804" y="141" class="m">read again when the file changes</text>
+<text x="804" y="160" class="c">search/text.json</text>
+<path d="M965.0 175V205H580.0V243" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
+<text x="772.5" y="198" text-anchor="middle" class="m">no ML server needed from here</text>
+<text x="20" y="245" class="k" fill="#ffb366">ASK · the text mode, any of</text>
+<rect x="20" y="265" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="45" cy="286" r="11" fill="#ffb366"/><text x="45" y="291" text-anchor="middle" class="n">4</text><text x="64" y="291" class="t">One item</text>
+<text x="34" y="317" class="m">the text read in a scene or image,</text>
+<text x="34" y="336" class="m">and the account handles in it</text>
+<text x="34" y="355" class="c">item</text>
+<rect x="405" y="265" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
+<circle cx="430" cy="286" r="11" fill="#ffb366"/><text x="430" y="291" text-anchor="middle" class="n">5</text><text x="449" y="291" class="t">Words</text>
+<text x="419" y="317" class="m">the items whose text contains them;</text>
+<text x="419" y="336" class="m">case, spaces and punctuation ignored</text>
+<text x="419" y="355" class="c">query: 'northlight.com'</text>
+<rect x="790" y="265" width="350" height="105" rx="10" fill="#30404d" stroke="#ffb366" stroke-width="2"/>
+<circle cx="815" cy="286" r="11" fill="#ffb366"/><text x="815" y="291" text-anchor="middle" class="n">6</text><text x="834" y="291" class="t">Names</text>
+<text x="804" y="317" class="m">studios and performers by name, alias,</text>
+<text x="804" y="336" class="m">website or handle; never a host's</text>
+<text x="804" y="355" class="c">names: ['studio', 'performer']</text>
+<text x="20" y="420" class="k" fill="#ffb366">ONE CLIP</text>
+<text x="20" y="459" class="m">read</text>
+<rect x="110" y="440" width="122" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="459" class="c">NORTHLIGHT.COM</text>
+<rect x="242.39999999999998" y="440" width="183" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="250.39999999999998" y="459" class="c">instagram.com/ann_rose</text>
+<rect x="435.59999999999997" y="440" width="62" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="443.59999999999997" y="459" class="c">FOLLOW</text>
+<text x="20" y="499" class="m">query</text>
+<rect x="110" y="480" width="206" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="499" class="c">'northlight.com' finds it</text>
+<rect x="326.0" y="480" width="160" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="334.0" y="499" class="c">'ann rose' finds it</text>
+<rect x="496.4" y="480" width="168" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="504.4" y="499" class="c">'brightwave' doesn't</text>
+<text x="20" y="539" class="m">names</text>
+<rect x="110" y="520" width="259" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="118" y="539" class="c">studio · Northlight (northlight)</text>
+<rect x="379.2" y="520" width="244" height="28" rx="6" fill="#30404d" stroke="#394b59"/><text x="387.2" y="539" class="c">performer · Ann Rose (annrose)</text>
+</g></svg>
