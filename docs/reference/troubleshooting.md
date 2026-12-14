@@ -44,6 +44,7 @@ Failed items are retried on the next update. Files that can't be read, or that m
 ## The search index update seems stuck
 
 - **It's slow, not stuck.** On a CPU, one scene takes seconds to a minute (9 to 81 pictures, by level). The progress bar moves every 50 items. The ETA starts low because markers and images, which come first, are quicker than scenes.
+- **A big library is listed first.** Before reading anything, an update lists your library from Stash, 2,000 items at a time; the progress bar stays empty meanwhile. Settings → Logs shows *Listing your library: … items so far* every 10 seconds.
 - **The Tools page counts what's saved,** every minute. Markers and images come first, so the scene count stays at 0 until they're done.
 - **Stopping keeps what's saved.** The next update carries on from there.
 - **An item over 10 minutes is named in the log** as a warning. Items are saved as they finish, so one slow item doesn't hold back the rest.

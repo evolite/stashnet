@@ -469,6 +469,21 @@ def text_source(kind, row, field, previews):
 
 EVERY = "per_page: -1"
 PAGE_SIZE = 2000
+LISTING = {"on": False, "rows": 0, "logged": 0.0, "lock": threading.Lock()}  # what a task has listed, for its log
+LISTING_LOG_SECONDS = 10
+
+
+def listed(rows, more):
+    """Counts rows a task has listed from Stash. While a list takes more than one page, the task logs the running
+    total every LISTING_LOG_SECONDS, so listing a big library before reading it doesn't look stuck."""
+    with LISTING["lock"]:
+        LISTING["rows"] += rows
+        total, now = LISTING["rows"], time.time()
+        due = LISTING["on"] and more and now - LISTING["logged"] >= LISTING_LOG_SECONDS
+        if due:
+            LISTING["logged"] = now
+    if due:
+        log("i", f"Listing your library: {total:,} items so far")
 
 
 class Stash:
@@ -504,7 +519,9 @@ class Stash:
             else:
                 for root, key in lists:
                     data[root][key].extend(part[root][key])
-            if all(len(part[root][key]) < PAGE_SIZE for root, key in lists):
+            done = all(len(part[root][key]) < PAGE_SIZE for root, key in lists)
+            listed(sum(len(part[root][key]) for root, key in lists), not done)
+            if done:
                 return data
             page += 1
 
@@ -4845,6 +4862,7 @@ def run_task(conn, mode, run):
     error = None
     log("i", f"StashNet {VERSION}: {TASKS.get(mode, mode)} started")
     if mode in TASKS:
+        LISTING["on"] = True
         beat(conn)
     try:
         return run(conn)
