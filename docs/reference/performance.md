@@ -12,7 +12,7 @@ How long things take on a GPU and on CPU alone. Measured with Immich ML on a Ryz
 
 ![Search index, how long the first update takes, worked out from the measured rates: 100,000 pictures take 14.6 h on 4 CPU cores, 9.3 h on 8 CPU cores, 19 min on GPU.](../first-update-search.svg)
 
-- **One scene per performer:** ~12 min for 1,000 performers on 4 CPU cores.
+- **Quick** (one scene per performer): ~12 min for 1,000 performers on 4 CPU cores.
 - Scenes with a [scrubber sprite](../getting-started/requirements.md#your-stash-library) need no video decoding.
 - An interrupted update carries on where it stopped.
 
@@ -37,7 +37,7 @@ How long things take on a GPU and on CPU alone. Measured with Immich ML on a Ryz
 ![Search index update, pictures per second: 4 CPU cores 1.9, 8 CPU cores 3, GPU 90, ~45 times faster on a GPU.](../performance-search.svg)
 
 - More **Workers** make CPU updates ~40% faster, but take more of the machine.
-- NAS CPUs manage about half: use **One scene per performer** and **Quick**.
+- NAS CPUs manage about half: use **Quick** for both Performers and Visual search.
 
 ## Big libraries
 

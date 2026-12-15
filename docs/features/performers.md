@@ -36,21 +36,21 @@ Suggests the performers in a frame, an image or a whole scene: from your library
 
 Chosen under **Performers** on the StashNet page, before the first update; nothing is read until you choose. The bars beside each choice compare accuracy and first-update time for your library.
 
-- **Performer indexes only:** reads no files; suggests only from the indexes you add, linked by stash-box ID or a name or alias only one entry has. Least accurate.
-- **One scene per performer:** right about 9 times in 10, from what Stash generated (covers, marker screenshots, previews, thumbnails). Pick this on a NAS or a CPU.
-- **All scenes and images:** about as accurate, reading more of the same files.
-- **All, full size:** reads your video and image files, for a local disk. Twice the pictures, about as accurate.
+- **Instant:** reads no files; suggests only from the indexes you add, linked by stash-box ID or a name or alias only one entry has. Least accurate.
+- **Quick:** one scene per performer, right about 9 times in 10, from what Stash generated (covers, marker screenshots, previews, thumbnails). Pick this on a NAS or a CPU.
+- **Improved:** all their scenes and images, about as accurate, reading more of the same files.
+- **Full:** all their scenes and images from your video and image files, for a local disk. Twice the pictures, about as accurate.
 - **Off:** no performers.
 
 - Items without a Stash preview or thumbnail are read from their files at every choice ([Your Stash library](../getting-started/requirements.md#your-stash-library)).
-- Switching to a faster choice keeps what was learned; switching back reads only what wasn't read. **All, full size** reads again from the files.
+- Switching to a faster choice keeps what was learned; switching back reads only what wasn't read. **Full** reads again from the files.
 
 Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 ## Add pictures yourself
 
 - **Drop folder:** photos in `<stash config>/stashnet/faces/<Performer name>/`. A new name adds a new performer.
-- **[Performer indexes](#your-own-indexes):** enough on their own with **Performer indexes only**.
+- **[Performer indexes](#your-own-indexes):** enough on their own with **Instant**.
 
 ## Auto-update
 

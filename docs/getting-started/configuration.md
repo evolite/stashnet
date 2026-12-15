@@ -8,11 +8,11 @@ Choose these first. A feature that's off reads nothing and loads no model. The b
 
 | Feature | Choices | Plugin setting |
 |---|---|---|
-| Performers | **Off**, **Performer indexes only** (reads nothing, suggests from the performer indexes you add), **One scene per performer**, **All scenes and images** (from Stash's previews), **All, full size** (from your files). See [Speed or accuracy](../features/performers.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one`, `previews` or `all` |
-| Visual search | **Off**, **Quick**, **Fewer frames** or **All frames**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
-| Text reading | **Off**, **Previews** or **Full size**. Runs as its own task, **Read text**, with or without Visual search. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
+| Performers | **Off**, **Instant** (reads nothing, suggests from the performer indexes you add), **Quick** (one scene per performer), **Improved** (all their scenes and images, from Stash's previews), **Full** (the same, from your files). See [Speed or accuracy](../features/performers.md#speed-or-accuracy). | `faceLearning`: `off`, `databases`, `one`, `previews` or `all` |
+| Visual search | **Off**, **Quick**, **Improved** or **Full**. See [Speed or quality](../features/content-indexing.md#speed-or-quality). | `visualSearch`: `false`, `quick`, `fewer` or `all` (`true` is `all`) |
+| Text reading | **Off**, **Quick** (previews) or **Full** (your files). Runs as its own task, **Read text**, with or without Visual search. On an AMD GPU (ROCm) the OCR model takes about 3 GB. See [Previews or files](../features/text-reading.md#previews-or-files). | `readText`: `false`, `previews` or `files` (`true` is `files`) |
 
-An existing library keeps what it had: learned performers count as **All, full size**, a search index as **All frames**.
+An existing library keeps what it had: learned performers count as **Full**, a search index as **Full**.
 
 ## Settings
 
@@ -58,7 +58,7 @@ Set in Stash's environment. A choice made on the StashNet page wins.
 | `FACE_ML_URL` | ML server address |
 | `FACE_MATCH_THRESHOLD` | Match threshold |
 | `FACE_SUGGEST_GENDERS` | Suggest genders, comma-separated: `FEMALE`, `MALE`, `TRANSGENDER_FEMALE`, `TRANSGENDER_MALE`, `INTERSEX`, `NON_BINARY` |
-| `FACE_LEARNING` | Performers (`off`, `databases` for performer indexes only, `one`, `previews` or `all`) |
+| `FACE_LEARNING` | Performers (`off`, `databases` (Instant), `one` (Quick), `previews` (Improved) or `all` (Full)) |
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE` | Auto-update (`true`) |
 | `FACE_READ_TEXT` | Text reading: `files` (or `true`) or `previews` |

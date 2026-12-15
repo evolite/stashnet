@@ -39,7 +39,7 @@ Open **Settings → Tools → StashNet**:
 - Turn on **Auto-update** there too, to keep everything up to date after every change.
 
 !!! tip "On a NAS or a CPU"
-    Pick **One scene per performer**: it reads what Stash generated, not your video files. For visual search, pick **Quick** on a NAS and **Fewer frames** on a CPU.
+    For performers, pick **Quick**: it reads what Stash generated, not your video files. For visual search, pick **Quick** on a NAS and **Improved** on a CPU.
 
 ## 4. Work down the page
 

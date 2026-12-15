@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 198" width="760" height="198" role="img" aria-label="Visual search levels, search quality against All frames and the first update on a GPU: Quick 95% and about 9 minutes; Fewer frames 97% and about 14 minutes (recommended); All frames 100% and about 29 minutes.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 198" width="760" height="198" role="img" aria-label="Visual search levels, search quality against Full and the first update on a GPU: Quick 95% and about 9 minutes; Improved 97% and about 14 minutes (recommended); Full 100% and about 29 minutes.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
 <rect y="30" width="760" height="198" rx="10" fill="#110F1A"/>
-<text x="150" y="56" class="m s">search quality, against All frames</text>
+<text x="150" y="56" class="m s">search quality, against Full</text>
 <text x="480" y="56" class="m s">first update on a GPU</text>
 <line x1="150.0" y1="68" x2="150.0" y2="176" stroke="#322C4A"/><text x="150.0" y="192" class="m s" text-anchor="middle">90%</text>
 <line x1="275.0" y1="68" x2="275.0" y2="176" stroke="#322C4A"/><text x="275.0" y="192" class="m s" text-anchor="middle">95%</text>
@@ -14,12 +14,12 @@
 <text x="281.0" y="90" class="m s">95%</text>
 <path d="M480 74 H536.0 a4 4 0 0 1 4 4 V92 a4 4 0 0 1 -4 4 H480 Z" fill="#4A4363"/>
 <text x="546.0" y="90" class="m s">~9 min</text>
-<text x="138" y="128" text-anchor="end" class="b">Fewer frames</text>
+<text x="138" y="128" text-anchor="end" class="b">Improved</text>
 <path d="M150 112 H321.0 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H150 Z" fill="#9887ef"/>
 <text x="331.0" y="128" class="b s">97%</text>
 <path d="M480 112 H569.3333333333334 a4 4 0 0 1 4 4 V130 a4 4 0 0 1 -4 4 H480 Z" fill="#9887ef"/>
 <text x="579.3333333333334" y="128" class="b s">~14 min</text>
-<text x="138" y="166" text-anchor="end" class="m">All frames</text>
+<text x="138" y="166" text-anchor="end" class="m">Full</text>
 <path d="M150 150 H396.0 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H150 Z" fill="#4A4363"/>
 <text x="406.0" y="166" class="m s">100%</text>
 <path d="M480 150 H669.3333333333334 a4 4 0 0 1 4 4 V168 a4 4 0 0 1 -4 4 H480 Z" fill="#4A4363"/>

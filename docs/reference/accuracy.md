@@ -4,11 +4,11 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Speed or accuracy
 
-![Performers choices, right and wrong performer on top: indexes only 79.7% right and 15.3% wrong; one scene per performer 91.2% and 6.2% (recommended); all scenes and images 92.9% and 4.7%; all, full size 93.2% and 4.7%.](../accuracy-choices.svg)
+![Performers choices, right and wrong performer on top: Instant (indexes only) 79.7% right and 15.3% wrong; Quick 91.2% and 6.2% (recommended); Improved 92.9% and 4.7%; Full 93.2% and 4.7%.](../accuracy-choices.svg)
 
-- **One scene per performer** is the one to pick.
-- **All scenes and images** is about as good, but reads more of your library.
-- **Performer indexes only** when nothing is learned from your library.
+- **Quick** is the one to pick.
+- **Improved** is about as good, but reads more of your library.
+- **Instant** when nothing is learned from your library.
 - With a large performer index alongside, the choice matters less.
 
 ## Thresholds
@@ -29,10 +29,10 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Visual search levels
 
-![Visual search levels, search quality against All frames and the first update on a GPU: Quick 95% and about 9 minutes; Fewer frames 97% and about 14 minutes (recommended); All frames 100% and about 29 minutes.](../accuracy-levels.svg)
+![Visual search levels, search quality against Full and the first update on a GPU: Quick 95% and about 9 minutes; Improved 97% and about 14 minutes (recommended); Full 100% and about 29 minutes.](../accuracy-levels.svg)
 
-- **Fewer frames** is the one to pick: 97% of the quality in half the time.
-- Fewer frames place a moment less exactly: ~30 s, ~1 min, ~4 min.
+- **Improved** is the one to pick: 97% of the quality in half the time.
+- Lower levels place a moment less exactly: ~30 s (Full), ~1 min (Improved), ~4 min (Quick).
 
 ## Search by your tags
 
@@ -48,9 +48,9 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Text from previews or files
 
-![Text reading, the studio of 60 scenes from the text read: full size 38 right, 6 wrong, 16 none named (recommended); previews 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
+![Text reading, the studio of 60 scenes from the text read: Full 38 right, 6 wrong, 16 none named (recommended); Quick (previews) 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
 
-- **Full size** names more studios; **Previews** avoids network reads on a NAS.
+- **Full** names more studios; **Quick** avoids network reads on a NAS.
 
 ## The model
 

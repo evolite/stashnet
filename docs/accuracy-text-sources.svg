@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 166" width="760" height="166" role="img" aria-label="Text reading, the studio of 60 scenes from the text read: full size 38 right, 6 wrong, 16 none named (recommended); previews 32 right, 6 wrong, 22 none named.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 166" width="760" height="166" role="img" aria-label="Text reading, the studio of 60 scenes from the text read: Full 38 right, 6 wrong, 16 none named (recommended); Quick (previews) 32 right, 6 wrong, 22 none named.">
 <style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
 <rect y="30" width="760" height="166" rx="10" fill="#110F1A"/>
 <rect x="150" y="46" width="12" height="12" rx="2" fill="#9887ef"/><text x="168" y="56" class="s">studio right</text>
@@ -8,14 +8,14 @@
 <line x1="340.0" y1="68" x2="340.0" y2="144" stroke="#322C4A"/><text x="340.0" y="160" class="m s" text-anchor="middle">20</text>
 <line x1="530.0" y1="68" x2="530.0" y2="144" stroke="#322C4A"/><text x="530.0" y="160" class="m s" text-anchor="middle">40</text>
 <line x1="720.0" y1="68" x2="720.0" y2="144" stroke="#322C4A"/><text x="720.0" y="160" class="m s" text-anchor="middle">60</text>
-<text x="138" y="91" text-anchor="end" class="b">Full size</text>
+<text x="138" y="91" text-anchor="end" class="b">Full</text>
 <rect x="150.0" y="74" width="359.0" height="24" fill="#9887ef"/>
 <text x="330.5" y="91" class="b s" text-anchor="middle" style="fill:#110F1A">38</text>
 <rect x="511.0" y="74" width="55.0" height="24" fill="#e76624"/>
 <text x="539.5" y="91" class="b s" text-anchor="middle" style="fill:#110F1A">6</text>
 <rect x="568.0" y="74" width="150.0" height="24" fill="#4A4363"/>
 <text x="644.0" y="91" class="b s" text-anchor="middle" style="fill:#ECE8F7">16</text>
-<text x="138" y="133" text-anchor="end" class="m">Previews</text>
+<text x="138" y="133" text-anchor="end" class="m">Quick</text>
 <rect x="150.0" y="116" width="302.0" height="24" fill="#9887ef"/>
 <text x="302.0" y="133" class="b s" text-anchor="middle" style="fill:#110F1A">32</text>
 <rect x="454.0" y="116" width="55.0" height="24" fill="#e76624"/>

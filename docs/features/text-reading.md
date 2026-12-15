@@ -23,8 +23,8 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 Set under **Text reading** on the StashNet page:
 
-- **Previews:** each scene's preview (640×360) and each still's thumbnail. Reads no scene or image file, so nothing over a NAS's network.
-- **Full size:** the video and image files, at up to 1280 px. Names more studios right, as small watermarks are unreadable at 640×360.
+- **Quick:** each scene's preview (640×360) and each still's thumbnail. Reads no scene or image file, so nothing over a NAS's network.
+- **Full:** the video and image files, at up to 1280 px. Names more studios right, as small watermarks are unreadable at 640×360.
 - Clips are read from their files either way: a clip's preview is only its first 30 s.
 - Changing the choice reads every scene and still image again.
 

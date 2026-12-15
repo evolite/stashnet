@@ -529,7 +529,7 @@ In Stash, open **Settings → Plugins → Available Plugins**, add the source `h
 
 Open **Settings → Tools → StashNet** ([localhost:9999/plugins/stashnet](http://localhost:9999/plugins/stashnet)). [The StashNet page](../features/stashnet-page.md) lists every step left, with a button for each:
 
-1. **Choose features** at the top: Performers, Visual search, Text reading. On a NAS or a CPU, pick **One scene per performer** and **Quick** or **Fewer frames**.
+1. **Choose features** at the top: Performers, Visual search, Text reading. On a NAS or a CPU, pick Performers **Quick**, and Visual search **Quick** or **Improved**.
 2. **ML server address** under **General**: `http://immich-ml:3003` (the default) when Stash and Immich ML share a container network, otherwise `http://localhost:3003`. Press **Test**, then **Save**.
 3. **Press each Fix or Run,** top to bottom: it generates the pictures Stash hasn't made yet ([which ones](requirements.md#your-stash-library)), then builds the performer gallery and the search index. You're done when no row you need shows either.
 
