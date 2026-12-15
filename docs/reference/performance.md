@@ -71,6 +71,22 @@ Run by auto-update, each update asks Stash only for what changed since it last l
 - ~1 s per million pictures, on up to 4 CPU cores and ~200 MB.
 - Free RAM the size of the index (1.5 GB per million pictures) keeps it fast.
 
+## Slow disks and little RAM
+
+A NAS with a hard disk is fast while StashNet's files stay in RAM after the first call. When there's too little free RAM to keep them, each call reads them from the disk again. Measured on a 17,000-item library (160,000 pictures) with StashNet's files on a disk read at 120 MB/s and not in RAM:
+
+| Call | Read from disk | Time | Files in RAM |
+|---|---|---|---|
+| Similar, Search | 250 MB | 2.2 s | 0.3 s |
+| For you | 280 MB | 5.4 s | 3.8 s |
+| Performer suggestions | 95 MB | 1.5 s | 0.9 s |
+| Studio of one item | 30 MB | 0.5 s | 0.3 s |
+| Text of one item | 5 MB | 0.2 s | 0.2 s |
+
+- **Leave free RAM** the size of `<stash config>/stashnet/search` plus `index` (here 300 MB) and the disk is read only once.
+- **Visual search level Low** keeps fewer pictures per scene and clip, so a smaller index to read.
+- A slower CPU matters less: on 4 cores at 40% of this machine's speed, calls took at most twice as long.
+
 ## Duplicate clips
 
 ![Duplicate clips, time on 13,000 clips, 795 scenes, 2,768 markers, log scale. Clips against clips: first time ~15 minutes, during Update search index; after that ~7 s. Clips against clips, scenes and markers: first time 78 s; after that ~9 s. Scenes against scenes: first time ~2 minutes; after that ~16 s.](../performance-duplicates.svg)

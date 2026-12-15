@@ -14,6 +14,8 @@ Index, in <data>/index/ (written files first, manifest last):
   centroids-<n>.f16  each person's unit-length average face over all their faces, same order, little-endian
                  float16 (.f32: float32, from an older build); a new name for each build (manifest "centroids"),
                  since Windows can't replace a file that a reader has mapped
+  people.lines.i8  little-endian int64 per person, plus one: where each line of people.jsonl starts, so a match reads only its
+                 people's lines (people.jsonl is ~18 MB for 59k people); an index without it is read whole
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
   manifest.json  {format, model, dim, people, built_at, centroids, sources: {source: faces}, built_from:
                  {gallery: its updated_at, sites: {site: updated_at}}, stamp?}
@@ -23,10 +25,12 @@ Index, in <data>/index/ (written files first, manifest last):
 import functools
 import hashlib
 import importlib
+import itertools
 import json
 import os
 import re
 import sqlite3
+import struct
 import subprocess
 import sys
 import sysconfig
@@ -34,6 +38,7 @@ import time
 import unicodedata
 
 FORMAT = 2
+LINES = "people.lines.i8"
 
 
 MANIFEST = "manifest.json"
@@ -524,8 +529,10 @@ def write_index(out, matrix, people, local_rows, manifest):
     each time (Windows can't replace one that is open in an Index); older ones are removed when nothing has them
     open, else by a later build."""
     os.makedirs(out, exist_ok=True)
+    lines = [(json.dumps(p) + "\n").encode() for p in people]
     for name, write in ((manifest["centroids"], lambda f: matrix.astype(centroid_type(manifest["centroids"])).tofile(f)),
-                        ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
+                        ("people.jsonl", lambda f: f.write(b"".join(lines))),
+                        (LINES, lambda f: f.write(struct.pack(f"<{len(lines) + 1}q", *itertools.accumulate((len(x) for x in lines), initial=0)))),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
                         (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
         tmp = os.path.join(out, f".{name}.part")
@@ -582,6 +589,30 @@ def index_state(db_dir, model, gallery_mtime=None):
     return manifest, manifest.get("built_from") != now
 
 
+class PeopleLines:
+    """people.jsonl's lines by row: read one at a time through people.lines.i8, or all at once for an index built
+    without it. The file stays open, so a build replacing it meanwhile doesn't mix two builds' lines."""
+
+    def __init__(self, out, n):
+        self.n, self.file = n, open(os.path.join(out, "people.jsonl"), "rb")
+        try:
+            with open(os.path.join(out, LINES), "rb") as f:
+                data = f.read()
+            self.starts = struct.unpack(f"<{n + 1}q", data) if len(data) == (n + 1) * 8 else None
+        except OSError:
+            self.starts = None
+        self.whole = None if self.starts else self.file.read().split(b"\n", n)[:n]
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, row):
+        if self.whole is not None:
+            return self.whole[row]
+        self.file.seek(self.starts[row])
+        return self.file.read(self.starts[row + 1] - self.starts[row])
+
+
 class Index:
     """The built index, memory-mapped for matching."""
 
@@ -591,8 +622,7 @@ class Index:
         n, dim = manifest["people"], manifest["dim"]
         name = manifest.get("centroids", "centroids.f32")
         self.centroids = np.memmap(os.path.join(out, name), centroid_type(name), "r", shape=(n, dim))
-        with open(os.path.join(out, "people.jsonl"), "rb") as f:
-            self.lines = f.read().split(b"\n", n)[:n]
+        self.lines = PeopleLines(out, n)
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
 
     def score(self, frames, weights=None):
