@@ -2,6 +2,9 @@
 
 Suggests the performers in a frame, an image or a whole scene: from your library, and from your [performer indexes](#your-own-indexes) for people not in your Stash yet. StashNet learns each performer from their profile picture and the scenes and images they're in.
 
+!!! warning "StashNet comes with no indexes"
+    StashNet doesn't ship performer indexes, now or ever. Your performer gallery is built from your own library; any other index you make yourself ([Make an index](../developers/index-format.md#make-an-index)) or import.
+
 !!! danger "Indexes are biometric data"
     A performer index holds face embeddings linked to named persons. Such embeddings are biometric data within the meaning of Article 4(14) of the EU General Data Protection Regulation (GDPR) and the UK GDPR, and their processing for the purpose of uniquely identifying a natural person is prohibited under Article 9(1) unless an exception applies, such as the data subject's explicit consent (Article 9(2)(a)).
 
@@ -99,19 +102,7 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 ## Your own indexes
 
-A performer index is a set of vectors with the performers they belong to ([format](../developers/index-format.md)).
-
-!!! warning "StashNet comes with no indexes"
-    StashNet doesn't ship performer indexes, now or ever. Your performer gallery is built from your own library; any other index you make yourself ([Make an index](../developers/index-format.md#make-an-index)) or import.
-
-Import one under **Performers → Indexes** on the StashNet page:
-
-- paste the web address of a `.zip` index, or of a catalog (a list of indexes kept up to date), and press **Add**; or
-- unzip an index into `<stash config>/stashnet/external/<name>/`.
-
-- **Remove** deletes an index again.
-- Add only what you need: each index is more people a person can be mistaken for.
-- An index's performers are linked to yours by stash-box ID, or by a name or alias only one entry has; StashNet then suggests yours.
+Indexes add people who aren't in your Stash yet. How to add or make one: [Index format](../developers/index-format.md).
 
 !!! info "Personal, non-commercial use"
     The `buffalo_l` model is for personal, non-commercial use. See [Model licences](../getting-started/configuration.md#model-licences).

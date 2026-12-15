@@ -2,7 +2,17 @@
 
 A performer index is a folder of vectors and the people they belong to. Your performer gallery and every index you add use this format. [Performer suggestions](../features/performers.md) match against all of them at once.
 
-StashNet comes with no indexes and never will: you build or import your own. An index is biometric data under the GDPR and comparable laws; see [Indexes are biometric data](../features/performers.md#your-own-indexes) before you share one.
+!!! warning "StashNet comes with no indexes"
+    StashNet doesn't ship performer indexes, now or ever. Your performer gallery is built from your own library; any other index you make yourself ([Make an index](#make-an-index)) or import.
+
+!!! danger "Indexes are biometric data"
+    A performer index holds face embeddings linked to named persons. Such embeddings are biometric data within the meaning of Article 4(14) of the EU General Data Protection Regulation (GDPR) and the UK GDPR, and their processing for the purpose of uniquely identifying a natural person is prohibited under Article 9(1) unless an exception applies, such as the data subject's explicit consent (Article 9(2)(a)).
+
+    Use confined to a purely personal or household activity falls outside the GDPR (Article 2(2)(c)). Publishing, distributing or otherwise making an index available to others does not, and may constitute unlawful processing of special category data.
+
+    In the United States, comparable obligations arise under state law, including the Illinois Biometric Information Privacy Act (740 ILCS 14), which prohibits the disclosure or sale of biometric identifiers without consent and provides a private right of action; Texas Business and Commerce Code § 503.001; and Washington RCW 19.375. Other jurisdictions may impose similar restrictions.
+
+    You are solely responsible for the lawfulness of any index you create, import or hold. This notice is provided for information only and does not constitute legal advice.
 
 ## Add an index
 
@@ -11,6 +21,9 @@ StashNet comes with no indexes and never will: you build or import your own. An 
 - **From a local `.zip`:** unzip it into `<stash config>/stashnet/external/<name>/` (`manifest.json` directly inside), then reload Tools → StashNet. Delete the folder to remove it.
 
 StashNet uses every folder there whose manifest says `buffalo_l`.
+
+- Add only what you need: each index is more people a person can be mistaken for.
+- An index's performers are linked to yours by stash-box ID, or by a name or alias only one entry has; StashNet then suggests yours.
 
 ## Make an index
 
