@@ -40,12 +40,36 @@ Measured in [Accuracy](../reference/accuracy.md#text-from-previews-or-files).
 
 ## Names in the text
 
-Matched when you ask, so a new studio or alias needs no new read. Case, spaces and punctuation are ignored; names under 5 characters don't count.
+Matched when you ask, so a new studio or alias needs no new read.
 
-- **Studios:** by name, alias or website (`brightwave` from `brightwave.tv`). A website counts only at its domain's root: a studio that links a page on a network's site (`network.com/series/x`) isn't named by the network's watermark. A name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly.
-- **Performers:** by name, alias or the end of a link on their page (`ann_rose` from `instagram.com/ann_rose`).
-- **Hosts never count:** video sites and social networks (Instagram, Reddit, Twitter, TikTok). The word after a host, or after `@`, is an account handle. After a host and only a space (`OnlyFans Mary_VX`), the word counts when it ends its line or has a digit, an underscore or a capital letter inside it.
-- **Tags aren't matched:** their names are rarely on screen.
+| Rule | What it does | Example |
+|---|---|---|
+| Written as | Case, spaces and punctuation are ignored | `Bright Wave`, `BRIGHTWAVE` and `bright-wave` are the same |
+| Shortest name | Names under 5 characters don't count | `Ann` names nobody |
+| Studio | Its name, alias or website | `brightwave` from `brightwave.tv` |
+| Website at the root only | A studio that links a page on a network's site isn't named by the network's watermark | `network.com/series/x` names the network, not that series |
+| One letter off | A studio name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly | `Brightwaves` for Brightwave |
+| Studios you don't have | A watermark of a studio from the list StashNet ships (about 15,000): only by a name of 8 or more letters or its website, never by a handle | `new_studio`, ready to add |
+| Your studio first | One of yours wins unless the listed one's name holds it | Studio X Raw over your Studio X |
+| Performer | Their name, alias or the end of a link on their page | `ann_rose` from `instagram.com/ann_rose` |
+| Performer you don't have | A handle that names nobody in your Stash, found as a name or alias in your [performer indexes](performer-suggestions.md): only a handle of 8 or more letters, or with a digit, an underscore or a capital inside | `u/soika_here` gives `new_performer`; `u/brenda` gives nobody |
+| Hosts | Video sites and social networks are never a studio; their handles are read (below) | `REDGIFS` alone names nothing |
+| Tags | Not matched: their names are rarely on screen | |
+
+### Account handles
+
+| Written as | Example | Host |
+|---|---|---|
+| A host's site, then the handle | `onlyfans.com/ann_rose`, `instagram/ann_rose`, `fansly: ann_rose` | that host |
+| The same with a profile word in between | `reddit.com/user/ann_rose`, `pornhub.com/model/ann_rose`, `…/channel/`, `…/profile/`, `…/creator/` | that host |
+| A host's name, a space, the handle | `OnlyFans Mary_VX` (only when the word ends its line or has a digit, an underscore or a capital inside) | that host |
+| Reddit's user form | `u/ann_rose`, `/u/ann_rose` | Reddit |
+| Instagram's short form | `IG: ann_rose`, `insta:ann_rose` | Instagram |
+| OnlyFans' short form | `OF: ann_rose` (with the colon, so "proud of @ann" isn't one) | OnlyFans |
+| X | `x.com/ann_rose` | Twitter |
+| `@` | `@ann_rose` | none |
+
+The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok, unless you set your own. A short form counts only while its host is one of them.
 
 ## Studios
 

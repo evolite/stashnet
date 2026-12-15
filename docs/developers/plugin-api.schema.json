@@ -345,12 +345,61 @@
               "type": "null"
             }
           ]
+        },
+        "new_performer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "disambiguation": {
+                  "type": "string"
+                },
+                "image_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stash_ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "endpoint": {
+                        "type": "string"
+                      },
+                      "stash_id": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "endpoint",
+                      "stash_id"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "disambiguation",
+                "image_url",
+                "stash_ids"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "host",
         "handle",
-        "performer"
+        "performer",
+        "new_performer"
       ]
     },
     "StudioRef": {

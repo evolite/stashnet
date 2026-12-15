@@ -393,7 +393,10 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
       look,           // { id, name, share } or null: the studio most common among the 25 most alike items
       new_studio,     // { name, parent, sites, stash_id, endpoint, key } or null: a watermark of a studio that isn't
                       // in Stash yet, from the list of known studios StashNet ships; add it from that stash-box
-      handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
+      handles,        // [{ host, handle, performer: { id, name } | null, new_performer }]: account handles read
+                      // (see Text reading); new_performer is { name, disambiguation, image_url, stash_ids:
+                      // [{ endpoint, stash_id }] } or null: no performer in Stash has the handle, but a
+                      // performer index person has it as name or alias; add them from that stash-box
       text,           // what was read
     },
   ],
@@ -440,7 +443,10 @@ With none of `item`, `query` and `names`, every item read is returned.
       type, id,
       text,           // what was read, as OCR returned it
       found,          // with names: [{ kind: 'studio' | 'performer', id, name, key }], likeliest first per kind
-      handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
+      handles,        // [{ host, handle, performer: { id, name } | null, new_performer }]: account handles read
+                      // (see Text reading); new_performer is { name, disambiguation, image_url, stash_ids:
+                      // [{ endpoint, stash_id }] } or null: no performer in Stash has the handle, but a
+                      // performer index person has it as name or alias; add them from that stash-box
     },
   ],
   total,              // every item there is, for paging

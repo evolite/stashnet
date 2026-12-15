@@ -780,8 +780,12 @@
     return broken ? "reference/troubleshooting/#a-model-doesnt-load" : null;
   }
 
-  // a handle read in an item, with the performer it belongs to
-  const handleText = (found) => (found.performer ? `${found.handle} (${found.performer.name})` : found.handle);
+  // a handle read in an item, with the performer it belongs to, or the indexed one Stash hasn't got yet
+  const handleText = (found) => {
+    if (found.performer) return `${found.handle} (${found.performer.name})`;
+    if (found.new_performer) return `${found.handle} (${found.new_performer.name}, not in your Stash yet)`;
+    return found.handle;
+  };
 
   // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
   // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Performers' Indexes use it.

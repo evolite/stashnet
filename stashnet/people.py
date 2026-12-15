@@ -84,6 +84,50 @@ def site_dirs(db_dir, model):
     return out
 
 
+def index_names(db_dir, key_of):
+    """{key: person (a people.jsonl row)}: each person's name and their aliases in every performer index they're in,
+    as `key_of` makes them, from the built index. Entries without a usable face, so not in it, count by their aliases
+    alone: one with a site's entry of the same key on another site is one person ({name: the alias, ids, endpoints}).
+    A key two people share is left out. {} before a build."""
+    path = os.path.join(db_dir, "index", "people.jsonl")
+    model = read_json(os.path.join(db_dir, "index", MANIFEST), {}).get("model")
+    if not model or not os.path.exists(path):
+        return {}
+    aliases, endpoints = {}, {}
+    for folder, manifest in site_dirs(db_dir, model):
+        site = manifest.get("site")
+        endpoints[site] = manifest.get("endpoint")
+        for key, names in read_json(os.path.join(folder, "aliases.json"), {}).items():
+            aliases.setdefault((site, key), []).extend(names)
+    out, shared, indexed = {}, set(), set()
+    with open(path, "rb") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            person = json.loads(line)
+            indexed.update((person.get("ids") or {}).items())
+            names = [person["name"]] + [n for entry in (person.get("ids") or {}).items() for n in aliases.get(entry, [])]
+            for key in {key_of(n) for n in names} - {""}:
+                if out.setdefault(key, person) is not person:
+                    shared.add(key)
+    faceless = {}  # key: {site: [(id, alias)]}
+    for (site, sid), names in aliases.items():
+        if (site, sid) not in indexed and endpoints.get(site):
+            for name in names:
+                key = key_of(name)
+                if key and key not in out:
+                    sites = faceless.setdefault(key, {})
+                    if sid not in [i for i, _ in sites.get(site, [])]:
+                        sites.setdefault(site, []).append((sid, name))
+    for key, sites in faceless.items():
+        if all(len(entries) == 1 for entries in sites.values()):
+            out[key] = {"name": next(iter(sites.values()))[0][1], "ids": {s: e[0][0] for s, e in sites.items()},
+                        "endpoints": {s: endpoints[s] for s in sites}}
+    for key in shared:
+        del out[key]
+    return out
+
+
 def summary(db_dir, model):
     return [{"site": m.get("site"), "folder": os.path.basename(path), "performers": m.get("performers", 0),
              "genders": m.get("genders") or [], "updated_at": m.get("updated_at")}

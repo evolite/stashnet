@@ -264,6 +264,14 @@ def handles(texts, hosts):
     return out
 
 
+def index_key(handle):
+    """The key a handle is looked up by among the performer indexes' names and aliases, which hold far more people
+    than a Stash library: only a handle that looks like one (_handle_like) or has FUZZY_KEY or more letters, so
+    'brenda' names nobody there and 'soika_here' does. None for others."""
+    key = normalise(handle)
+    return key if len(key) >= FUZZY_KEY or (len(key) >= MIN_KEY and _handle_like(handle)) else None
+
+
 def _handle_like(word):
     """A word that reads as a handle rather than an ordinary word: it has a digit, an underscore, or a capital
     letter after its first letter (Mary_VX, ann22, SweetAnn)."""

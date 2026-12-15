@@ -4650,7 +4650,7 @@ def studio_read(conn, args, asked, root, read):
     report = StudioReport(stash, studios, host_ids, stored, read, found)
     report.new, report.listed = new, listed
     report.seen = item_looks(index, chosen, stored, host_ids) if indexed else {}
-    report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
+    report.read_handles(chosen, {h for h in hosts if not h.isdigit()}, root)
     out = [entry for entry in map(report.entry, chosen)
            if entry["guess"] is not None or entry["new_studio"] or code or which != "missing"]
     out.sort(key=guess_order)
@@ -4765,15 +4765,12 @@ class StudioReport:
     def __init__(self, stash, studios, host_ids, stored, read, found):
         self.stash, self.studios, self.host_ids, self.stored = stash, studios, host_ids, stored
         self.read, self.found, self.seen, self.handles = read, found, {}, {}
-        self.performers, self.names = {}, {}
         self.new, self.listed = {}, {}
 
-    def read_handles(self, chosen, hosts):
-        """The handles read in `chosen`, and the performers they may be."""
-        self.handles = {c: text.handles(read_words(self.read, c), hosts) for c in chosen}
-        people_found = self.stash.performer_urls() if any(self.handles.values()) else []
-        self.performers = text.performer_handles(people_found)
-        self.names = {str(p["id"]): p["name"] for p in people_found}
+    def read_handles(self, chosen, hosts, root):
+        """The handles read in `chosen`, with the performers they may be (handle_entries)."""
+        read = {c: text.handles(read_words(self.read, c), hosts) for c in chosen}
+        self.handles = handle_entries(self.stash, root, read)[0]
 
     def new_entry(self, sid, key):
         """A listed studio Stash doesn't have, as studio() answers it: what to add, and where it's described."""
@@ -4795,8 +4792,7 @@ class StudioReport:
                 "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
                 "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
                 "new_studio": new and self.new_entry(*new),
-                "handles": [{**h, "performer": performer_entry(self.performers.get(text.normalise(h["handle"])),
-                                                               self.names)} for h in self.handles[c]],
+                "handles": self.handles.get(c, []),
                 "text": read_words(self.read, c) or []}
 
 
@@ -4828,11 +4824,12 @@ def text_mode(conn, args):
     offset, limit = page_arg(args)
     if not READ_TEXT:
         return {"problem": "ocr_off", "read": 0, "items": [], "total": 0}
-    with read_text_file(os.path.join(data_dir(conn), "search")) as read:
-        return text_read(conn, args, (item, query, names, types, offset, limit), read)
+    root = data_dir(conn)
+    with read_text_file(os.path.join(root, "search")) as read:
+        return text_read(conn, args, (item, query, names, types, offset, limit), read, root)
 
 
-def text_read(conn, args, asked, read):
+def text_read(conn, args, asked, read, root):
     """text_mode() with the text read so far (`read`) open."""
     item, query, names, types, offset, limit = asked
     if not read:
@@ -4844,10 +4841,10 @@ def text_read(conn, args, asked, read):
     stash = Stash(conn)
     hosts = text.host_set(args.get("hosts"))
     handles = {c: text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()}) for c in codes}
-    people_found = stash.performer_urls() if "performer" in names or any(handles.values()) else []
+    handles, people_found = handle_entries(stash, root, handles,
+                                           stash.performer_urls() if "performer" in names else None)
     performer_names = {str(p["id"]): p["name"] for p in people_found}
     finders = name_finders(stash, names, hosts, people_found, performer_names)
-    by_handle = text.performer_handles(people_found)
     out = []
     for c in codes:
         texts = read[c].get("text") or []
@@ -4856,8 +4853,7 @@ def text_read(conn, args, asked, read):
             continue  # asked only for names: the items that name something
         kind, item_id = c.split(":", 1)
         out.append({"type": kind, "id": item_id, "text": texts, "found": found,
-                    "handles": [{**h, "performer": performer_entry(by_handle.get(text.normalise(h["handle"])),
-                                                                   performer_names)} for h in handles[c]]})
+                    "handles": handles[c]})
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
 
@@ -4937,6 +4933,41 @@ def studio_entry(sid, studios, host_ids):
 
 def performer_entry(pid, names):
     return None if pid is None else {"id": pid, "name": names.get(pid, "")}
+
+
+def handle_entries(stash, root, handles, people_found=None):
+    """({code: [{host, handle, performer, new_performer}]}, Stash's performers (people_found, or read when a handle
+    needs them)): each handle with the performer whose name, alias or link it is. Else, when the handle looks like one
+    (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
+    joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet."""
+    people_found = people_found or []
+    if any(handles.values()) and not people_found:
+        people_found = stash.performer_urls()
+    names = {str(p["id"]): p["name"] for p in people_found}
+    by_handle = text.performer_handles(people_found)
+    asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
+             if text.normalise(h["handle"]) not in by_handle} - {None}
+    by_index = people.index_names(root, text.normalise) if asked else {}
+    out = {}
+    for c, found in handles.items():
+        out[c] = []
+        for h in found:
+            pid, person = by_handle.get(text.normalise(h["handle"])), None
+            if pid is None:
+                person = by_index.get(text.index_key(h["handle"]))
+                pid = person and person.get("local_id")
+            out[c].append({**h, "performer": performer_entry(pid, names),
+                           "new_performer": None if pid or not person else new_performer(person)})
+    return out, people_found
+
+
+def new_performer(person):
+    """A performer index person Stash hasn't got, as handle_entries answers it."""
+    return {"name": person["name"], "disambiguation": person.get("disambiguation") or "",
+            "image_url": person.get("image_url"),
+            "stash_ids": [{"endpoint": person["endpoints"][site], "stash_id": sid}
+                          for site, sid in sorted((person.get("ids") or {}).items())
+                          if (person.get("endpoints") or {}).get(site)]}
 
 
 def similar(conn, args):
