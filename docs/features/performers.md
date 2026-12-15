@@ -14,8 +14,6 @@ Suggests the performers in a frame, an image or a whole scene: from your library
 
     You are solely responsible for the lawfulness of any index you create, import or hold. This notice is provided for information only and does not constitute legal advice.
 
-**Needs:** the ML server, and a performer gallery or a performer index. On a NAS, the indexes alone are enough ([Speed or accuracy](#speed-or-accuracy)).
-
 **Run it:** **Update performers** on [the StashNet page](stashnet-page.md) (the **Update performer gallery** task). Each run reads only what's new, and a stopped run picks up where it left off.
 
 **Try it:** [Playground](../developers/playground.md) → **Identify**. In [StashGifs](https://github.com/evolite/stashgifs), turn on **Suggest performers**. API: [`identify`](../developers/plugin-api.md#identify).
