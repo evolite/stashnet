@@ -1,7 +1,6 @@
-/* Colours, lines and corners come from the user's theme: the page reads them from Stash's own .btn-primary, .card and
-   text classes into --sn-* variables (readTheme in stashnet.js), since themes style those rather than Bootstrap's variables. */
-/* Their fallbacks, in one place: readTheme sets the theme's values on the page, these stay for anything drawn before
-   it reads them or outside the page. Every rule below uses only these, never a raw colour. */
+/* StashNet's page. Colours, lines and corners come from the user's theme, as --sn-* variables (readTheme, in the kit);
+   every rule uses only those, never a raw colour. */
+/* stash-tool-kit: start (kit/tool-kit.css of the StashNet repo, copied by kit/sync.py: edit it there, not here) */
 :root {
   --sn-accent: currentColor; --sn-muted: currentColor; --sn-card: transparent; --sn-line: rgba(128, 128, 128, 0.3);
   --sn-radius: 0.25rem; --sn-success: #0f9960; --sn-warning: #d9822b; --sn-danger: #db3737;
@@ -11,15 +10,44 @@
 .stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
 .stashnet-version { font-size: 0.55em; font-weight: normal; }
 .stashnet-links { display: flex; gap: 1rem; }
+.stashnet-section { margin-top: 1.5rem; }
+.stashnet-section > h5 { margin-bottom: 0; }
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin: 0 0 0.5rem; }  /* all margins: themes give .card side ones */
+.stashnet-card > * + * { border-top: 1px solid var(--sn-line); }
 .stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
   padding: 0.5rem 0; overflow-wrap: anywhere; }
-.stashnet-card > * + * { border-top: 1px solid var(--sn-line); }
+.stashnet-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
 .stashnet-below { grid-column: 2 / -1; }
+.stashnet-row-bare .stashnet-below { grid-column: 1 / -1; }
 .stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
 .stashnet-actions { display: flex; gap: 0.5rem; }
+.stashnet-actions .btn, .stashnet-segments .btn { white-space: nowrap; }
+/* OK and Info as Stash's icons, in the badge's place; a check being made takes the same box */
+.stashnet-state { display: inline-flex; flex: 0 0 auto; justify-content: center; align-items: center; width: 1.25em;
+  font-size: 1.15rem; line-height: 1; }
+/* Stash's LoadingIndicator, small and inline, where a row's or fold's badge goes */
+.stashnet-page .LoadingIndicator.inline { width: auto; margin: 0; padding: 0; display: inline-flex; }
+/* a box that folds to one line: its badge, name and summary, then ▾ */
+.stashnet-fold { margin: 0.75rem 0 0.5rem; }
+.stashnet-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--sn-radius);
+  border: 1px solid var(--sn-line); background: var(--sn-card); color: inherit; }
+.stashnet-feature-choose { border-color: var(--sn-accent); }
+.stashnet-feature-closed { flex-direction: row; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+  padding: 0.6rem 0.9rem; cursor: pointer; }
+.stashnet-feature-closed:hover { background: var(--sn-active); }
+.stashnet-feature-closed.stashnet-open { border-color: var(--sn-accent); background: var(--sn-active); }
+.stashnet-feature-name { font-weight: 600; flex: 0 0 auto; }
+.stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* choices: buttons side by side, or Stash's switches side by side for several on/off ones */
+.stashnet-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
+.stashnet-switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; }
+.stashnet-switches .custom-switch { white-space: nowrap; }
+/* Stash's task queue */
+.stashnet-progress { height: 4px; margin: 0.3rem 0; }
+.stashnet-tasks-link { padding: 0.4rem 0; }
+/* stash-tool-kit: end */
 .stashnet-add { display: flex; gap: 0.5rem; padding: 0.5rem 0; align-items: center; }
-.stashnet-add .btn, .stashnet-actions .btn, .stashnet-segments .btn { white-space: nowrap; }
+.stashnet-add .btn { white-space: nowrap; }
 .stashnet-list summary { cursor: pointer; list-style: none; }
 .stashnet-list summary::-webkit-details-marker { display: none; }
 .stashnet-tests, .stashnet-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
@@ -47,7 +75,6 @@
 .stashnet-code { color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; margin: 0; }
 @media (max-width: 900px) {
   .stashnet-panels { grid-template-columns: minmax(0, 1fr); }
-}
 .stashnet-picker { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 0; }
 .stashnet-choice { display: grid; grid-template-columns: 1rem minmax(0, 1fr); gap: 0.75rem; align-items: start; width: 100%;
   text-align: left; color: inherit; background: none; border: 1px solid var(--sn-line); border-radius: var(--sn-radius);
@@ -62,24 +89,11 @@
 .stashnet-features-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; }
 .stashnet-features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 0.75rem; align-items: start; }
-.stashnet-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--sn-radius);
-  border: 1px solid var(--sn-line); background: var(--sn-card); color: inherit; }
-.stashnet-feature-choose { border-color: var(--sn-accent); }
-.stashnet-feature-closed { flex-direction: row; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
-  padding: 0.6rem 0.9rem; cursor: pointer; }
-.stashnet-feature-closed:hover { background: var(--sn-active); }
-.stashnet-feature-name { font-weight: 600; flex: 0 0 auto; }
-.stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stashnet-feature .stashnet-picker { padding: 0.25rem 0; }
 .stashnet-choice:disabled { opacity: 0.65; cursor: default; }
 .stashnet-inline-form { margin: 0.35rem 0; }
 .stashnet-stepper { flex-wrap: nowrap; width: auto; }
 .stashnet-stepper-value { flex: 0 0 5.5rem; text-align: center; font-variant-numeric: tabular-nums; }
-.stashnet-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
-.stashnet-section { margin-top: 1.5rem; }
-.stashnet-section > h5 { margin-bottom: 0; }
-.stashnet-progress { height: 4px; margin: 0.3rem 0; }
-.stashnet-tasks-link { padding: 0.4rem 0; }
 .stashnet-flow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; }
 .stashnet-flow-wide { grid-column: 1 / -1; }
 .stashnet-flow-legend { display: flex; justify-content: flex-end; gap: 0.9rem; color: var(--sn-muted); margin-bottom: -0.25rem; }
@@ -96,7 +110,6 @@
 .stashnet-lane.stashnet-time .stashnet-lane-step { background: color-mix(in srgb, var(--sn-warning) 40%, transparent); }
 .stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--sn-muted); }
 .stashnet-flow-bars.stashnet-active .stashnet-lane-word { color: inherit; font-weight: 600; }
-.stashnet-feature-closed.stashnet-open { border-color: var(--sn-accent); background: var(--sn-active); }
 .stashnet-feature-toggle { padding: 0 0 0.5rem; }
 .stashnet-limit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .stashnet-also { text-transform: uppercase; letter-spacing: 0.05em; margin: 0.25rem 0 0.4rem; }
@@ -107,16 +120,4 @@
 .stashnet-source-none { color: var(--sn-success); }
 .stashnet-source-generated, .stashnet-source-mixed, .stashnet-source-previewsClips { color: var(--sn-warning); }
 .stashnet-source-files { color: var(--sn-danger); }
-/* a fold-out box outside Features (Face databases): the box, then its ? */
-.stashnet-fold { margin: 0.75rem 0 0.5rem; }
 .stashnet-add .input-group { flex: 1; }
-/* Stash's LoadingIndicator, small and inline, where a row's or fold's badge goes */
-.stashnet-page .LoadingIndicator.inline { width: auto; margin: 0; padding: 0; display: inline-flex; }
-/* OK and Info as Stash's icons, in the badge's place; a check being made takes the same box */
-.stashnet-state { display: inline-flex; flex: 0 0 auto; justify-content: center; align-items: center; width: 1.25em;
-  font-size: 1.15rem; line-height: 1; }
-.stashnet-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
-.stashnet-row-bare .stashnet-below { grid-column: 1 / -1; }
-/* several on/off choices in one row: Stash's switches side by side */
-.stashnet-switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; }
-.stashnet-switches .custom-switch { white-space: nowrap; }

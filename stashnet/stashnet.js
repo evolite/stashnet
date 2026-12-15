@@ -3,25 +3,26 @@
 (function () {
   const api = window.PluginApi;
   if (!api) return;
-  const React = api.React;
-  const h = React.createElement;
-  const { Link } = api.libraries.ReactRouterDOM;
-  // Stash's own react-bootstrap (v1) for buttons, badges, cards, inputs and switches, so they look and behave like
-  // Stash's; only the feature boxes and the choice cards are StashNet's own
-  const BS = api.libraries.Bootstrap;
-  const { Button, ButtonGroup, Card: BsCard, Form, InputGroup, ProgressBar } = BS;
-  // Stash's toasts for what a click did ("Added …", or what went wrong)
-  const NO_TOAST = { success: () => {}, error: (e) => console.error(e) };
-  const useToast = () => (api.hooks?.useToast ? api.hooks.useToast() : NO_TOAST);
-  const failed = (toast, message) => toast.error(message instanceof Error ? message : new Error(message));
-
   const PLUGIN = "stashnet";
   const PATH = "/plugins/stashnet";
   const DOCS = "https://evolite.github.io/stashnet/";
   const GUIDE = `${DOCS}getting-started/tldr/`;
 
+  // stash-tool-kit: start (kit/tool-kit.js of the StashNet repo, copied by kit/sync.py: edit it there, not here)
+  const React = api.React;
+  const h = React.createElement;
+  const { Link } = api.libraries.ReactRouterDOM;
+  // Stash's own react-bootstrap (v1) for buttons, badges, cards, inputs and switches, so they look and behave like
+  // Stash's; only the fold boxes are the page's own
+  const BS = api.libraries.Bootstrap;
+  const { Button, ButtonGroup, Card: BsCard, Form, ProgressBar } = BS;
+  // Stash's toasts for what a click did ("Added …", or what went wrong)
+  const NO_TOAST = { success: () => {}, error: (e) => console.error(e) };
+  const useToast = () => (api.hooks?.useToast ? api.hooks.useToast() : NO_TOAST);
+  const failed = (toast, message) => toast.error(message instanceof Error ? message : new Error(message));
+
   // Stash's own GraphQL client (PluginApi.utils.StashService), so calls go the way Stash's do; without it (an older
-  // Stash), fetch. Nothing is cached: StashNet's answers change between calls.
+  // Stash), fetch. Nothing is cached: plugins' answers change between calls.
   const STASH = api.utils?.StashService;
   const client = STASH?.getClient && api.libraries.Apollo?.gql ? STASH.getClient() : null;
   const parsed = new Map();
@@ -96,29 +97,9 @@
     };
   })();
 
-  const RUN = "mutation($a: Map) { runPluginOperation(plugin_id: \"stashnet\", args: $a) }";
-  const ask = (args) => gql(RUN, { a: args }).then((data) => data.runPluginOperation);
-  const health = (checks) => ask(checks ? { mode: "health", checks } : { mode: "health" });
-
-  // the jobs of StashNet's own tasks that are queued or running, by task name
-  const runningTasks = () => gql("{ jobQueue { id description } }").then(({ jobQueue }) => Object.fromEntries(
-    (jobQueue || []).map((job) => [String(job.description).replace("Running plugin task: ", ""), job.id])));
-
   const runTask = (name) =>
     gql("mutation($p: ID!, $t: String!) { runPluginTask(plugin_id: $p, task_name: $t) }", { p: PLUGIN, t: name })
       .then((data) => data.runPluginTask);
-
-  const generate = (input) =>
-    gql("mutation($i: GenerateMetadataInput!) { metadataGenerate(input: $i) }", { i: input })
-      .then((data) => data.metadataGenerate);
-
-  async function turnOnScanOption(option) {
-    const { configuration } = await gql("{ configuration { ui } }");
-    const defaults = configuration.ui?.taskDefaults || {};
-    await gql("mutation($v: Any) { configureUISetting(key: \"taskDefaults\", value: $v) }", {
-      v: { ...defaults, scan: { ...defaults.scan, [option]: true } },
-    });
-  }
 
   // until job `id` has left Stash's queue (done, stopped or failed), or `alive.current` turns false. A job that's
   // queued is listed (as READY), so one not listed within 5 s has already ended.
@@ -165,7 +146,7 @@
     info: () => stateIcon(SOLID.faCircleInfo || SOLID.faInfoCircle, { className: "text-info" }),
   };
 
-  // the page's name, a link to the other StashNet page, and its docs
+  // the page's name, a link to the plugin's other page, and its docs
   // the version comes from the plugin's own answer (health), so a screenshot shows what actually runs
   const Title = ({ text, docs, to, toLabel, version }) => h("div", { className: "stashnet-title" },
     h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`)),
@@ -194,6 +175,7 @@
       h("div", { className: "stashnet-actions" }, children),
       below && h("div", { className: "stashnet-below" }, below));
   }
+
 
   // The user's theme as Stash draws it: read once from hidden elements with Stash's own classes, and kept as variables
   // on the page, so every colour, line and corner here follows the theme (a theme styles .btn-primary and .card,
@@ -281,6 +263,17 @@
   const worstState = (states) => ["warn", "run", "info", "ok"].find((state) => states.includes(state)) || "ok";
   const needsYou = (state) => state === "warn" || state === "run";
 
+
+  // a box that folds open: badge, name, what's chosen or in it, and ▾
+  function FoldHead({ badge, name, summary, open, onToggle, attention, disabled }) {
+    return h("button", {
+      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " stashnet-open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
+      "aria-expanded": open, onClick: onToggle, disabled,
+    }, badge, h("span", { className: "stashnet-feature-name" }, name),
+      h("span", { className: "text-muted stashnet-feature-choice" }, summary),
+      h(Icon, { icon: open ? SOLID.faChevronUp : SOLID.faChevronDown, className: "text-muted", fixedWidth: true }));
+  }
+
   // A card folded to one line, like a feature's box: the worst state in it, its name and a summary. It opens and
   // closes on a click and stays as you last left it; it's also open while you work in it (`attention`: adding or
   // removing an index). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
@@ -346,7 +339,7 @@
 
   // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. A finished
   // task reloads the page, as it may have changed what the checks count.
-  function StashTasks({ onFinished, actions }) {
+  function StashTasks({ onFinished, actions, docs }) {
     const [jobs, setJobs] = React.useState([]);
     const seen = React.useRef(new Set());
     React.useEffect(() => jobFeed.listen((now) => {
@@ -381,6 +374,54 @@
     if (job.status === "STOPPING") return "Stopping…";
     if (percent != null) return `${percent}%`;
     return job.status === "READY" ? "Queued" : "Running";
+  }
+
+  // A switch that saves one setting when it's clicked; greyed out while it saves.
+  function Switch({ id, label, on, onChange }) {
+    const [busy, setBusy] = React.useState(false);
+    return h(Form.Check, {
+      type: "switch", id, label: "", "aria-label": label, checked: on, disabled: busy,
+      onChange: async () => { setBusy(true); try { await onChange(!on); } finally { setBusy(false); } },
+    });
+  }
+
+
+  // entries under Settings > Tools, drawn like Stash's own there ([path, label] each); a plugin can't add to the
+  // settings sidebar. The first section there holds the playground link; Stash draws Scene Tools with the same one.
+  const isTools = (node) => React.Children.toArray(node).some((child) => child.props &&
+    (child.props.heading?.props?.href === "/playground" || isTools(child.props.children)));
+  function addToolsEntries(entries) {
+    api.patch.before("SettingsToolsSection", function (props) {
+      if (!isTools(props.children)) return [props];
+      const entry = (to, label) => h("div", { key: to, className: "setting" },
+        h("div", null, h("h3", null, h(Link, { to }, h("button", { type: "button", className: "btn btn-primary" },
+          label)))),
+        h("div"));
+      return [{ ...props, children: h(React.Fragment, null, props.children, ...entries.map(([to, label]) => entry(to, label))) }];
+    });
+  }
+  // stash-tool-kit: end
+
+  const { InputGroup } = BS;
+
+  const RUN = "mutation($a: Map) { runPluginOperation(plugin_id: \"stashnet\", args: $a) }";
+  const ask = (args) => gql(RUN, { a: args }).then((data) => data.runPluginOperation);
+  const health = (checks) => ask(checks ? { mode: "health", checks } : { mode: "health" });
+
+  // the jobs of StashNet's own tasks that are queued or running, by task name
+  const runningTasks = () => gql("{ jobQueue { id description } }").then(({ jobQueue }) => Object.fromEntries(
+    (jobQueue || []).map((job) => [String(job.description).replace("Running plugin task: ", ""), job.id])));
+
+  const generate = (input) =>
+    gql("mutation($i: GenerateMetadataInput!) { metadataGenerate(input: $i) }", { i: input })
+      .then((data) => data.metadataGenerate);
+
+  async function turnOnScanOption(option) {
+    const { configuration } = await gql("{ configuration { ui } }");
+    const defaults = configuration.ui?.taskDefaults || {};
+    await gql("mutation($v: Any) { configureUISetting(key: \"taskDefaults\", value: $v) }", {
+      v: { ...defaults, scan: { ...defaults.scan, [option]: true } },
+    });
   }
 
   const PATHS = { scene: "scenes", image: "images", performer: "performers" };
@@ -787,16 +828,6 @@
     return found.handle;
   };
 
-  // a feature's line in the row at the top: On, Off or Choose, its name and choice; a click opens its box below
-  // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Performers' Indexes use it.
-  function FoldHead({ badge, name, summary, open, onToggle, attention, disabled }) {
-    return h("button", {
-      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " stashnet-open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
-      "aria-expanded": open, onClick: onToggle, disabled,
-    }, badge, h("span", { className: "stashnet-feature-name" }, name),
-      h("span", { className: "text-muted stashnet-feature-choice" }, summary),
-      h(Icon, { icon: open ? SOLID.faChevronUp : SOLID.faChevronDown, className: "text-muted", fixedWidth: true }));
-  }
 
   function FeatureHead({ feature, value, open, onToggle, data }) {
     const chosen = value !== null && value !== undefined;
@@ -956,15 +987,6 @@
       !done && counts && h("div", { className: "small text-muted" },
         `Times are for your library: ${number(counts.performers)} performers, ${number(counts.scenes)} scenes, `
         + `${number(counts.images)} images. A choice is saved when you click it; click a feature to change it.`));
-  }
-
-  // A switch that saves one plugin setting when it's clicked.
-  function Switch({ id, label, on, onChange }) {
-    const [busy, setBusy] = React.useState(false);
-    return h(Form.Check, {
-      type: "switch", id, label: "", "aria-label": label, checked: on, disabled: busy,
-      onChange: async () => { setBusy(true); try { await onChange(!on); } finally { setBusy(false); } },
-    });
   }
 
   // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
@@ -1259,7 +1281,7 @@
 
     return h(React.Fragment, null,
       h(Features, { data, counts: checks.library?.counts, save }),
-      h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload) }),
+      h(StashTasks, { onFinished: reload, actions: taskButtons(on, jobs, reload), docs: "features/stashnet-page/#tasks" }),
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
         title: "Settings", summary: [newer && `StashNet ${newer.id} available`, mlStatus(data, checks.ml_models),
           noNumpy && "numpy not installed",
@@ -1826,18 +1848,5 @@
   api.register.route(PLAYGROUND, Playground);
   api.register.route(PATH, StashNetPage);
 
-  // the first section of Settings > Tools holds the playground link; Stash draws Scene Tools with the same one
-  const isTools = (node) => React.Children.toArray(node).some((child) => child.props &&
-    (child.props.heading?.props?.href === "/playground" || isTools(child.props.children)));
-
-  // under Settings > Tools, drawn like Stash's own entries there; a plugin can't add to the settings sidebar
-  api.patch.before("SettingsToolsSection", function (props) {
-    if (!isTools(props.children)) return [props];
-    const entry = (to, label) => h("div", { key: to, className: "setting" },
-      h("div", null, h("h3", null, h(Link, { to }, h("button", { type: "button", className: "btn btn-primary" },
-        label)))),
-      h("div"));
-    return [{ ...props, children: h(React.Fragment, null, props.children,
-      entry(PATH, "StashNet"), entry(PLAYGROUND, "StashNet Playground")) }];
-  });
+  addToolsEntries([[PATH, "StashNet"], [PLAYGROUND, "StashNet Playground"]]);
 })();

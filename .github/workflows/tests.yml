@@ -50,6 +50,7 @@ jobs:
           python tests/test_duplicates.py
           python tests/test_for_you.py
           python tests/test_text.py
+          python kit/sync.py --js stashnet/stashnet.js --css stashnet/stashnet.css --prefix stashnet --var sn --check
           python tests/test_studio.py
           python tests/test_page.py
           python tests/test_rules.py
