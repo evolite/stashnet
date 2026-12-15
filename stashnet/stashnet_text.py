@@ -175,11 +175,31 @@ def performer_keys(performers, hosts):
     return name_keys(performers, performer_names, hosts)
 
 
+# A label and a count ('SWALLOWED: 72', 'Level: 14'): an on-screen counter, never a watermark.
+_COUNTER = re.compile(r"^\s*[A-Za-z][A-Za-z ]{1,24}\s*[:=]\s*\d[\d,.]*\s*$")
+# A name written as a site: 'PREMIUMBUKKAKE.COM', 'www.brazzers.com', 'Vixen . com'.
+_SITE = re.compile(r"([A-Za-z0-9][A-Za-z0-9 \-]*?)\s?[.,]\s?(?:com|net|tv|org|xxx|co|vip|app|me)\b", re.I)
+
+
+def named_lines(texts):
+    """`texts` without counters (_COUNTER): the lines a name can be read in."""
+    return [t for t in texts or [] if not _COUNTER.match(t)]
+
+
+def sites_in(texts):
+    """{normalised name} of everything written as a site in `texts` ('premiumbukkake' from 'PREMIUMBUKKAKE.COM')."""
+    return {normalise(m.group(1)) for t in named_lines(texts) for m in _SITE.finditer(t)} - {""}
+
+
+def _as_site(key, sites):
+    return any(key in site for site in sites)
+
+
 def names_in(texts, keys, sizes=None):
     """[(id, key)] of everything whose key is in `texts`, the likeliest first: the longest key, then the one with
     most items (`sizes`: {id: count}), then the lowest id. A key inside a longer one counts too (Brazzers in
-    Brazzers Exxtra)."""
-    joined = normalise(" ".join(texts or []))
+    Brazzers Exxtra). Counters (_COUNTER) are left out."""
+    joined = normalise(" ".join(named_lines(texts)))
     if len(joined) < MIN_KEY:
         return []
     best = longest_keys(joined, keys if isinstance(keys, Keys) else Keys(keys))
@@ -236,26 +256,33 @@ def near_keys(joined, keys):
 def watermarks(texts, keys, sizes=None):
     """Studios named in text, as names_in(); when none is written exactly, those one OCR error away
     (EVILANVGEL, TEACHERFUOTEENS), keys of FUZZY_KEY or more only. Measured on 911 items with a studio: 35 more
-    right, none more wrong."""
+    right, none more wrong. One written as a site ('studio.com') comes before those written as a word."""
     found = names_in(texts, keys, sizes)
-    if found:
-        return found
-    joined = normalise(" ".join(texts or []))
-    keys = keys if isinstance(keys, Keys) else Keys(keys)
-    sizes = sizes or {}
-    return sorted(near_keys(joined, keys).items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+    if not found:
+        joined = normalise(" ".join(named_lines(texts)))
+        keys = keys if isinstance(keys, Keys) else Keys(keys)
+        sizes = sizes or {}
+        found = sorted(near_keys(joined, keys).items(),
+                       key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
+    sites = sites_in(texts)
+    return sorted(found, key=lambda pair: not _as_site(pair[1], sites))
 
 
 def listed_watermark(texts, keys, found, hosts):
     """(the studio-list studio named in `texts` as (id, key), or None; `found` without the studios inside its name)
     from `keys` of the studios not in Stash and `found`, the user's studios found there (watermarks()). With one of the
     user's found, a listed one counts only when its name holds it: 'STUDIOXRAW' is the listed Studio X Raw, not the user's
-    Studio X, but the user's Studio Y stays beside a listed studio named in other words. An account handle after a host
-    ('onlyfans.com/ann') names a person, not a studio."""
+    Studio X, but the user's Studio Y stays beside a listed studio named in other words. A listed studio written as a
+    site wins over the user's named only as a word ('PREMIUMBUKKAKE.COM' over 'SWALLOWED'), which leaves `found` with
+    the user's written as sites only. An account handle after a host ('onlyfans.com/ann') names a person, not a studio."""
     listed = names_in(texts, keys)
     if listed:
         held = [h for h in (normalise(h["handle"]) for h in handles(texts, hosts)) if len(h) >= MIN_KEY]
         listed = [(i, k) for i, k in listed if not any(k in h or h in k for h in held)]
+    sites = sites_in(texts) if listed and found else set()
+    listed.sort(key=lambda pair: not _as_site(pair[1], sites))
+    if listed and found and _as_site(listed[0][1], sites) and not _as_site(found[0][1], sites):
+        return listed[0], [f for f in found if _as_site(f[1], sites)]
     if not listed or (found and (found[0][1] not in listed[0][1] or found[0][1] == listed[0][1])):
         return None, found
     return listed[0], [f for f in found if f[1] not in listed[0][1]]
@@ -392,7 +419,8 @@ def short_lines(texts):
     out = {}
     for line in texts or []:
         line = line.strip().lstrip("©@ ").strip()
-        if not line or "/" in line or len(line.split()) > 2 or handles([line], set(DEFAULT_HOSTS) | set(PLATFORMS)):
+        if (not line or "/" in line or len(line.split()) > 2 or _COUNTER.match(line)
+                or handles([line], set(DEFAULT_HOSTS) | set(PLATFORMS))):
             continue
         key = normalise(_SITE_TAIL.sub("", line))
         if len(key) >= MIN_KEY and sum(c.isalpha() for c in key) >= 4:

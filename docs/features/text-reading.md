@@ -47,6 +47,8 @@ Matched when you ask, so a new studio or alias needs no new read.
 | Written as | Case, spaces and punctuation are ignored | `Bright Wave`, `BRIGHTWAVE` and `bright-wave` are the same |
 | Shortest name | Names under 5 characters don't count | `Ann` names nobody |
 | Studio | Its name, alias or website | `brightwave` from `brightwave.tv` |
+| Counters | A label and a number on screen is never a watermark | `SWALLOWED: 72` names no studio Swallowed |
+| Website first | A studio written as a site wins over one written as a plain word, yours or one you don't have yet | `PREMIUMBUKKAKE.COM` beats a bare `Swallowed` |
 | Website at the root only | A studio that links a page on a network's site isn't named by the network's watermark | `network.com/series/x` names the network, not that series |
 | One letter off | A studio name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly | `Brightwaves` for Brightwave |
 | Studios you don't have | A watermark of a studio from the list StashNet ships (about 15,000): only by a name of 8 or more letters or its website, never by a handle | `new_studio`, ready to add |
