@@ -225,6 +225,23 @@ def _id_order(sid):
     return (0, int(sid), "") if str(sid).isdigit() else (1, 0, str(sid))
 
 
+_ONE_WORD = re.compile(r"[/:@]?\s?@?" + _HANDLE + r"[.]?")
+
+
+def _split_handles(texts, hosts_re, paths_re):
+    """`texts`, with each one that ends in a host's site and separator followed by it joined with the next text when
+    that's one word naming no host ('Onlyfans.com/' + 'lizzaritoxx'); both stay as they were too."""
+    ends = re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?\s*$" % (hosts_re, paths_re), re.I)
+    names = re.compile(hosts_re, re.I)
+    out = []
+    for i, text in enumerate(texts):
+        after = texts[i + 1].strip() if i + 1 < len(texts) else ""
+        if ends.search(text) and _ONE_WORD.fullmatch(after) and not names.search(after):
+            out.append(text.rstrip() + after.lstrip("/:"))
+        out.append(text)
+    return out
+
+
 def handles(texts, hosts):
     """[{host, handle}] read in `texts`, each handle once, as written. A handle follows:
     - a host's site or name and a separator ('instagram.com/ann', 'instagram/ann'), skipping one HANDLE_PATHS word
@@ -233,7 +250,9 @@ def handles(texts, hosts):
       (_handle_like), so 'OnlyFans exclusive content' gives none;
     - a HANDLE_PREFIXES prefix whose host is in `hosts` ('u/ann' is reddit, 'IG: ann' instagram);
     - '@' (host None).
-    The first form that reads a stretch of text takes it."""
+    The first form that reads a stretch of text takes it. A text that ends in a host's site and separator
+    ('Onlyfans.com/') is also read together with the next, when that's one word naming no host: OCR often reads a
+    watermark's handle as a text of its own."""
     out, seen = [], set()
     names = sorted(hosts, key=len, reverse=True)
     hosts_re = "|".join(map(re.escape, names))
@@ -248,7 +267,7 @@ def handles(texts, hosts):
         if host in hosts:
             forms.append((re.compile(r"(?<![A-Za-z0-9_.])()(?:%s)\s?@?%s" % (prefix, _HANDLE), re.I), host, None))
     forms.append((re.compile(r"()@\s?%s" % _HANDLE), None, None))
-    for text in texts or []:
+    for text in _split_handles(texts or [], hosts_re, paths_re) if names else texts or []:
         found, spans = [], []
         for regex, fixed, keep in forms:
             hits = [m for m in regex.finditer(text) if not any(a <= m.start() < b for a, b in spans)
