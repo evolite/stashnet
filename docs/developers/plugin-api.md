@@ -457,6 +457,25 @@ With none of `item`, `query` and `names`, every item read is returned.
 - `key` is what was matched, lowercased without spaces or punctuation.
 - A marker as `item`, an empty `query`, or an unknown value in `names` or `types` is a GraphQL error.
 
+### The matching as a Python library
+
+The matching behind `studio` and `text` (studio watermarks, account handles, a website's domain) is one module with
+no dependencies, `stashnet/stashnet_text.py`, which a Python project can install on its own:
+
+```sh
+pip install "stashnet-text @ git+https://github.com/evolite/stashnet.git"
+```
+
+```python
+import stashnet_text
+stashnet_text.handles(["Onlyfans.com/", "ann_b"], set(stashnet_text.DEFAULT_HOSTS))
+# [{"host": "onlyfans", "handle": "ann_b"}]
+stashnet_text.home_site("https://www.studio.com/")  # "studio.com"
+```
+
+It only matches text you give it; reading text from frames, and the studios and performers to match against, are
+StashNet's. A plugin in JavaScript gets the same answers from `studio` and `text`.
+
 ---
 
 ## health
