@@ -1,0 +1,224 @@
+"""Visual search: items found by a text, items that look like an item, and what looks like the items you like
+(the search, similar and for_you modes).
+"""
+
+import base64
+import urllib.error
+
+import learned
+import search
+
+import stashnet_core as core
+import stashnet_frames
+import stashnet_ml
+import stashnet_reading
+import stashnet_identify
+
+
+def ml_text_vector(text):
+    return stashnet_ml.as_vector(stashnet_ml.ml_predict({"clip": {"textual": {"modelName": core.CLIP_MODEL}}}, text=text)["clip"])
+
+
+def search_types(args):
+    types = args.get("types") or core.SEARCH_TYPES
+    types = types if isinstance(types, (list, tuple)) else [types]
+    unknown = [t for t in types if t not in search.TYPES]
+    if unknown:
+        raise ValueError(f"types takes marker, image and scene, not {unknown[0]!r}")
+    return tuple(types)
+
+
+def search_text(conn, args):
+    """{text, types?, limit?, offset?, learned?} -> {problem, tag, results: [{type, id, score, at?}], total}, best
+    match first; total counts every result, for paging with offset. A
+    text naming a learned tag (learned.py) searches with what the tag's items look like, unless learned is false
+    or Learn your tags is off; tag says which, else null."""
+    text = str(args.get("text") or "").strip()
+    if not text:
+        raise ValueError("search needs a text")
+    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "tag": None, "results": [], "total": 0}
+    types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
+    use = core.LEARN_TAGS and args.get("learned", True) is not False
+    tag = learned.Learned(core.np, index.dir, core.CLIP_MODEL).find(text) if use else None
+    if tag:
+        name, query, bias = tag
+        return {"problem": None, "tag": name, "results": index.rank_average(query, bias, types, offset + limit)[offset:],
+                "total": index.count(types)}
+    try:
+        query = ml_text_vector(text)
+    except urllib.error.HTTPError as e:
+        return {"problem": stashnet_identify.ml_problem(e, "search"), "tag": None, "results": [], "total": 0}
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return {"problem": "ml_unreachable", "tag": None, "results": [], "total": 0}
+    return {"problem": None, "tag": None, "results": index.rank(query, types, offset + limit)[offset:],
+            "total": index.count(types)}
+
+
+def item_picture(stash, item):
+    """A picture of an item that isn't in the index yet: the marker's screenshot, the image's thumbnail, or the
+    scene's frame at `at` (else its middle). None when it has none."""
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if not item_id.isdigit():
+        raise ValueError(f"unknown item {item}")
+    read = {"marker": marker_picture, "image": image_picture, "scene": scene_picture}.get(kind)
+    return read(stash, item_id, item) if read else None
+
+
+def marker_picture(stash, item_id, _item):
+    marker = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ screenshot }} }} }}")
+    found = marker["findSceneMarkers"]["scene_markers"]
+    return stash.get(found[0]["screenshot"]) if found and found[0].get("screenshot") else None
+
+
+def image_picture(stash, item_id, _item):
+    image = stash.query(f"{{ findImage(id: {item_id}) {{ paths {{ thumbnail }} }} }}")["findImage"]
+    return stash.get(image["paths"]["thumbnail"]) if image and image["paths"].get("thumbnail") else None
+
+
+def scene_picture(stash, _item_id, item):
+    """The scene's frame at `at`, else its middle."""
+    file = stashnet_identify.item_file(stash, item)
+    if not (file.get("path") and file.get("duration")):
+        return None
+    at = item.get("at")
+    at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
+    return stashnet_frames.extract_frame(file["path"], round(at, 1), stashnet_frames.SEARCH_SCALE)
+
+
+def same_scene(stash, kind, item_id):
+    """The item and everything from its scene: the scene itself and all its markers. An image is only itself."""
+    scene = None
+    if kind == "marker":
+        found = stash.query(f"{{ findSceneMarkers(ids: [{item_id}]) {{ scene_markers {{ scene {{ id scene_markers {{ id }} }} }} }} }}")
+        scene = (found["findSceneMarkers"]["scene_markers"] or [{}])[0].get("scene")
+    elif kind == "scene":
+        scene = stash.query(f"{{ findScene(id: {item_id}) {{ id scene_markers {{ id }} }} }}")["findScene"]
+    items = {(kind, item_id)}
+    if scene:
+        items |= {("scene", scene["id"])} | {("marker", m["id"]) for m in scene.get("scene_markers") or []}
+    return items
+
+
+def similar(conn, args):
+    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?, offset?} -> like search_text, ranked by
+    how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
+    results come from other videos. With `image` (base64 JPEG, the frame on screen) that picture is compared;
+    else a scene with `at` is compared by the frame nearest that moment, else by all its frames."""
+    item = args.get("item")
+    item = item if isinstance(item, dict) else core.parse_item(item)
+    kind, item_id = item.get("type"), str(item.get("id") or "")
+    if kind not in search.TYPES or not item_id:
+        raise ValueError("similar needs an item: {type: marker|image|scene, id}")
+    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": [], "total": 0}
+    at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
+    stash = core.Stash(conn)
+    query = None if args.get("image") else index.vector_of(kind, item_id, at)
+    if query is None:
+        query, problem = picture_vector(stash, item, args)
+        if problem:
+            return {"problem": problem, "results": [], "total": 0}
+    exclude, types, (offset, limit) = same_scene(stash, kind, item_id), search_types(args), stashnet_reading.page_arg(args, 500)
+    results = index.rank(query, types, offset + limit, exclude=exclude)[offset:]
+    return {"problem": None, "results": results, "total": index.count(types, exclude)}
+
+
+def picture_vector(stash, item, args):
+    """(vector, None) for the picture sent with the call, else the item's own picture; (None, problem) if that fails."""
+    try:
+        picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
+        if picture is None:
+            return None, "unreadable"
+        return stashnet_ml.ml_image_vector(picture), None
+    except urllib.error.HTTPError as e:
+        return None, stashnet_identify.ml_problem(e, "search")
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return None, "ml_unreachable"
+
+
+FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
+FAVORITE_TAG = "StashGifs Favorite"  # the tag StashGifs' heart adds
+FAVORITE_WEIGHT = 1.0  # a heart counts like a top rating
+
+
+def liked_items(stash):
+    """([(kind, id, weight)], {marker ids}) for every scene and image rated above 60 or with an O-count, weighted
+    rating/100 + 0.3 per O (up to five) like StashGifs does, plus every scene, image and marker with StashGifs' heart
+    (FAVORITE_WEIGHT more), and the markers of those scenes and the hearted markers."""
+    rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
+    loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
+    every = "filter: {per_page: -1}"
+    scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
+    image = "{ images { id rating100 o_counter } }"
+    data = stash.query(
+        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") " + scene + " "
+        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") " + scene + " "
+        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") " + image + " "
+        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") " + image + " }")
+    out, markers = {}, set()
+    for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
+                              ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
+        for row in (data.get(field) or {}).get(rows) or []:
+            weight = (row.get("rating100") or 0) / 100 + 0.3 * min(row.get("o_counter") or 0, 5)
+            if weight > 0:
+                out[(kind, str(row["id"]))] = weight
+                markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
+    for kind, item_id in favorite_items(stash):
+        out[(kind, item_id)] = out.get((kind, item_id), 0) + FAVORITE_WEIGHT
+        if kind == "marker":
+            markers.add(item_id)
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
+
+
+def favorite_items(stash):
+    """[(kind, id)] of the scenes, images and markers with StashGifs' favourite tag (its heart); [] without the tag."""
+    tags = stash.query('{ findTags(tag_filter: {name: {value: "' + FAVORITE_TAG + '", modifier: EQUALS}}, '
+                       'filter: {per_page: 1}) { tags { id } } }')
+    found = ((tags or {}).get("findTags") or {}).get("tags") or []
+    if not found:
+        return []
+    tagged = '{tags: {value: ["' + str(found[0]["id"]) + '"], modifier: INCLUDES}}'
+    every = "filter: {per_page: -1}"
+    data = stash.query(
+        "{ favScenes: findScenes(" + every + ", scene_filter: " + tagged + ") { scenes { id } } "
+        "favImages: findImages(" + every + ", image_filter: " + tagged + ") { images { id } } "
+        "favMarkers: findSceneMarkers(" + every + ", scene_marker_filter: " + tagged + ") { scene_markers { id } } }")
+    return [(kind, str(row["id"])) for field, kind, rows in (("favScenes", "scene", "scenes"), ("favImages", "image", "images"),
+                                                             ("favMarkers", "marker", "scene_markers"))
+            for row in ((data or {}).get(field) or {}).get(rows) or []]
+
+
+def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
+    """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
+    often. An item with several frames is the average of them."""
+    stored, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in liked])
+    weight = {(kind, item_id): w for kind, item_id, w in liked}
+    found = [(vectors[n], weight[item]) for n, item in enumerate(stored)]
+    if len(found) > size:
+        weights = core.np.array([w for _, w in found])
+        found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
+    return [vector for vector, _ in found]
+
+
+def for_you(conn, args):
+    """{types?, limit?, offset?, seed?} -> like search: what looks most like something you like. Each picture scores its
+    similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
+    often), so the order changes from call to call; the same `seed` gives the same order. Liked items and the
+    markers of liked scenes are left out: you know those already."""
+    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": [], "total": 0}
+    liked, liked_markers = liked_items(core.Stash(conn))
+    sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")))
+    if not sample:
+        return {"problem": "nothing_liked", "results": [], "total": 0}
+    sample = core.np.stack(sample).T
+    exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+    types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
+    return {"problem": None,
+            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), types,
+                                     offset + limit, exclude)[offset:],
+            "total": index.count(types, exclude)}
