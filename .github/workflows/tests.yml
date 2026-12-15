@@ -51,7 +51,8 @@ jobs:
           python tests/test_for_you.py
           python tests/test_text.py
           python tests/test_index.py
-          python kit/sync.py --js stashnet/stashnet.js --css stashnet/stashnet.css --prefix stashnet --var sn --client stashnet/stashnet.js --check
+          python kit/sync.py --js stashnet/page/core.js --css stashnet/stashnet.css --prefix stashnet --var sn --client stashnet/page/core.js --check
+          python kit/build_page.py stashnet/stashnet.js --check
           python kit/file_limits.py
           python tests/test_studio.py
           python tests/test_page.py

@@ -1,3 +1,4 @@
+// Built by StashNet's kit/build_page.py from the parts in page/ (page/parts.txt): edit them, not this file.
 // StashNet's page in Stash: what health {checks: true} reports, in the order a new user sets things up.
 // It draws with Stash's own classes, so it follows the user's theme.
 (function () {

@@ -4,9 +4,11 @@
 With --check it changes nothing and fails when a copy isn't what the kit makes, so a plugin's CI catches a kit that
 moved on.
 
-  python3 kit/sync.py --js stashnet/stashnet.js --css stashnet/stashnet.css --prefix stashnet --var sn \
-      --client stashnet/stashnet.js [--check]
+  python3 kit/sync.py --js stashnet/page/core.js --css stashnet/stashnet.css --prefix stashnet --var sn \
+      --client stashnet/page/core.js [--check]
   python3 kit/sync.py --client page/stashnet.mjs --check      (the client only)
+
+A page built from parts (kit/build_page.py) has the markers in one part: sync that part, then build the page.
 
 The markers, which must be in the plugin's files already (inside the plugin's own function; the tool-page kit after
 it sets api, PLUGIN and DOCS):

@@ -2,10 +2,10 @@
   "limit": 1000,
   "skip": [
     "docs/",
-    "site/"
+    "site/",
+    "stashnet/stashnet.js"
   ],
   "over": {
-    "stashnet/stashnet.js": 2011,
     "stashnet/stashnet.py": 1297,
     "stashnet/stashnet_core.py": 1588,
     "stashnet/stashnet_duplicates.py": 1113

@@ -73,6 +73,7 @@ jobs:
           python tests/test_duplicates.py
           python tests/test_for_you.py
           python tests/test_streaming.py
+          python kit/build_page.py stashnet/stashnet.js --check
 
       # Each release ships the list of known studios (stashnet/studios.json.gz) updated for it by the private
       # stashnet-crawler: only studios changed since the list in the repo are fetched, at most 1 request a second.
@@ -119,7 +120,8 @@ jobs:
           import zipfile, os
           with zipfile.ZipFile('stashnet.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
               for root, dirs, files in os.walk('stashnet'):
-                  dirs[:] = [d for d in dirs if d != '__pycache__']
+                  # page/ holds the parts stashnet.js is built from; Stash loads only stashnet.js
+                  dirs[:] = [d for d in dirs if d not in ('__pycache__', 'page')]
                   for f in files:
                       zf.write(os.path.join(root, f))
           "

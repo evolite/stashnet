@@ -1,0 +1,18 @@
+# StashNet's page script (stashnet/stashnet.js) is built from these parts, in this order, by kit/build_page.py:
+# edit a part, then run `python3 kit/build_page.py stashnet/stashnet.js` and commit both.
+# They share one function's scope: core.js opens it, register.js closes it.
+
+# the page's start, the tool-page kit and StashNet client (copied in by kit/sync.py), asking StashNet and Stash
+core.js
+# Performer indexes: adding, updating and removing them
+indexes.js
+# Features: each feature's choices and the bars beside them, saving plugin settings
+features.js
+# settings: ML server, Workers, match threshold and suggested genders
+settings.js
+# the Tools page: its rows and sections from the checks, and loading them
+tools-page.js
+# the Playground: trying each Plugin API mode on an item
+playground.js
+# the two pages' routes and their Settings → Tools entries
+register.js

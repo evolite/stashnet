@@ -1,0 +1,475 @@
+  // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
+  const PLAYGROUND = `${PATH}-playground`; // not under PATH: Stash would show both pages
+  // types: what can be picked as the item
+  const TESTS = {
+    Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
+    Search: { mode: "search", docs: "features/visual-search/" },
+    Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
+    Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
+    "For you": { mode: "for_you", docs: "features/similar/#for-you" },
+    Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
+    Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
+  };
+  const PROBLEMS = {
+    needs_numpy: "numpy couldn't be installed",
+    ml_unreachable: "The ML server isn't reachable",
+    faces_model: "The ML server can't run the performer model",
+    search_model: "The ML server can't run the search model",
+    gallery_empty: "No performers learned yet: run Update performer gallery, or add a performer index",
+    index_empty: "Nothing is indexed yet: run Update search index",
+    unreadable: "No picture can be read from this item",
+    not_indexed: "Added since the last index update: run Update search index",
+    not_video: "Not a video: a still image, or a scene without a file",
+    nothing_liked: "Nothing rated or O-counted is in the search index yet",
+    ocr_off: "Text reading is off: turn it on under Features on Tools → StashNet",
+    faces_off: "Performers is off: turn it on under Features on Tools → StashNet",
+    search_off: "Visual search is off: turn it on under Features on Tools → StashNet",
+    nothing_read: "No text read yet: run Read text",
+    not_read: "Added or changed since text was last read: run Read text",
+    too_long: "Longer than Text reading's longest scene or clip (Features on Tools → StashNet): its text isn't read",
+    ocr_model: "The ML server can't run the OCR model",
+  };
+  const explain = (problem) => PROBLEMS[problem] || problem;
+
+  // {type, id, title, picture} of a library item, as the pickers return it
+  function named(type, item) {
+    const file = (item.files || item.visual_files || [])[0] || {};
+    const title = item.title || item.name || file.basename || item.primary_tag?.name;
+    const paths = item.paths || {};
+    return {
+      type, id: item.id, title: title || `${type[0].toUpperCase()}${type.slice(1)} ${item.id}`,
+      picture: paths.screenshot || paths.thumbnail || item.screenshot || item.image_path,
+    };
+  }
+
+  const FIND = {
+    scene: ["findScenes", "scenes"], image: ["findImages", "images"],
+    marker: ["findSceneMarkers", "scene_markers"], performer: ["findPerformers", "performers"],
+  };
+
+  // up to 8 items of a type matching the words; with an id, that one
+  async function find(type, q, id) {
+    if (id) {
+      const found = first(type, Object.values(await gql(`{ ${one(type, id)} }`))[0]);
+      return found ? [named(type, found)] : [];
+    }
+    const [query, list] = FIND[type];
+    const data = await gql(`query($q: String) { ${query}(filter: { q: $q, per_page: 8 }) { ${list} { ${FIELDS[type]} } } }`,
+      { q });
+    return data[query][list].map((item) => named(type, item));
+  }
+
+  const ALL = "all clips"; // duplicates of everything rather than of one item
+
+  // what a test starts with: the newest item of a type. A clip is an image that's a video, which duplicates needs
+  async function newest(type) {
+    const [query, list] = FIND[type === "clip" ? "image" : type];
+    const only = {
+      performer: ', performer_filter: { NOT: { is_missing: "image" } }',
+      clip: String.raw`, image_filter: { path: { value: "(?i)\\.(mp4|webm|m4v|mov)$", modifier: MATCHES_REGEX } }`,
+    }[type] || "";
+    const data = await gql(`{ ${query}(filter: { per_page: 1, sort: "created_at", direction: DESC }${only})
+      { ${list} { ${FIELDS[type === "clip" ? "image" : type]} } } }`);
+    const item = data[query][list][0];
+    if (!item) return null;
+    return named(type === "clip" ? "image" : type, item);
+  }
+
+  // a pasted Stash link: {type, id, at}
+  function parseLink(text) {
+    const link = /\/(scene|image|performer)s\/(\d+)/.exec(text);
+    if (!link) return null;
+    const time = /[?&]t=(\d+(?:\.\d+)?)/.exec(text);
+    return { type: link[1], id: link[2], at: time ? Number(time[1]) : undefined };
+  }
+
+  // a performer's picture as the base64 JPEG identify takes
+  async function pictureData(url) {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+  }
+
+  const SEARCHED = [["scene", "Scenes"], ["image", "Images"], ["marker", "Markers"]];
+
+  // the call a button makes with what was picked; `input` is what it runs on
+  async function prepare(mode, picked, text, types) {
+    if (mode === "search") {
+      return { call: {
+        mode, text: text.trim() || "outdoors", ...(types.length < SEARCHED.length && { types }), limit: 12,
+      } };
+    }
+    if (mode === "for_you") return { call: { mode, limit: 12 } };
+    if (picked === ALL) return { call: { mode } };
+    if (!picked) throw new Error("Choose an item to test with");
+    if (mode === "duplicates") {
+      return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
+    }
+    if (picked.type === "performer") {
+      if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
+      return { call: { mode, image: await pictureData(picked.picture) } };
+    }
+    const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
+    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+  }
+
+  // what a picker and a result need of an item
+  const FIELDS = {
+    scene: "id title files { basename } paths { screenshot }",
+    image: "id title visual_files { ... on ImageFile { basename } ... on VideoFile { basename } } paths { thumbnail }",
+    marker: "id title screenshot seconds scene { id } primary_tag { name }",
+    performer: "id name image_path",
+  };
+  const one = (type, id) => type === "marker"
+    ? `findSceneMarkers(ids: [${id}]) { scene_markers { ${FIELDS.marker} } }`
+    : `find${type[0].toUpperCase()}${type.slice(1)}(id: ${id}) { ${FIELDS[type]} }`;
+  const first = (type, data) => (type === "marker" ? data?.scene_markers[0] : data);
+
+  // {"scene:1": {title, picture, to}} for what the results name, in one query
+  async function lookUp(refs) {
+    const wanted = refs.filter((ref) => FIELDS[ref.type] && /^\d+$/.test(ref.id));
+    if (!wanted.length) return {};
+    const fields = wanted.map((ref, i) => `r${i}: ${one(ref.type, ref.id)}`).join(" ");
+    const data = await gql(`{ ${fields} }`);
+    return Object.fromEntries(wanted.flatMap((ref, i) => {
+      const item = first(ref.type, data[`r${i}`]);
+      if (!item) return [];
+      let to = `/${PATHS[ref.type]}/${ref.id}`;
+      if (ref.type === "marker") to = item.scene && `/scenes/${item.scene.id}?t=${Math.floor(item.seconds)}`;
+      return [[`${ref.type}:${ref.id}`, { ...named(ref.type, item), to }]];
+    }));
+  }
+
+  // what a result names, to look up
+  function refs(result) {
+    const own = (result.results || []).slice();
+    [result, ...(result.groups || [])].forEach((group) => {
+      if (group.keep) own.push(group.keep);
+      ["copies", "cut_of", "cuts", "markers"].forEach((key) => own.push(...(group[key] || [])));
+    });
+    (result.faces || []).forEach((face) => face.matches.forEach((match) => {
+      if (match.local) own.push({ type: "performer", id: match.id });
+    }));
+    return own;
+  }
+
+  const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+  function Tile({ type, id, found, at, note, score, of }) {
+    const name = found?.title || `${type[0].toUpperCase()}${type.slice(1)} ${id}`;
+    const picture = h("div", { className: "stashnet-thumb" },
+      found?.picture && h("img", { src: found.picture, alt: "", loading: "lazy" }),
+      at !== undefined && h("span", { className: "badge badge-secondary" }, clock(at)));
+    return h("div", null,
+      found?.to
+        ? h(Link, { to: found.to }, picture, h("div", { className: "stashnet-name" }, name))
+        : h(React.Fragment, null, picture, h("div", { className: "stashnet-name" }, name)),
+      score !== undefined && h("div", { className: "stashnet-score" },
+        h("i", { style: { width: `${Math.min(1, Math.max(0, score / of)) * 100}%` } })),
+      h("div", { className: "small text-muted" }, score !== undefined ? score.toFixed(2) : note));
+  }
+
+  const nothing = (text) => h("p", { className: "text-muted" }, text);
+  const tileOf = (ref, found, extra) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`], ...extra });
+
+  // text mode: what was read, and the studios and performers it names
+  function textPreview(entry) {
+    const named = entry.found.map((found) => `${found.kind} ${found.name}`)
+      .concat(entry.handles.map((found) => `${found.host || "@"} ${handleText(found)}`));
+    return h("div", null,
+      h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
+      named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
+  }
+
+  function guessSource(guess) {
+    if (guess.how === "watermark") return "its watermark";
+    return `the look: ${Math.round(guess.share * 100)} % of similar items`;
+  }
+
+  // studio mode: the guess, what Stash has, the handles and the text read
+  function studioPreview(entry) {
+    if (!entry) return nothing("Nothing read from this item");
+    const guess = entry.guess;
+    return h("div", null,
+      h("p", null, guess ? h("strong", null, guess.name) : "No guess",
+        guess && ` · from ${guessSource(guess)}${guess.sure ? " · sure" : ""}`),
+      entry.new_studio && h("p", null, "Its watermark is ", h("a", {
+        href: entry.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${entry.new_studio.stash_id}`),
+        target: "_blank", rel: "noopener noreferrer",
+      }, entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
+      entry.studio && h("p", { className: "small text-muted" },
+        `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
+      entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles.map(handleText).join(", ")),
+      h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
+  }
+
+  // duplicates of one item: its copies and cuts, and the markers that are the same moment
+  function copiesPreview(result, found) {
+    const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
+      .flatMap(([key, note]) => result[key].map((ref) => ({ ...ref, note })));
+    if (!related.length) return nothing("No duplicates of this item");
+    return h("div", { className: "stashnet-grid" }, related.map((ref) => tileOf(ref, found)));
+  }
+
+  function resultsPreview(results, found) {
+    if (!results.length) return nothing("No results");
+    const best = Math.max(0, ...results.map((r) => r.score)) || 1; // a poor match scores below 0
+    return h("div", { className: "stashnet-grid" }, results.map((r) => tileOf(r, found, { of: best })));
+  }
+
+  function groupsPreview(groups, found) {
+    if (!groups.length) return nothing("No duplicate clips");
+    return groups.slice(0, 10).map((group, n) => h("div", { key: n, className: "stashnet-grid" },
+      [["keep", "Keep"], ["copies", "Copy"], ["cuts", "Cut"], ["markers", "Marker"]]
+        .flatMap(([key, note]) => [group[key] || []].flat().map((ref) => ({ ...ref, note })))
+        .map((ref) => tileOf(ref, found))));
+  }
+
+  function facesPreview(result, found) {
+    const faces = (result.faces || []).filter((face) => face.matches.length);
+    if (!faces.length) return nothing("No performers found");
+    return faces.map((face, n) => h("div", { key: n, className: "stashnet-grid" }, face.matches.map((match) => {
+      const local = match.local && found[`performer:${match.id}`];
+      return h(Tile, {
+        key: match.id, type: "performer", id: match.id, score: match.score, of: 1,
+        found: { title: match.name, to: local?.to, picture: local ? local.picture : match.image_url },
+      });
+    })));
+  }
+
+  function Preview({ result, found }) {
+    if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
+    if (result.items?.[0]?.found) return textPreview(result.items[0]);
+    if (result.items) return studioPreview(result.items[0]);
+    if (result.copies) return copiesPreview(result, found);
+    if (result.results) return resultsPreview(result.results, found);
+    if (result.groups) return groupsPreview(result.groups, found);
+    return facesPreview(result, found);
+  }
+
+  const snippet = (args) => `await fetch('/graphql', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    query: 'mutation($a: Map) { runPluginOperation(plugin_id: "stashnet", args: $a) }',
+    variables: { a: ${JSON.stringify(args.image ? { ...args, image: "<base64 JPEG>" } : args)} },
+  }),
+});`;
+
+  function Code({ text }) {
+    const [label, setLabel] = React.useState("Copy");
+    const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text))
+      .then(() => setLabel("Copied"), () => setLabel("Select the code to copy")); // no clipboard over plain http
+    return h(React.Fragment, null,
+      h("button", { type: "button", className: "btn btn-sm btn-secondary mb-2", onClick: copy }, label),
+      h("pre", { className: "stashnet-code" }, text));
+  }
+
+  // choose a type, then search the library or paste a link
+  function Picker({ types, type, onType, onPick }) {
+    const [text, setText] = React.useState("");
+    const [matches, setMatches] = React.useState([]);
+    const [note, setNote] = React.useState(null);
+    React.useEffect(() => {
+      let stale = false;
+      const link = parseLink(text);
+      setNote(null);
+      if (!text.trim() || type === ALL) return setMatches([]);
+      const timer = setTimeout(() => {
+        const usable = link && types.includes(link.type);
+        if (link && !usable) return setNote(`This test doesn't take a ${link.type}`);
+        (usable ? find(link.type, "", link.id) : find(type, text.trim())).then((items) => {
+          if (stale) return;
+          if (usable && items.length) {
+            setText("");
+            return onPick({ ...items[0], at: link.at });
+          }
+          setMatches(items);
+          setNote(items.length ? null : "Nothing found");
+        }, (error) => !stale && setNote(error.message));
+      }, 300);
+      return () => { stale = true; clearTimeout(timer); };
+    }, [text, type]);
+
+    const choose = (item) => { setText(""); setMatches([]); onPick(item); };
+    return h("div", { className: "stashnet-picker" },
+      h("div", { className: "stashnet-field" },
+        types.length > 1 && h("select", {
+          className: "form-control form-control-sm", value: type, "aria-label": "Type",
+          onChange: (event) => { setText(""); onType(event.target.value); },
+        }, types.map((name) => h("option", { key: name, value: name }, name))),
+        type !== ALL && h("input", {
+          className: "form-control form-control-sm", value: text, "aria-label": "Search or paste a link",
+          placeholder: "Search or paste a link", onChange: (event) => setText(event.target.value),
+        })),
+      matches.map((item) => h("button", {
+        key: item.id, type: "button", className: "stashnet-match", onClick: () => choose(item),
+      }, item.picture && h("img", { src: item.picture, alt: "" }), h("span", null, item.title))),
+      note && h("div", { className: "small text-muted" }, note));
+  }
+
+  // what's wrong according to health, so a failing test isn't a surprise
+  function Health({ data }) {
+    const issues = [];
+    [["faces", "Performers", "Update performer gallery"], ["search", "Visual search", "Update search index"]]
+      .forEach(([feature, name, task]) => {
+        const { problem, task_error: error } = data[feature];
+        if (problem) issues.push([name, explain(problem)]);
+        if (error) issues.push([task, `Last run failed: ${error}`]);
+      });
+    if (data.search.ocr?.task_error) issues.push(["Read text", `Last run failed: ${data.search.ocr.task_error}`]);
+    return h(Card, null,
+      issues.length
+        ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub, docs: "reference/troubleshooting/" },
+          h(Link, { to: PATH, className: "btn btn-sm btn-secondary" }, "Open StashNet")))
+        : h(Row, { state: "ok", name: "Health", value: "No issues" }));
+  }
+
+  function playgroundTop(state) {
+    if (!state) return h("p", { className: "text-muted" }, "Checking StashNet…");
+    if (state.failed) return h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: state.failed }));
+    return h(Health, { data: state });
+  }
+
+  function runOutput(run, tab) {
+    if (run?.busy) return h("p", { className: "text-muted" }, "Running…");
+    if (run?.error) return h("div", { className: "alert alert-danger" }, run.error);
+    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found });
+    if (run?.result && tab === "JSON") {
+      return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
+    }
+    if (run?.result && tab === "Code") return h(Code, { key: run.call.mode, text: snippet(run.call) });
+    return h("p", { className: "text-muted" }, "Press Run to test it");
+  }
+
+  function searchInput(text, within, submit, typed, toggle) {
+    const box = (type) => h("input", {
+      type: "checkbox", checked: within.includes(type), onChange: () => toggle(type),
+    });
+    return h(React.Fragment, null,
+      h("form", { onSubmit: (event) => { event.preventDefault(); submit(); } },
+        h("input", {
+          className: "form-control form-control-sm", value: text, "aria-label": "Search words",
+          onChange: (event) => typed(event.target.value),
+        })),
+      h("div", { className: "stashnet-within" },
+        SEARCHED.map(([type, label]) => h("label", { key: type }, box(type), ` ${label}`))));
+  }
+
+  function pickedItem(item, clearable, clear) {
+    const title = PATHS[item.type]
+      ? h(Link, { to: `/${PATHS[item.type]}/${item.id}`, className: "stashnet-name" }, item.title)
+      : h("div", { className: "stashnet-name" }, item.title);
+    return h("div", { className: "stashnet-picked" },
+      h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
+      title,
+      clearable && h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: clear }, "Clear"));
+  }
+
+  function Playground() {
+    const [state, setState] = React.useState(null); // health
+    const [name, setName] = React.useState("Search");
+    const [picked, setPicked] = React.useState({}); // per test
+    const [kinds, setKinds] = React.useState({}); // the type chosen, per test
+    const [starts, setStarts] = React.useState({}); // per type, what to test until something is chosen
+    const [text, setText] = React.useState("outdoors");
+    const [within, setWithin] = React.useState(SEARCHED.map(([type]) => type)); // what Search looks in
+    const [run, setRun] = React.useState(null);
+    const [tab, setTab] = React.useState("Preview");
+    const latest = React.useRef(0);
+
+    // a new test or input: the old answer isn't about it
+    const reset = () => { latest.current += 1; setRun(null); };
+
+    async function test() {
+      const id = ++latest.current;
+      const show = (result) => { if (latest.current === id) setRun(result); };
+      show({ busy: true });
+      try {
+        const { call } = await prepare(mode, kind === ALL ? ALL : item, text, within);
+        const started = performance.now();
+        const result = await ask(call);
+        const seconds = (performance.now() - started) / 1000;
+        const found = await lookUp(refs(result)).catch(() => ({})); // without pictures the answer still shows
+        show({ call, result, found, seconds });
+      } catch (error) {
+        show({ error: error.message });
+      }
+    }
+
+    React.useEffect(() => {
+      ask({ mode: "health" }).then(setState, (error) => setState({ failed: error.message }));
+      return () => { latest.current += 1; };
+    }, []);
+
+    const pick = (item) => {
+      reset();
+      setPicked((all) => ({ ...all, [name]: item }));
+      if (item) setKinds((all) => ({ ...all, [name]: item.type }));
+    };
+    const choose = (type) => {
+      pick(undefined);
+      setKinds((all) => ({ ...all, [name]: type }));
+    };
+
+    const top = playgroundTop(state);
+    const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
+
+    const { mode, types, docs } = TESTS[name];
+    const kind = types && (kinds[name] || types[0]);
+    const start = mode === "duplicates" && kind === "image" ? "clip" : kind !== ALL && kind;
+    const item = start ? picked[name] || starts[start] : undefined;
+    const loading = Boolean(start) && !picked[name] && starts[start] === undefined;
+
+    React.useEffect(() => {
+      if (unusable || !start || starts[start] !== undefined) return;
+      void newest(start).catch(() => null).then((found) => setStarts((all) => ({ ...all, [start]: found })));
+    }, [unusable, start]);
+
+    const output = runOutput(run, tab);
+
+    const missing = mode === "search" && !within.length;
+    const blocked = unusable || missing || loading || Boolean(run?.busy);
+
+    let input = h("div", { className: "stashnet-query" }, "Your ratings");
+    if (mode === "search") {
+      const toggle = (type) => {
+        reset();
+        setWithin((all) => SEARCHED.map(([each]) => each).filter((each) => (each === type) !== all.includes(each)));
+      };
+      const submit = () => { if (!blocked) void test(); };
+      const typed = (value) => { reset(); setText(value); };
+      input = searchInput(text, within, submit, typed, toggle);
+    } else if (types) {
+      input = h(React.Fragment, null,
+        !unusable && h(Picker, { key: name, types, type: kind, onType: choose, onPick: pick }),
+        item && pickedItem(item, Boolean(picked[name]), () => pick(undefined)));
+    }
+
+    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") },
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
+      h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
+        key: each, type: "button", disabled: unusable,
+        className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
+        "aria-pressed": name === each, onClick: () => { if (name !== each) { reset(); setName(each); } },
+      }, each))),
+      h("div", { className: "stashnet-panels" },
+        h("section", { className: "card" },
+          h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
+          h("button", { type: "button", className: "btn btn-secondary mt-3", disabled: blocked, onClick: test }, "Run")),
+        h("section", { className: "card", "aria-live": "polite" },
+          h("div", { className: "stashnet-tabs" },
+            ["Preview", "JSON", "Code"].map((each) => h("button", {
+              key: each, type: "button", "aria-pressed": tab === each,
+              className: `btn btn-sm ${tab === each ? "btn-primary" : "btn-secondary"}`, onClick: () => setTab(each),
+            }, each)),
+            h("span", { className: "small text-muted ml-auto" },
+              run?.seconds !== undefined && `${run.seconds.toFixed(1)} s`,
+              h(Help, { docs: `developers/plugin-api/#${mode}`, about: `the ${mode} mode in the Plugin API` }))),
+          output)));
+  }
+
