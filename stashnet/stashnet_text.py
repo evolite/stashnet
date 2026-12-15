@@ -382,12 +382,13 @@ def handles(texts, hosts):
 
 def find_handle(key, table):
     """table[key], else the one key of `table` one OCR error from it ('lilahiovesyou' for 'lilahlovesyou'), for keys
-    of FUZZY_KEY or more letters; None when none or more than one is. `table` is a dict or a HandleTable."""
+    of FUZZY_KEY or more letters; None when none or more than one is. `table` is a dict, a HandleTable or anything
+    with `in`, [] and near() as it has (people.NameLookup)."""
     if key in table:
         return table[key]
     if len(key) < FUZZY_KEY:
         return None
-    table = table if isinstance(table, HandleTable) else HandleTable(table)
+    table = table if hasattr(table, "near") else HandleTable(table)
     near = {k for k in table.near(key) if one_edit(key, k)}
     return table[near.pop()] if len(near) == 1 else None
 

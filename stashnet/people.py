@@ -25,6 +25,7 @@ import importlib
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import sysconfig
@@ -89,6 +90,11 @@ def index_names(db_dir, key_of):
     as `key_of` makes them, from the built index. Entries without a usable face, so not in it, count by their aliases
     alone: one with a site's entry of the same key on another site is one person ({name: the alias, ids, endpoints}).
     A key two people share is left out. {} before a build."""
+    return {key: person for key, (_, person) in _index_entries(db_dir, key_of).items()}
+
+
+def _index_entries(db_dir, key_of):
+    """index_names() as {key: (byte offset of the person's people.jsonl line, or None for one not in it, person)}."""
     path = os.path.join(db_dir, "index", "people.jsonl")
     model = read_json(os.path.join(db_dir, "index", MANIFEST), {}).get("model")
     if not model or not os.path.exists(path):
@@ -101,14 +107,17 @@ def index_names(db_dir, key_of):
             aliases.setdefault((site, key), []).extend(names)
     out, shared, indexed = {}, set(), set()
     with open(path, "rb") as f:
-        for line in f:
+        while True:
+            offset, line = f.tell(), f.readline()
+            if not line:
+                break
             if not line.strip():
                 continue
             person = json.loads(line)
             indexed.update((person.get("ids") or {}).items())
             names = [person["name"]] + [n for entry in (person.get("ids") or {}).items() for n in aliases.get(entry, [])]
             for key in {key_of(n) for n in names} - {""}:
-                if out.setdefault(key, person) is not person:
+                if out.setdefault(key, (offset, person))[1] is not person:
                     shared.add(key)
     faceless = {}  # key: {site: [(id, alias)]}
     for (site, sid), names in aliases.items():
@@ -121,11 +130,110 @@ def index_names(db_dir, key_of):
                         sites.setdefault(site, []).append((sid, name))
     for key, sites in faceless.items():
         if all(len(entries) == 1 for entries in sites.values()):
-            out[key] = {"name": next(iter(sites.values()))[0][1], "ids": {s: e[0][0] for s, e in sites.items()},
-                        "endpoints": {s: endpoints[s] for s in sites}}
+            out[key] = (None, {"name": next(iter(sites.values()))[0][1], "ids": {s: e[0][0] for s, e in sites.items()},
+                               "endpoints": {s: endpoints[s] for s in sites}})
     for key in shared:
         del out[key]
     return out
+
+
+NAMES_DB = "names.db"  # in index/: index_names() kept for lookups (name_lookup)
+
+
+def _names_sources(db_dir):
+    """[(path, mtime_ns, size)] of the files index_names() reads, or [] before a build."""
+    index = os.path.join(db_dir, "index")
+    model = read_json(os.path.join(index, MANIFEST), {}).get("model")
+    paths = [os.path.join(index, "people.jsonl"), os.path.join(index, MANIFEST)]
+    if not model or not os.path.exists(paths[0]):
+        return []
+    paths += sorted(os.path.join(folder, "aliases.json") for folder, _ in site_dirs(db_dir, model))
+    return [(p, st.st_mtime_ns, st.st_size) for p in paths if os.path.exists(p) for st in [os.stat(p)]]
+
+
+class NameLookup:
+    """index_names() read from index/names.db, a key at a time: `key in lookup`, `lookup[key]` (the person) and
+    near(key), the keys sharing its first or last `half` letters and a length one apart (as text.HandleTable), so
+    text.find_handle() takes it. A few milliseconds a handle, however many people the indexes hold."""
+
+    def __init__(self, conn, people_path):
+        self.conn, self.people_path = conn, people_path
+
+    def _row(self, key):
+        return self.conn.execute("SELECT offset, person FROM names WHERE key = ?", (key,)).fetchone()
+
+    def __contains__(self, key):
+        return self._row(key) is not None
+
+    def __getitem__(self, key):
+        row = self._row(key)
+        if row is None:
+            raise KeyError(key)
+        if row[1] is not None:
+            return json.loads(row[1])
+        with open(self.people_path, "rb") as f:
+            f.seek(row[0])
+            return json.loads(f.readline())
+
+    def get(self, key, default=None):
+        return self[key] if key in self else default
+
+    def near(self, key):
+        half = self.conn.execute("SELECT v FROM meta WHERE k = 'half'").fetchone()[0]
+        rows = self.conn.execute("SELECT key FROM names WHERE head = ? OR tail = ?", (key[:int(half)], key[-int(half):]))
+        return [k for (k,) in rows if abs(len(k) - len(key)) <= 1]
+
+    def __bool__(self):
+        return True
+
+
+def name_lookup(db_dir, key_of, half, min_near):
+    """index_names() as a NameLookup, or {} before a build. index/names.db is built from it the first time and again
+    whenever people.jsonl, the manifest or an aliases.json changes (about a second once, then milliseconds); keys of
+    `min_near` or more letters get their first and last `half` letters for near(). Where it can't be written, it's
+    built in memory."""
+    sources = _names_sources(db_dir)
+    if not sources:
+        return {}
+    path = os.path.join(db_dir, "index", NAMES_DB)
+    people_path = sources[0][0]
+    stamp = json.dumps([getattr(key_of, "__name__", ""), half, min_near, sources])
+    if os.path.exists(path):
+        try:
+            conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+            row = conn.execute("SELECT v FROM meta WHERE k = 'stamp'").fetchone()
+            if row and row[0] == stamp:
+                return NameLookup(conn, people_path)
+            conn.close()
+        except sqlite3.Error:
+            pass
+    entries = _index_entries(db_dir, key_of)
+    if not entries:
+        return {}
+    tmp = f"{path}.{os.getpid()}.tmp"
+    try:
+        conn = sqlite3.connect(tmp)
+    except sqlite3.Error:
+        tmp, conn = None, sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT)")
+    conn.execute("CREATE TABLE names (key TEXT PRIMARY KEY, head TEXT, tail TEXT, offset INTEGER, person TEXT)")
+    conn.executemany("INSERT INTO names VALUES (?, ?, ?, ?, ?)",
+                     ((k, k[:half] if len(k) >= min_near else None, k[-half:] if len(k) >= min_near else None,
+                       offset, None if offset is not None else json.dumps(person))
+                      for k, (offset, person) in entries.items()))
+    conn.execute("CREATE INDEX names_head ON names (head)")
+    conn.execute("CREATE INDEX names_tail ON names (tail)")
+    conn.executemany("INSERT INTO meta VALUES (?, ?)", [("stamp", stamp), ("half", str(half))])
+    conn.commit()
+    if tmp is None:
+        return NameLookup(conn, people_path)
+    conn.close()
+    try:
+        os.replace(tmp, path)
+    except OSError:
+        os.remove(tmp)
+        return {key: person for key, (_, person) in entries.items()}
+    return NameLookup(sqlite3.connect(f"file:{path}?mode=ro", uri=True), people_path)
 
 
 def summary(db_dir, model):

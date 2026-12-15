@@ -5008,7 +5008,7 @@ def handle_entries(stash, root, handles, people_found=None):
     by_handle = text.HandleTable(text.performer_handles(people_found))
     asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
              if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
-    by_index = text.HandleTable(people.index_names(root, text.normalise)) if asked else {}
+    by_index = people.name_lookup(root, text.normalise, text.HALF, text.FUZZY_KEY - 1) if asked else {}
     out = {}
     for c, found in handles.items():
         out[c] = []
