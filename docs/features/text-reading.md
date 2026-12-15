@@ -2,7 +2,7 @@
 
 StashNet reads the text in every scene, clip and image once (watermarks, website addresses, account handles, title cards, captions) and keeps it, to find items by their words and suggest [studios](#studios).
 
-![How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
+![How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it once; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words, or the studios and performers each item names, never a host's.](../text-flow.svg)
 
 **Needs:** **Text reading** on, and an ML server with the OCR model: Immich ML, or [stashnet-ml](https://evolite.github.io/stashnet-ml/) 0.3 or later. [Visual search](content-indexing.md) is optional ([Studios](#studios)).
 
@@ -42,7 +42,7 @@ Measured in [Accuracy](../reference/accuracy.md#text-from-previews-or-files).
 
 Matched when you ask, so a new studio or alias needs no new read. Case, spaces and punctuation are ignored; names under 5 characters don't count.
 
-- **Studios:** by name, alias or website (`brightwave` from `brightwave.tv`).
+- **Studios:** by name, alias or website (`brightwave` from `brightwave.tv`). A website counts only at its domain's root: a studio that links a page on a network's site (`network.com/series/x`) isn't named by the network's watermark. A name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly.
 - **Performers:** by name, alias or the end of a link on their page (`ann_rose` from `instagram.com/ann_rose`).
 - **Hosts never count:** video sites and social networks (Instagram, Reddit, Twitter, TikTok). The word after a host, or after `@`, is an account handle. After a host and only a space (`OnlyFans Mary_VX`), the word counts when it ends its line or has a digit, an underscore or a capital letter inside it.
 - **Tags aren't matched:** their names are rarely on screen.

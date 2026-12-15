@@ -5,8 +5,10 @@ frames) and of each still image, and stores it raw in <data>/search/text.json. M
 called, so a renamed studio or a new alias needs no new read.
 
 The same matching finds performers: their name, aliases, or the last part of a link (an account handle). A
-watermark is a studio's name, alias or website (its domain's first label) found in the text, lowercased with
-everything but a-z0-9 removed; keys under MIN_KEY characters count for nothing. Hosts (Instagram, Reddit...) put
+watermark is a studio's name, alias or website (its domain's first label, from a URL at a domain's root only: a page
+under a network's site names the network) found in the text, lowercased with everything but a-z0-9 removed; keys
+under MIN_KEY characters count for nothing. When none is found as written, a key of FUZZY_KEY or more characters also
+counts one OCR error away (a letter wrong, missing or extra). Hosts (Instagram, Reddit...) put
 other people's work online: their name is never a watermark, a studio that is one is marked as a host, and the word
 after one is read as an account handle. "The look" is the studio most common among an item's nearest neighbours in
 the search index. Measured on a real library (#29): a watermark was right 39 times in 60 scenes and never wrong;
@@ -18,6 +20,7 @@ import re
 
 RULES = 1  # raised when what's read changes (frames, model, options): everything is read again
 MIN_KEY = 5
+FUZZY_KEY = 8  # a studio key this long counts one edit away when nothing matches as written
 LISTED_NAME = 8  # a listed studio's name counts from this many characters, its website from MIN_KEY
 SURE_SHARE = 0.5  # the look is sure when more than this share of the neighbours share a studio
 NEIGHBOURS = 25
@@ -33,6 +36,14 @@ def normalise(text):
     return _NOT_KEY.sub("", str(text or "").lower())
 
 
+def root_label(url):
+    """domain_label() of a URL at its domain's root, '' for a page below it (teamskeet.com/series/x names TeamSkeet,
+    not the studio that links it)."""
+    url = str(url or "").strip()
+    rest = re.sub(r"^[a-z][a-z0-9+.-]*://", "", url, flags=re.I)
+    return domain_label(url) if not re.sub(r"^[^/?#]*", "", rest).strip("/") else ""
+
+
 def domain_label(url):
     """'brazzers' from 'https://www.brazzers.com/...'; '' when the URL has no domain with a dot."""
     m = _DOMAIN.match(str(url or "").strip())
@@ -46,7 +57,7 @@ def host_set(hosts=None):
 def studio_names(studio):
     """Every name a studio goes by in text: its name, aliases and website labels, normalised."""
     names = [studio.get("name"), *(studio.get("aliases") or [])]
-    names += [domain_label(u) for u in [studio.get("url"), *(studio.get("urls") or [])] if u]
+    names += [root_label(u) for u in [studio.get("url"), *(studio.get("urls") or [])] if u]
     return [n for n in (normalise(n) for n in names) if n]
 
 
@@ -72,9 +83,21 @@ class Keys(dict):
 
     def __init__(self, *args):
         super().__init__(*args)
-        self.by_start = {}
+        self.by_start, self._halves = {}, None
         for key, ids in self.items():
             self.by_start.setdefault(key[:MIN_KEY], []).append((key, ids))
+
+    def halves(self):
+        """({first HALF characters: keys}, {last HALF characters: keys}) of the keys of FUZZY_KEY or more: one edit
+        leaves one end of such a key as it is, so near_keys() only checks the keys an end points to."""
+        if self._halves is None:
+            heads, tails = {}, {}
+            for key in self:
+                if len(key) >= FUZZY_KEY:
+                    heads.setdefault(key[:HALF], []).append(key)
+                    tails.setdefault(key[-HALF:], []).append(key)
+            self._halves = heads, tails
+        return self._halves
 
 
 def name_keys(rows, names_of, hosts):
@@ -124,7 +147,50 @@ def longest_keys(joined, keys):
     return best
 
 
-watermarks = names_in  # studios found in text
+HALF = FUZZY_KEY // 2
+
+
+def one_edit(a, b):
+    """Whether a and b differ by at most one letter changed, added or left out."""
+    if a == b:
+        return True
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    i = next((n for n, (x, y) in enumerate(zip(short, long_)) if x != y), len(short))
+    return short[i:] == long_[i + 1:]
+
+
+def near_keys(joined, keys):
+    """{id: the longest of its keys of FUZZY_KEY or more found one edit away in `joined`}."""
+    heads, tails = keys.halves()
+    best = {}
+    for start in range(len(joined) - HALF + 1):
+        piece = joined[start:start + HALF]
+        spans = [(key, start, start + size) for key in heads.get(piece, ()) for size in (len(key) - 1, len(key), len(key) + 1)]
+        spans += [(key, start + HALF - size, start + HALF) for key in tails.get(piece, ())
+                  for size in (len(key) - 1, len(key), len(key) + 1)]
+        for key, a, b in spans:
+            if a >= 0 and b <= len(joined) and one_edit(joined[a:b], key):
+                for sid in keys[key]:
+                    if len(key) > len(best.get(sid, "")):
+                        best[sid] = key
+    return best
+
+
+def watermarks(texts, keys, sizes=None):
+    """Studios named in text, as names_in(); when none is written exactly, those one OCR error away
+    (EVILANVGEL, TEACHERFUOTEENS), keys of FUZZY_KEY or more only. Measured on 911 items with a studio: 35 more
+    right, none more wrong."""
+    found = names_in(texts, keys, sizes)
+    if found:
+        return found
+    joined = normalise(" ".join(texts or []))
+    keys = keys if isinstance(keys, Keys) else Keys(keys)
+    sizes = sizes or {}
+    return sorted(near_keys(joined, keys).items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
 
 
 def listed_watermark(texts, keys, found, hosts):

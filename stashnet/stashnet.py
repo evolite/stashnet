@@ -1247,8 +1247,7 @@ def extract_frame(path, seconds, scale=FACE_SCALE, encode=JPEG):
 def text_frames(path, duration, times=TEXT_FRAMES):
     """The keyframes at `times` (shares of `duration`) as RGB arrays [height, width, 3], scaled as extract_frame does;
     a frame of another size than the first (a file that changes resolution) is left out. Five single extractions
-    take ~0.6 s where ffmpeg's mix filter over five inputs took ~1.5 s, and they're needed anyway when the average
-    names no studio. A time that gives no frame is left out too, so a truncated file (a broken download) is read from
+    take ~0.6 s where ffmpeg's mix filter over five inputs took ~1.5 s. A time that gives no frame is left out too, so a truncated file (a broken download) is read from
     the part that decodes; only a file with no readable frame at all fails."""
     frames, error = [], None
     for share in times:
@@ -3146,7 +3145,7 @@ class TextReader:
         self.run_id = time.time_ns()
         self.lasting = people.read_json(os.path.join(folder, TEXT_FAILED_FILE), {})
         self.waiting, self.failed, self.read_codes, self.pending = {}, {}, set(), {}
-        self.batch, self.saved, self.done, self.in_a_row, self.stopped, self.keys = [], time.time(), 0, 0, None, None
+        self.batch, self.saved, self.done, self.in_a_row, self.stopped, self.checked = [], time.time(), 0, 0, None, False
 
     def page(self, sources):
         """The codes and sources of a page ([(code, source)]) to read."""
@@ -3181,22 +3180,22 @@ class TextReader:
                 self.save()
 
     def ready(self):
-        """Before the first item is read: the ML server runs the OCR model, and the studios to look for."""
+        """Before the first item is read: the ML server runs the OCR model."""
         if not ml_reachable():
             raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {ML_URL}")
         try:
             ml_text(blank_picture())
         except Exception as e:
             raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
-        self.keys, _ = text.studio_keys(self.stash.studios(), text.host_set())
+        self.checked = True
 
     def submit(self, pool, todo):
         for code, source in todo:
             if self.stopped:
                 return
-            if self.keys is None:
+            if not self.checked:
                 self.ready()
-            self.pending[pool.submit(read_item_text, source, self.keys, self.stash)] = (code, source[0])
+            self.pending[pool.submit(read_item_text, source, self.stash)] = (code, source[0])
             while len(self.pending) >= WORKERS * 4 and not self.stopped:
                 self.wait()
 
@@ -3243,9 +3242,11 @@ def text_failure(code, src, e):
     return {"src": src, "version": VERSION, "error": str(e)[:200], "lasting": isinstance(e, Unreadable)}
 
 
-def read_item_text(source, keys, stash=None):
-    """{text, frames} of one scene or image: frames is "mean", "single" (the mean named no studio, so each frame
-    was read too) or "image". A preview or thumbnail (path: (url, kind)) is downloaded from Stash first."""
+def read_item_text(source, stash=None):
+    """{text, frames} of one scene or image: frames is "mean" (the frames averaged into one picture) or "image". A
+    preview or thumbnail (path: (url, kind)) is downloaded from Stash first. Frames aren't read one by one as well:
+    on 91 items with a studio, that found it in one more, for 2.4 OCR calls an item instead of 1 (88% of a library
+    named no studio in the average). Text read before ("single") stays."""
     _, path, duration = source
     if isinstance(path, tuple):
         url, kind = path
@@ -3259,7 +3260,7 @@ def read_item_text(source, keys, stash=None):
         try:
             with f:
                 f.write(data)
-            return read_item_text((None, f.name, video_length(f.name)), keys)
+            return read_item_text((None, f.name, video_length(f.name)))
         finally:
             os.unlink(f.name)
     if not duration:
@@ -3268,14 +3269,7 @@ def read_item_text(source, keys, stash=None):
             return {"text": ml_text(picture), "frames": "image"}
     frames = text_frames(path, duration)
     with ML_SEARCH_SLOTS:
-        texts = ml_text(mean_png(frames))
-    if text.watermarks(texts, keys):
-        return {"text": texts, "frames": "mean"}
-    for frame in frames:
-        picture = png(frame)
-        with ML_SEARCH_SLOTS:
-            texts += ml_text(picture)
-    return {"text": list(dict.fromkeys(texts)), "frames": "single"}
+        return {"text": ml_text(mean_png(frames)), "frames": "mean"}
 
 
 def read_text_file(folder):

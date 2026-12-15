@@ -71,13 +71,13 @@ class Svg:
 text = Svg("How text in frames is read and found",
            "How text in frames is read and found. During Read text, five keyframes of each scene and clip "
            "are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML "
-           "server reads it, and the five frames one by one only if it names no studio; only the text is stored. The "
+           "server reads it once; only the text is stored. The "
            "text mode then answers from what's stored: one item's text and account handles, the items whose text "
            "contains some words (case, spaces and punctuation ignored), or the studios and performers each item names, "
            "by name, alias, website or handle, never a host's.", 600)
 text.row(70, "READ · the Read text task, with Text reading on", [
     ("Frames", ["5 keyframes, start to end, averaged:", "the picture blurs, a watermark stays sharp"], "one OCR call per video"),
-    ("OCR", ["PP-OCRv5 mobile on the ML server;", "each frame too if the average names no studio"], "Immich ML or stashnet-ml"),
+    ("OCR", ["PP-OCRv5 mobile on the ML server,", "one call: the average, not each frame"], "Immich ML or stashnet-ml"),
     ("Stored", ["only the text, per scene and image;", "read again when the file changes"], "search/text.json"),
 ])
 x3, x2 = 20 + 2 * (W + GAP) + W / 2, 20 + (W + GAP) + W / 2

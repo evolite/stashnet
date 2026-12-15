@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 600" width="1160" height="600" role="img" aria-label="How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it, and the five frames one by one only if it names no studio; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words (case, spaces and punctuation ignored), or the studios and performers each item names, by name, alias, website or handle, never a host's.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 600" width="1160" height="600" role="img" aria-label="How text in frames is read and found. During Read text, five keyframes of each scene and clip are averaged into one picture, where a watermark stays sharp while the picture blurs; PP-OCRv5 on the ML server reads it once; only the text is stored. The text mode then answers from what's stored: one item's text and account handles, the items whose text contains some words (case, spaces and punctuation ignored), or the studios and performers each item names, by name, alias, website or handle, never a host's.">
   <style>
     text{font-family:-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,'DejaVu Sans',sans-serif}
     .h{font-size:22px;font-weight:800;fill:#f5f8fa}
@@ -21,8 +21,8 @@
 <path d="M370 122H403" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="405" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
 <circle cx="430" cy="91" r="11" fill="#ffb366"/><text x="430" y="96" text-anchor="middle" class="n">2</text><text x="449" y="96" class="t">OCR</text>
-<text x="419" y="122" class="m">PP-OCRv5 mobile on the ML server;</text>
-<text x="419" y="141" class="m">each frame too if the average names no studio</text>
+<text x="419" y="122" class="m">PP-OCRv5 mobile on the ML server,</text>
+<text x="419" y="141" class="m">one call: the average, not each frame</text>
 <text x="419" y="160" class="c">Immich ML or stashnet-ml</text>
 <path d="M755 122H788" fill="none" stroke="#ffb366" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="790" y="70" width="350" height="105" rx="10" fill="#30404d" stroke="#394b59" stroke-width="1.5"/>
