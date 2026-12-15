@@ -28,7 +28,7 @@ import textdb
 
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
-VERSION = "0.30.0"
+VERSION = "0.30.1"
 API = 2  # reported by health; raised when a change breaks callers (2: 0.19 renamed the index modes)
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
