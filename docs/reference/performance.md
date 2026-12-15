@@ -123,12 +123,13 @@ What got faster, and what was tried and left out.
 - Frames read in parallel.
 - The performer database is rebuilt only when something changed, and reuses saved work.
 - Workers default to half the cores Stash can use.
+- The people index's average faces stored as float16: half the reads, same matches.
 
 **Search**
 
 - Markers and clips read in one pass; scenes from Stash's sprites.
 - Index read from disk in segments, on several threads.
-- Each item's average saved with the index.
+- Each item's average saved with the index, as float16: half the reads.
 - Stash asked once per type on each update.
 
 **Duplicates**
