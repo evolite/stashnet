@@ -12,7 +12,7 @@ StashNet only finds duplicates: it never changes or deletes anything in your lib
 
 - **Scenes** are merged with Stash's own scene merge, the same as **Merge** on the Scenes page. The copy's file becomes an extra file of the scene you keep, with its markers, play and O history. Its tags, performers, studio and higher rating move too. The file stays on disk unless you choose to delete it.
 - **Images** have no merge in Stash, so a copy's tags, performers, studio, rating and O-count are moved over, then the copy is deleted with its file. Without its file, Stash's next Scan would add it back.
-- **Cuts** get a marker in the kept scene where they start. Nothing is removed.
+- **Cuts** get a marker in the kept scene where they start. Nothing is removed. A cut whose moment the scene already has a marker for adds nothing, so it's offered as a copy to remove.
 
 !!! tip "Build on it"
     A plugin of your own could:
