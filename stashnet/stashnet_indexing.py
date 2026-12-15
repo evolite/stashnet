@@ -16,6 +16,8 @@ import people
 import search
 
 import stashnet_core as core
+import stashnet_frames
+import stashnet_ml
 import stashnet_duplicates
 
 
@@ -27,7 +29,7 @@ def build_search(conn, auto=False):
     if core.search_feature(core.data_dir(conn)) is False:
         core.log("i", "Visual search is off (Tools → StashNet): nothing to update")
         return {"off": True}
-    if not core.ml_reachable():
+    if not stashnet_ml.ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {core.ML_URL}")
     with search.update_lock(core.data_dir(conn)):
         return update_search(conn, auto)
@@ -41,7 +43,7 @@ def has_new_sprite(stash, how, count):
     _, sprite, vtt, *_ = how
     try:
         step = core.SEARCH_LEVELS[core.SEARCH_LEVEL][0]  # the tiles the level reads, not the sprite's all
-        return bool(sprite and vtt and len(core.vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count)
+        return bool(sprite and vtt and len(stashnet_frames.vtt_cues(stash.get(vtt).decode(errors="replace"))[step // 2::step]) > count)
     except Exception:
         return False  # no sprite yet
 
@@ -376,12 +378,12 @@ class IndexReader:
         self.started[n] = time.time()
         out = []
         try:
-            for key, picture, image in core.search_pictures(self.stash, item, how, reuse):
+            for key, picture, image in stashnet_frames.search_pictures(self.stash, item, how, reuse):
                 if image is None:
                     vector = reuse[picture]
                 else:
-                    with core.ML_SEARCH_SLOTS:
-                        vector = core.ml_image_vector(image)
+                    with stashnet_ml.ML_SEARCH_SLOTS:
+                        vector = stashnet_ml.ml_image_vector(image)
                 out.append((key, vector, picture))
         except subprocess.TimeoutExpired as e:
             raise TimeoutError(f"ffmpeg timed out after {e.timeout:.0f} s") from None
@@ -402,7 +404,7 @@ class IndexReader:
         self.done += 1
 
     def failed_one(self, item, src, replacing, e):
-        lasting = isinstance(e, core.Unreadable)
+        lasting = isinstance(e, stashnet_frames.Unreadable)
         self.failed.append((item, src, str(e)[:200], lasting))
         core.log("w", f"search index: {item}: {e}")
         if lasting and replacing:

@@ -8,6 +8,9 @@ import people
 import search
 
 import stashnet_core as core
+import stashnet_frames
+import stashnet_ml
+import stashnet_gallery
 import stashnet_sources
 import stashnet_duplicates
 
@@ -234,7 +237,7 @@ def missing_file(source):
         path = what[1]
     else:
         return None
-    return path if path and not core.file_exists(path) else None
+    return path if path and not stashnet_frames.file_exists(path) else None
 
 
 SEARCHABLE = {"marker": None, "image": None, "scene": {"file_count": {"value": 0, "modifier": "GREATER_THAN"}}}
@@ -350,7 +353,7 @@ def face_update_checks(stash, gallery):
     performers = stash.performers()
     names = {p["id"]: p["name"] for p in performers}
     known = {row["key"]: row["url"] for row in gallery.rows}
-    wanted = [*core.local_profile_pictures(performers), *core.folder_pictures(gallery.root, performers)]
+    wanted = [*stashnet_gallery.local_profile_pictures(performers), *stashnet_gallery.folder_pictures(gallery.root, performers)]
     changed = {pid for key, pid, _, url in wanted if known.get(key) != url}
     mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
     refs = {}
@@ -368,7 +371,7 @@ def face_update_checks(stash, gallery):
                                    people.read_json(os.path.join(gallery.root, "gallery", core.RETRY_FILE), {}))
     else:
         items = stash.tagged_items(previews)
-    picked = core.pick_items(items, refs, mined, names, mode)
+    picked = stashnet_gallery.pick_items(items, refs, mined, names, mode)
     tagged = sum(stash.count(kind, core.HAS_PERFORMERS) for kind in core.TAGGED_KINDS) if core.LEARN_FROM_SCENES else 0
 
     def as_item(key):
@@ -386,12 +389,12 @@ def face_update_checks(stash, gallery):
 def model_checks(root):
     """Whether Immich ML can load and run the models of the features that are on: it answers /ping without them.
     The first call loads them, and downloads them when they are new."""
-    if not core.ml_reachable():
+    if not stashnet_ml.ml_reachable():
         return [unknown_check("ml_models")]
-    picture, failing = core.blank_picture(), []
-    models = (*((("search", core.ml_image_vector),) if core.search_feature(root) is not False else ()),
-              *((("faces", core.ml_faces),) if core.learning(root) != "off" else ()),
-              *((("ocr", core.ml_text),) if core.READ_TEXT else ()))
+    picture, failing = stashnet_ml.blank_picture(), []
+    models = (*((("search", stashnet_ml.ml_image_vector),) if core.search_feature(root) is not False else ()),
+              *((("faces", stashnet_ml.ml_faces),) if core.learning(root) != "off" else ()),
+              *((("ocr", stashnet_ml.ml_text),) if core.READ_TEXT else ()))
     for name, run in models:
         try:
             run(picture)
@@ -404,7 +407,7 @@ def performer_checks(stash, gallery):
     """Who has a face, who has a picture to start from, and how much of the library names its performers."""
     performers = stash.performers()
     learned = {row["id"] for row in gallery.rows if row["face"]}
-    pictured = {pid for _, pid, _, _ in core.local_profile_pictures(performers)}
+    pictured = {pid for _, pid, _, _ in stashnet_gallery.local_profile_pictures(performers)}
 
     def without(ids):
         return [{"type": "performer", "id": str(p["id"]), "name": p["name"]} for p in performers if p["id"] not in ids]
@@ -515,9 +518,9 @@ def health(conn, args=None):
               "suggest_genders": sorted(core.SUGGEST_GENDERS)}
     if core.np is None:
         return result
-    gallery = core.Gallery(conn)
+    gallery = stashnet_gallery.Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
-    performers = len({row["id"] for row in with_face if not core.is_folder_person(row["id"])})
+    performers = len({row["id"] for row in with_face if not stashnet_gallery.is_folder_person(row["id"])})
     index = people_index(conn, gallery)
     problem = faces_problem(index, performers)
     if not problem:
@@ -561,14 +564,14 @@ def fill_search_health(conn, gallery, searching, face_problem, errors):
 
 def people_index(conn, gallery):
     try:
-        return core.load_index(core.Stash(conn), gallery)
+        return stashnet_gallery.load_index(core.Stash(conn), gallery)
     except Exception as e:
         core.log("w", f"people database unavailable: {e}")
         return None
 
 
 def faces_problem(index, performers):
-    if not core.ml_reachable():
+    if not stashnet_ml.ml_reachable():
         return "ml_unreachable"
     if not index and not performers:  # performer indexes alone are enough to suggest from
         return "gallery_empty"

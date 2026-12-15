@@ -17,6 +17,8 @@ import stashnet_text as text
 import textdb
 
 import stashnet_core as core
+import stashnet_frames
+import stashnet_ml
 import stashnet_sources
 import stashnet_indexing
 
@@ -124,10 +126,10 @@ class TextReader:
 
     def ready(self):
         """Before the first item is read: the ML server runs the OCR model."""
-        if not core.ml_reachable():
+        if not stashnet_ml.ml_reachable():
             raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {core.ML_URL}")
         try:
-            core.ml_text(core.blank_picture())
+            stashnet_ml.ml_text(stashnet_ml.blank_picture())
         except Exception as e:
             raise RuntimeError(f"The ML server can't run the OCR model: {e}") from None
         self.checked = True
@@ -182,7 +184,7 @@ class TextReader:
 def text_failure(code, src, e):
     """read_texts' record of an item it couldn't read; lasting: the item itself can't be read (not worth retrying)."""
     core.log("w", f"text: {code}: {e}")
-    return {"src": src, "version": core.VERSION, "error": str(e)[:200], "lasting": isinstance(e, core.Unreadable)}
+    return {"src": src, "version": core.VERSION, "error": str(e)[:200], "lasting": isinstance(e, stashnet_frames.Unreadable)}
 
 
 def read_item_text(source, stash=None):
@@ -195,24 +197,24 @@ def read_item_text(source, stash=None):
         url, kind = path
         data = stash.get(url)
         if not data:
-            raise core.Unreadable(f"Stash has no {kind}")
+            raise stashnet_frames.Unreadable(f"Stash has no {kind}")
         if kind == "thumbnail":
-            with core.ML_SEARCH_SLOTS:
-                return {"text": core.ml_text(data), "frames": "image"}
+            with stashnet_ml.ML_SEARCH_SLOTS:
+                return {"text": stashnet_ml.ml_text(data), "frames": "image"}
         f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
         try:
             with f:
                 f.write(data)
-            return read_item_text((None, f.name, core.video_length(f.name)))
+            return read_item_text((None, f.name, stashnet_frames.video_length(f.name)))
         finally:
             os.unlink(f.name)
     if not duration:
-        picture = core.extract_frame(path, None)
-        with core.ML_SEARCH_SLOTS:
-            return {"text": core.ml_text(picture), "frames": "image"}
-    frames = core.text_frames(path, duration)
-    with core.ML_SEARCH_SLOTS:
-        return {"text": core.ml_text(core.mean_png(frames)), "frames": "mean"}
+        picture = stashnet_frames.extract_frame(path, None)
+        with stashnet_ml.ML_SEARCH_SLOTS:
+            return {"text": stashnet_ml.ml_text(picture), "frames": "image"}
+    frames = stashnet_frames.text_frames(path, duration)
+    with stashnet_ml.ML_SEARCH_SLOTS:
+        return {"text": stashnet_ml.ml_text(stashnet_frames.mean_png(frames)), "frames": "mean"}
 
 
 STUDIO_TYPES = ("scene", "image")

@@ -1,0 +1,275 @@
+"""The performer gallery: the faces learned from your library (gallery/), the pictures they are read from (profile
+pictures, drop folders), which items each performer's faces are learned from next, and the people database built
+from them.
+"""
+
+import functools
+import hashlib
+import heapq
+import json
+import os
+import time
+
+import filelock
+import people
+
+import stashnet_core as core
+
+
+def local_profile_pictures(performers):
+    """Source: each performer's Stash profile picture. Yields (key, performer id, name, image url)."""
+    for p in performers:
+        path = p.get("image_path") or ""
+        if path and "default=true" not in path:
+            yield f"local:{p['id']}", p["id"], p["name"], path
+
+
+FACES_DIR = "faces"
+FOLDER_PREFIX = "folder:"
+PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+
+
+def folder_pictures(root, performers):
+    """Source: photos people drop in <data>/faces/<person>/. A folder named after one of your performers (name or
+    alias) adds to their faces; any other name is a new person, id "folder:<name>". The url carries the file's
+    size and mtime, so a changed photo is read again."""
+    base = os.path.join(root, FACES_DIR)
+    if not os.path.isdir(base):
+        return
+    person_of = folder_people(performers)
+    for folder in sorted(os.listdir(base)):
+        path = os.path.join(base, folder)
+        if not os.path.isdir(path) or folder.startswith("."):
+            continue
+        person = person_of(folder)
+        if person is None:
+            continue
+        pid, name = person
+        for photo, file, st in folder_photos(path):
+            yield f"{FOLDER_PREFIX}{folder}/{photo}", pid, name, f"file:{file}#{st.st_size}-{st.st_mtime_ns}"
+
+
+def folder_people(performers):
+    """folder name -> (performer id, name): the performer named so (name first, then alias), a new folder person
+    when nobody is, or None (with a warning) when the name fits more than one performer."""
+    by_name, exact = {}, {}
+    for p in performers:
+        exact.setdefault(people.norm_name(p["name"]), set()).add(p["id"])
+        for name in {p["name"], *(p.get("alias_list") or [])}:
+            by_name.setdefault(people.norm_name(name), set()).add(p["id"])
+    names = {p["id"]: p["name"] for p in performers}
+
+    def person_of(folder):
+        key = people.norm_name(folder)
+        ids = exact.get(key) or by_name.get(key) or set()
+        if len(ids) > 1:
+            core.log("w", f"faces/{folder}: matches {len(ids)} performers; rename the folder to tell them apart")
+            return None
+        if not ids:
+            return FOLDER_PREFIX + folder, folder
+        pid = next(iter(ids))
+        return pid, names[pid]
+    return person_of
+
+
+def folder_photos(path):
+    """(name, path, stat) of the photos in one drop folder, by name."""
+    for photo in sorted(os.listdir(path)):
+        file = os.path.join(path, photo)
+        if os.path.splitext(photo)[1].lower() in PHOTO_EXTENSIONS and os.path.isfile(file):
+            yield photo, file, os.stat(file)
+
+
+def is_folder_person(pid):
+    return str(pid).startswith(FOLDER_PREFIX)
+
+
+class Gallery:
+    """<data>/gallery/: your faces, in the performer index format (manifest.json, centroids.jsonl with one line
+    per performer id, vectors.f16 grouped by performer), plus what an update needs to be incremental:
+    entries.jsonl, one line per picture read ({key, id, name, url, source, face}, faces in vectors.f16 order), and
+    mined.json ({performer id: [item keys already examined]})."""
+
+    def __init__(self, conn):
+        self.root = core.data_dir(conn)
+        self.dir = os.path.join(self.root, "gallery")
+        self.rows, self.vectors, self.mined, self.rules, self.updated_at = [], core.np.zeros((0, 0), core.np.float32), {}, 0, 0
+        manifest = people.read_json(os.path.join(self.dir, core.MANIFEST), {})
+        if manifest.get("format") == 1 and manifest.get("model") == core.MODEL:
+            with open(os.path.join(self.dir, "entries.jsonl")) as f:
+                self.rows = [json.loads(line) for line in f if line.strip()]
+            faces, dim = manifest["faces"], manifest["dim"]
+            self.vectors = core.np.fromfile(os.path.join(self.dir, "vectors.f16"), "<f2",
+                                       count=faces * dim).reshape(faces, dim).astype(core.np.float32)
+            self.rules, self.updated_at = manifest.get("rules", 1), manifest.get("updated_at", 0)
+            if self.rules == core.RULES:
+                self.mined = people.read_json(os.path.join(self.dir, "mined.json"), {})
+
+    def embeddings(self):
+        faces = iter(self.vectors)
+        for row in self.rows:
+            if row["face"]:
+                yield row, next(faces)
+
+    def save(self, rows, mined):
+        """rows: [(row, embedding or None)]. Faces are stored grouped by performer, as the format needs."""
+        rows = sorted(rows, key=lambda r: (r[1] is None, str(r[0]["id"])))
+        with_face = [(row, emb) for row, emb in rows if emb is not None]
+        vectors = core.np.asarray([emb for _, emb in with_face], core.np.float32) if with_face else core.np.zeros((0, 0), core.np.float32)
+        performers = []
+        for i, (row, _) in enumerate(with_face):
+            if not performers or performers[-1]["id"] != row["id"]:
+                performers.append({"id": row["id"], "name": row["name"], "offset": i, "count": 0})
+            performers[-1]["count"] += 1
+        entries = [{**row, "face": emb is not None} for row, emb in rows]
+        files = (("vectors.f16", vectors.astype("<f2").tobytes()),
+                 ("centroids.jsonl", "".join(json.dumps(p) + "\n" for p in performers).encode()),
+                 ("entries.jsonl", "".join(json.dumps(e) + "\n" for e in entries).encode()),
+                 ("mined.json", json.dumps(mined).encode()))
+        digest = hashlib.blake2b(b"".join(hashlib.blake2b(data).digest() for _, data in files)).hexdigest()
+        before = people.read_json(os.path.join(self.dir, core.MANIFEST), {})
+        if before.get("digest") == digest and before.get("rules") == core.RULES and before.get("model") == core.MODEL:
+            # unchanged: not written, so updated_at stays and the people database needn't be built again
+            self.rows, self.vectors, self.mined = entries, vectors, mined
+            return
+        manifest = {"format": 1, "model": core.MODEL, "dim": int(vectors.shape[1]) if len(vectors) else 0,
+                    "site": "local", "performers": len(performers), "faces": len(with_face),
+                    "updated_at": time.time(), "rules": core.RULES, "digest": digest}
+        os.makedirs(self.dir, exist_ok=True)
+        for name, data in (*files, (core.MANIFEST, json.dumps(manifest).encode())):  # manifest last
+            with open(os.path.join(self.dir, name + core.PART), "wb") as f:
+                f.write(data)
+            os.replace(os.path.join(self.dir, name + core.PART), os.path.join(self.dir, name))
+        # keep this object in step with the files: the people database is built from them right after an update
+        self.rows, self.vectors, self.mined = entries, vectors, mined
+        self.rules, self.updated_at = core.RULES, manifest["updated_at"]
+
+
+def stable_order(pid, key):
+    return hashlib.sha1(f"{pid}:{key}".encode(), usedforsecurity=False).hexdigest()
+
+
+def pick_items(items, refs, mined, names, mode="all"):
+    """Per performer, the next items to examine (solo first), within the per-performer caps. `items` is read once, as
+    it comes (Stash.tagged_items pages through the library): each performer keeps only their best candidates so far
+    (Picker), so a library of millions takes the memory of performers × caps."""
+    pickers = {}
+    for item in items:
+        for pid in item[1]:
+            if pid not in names:
+                continue
+            if pid not in pickers:
+                pickers[pid] = Picker(pid, refs, set(mined.get(pid, [])), mode)
+            pickers[pid].add(item)
+    picked = {}
+    for pid, picker in pickers.items():
+        for key, performer_ids, frames in picker.chosen():
+            picked.setdefault(key, (performer_ids, frames, set()))[2].add(pid)
+    return picked
+
+
+class Picker:
+    """items_for over items as they come: keeps one performer's best scene and image candidates (by `order`), as many
+    as the caps let through, which are the ones sorting every candidate would pick."""
+
+    def __init__(self, pid, refs, seen, mode):
+        # an item read from what Stash generated counts as seen, except for "all", which reads the files
+        self.seen = ({k for k in seen if not k.endswith(core.PREVIEW_MARK)} if mode == "all"
+                     else {k.removesuffix(core.PREVIEW_MARK) for k in seen})
+        self.pid, self.mode, self.profiled = pid, mode, bool(refs.get(pid))
+        if len(refs.get(pid, [])) >= core.MAX_PER_PERFORMER or (mode == "one" and self.seen):
+            self.caps = {core.SCENE_KEY: 0, core.IMAGE_KEY: 0}
+        elif mode == "one":
+            self.caps = {core.SCENE_KEY: 1, core.IMAGE_KEY: 1}
+        else:
+            self.caps = {core.SCENE_KEY: core.MINE_SCENES - sum(k.startswith(core.SCENE_KEY) for k in self.seen),
+                         core.IMAGE_KEY: core.MINE_IMAGES - sum(k.startswith(core.IMAGE_KEY) for k in self.seen)}
+        self.best = {core.SCENE_KEY: [], core.IMAGE_KEY: []}  # heaps of (-order, n, candidate): the worst kept on top
+        self.n = 0
+
+    def order(self, candidate):
+        return (len(candidate[1]) != 1, self.mode == "one" and not candidate[0].startswith(core.SCENE_KEY),
+                stable_order(self.pid, candidate[0]))
+
+    def add(self, candidate):
+        kind = next((k for k in (core.SCENE_KEY, core.IMAGE_KEY) if candidate[0].startswith(k)), None)
+        if kind is None or self.caps[kind] <= 0 or candidate[0] in self.seen or not (self.profiled or len(candidate[1]) == 1):
+            return
+        heap, key = self.best[kind], tuple(Inverted(part) for part in self.order(candidate))
+        self.n += 1
+        if len(heap) < self.caps[kind]:
+            heapq.heappush(heap, (key, self.n, candidate))
+        elif key > heap[0][0]:
+            heapq.heapreplace(heap, (key, self.n, candidate))
+
+    def chosen(self):
+        candidates = sorted((c for heap in self.best.values() for _, _, c in heap), key=self.order)
+        if self.mode == "one":
+            candidates = candidates[:1]
+        return within_caps(candidates, max(self.caps[core.SCENE_KEY], 0), max(self.caps[core.IMAGE_KEY], 0))
+
+
+@functools.total_ordering
+class Inverted:
+    """A value that sorts the other way round: Picker's heaps keep their worst candidate on top."""
+    __slots__ = ("value",)
+
+    def __init__(self, value):
+        self.value = value
+
+    def __eq__(self, other):
+        return self.value == other.value
+
+    def __lt__(self, other):
+        return other.value < self.value
+
+
+def within_caps(candidates, scenes_left, images_left):
+    """The candidates, in order, up to `scenes_left` scenes and `images_left` images."""
+    chosen = []
+    for candidate in candidates:
+        if candidate[0].startswith(core.SCENE_KEY) and scenes_left > 0:
+            scenes_left -= 1
+        elif candidate[0].startswith(core.IMAGE_KEY) and images_left > 0:
+            images_left -= 1
+        else:
+            continue
+        chosen.append(candidate)
+    return chosen
+
+
+def build_index(gallery, performers, reuse=False, if_stale=False):
+    """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
+    performer indexes (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
+    it is up to date. One process builds at a time: requests that find the index stale together would otherwise
+    write over each other's files, and one waiting for another's build uses it. Returns its manifest."""
+    sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, core.MODEL)]
+    mine = sorted(([p["id"], p["name"], p.get("disambiguation"), p.get("gender"), sorted(p.get("alias_list") or []),
+                    sorted((s["endpoint"], s["stash_id"]) for s in p.get("stash_ids") or [])] for p in performers),
+                  key=lambda p: str(p[0]))
+    stamp = hashlib.blake2b(json.dumps([people.FORMAT, core.MODEL, core.MATCH_THRESHOLD, gallery.updated_at, sites, mine],
+                                       sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
+    os.makedirs(gallery.root, exist_ok=True)
+    with open(os.path.join(gallery.root, "index.lock"), "a+") as lock:
+        filelock.lock(lock)
+        if reuse or if_stale:
+            manifest, stale = people.index_state(gallery.root, core.MODEL, gallery.updated_at)
+            if manifest and not stale and (if_stale or manifest.get("stamp") == stamp):
+                return manifest
+        return people.build(core.np, gallery.root, core.MODEL, core.MATCH_THRESHOLD, performers, stamp=stamp)
+
+
+def load_index(stash, gallery):
+    """The people index, rebuilt first when it's missing or stale; None when it holds nobody."""
+    for attempt in range(2):
+        manifest, stale = people.index_state(gallery.root, core.MODEL, gallery.updated_at)
+        if stale:
+            manifest = build_index(gallery, stash.performers(), if_stale=True)
+        if not manifest or not manifest.get("people"):
+            return None
+        try:
+            return people.Index(core.np, gallery.root, manifest)
+        except FileNotFoundError:  # a build replaced it after its manifest was read: read the new one
+            if attempt:
+                raise
+    return None

@@ -60,32 +60,16 @@ not_video (duplicates of an item), index_unreachable, not_an_index and wrong_mod
 """
 
 import base64
-import collections
 import contextlib
-import datetime
-import functools
-import gzip
-import hashlib
-import heapq
-import io
 import json
 import os
-import queue
-import re
-import shutil
-import struct
 import subprocess
 import sys
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
-import zipfile
-import zlib
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # Sibling modules: one file lock on Linux, macOS and Windows; the unified people index; the visual search index.
@@ -97,6 +81,9 @@ import stashnet_text as text  # noqa: E402
 import stashnet_index  # noqa: E402
 import textdb  # noqa: E402
 import stashnet_core as core  # noqa: E402
+import stashnet_frames  # noqa: E402
+import stashnet_ml  # noqa: E402
+import stashnet_gallery  # noqa: E402
 import stashnet_sources  # noqa: E402
 import stashnet_duplicates  # noqa: E402
 import stashnet_indexing  # noqa: E402
@@ -232,13 +219,13 @@ def preview_frame_files(stash, frames):
 
 
 def ml_text_vector(text):
-    return core.as_vector(core.ml_predict({"clip": {"textual": {"modelName": core.CLIP_MODEL}}}, text=text)["clip"])
+    return stashnet_ml.as_vector(stashnet_ml.ml_predict({"clip": {"textual": {"modelName": core.CLIP_MODEL}}}, text=text)["clip"])
 
 
 def upscale_small(image_bytes):
     """Small pictures (thumbnails) enlarged so the detector finds their faces; others unchanged."""
     side = PROFILE_UPSCALE_BELOW
-    cmd = ["ffmpeg", "-v", "error", "-i", "-", *core.ONE_FRAME,
+    cmd = ["ffmpeg", "-v", "error", "-i", "-", *stashnet_frames.ONE_FRAME,
            "-vf", f"scale='if(lt(max(iw,ih),{side}),iw*{side * 2}/max(iw,ih),iw)':-2:flags=lanczos",
            "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"]
     out = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=60)
@@ -248,7 +235,7 @@ def upscale_small(image_bytes):
 def profile_face(image_bytes):
     """The performer's face in a profile picture: the largest one, at a lower detection score than frames need
     (the picture is known to show the performer)."""
-    faces = core.ml_faces(upscale_small(image_bytes), PROFILE_MIN_SCORE)
+    faces = stashnet_ml.ml_faces(upscale_small(image_bytes), PROFILE_MIN_SCORE)
     return max(faces, key=lambda f: f[0][4])[1] if faces else None
 
 
@@ -256,7 +243,7 @@ def refresh_profiles(stash, gallery, performers):
     """Phase 1: profile pictures and the faces/ drop folder. Returns (rows, failed, changed performer ids)."""
     known_emb = {row["key"]: emb for row, emb in gallery.embeddings()}
     known_url = {row["key"]: row["url"] for row in gallery.rows}
-    wanted = [*core.local_profile_pictures(performers), *core.folder_pictures(gallery.root, performers)]
+    wanted = [*stashnet_gallery.local_profile_pictures(performers), *stashnet_gallery.folder_pictures(gallery.root, performers)]
     rows, failed, changed = [], 0, set()
     for n, (key, pid, name, url) in enumerate(wanted):
         core.log("p", 0.2 * n / max(len(wanted), 1))
@@ -270,7 +257,7 @@ def refresh_profiles(stash, gallery, performers):
                 failed += 1
                 core.log("w", f"{key}: {e}")
         rows.append(({"key": key, "id": pid, "name": name, "url": url,
-                      "source": "folder" if key.startswith(core.FOLDER_PREFIX) else "profile"}, emb))
+                      "source": "folder" if key.startswith(stashnet_gallery.FOLDER_PREFIX) else "profile"}, emb))
     return rows, failed, changed
 
 
@@ -288,7 +275,7 @@ def read_profile(stash, key, url):
 def items_for(pid, candidates, refs, seen, mode="all"):
     """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
     profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
-    picker = core.Picker(pid, refs, seen, mode)
+    picker = stashnet_gallery.Picker(pid, refs, seen, mode)
     for candidate in candidates:
         picker.add(candidate)
     return picker.chosen()
@@ -309,13 +296,13 @@ def read_item(stash, frames):
                     if path not in previews:
                         continue
                     local = previews[path]
-                    lengths[local] = lengths.get(local) or core.video_length(local)
-                    image = core.extract_frame(local, round(lengths[local] * seconds, 2))
+                    lengths[local] = lengths.get(local) or stashnet_frames.video_length(local)
+                    image = stashnet_frames.extract_frame(local, round(lengths[local] * seconds, 2))
                 elif path.startswith(("http://", "https://")):
                     image = stash.get(path)
                 else:
-                    image = core.extract_frame(path, seconds)
-                faces = core.ml_faces(image)
+                    image = stashnet_frames.extract_frame(path, seconds)
+                faces = stashnet_ml.ml_faces(image)
                 result.append([(box, emb) for box, emb in faces if learnable(box)])
             except Exception as e:
                 errors.append(str(e))
@@ -422,7 +409,7 @@ def mine(stash, profile_rows, kept_rows, mined, names, errors, mode="all", readi
     # "all" reads the files, at full size; the other choices what Stash generated (previews, thumbnails)
     if items is None:
         items = stash.tagged_items(previews=mode != "all")
-    picked = core.pick_items(items, refs, mined, names, mode)
+    picked = stashnet_gallery.pick_items(items, refs, mined, names, mode)
     read, failed = read_picked(stash, picked, mined, errors, "" if mode == "all" else core.PREVIEW_MARK, reading)
     learned = Learned(refs, names)
     matcher, bootstrap = Matcher(refs), {}
@@ -651,9 +638,9 @@ def update_gallery(conn, auto=False):
     if mode == "off":
         core.log("i", "Performers is off (Tools → StashNet): nothing to update")
         return {"performers": 0, "learned": 0, "new": 0, "failed": 0}
-    if mode not in (None, "databases") and not core.ml_reachable():
+    if mode not in (None, "databases") and not stashnet_ml.ml_reachable():
         raise RuntimeError(f"The ML server (Immich ML or stashnet-ml) isn't reachable at {core.ML_URL}")
-    stash, gallery = core.Stash(conn), core.Gallery(conn)
+    stash, gallery = core.Stash(conn), stashnet_gallery.Gallery(conn)
     os.makedirs(os.path.join(gallery.root, "external"), exist_ok=True)
     stashnet_sources.download_databases(gallery.root, [e["url"] for e in stashnet_sources.linked_indexes(gallery.root)])
     stashnet_sources.update_from_catalogs(gallery.root)
@@ -679,7 +666,7 @@ def update_gallery(conn, auto=False):
     rows = profile_rows + kept_rows + new_rows
     gallery.save(rows, mined)
     reading.remove()  # the gallery has it all now
-    built = core.build_index(gallery, performers, reuse=True)
+    built = stashnet_gallery.build_index(gallery, performers, reuse=True)
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
     faces = sum(1 for _, e in rows if e is not None)
@@ -696,7 +683,7 @@ def update_without_learning(gallery, performers):
     people database is built again from them and the performer indexes."""
     faces = iter(gallery.vectors)
     gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
-    built = core.build_index(gallery, performers, reuse=True)
+    built = stashnet_gallery.build_index(gallery, performers, reuse=True)
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
              "faces aren't learned from your library (Performers: performer indexes only, or not chosen yet)")
     learned = [row for row in gallery.rows if row["face"]]
@@ -754,8 +741,8 @@ def clip_faces(frames):
     The JPEGs are kept until the answer is ready, for face_picture()."""
     def read(frame):
         try:
-            image = core.extract_frame(*frame)
-            return core.ml_faces(image), image
+            image = stashnet_frames.extract_frame(*frame)
+            return stashnet_ml.ml_faces(image), image
         except Exception as e:
             core.log("w", f"identify: skipping frame {frame[1]}s: {e}")
             return None
@@ -779,7 +766,7 @@ def face_picture(frames, images):
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
     crop = (f"crop='min({side},min(iw,ih))':'min({side},min(iw,ih))':'max(0,min({cx}-out_w/2,iw-out_w))'"
             f":'max(0,min({cy}-out_h/2,ih-out_h))',scale={FACE_PICTURE}:{FACE_PICTURE}")
-    cmd = ["ffmpeg", "-v", "error", "-i", "-", *core.ONE_FRAME, "-vf", crop, "-f", "image2pipe", *core.JPEG, "-"]
+    cmd = ["ffmpeg", "-v", "error", "-i", "-", *stashnet_frames.ONE_FRAME, "-vf", crop, "-f", "image2pipe", *stashnet_frames.JPEG, "-"]
     try:
         out = subprocess.run(cmd, input=image, capture_output=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as e:
@@ -843,7 +830,7 @@ def identify(conn, args):
     video, frames around the moment are added: each face on screen is followed through them (the most alike face
     per frame) and scored by its person's average face over that track, which is steadier than one frame and
     ignores other people in the clip. One threshold for everyone."""
-    gallery = core.Gallery(conn)
+    gallery = stashnet_gallery.Gallery(conn)
     exclude = {str(i) for i in args.get("exclude_ids") or []}
     limit = int(args.get("limit") or 3)
     genders = core.parse_genders(args["genders"]) if args.get("genders") else core.SUGGEST_GENDERS
@@ -855,7 +842,7 @@ def identify(conn, args):
     def answer(problem, faces=(), frames=0):
         return {"problem": problem, "faces": list(faces), "frames": frames}
 
-    index = core.load_index(stash, gallery)
+    index = stashnet_gallery.load_index(stash, gallery)
     if index is None:
         return answer("gallery_empty")
     try:
@@ -912,14 +899,14 @@ def identify_frames(stash, args, item):
     most (its JPEG isn't kept: a face found there has a box); without one, all frames are read from the item's
     file (no faces on screen then, since the caller has no image to put boxes on)."""
     if args.get("image"):
-        current = core.ml_faces(base64.b64decode(args["image"]))
+        current = stashnet_ml.ml_faces(base64.b64decode(args["image"]))
         read = clip_faces(clip_frames(stash, item))
         frames = [current] + [faces for faces, _ in read]
         return current, frames, [CURRENT_WEIGHT] + [1.0] * (len(frames) - 1), [None] + [image for _, image in read]
     targets = item_frames(stash, item)
     if not targets:
         return [], None, [], []  # no such item, or no file to read
-    if not core.ml_reachable():
+    if not stashnet_ml.ml_reachable():
         return None
     read = clip_faces(targets)
     if not read:
@@ -1015,7 +1002,7 @@ def scene_picture(stash, _item_id, item):
         return None
     at = item.get("at")
     at = at if isinstance(at, (int, float)) and 0 <= at <= file["duration"] else file["duration"] / 2
-    return core.extract_frame(file["path"], round(at, 1), core.SEARCH_SCALE)
+    return stashnet_frames.extract_frame(file["path"], round(at, 1), stashnet_frames.SEARCH_SCALE)
 
 
 def same_scene(stash, kind, item_id):
@@ -1063,7 +1050,7 @@ def picture_vector(stash, item, args):
         picture = base64.b64decode(args["image"]) if args.get("image") else item_picture(stash, item)
         if picture is None:
             return None, "unreadable"
-        return core.ml_image_vector(picture), None
+        return stashnet_ml.ml_image_vector(picture), None
     except urllib.error.HTTPError as e:
         return None, ml_problem(e, "search")
     except (urllib.error.URLError, TimeoutError, ConnectionError):
@@ -1160,7 +1147,7 @@ def check_ml(args):
     url = str(args.get("url") or "").strip()
     if not url.startswith(("http://", "https://")):
         return {"reachable": False, "problem": "not_a_url"}
-    return {"reachable": core.ml_reachable(url), "problem": None}
+    return {"reachable": stashnet_ml.ml_reachable(url), "problem": None}
 
 
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")

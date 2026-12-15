@@ -13,6 +13,7 @@ import people
 import search
 
 import stashnet_core as core
+import stashnet_frames
 import stashnet_cuts
 import stashnet_sources
 
@@ -201,7 +202,7 @@ def picture_hash(stash, item):
     if item.get("thumbnail"):
         r = subprocess.run([*args, "-i", "-", *vf], input=stash.get(item["thumbnail"]), capture_output=True, timeout=60)
     else:
-        with core.on_disk(item["path"]) as local:
+        with stashnet_frames.on_disk(item["path"]) as local:
             r = subprocess.run([*args, "-i", local, *vf], capture_output=True, timeout=60)
     rows = stashnet_cuts.dhash_rows(r.stdout)
     return rows[0] if rows else None

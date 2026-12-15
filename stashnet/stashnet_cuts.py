@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 
 import stashnet_core as core
+import stashnet_frames
 
 DUPLICATE_BITS = 10  # most differing bits (of 64) for two frames to count as the same
 DUPLICATE_RATE = 4  # frames per second read from a clip
@@ -50,7 +51,7 @@ def hashes_at(path, at, seconds):
     """Hashes of `seconds` of the clip from `at` seconds in, DUPLICATE_RATE a second. Frames no other frame refers to
     aren't decoded: 1.46x faster on 12 clips, with hashes within 7 bits of every frame decoded (0.4 on average), so
     hashes saved either way still compare."""
-    with core.on_disk(path) as local:
+    with stashnet_frames.on_disk(path) as local:
         r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
                             "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
                             "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
@@ -146,7 +147,7 @@ def _bit_counts(x):
 def unboxed_hashes_at(path, at, seconds):
     """(hashes, has bars) like hashes_at(), but of the picture inside the black bars around it, if any: in a clip
     that's mostly bars, the 9x8 hash of the whole frame is mostly the bars, so different clips hash alike."""
-    with core.on_disk(path) as local:
+    with stashnet_frames.on_disk(path) as local:
         r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
                             "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
                             "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
