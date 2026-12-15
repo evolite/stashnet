@@ -34,7 +34,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`.
 
 ### Paging
 
@@ -354,10 +354,37 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 | `types` | optional | As in `search`. |
 | `limit`, `offset` | optional | As in `search`. |
 | `seed` | optional | An integer. The same one gives the same order again; page with the same one. |
+| `react` | optional | Reactions to note first, as in [`react`](#react): a viewer sends what it saw played along with its next `for_you` call. |
 
 **Response**
 
 The same shape as [`search`](#search), best first.
+
+- Looks watched to the end (from [`react`](#react)) count as liked too, a deleted item's included, fading with age.
+- A picture that looks almost the same as a disliked one (a scene or image rated one star) is left out; one that looks a lot like it comes later.
+
+## react
+
+Notes reactions to items for [`for_you`](#for_you): likes (watched to the end or looped) and dislikes. StashNet keeps each item's look from the search index, so a deleted item still counts. It needs no numpy, so it answers fast ([For You](../features/similar.md#for-you)).
+
+```js
+await ask({ mode: 'react', items: [{ type: 'image', id: '45', signal: 'like' }] });
+await ask({ mode: 'forget_taste' });   // forgets every reaction
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `items` | yes | `[{ type, id, signal }]`: `type` scene, image or marker; `signal` `like`, `dislike` or `clear` (forget that item). |
+
+**Response**
+
+```js
+{ noted }   // how many reactions were kept; forget_taste answers { forgotten: true }
+```
+
+A rating needs no call: rating a scene or image one star (20 or lower) is a dislike, and rating it higher again forgets it, whoever rates it.
 
 ## studio
 

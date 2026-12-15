@@ -22,8 +22,11 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
             is false or Learn your tags (the learnTags setting) is off
   similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
-  for_you   {types?, limit?, seed?} -> like search: what looks most like your rated and O-counted scenes and
-            images, leaving those out; a random sample of them each call, so the order changes
+  for_you   {types?, limit?, seed?, react?} -> like search: what looks most like your rated and O-counted scenes and
+            images and the looks you watched to the end, leaving those out; a random sample of them each call, so the
+            order changes; near copies of a disliked look (rated one star) are left out, look-alikes come later
+  react     {items: [{type, id, signal: like|dislike|clear}]} -> {noted}: reactions for for_you (stashnet_taste);
+            forget_taste -> {forgotten} forgets them all
   duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
@@ -78,6 +81,7 @@ import stashnet_reading  # noqa: E402
 import stashnet_checks  # noqa: E402
 import stashnet_learning  # noqa: E402
 import stashnet_identify  # noqa: E402
+import stashnet_taste  # noqa: E402
 import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
 import stashnet_profile  # noqa: E402
@@ -207,6 +211,7 @@ def hook(conn, context=None):
     """A Stash hook: any add, edit or delete starts the auto-update. A deleted scene, image or marker is noted
     (record_deletion), as the update that follows only asks Stash for what changed."""
     stashnet_indexing.record_deletion(conn, context or {})
+    stashnet_taste.note_rating(conn, context or {})
     return {"queued": core.start_update(conn, edited=True)}
 
 
@@ -311,6 +316,9 @@ def answer(conn, args):
         apply_features(core.data_dir(conn))
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn, args["hookContext"])}))
+            return
+        if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
+            print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))
             return
         for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
             os.environ.setdefault(name, str(core.WORKERS))

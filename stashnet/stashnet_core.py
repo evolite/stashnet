@@ -34,7 +34,7 @@ API = 2  # reported by health; raised when a change breaks callers (2: 0.19 rena
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
-                "overlays"]
+                "overlays", "react", "forget_taste"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"

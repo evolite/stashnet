@@ -47,6 +47,11 @@
           ? "A search for a tag's name finds what your tagged items look like. Adds a few seconds to an update."
           : "Off: a search for a tag's name looks for what the words mean."),
       },
+      forget: {
+        name: "Your taste", docs: "features/similar/#how-it-works", button: "Forget my taste",
+        sub: "For you keeps the look of what you watched to the end in StashGifs and of scenes and images rated one star, even after they're deleted.",
+        title: "Forget your taste?", text: "For you forgets what you watched to the end and what you rated one star. Ratings, O's and hearts stay.",
+      },
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
@@ -288,6 +293,7 @@
       feature.pick && value !== false && value != null && h(FeaturePick, { pick: feature.pick, data, save }),
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
       feature.limit && value !== false && value != null && h(FeatureLimit, { limit: feature.limit, data, save }),
+      feature.forget && value !== false && value != null && h(FeatureForget, { forget: feature.forget }),
       h("div", { className: "small text-muted" }, feature.note),
       searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote));
   }
@@ -324,6 +330,32 @@
         h(Segments, { label: pick.name, multi: true, options: pick.options.map((o) => ({ ...o,
           disabled: chosen.length === 1 && chosen.includes(o.value), title: chosen.length === 1 && chosen.includes(o.value) ? "At least one" : undefined })),
           isOn: (v) => chosen.includes(v), onPick: flip })));
+  }
+
+  // a feature's stored state that can be cleared, under its choices (Visual search: Forget my taste), asked first
+  function FeatureForget({ forget }) {
+    const toast = useToast();
+    const [asking, setAsking] = React.useState(false);
+    async function clear() {
+      setAsking(false);
+      try {
+        await ask({ mode: "forget_taste" });
+        toast.success("For you forgot your taste.");
+      } catch (e) {
+        failed(toast, e);
+      }
+    }
+    return h("div", { className: "stashnet-feature-toggle" },
+      h("div", { className: "stashnet-also small text-muted" }, forget.name, h(Help, { docs: forget.docs, about: forget.name })),
+      h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
+        h("span", { className: "small text-muted" }, forget.sub),
+        h(Button, { size: "sm", variant: "danger", onClick: () => setAsking(true) }, forget.button)),
+      asking && h(Modal, { show: true, onHide: () => setAsking(false) },
+        h(Modal.Header, { closeButton: true }, h(Modal.Title, null, forget.title)),
+        h(Modal.Body, null, forget.text),
+        h(Modal.Footer, null,
+          h(Button, { variant: "secondary", onClick: () => setAsking(false) }, "Cancel"),
+          h(Button, { variant: "danger", onClick: clear }, "Forget"))));
   }
 
   function FeatureToggle({ toggle, data, save }) {

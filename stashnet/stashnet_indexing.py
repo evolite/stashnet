@@ -16,6 +16,7 @@ import people
 import search
 
 import stashnet_core as core
+import stashnet_taste
 import stashnet_frames
 import stashnet_ml
 import stashnet_duplicates
@@ -227,6 +228,7 @@ def update_search_from(conn, auto=False):
     started = time.time()
     unreadable = people.read_json(os.path.join(index.dir, core.FAILED_FILE), {})
     before = people.read_json(os.path.join(index.dir, core.RETRY_FILE), {})
+    stashnet_taste.resolve(conn, index)  # before deleted items are dropped: a reaction to one keeps its look
     deleted = [] if mode == "full" else [item for item in deletions_since(conn, since) if index.has(item)]
     if deleted:
         index.update([], drop=deleted)

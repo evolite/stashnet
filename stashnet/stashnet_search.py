@@ -13,6 +13,7 @@ import stashnet_frames
 import stashnet_ml
 import stashnet_reading
 import stashnet_identify
+import stashnet_taste
 
 
 def ml_text_vector(text):
@@ -142,6 +143,10 @@ def picture_vector(stash, item, args):
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
 FAVORITE_TAG = "StashGifs Favorite"  # the tag StashGifs' heart adds
 FAVORITE_WEIGHT = 1.0  # a heart counts like a top rating
+WATCHED_WEIGHT = 0.6  # a look you watched to the end (StashGifs) counts like a rating of 60, fading with age
+DISLIKE_NEAR = 0.85  # likeness to a disliked look from which a picture is pushed down (about its 100 nearest)
+DISLIKE_SAME = 0.93  # likeness from which it is left out (a near copy)
+DISLIKE_PUSH = 0.1  # how far down a picture at DISLIKE_SAME would be pushed; liked likeness spans about 0.85 to 0.95
 
 
 def liked_items(stash):
@@ -191,12 +196,13 @@ def favorite_items(stash):
             for row in ((data or {}).get(field) or {}).get(rows) or []]
 
 
-def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):
-    """Unit vectors of up to `size` liked items that are in the index, picked at random, a better liked item more
-    often. An item with several frames is the average of them."""
+def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE, looks=()):
+    """Unit vectors of up to `size` liked items that are in the index, and liked looks of the taste store ([(vector,
+    weight)], a deleted item's too), picked at random, a better liked one more often. An item with several frames is
+    the average of them."""
     stored, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in liked])
     weight = {(kind, item_id): w for kind, item_id, w in liked}
-    found = [(vectors[n], weight[item]) for n, item in enumerate(stored)]
+    found = [(vectors[n], weight[item]) for n, item in enumerate(stored)] + list(looks)
     if len(found) > size:
         weights = core.np.array([w for _, w in found])
         found = [found[i] for i in rng.choice(len(found), size, replace=False, p=weights / weights.sum())]
@@ -211,14 +217,33 @@ def for_you(conn, args):
     index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "results": [], "total": 0}
+    if args.get("react"):
+        stashnet_taste.react(conn, {"items": args["react"]})
     liked, liked_markers = liked_items(core.Stash(conn))
-    sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")))
+    watched, disliked = stashnet_taste.taste(conn, index)
+    looks = [(vector, WATCHED_WEIGHT * weight) for _, weight, vector in watched]
+    sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")), looks=looks)
     if not sample:
         return {"problem": "nothing_liked", "results": [], "total": 0}
     sample = core.np.stack(sample).T
-    exclude = {(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+    exclude = ({(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+               | {tuple(item.split(":", 1)) for item, _, _ in disliked})
     types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
-    return {"problem": None,
-            "results": index.rank_by(lambda vectors: (vectors @ sample).max(axis=1), types,
-                                     offset + limit, exclude)[offset:],
-            "total": index.count(types, exclude)}
+    score = for_you_score(sample, core.np.stack([vector for _, _, vector in disliked]).T if disliked else None)
+    results = [r for r in index.rank_by(score, types, offset + limit, exclude) if r["score"] > -1]
+    return {"problem": None, "results": results[offset:], "total": index.count(types, exclude)}
+
+
+def for_you_score(sample, disliked):
+    """Each picture's likeness to its closest liked look, pushed down by DISLIKE_PUSH as it nears a disliked look
+    (from DISLIKE_NEAR) and left out (-2) from DISLIKE_SAME."""
+    np = core.np
+
+    def score(vectors):
+        best = (vectors @ sample).max(axis=1)
+        if disliked is None:
+            return best
+        near = (vectors @ disliked).max(axis=1)
+        push = np.clip((near - DISLIKE_NEAR) / (DISLIKE_SAME - DISLIKE_NEAR), 0.0, 1.0) * DISLIKE_PUSH
+        return np.where(near >= DISLIKE_SAME, -2.0, best - push)
+    return score
