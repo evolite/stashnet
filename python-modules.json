@@ -21,6 +21,7 @@
     "stashnet_learning",
     "stashnet_identify",
     "stashnet_search",
+    "stashnet_profile",
     "stashnet"
   ],
   "keep": {

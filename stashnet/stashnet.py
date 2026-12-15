@@ -79,6 +79,7 @@ import stashnet_checks  # noqa: E402
 import stashnet_learning  # noqa: E402
 import stashnet_identify  # noqa: E402
 import stashnet_search  # noqa: E402
+import stashnet_profile  # noqa: E402
 
 
 def search_choice(value):
@@ -298,6 +299,11 @@ def run_task(conn, mode, run):
 def main():
     payload = json.load(sys.stdin)
     conn, args = payload.get("server_connection") or {}, payload.get("args") or {}
+    stashnet_profile.run(core.data_dir(conn), args, lambda: answer(conn, args))
+
+
+def answer(conn, args):
+    """Prints StashNet's answer to `args`, a hook's or a mode's."""
     mode = args.get("mode", "health")
     try:
         configure(core.Stash(conn))

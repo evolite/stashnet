@@ -99,6 +99,14 @@ Run by auto-update, each update asks Stash only for what changed since it last l
 - **Raise it** (say to 600) if you often pause between searches.
 - **`0`** keeps models loaded: instant answers, most RAM all the time.
 
+## Profiling a call
+
+For developers: create an empty file `profile.on` in `<stash config>/stashnet/`, and while it's there each call adds a line to `profile.jsonl` beside it.
+
+- **What's in a line:** the mode and its arguments, the seconds the call took, the seconds its process ran (Python starting and imports too), and the 15 slowest functions, counted with what they called (`total`) and on their own (`own`).
+- **Cost:** calls run a little slower while it's on. Delete `profile.on` when done.
+- **Size:** past 20 MB the log moves to `profile.jsonl.1`.
+
 ## How it got faster
 
 What got faster, and what was tried and left out.
