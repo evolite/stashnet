@@ -78,6 +78,7 @@ import stashnet_reading  # noqa: E402
 import stashnet_checks  # noqa: E402
 import stashnet_learning  # noqa: E402
 import stashnet_identify  # noqa: E402
+import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
 import stashnet_profile  # noqa: E402
 
@@ -329,13 +330,14 @@ def answer(conn, args):
                     "studio": lambda: stashnet_reading.studio(conn, args),
                     "text": lambda: stashnet_reading.text_mode(conn, args),
                     "unmatched": lambda: stashnet_reading.unmatched_mode(conn, args),
+                    "overlays": lambda: stashnet_overlays.overlays(conn, args),
                     "sources": lambda: stashnet_sources.list_sources(conn),
                     "add_index": lambda: stashnet_sources.add_index(conn, args),
                     "remove_index": lambda: stashnet_sources.remove_index(conn, args),
                     "check_ml": lambda: check_ml(args)}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if core.np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml"):
+        if core.np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml", "overlays"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
         setup = not args.get("auto") and not_set_up(core.data_dir(conn), mode)

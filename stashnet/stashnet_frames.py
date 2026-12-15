@@ -238,15 +238,15 @@ def video_frames(path, times, start, end, one_run_upto):
     return frames or extract_frames(path, times, start, end, keyframes=False)
 
 
-def extract_frames(path, times, start, end, keyframes=True):
+def extract_frames(path, times, start, end, keyframes=True, scale=SEARCH_SCALE):
     """[(second, jpeg)]: one ffmpeg run over `start` to `end` keeping the first frame (keyframe when `keyframes`)
-    at or after each of `times`, with the second it is at; a frame two times land on comes once."""
+    at or after each of `times`, with the second it is at, scaled by `scale`; a frame two times land on comes once."""
     rel = [round(t - start, 3) for t in sorted(times)]
     pick = "+".join(f"gte(t,{r})*lt(if(isnan(prev_selected_t),-1,prev_selected_t),{r})" for r in rel)
     with on_disk(path) as local:  # frames come down a pipe, not into files: ffmpeg stops when StashNet is killed
         cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
                *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", local,
-               "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-f", "image2pipe",
+               "-vf", f"select='{pick}',showinfo,{scale}", "-fps_mode", "passthrough", "-f", "image2pipe",
                "-c:v", "mjpeg", "-q:v", "3", "-"]
         out = core.run(cmd, capture_output=True, timeout=120)
     log_text = out.stderr.decode(errors="replace")

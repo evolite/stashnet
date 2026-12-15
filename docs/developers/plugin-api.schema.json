@@ -72,6 +72,10 @@
     "unmatched": {
       "args": "#/$defs/UnmatchedArgs",
       "answer": "#/$defs/UnmatchedAnswer"
+    },
+    "overlays": {
+      "args": "#/$defs/OverlaysArgs",
+      "answer": "#/$defs/OverlaysAnswer"
     }
   },
   "oneOf": [
@@ -122,6 +126,9 @@
     },
     {
       "$ref": "#/$defs/UnmatchedArgs"
+    },
+    {
+      "$ref": "#/$defs/OverlaysArgs"
     }
   ],
   "$defs": {
@@ -2304,6 +2311,97 @@
           "description": "The handle, 'r/<subreddit>' or the studio's name."
         }
       }
+    },
+    "OverlaysArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "overlays"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "every": {
+          "type": "number",
+          "minimum": 0.25,
+          "description": "Seconds between the frames read. Default 1."
+        }
+      },
+      "required": [
+        "mode",
+        "item"
+      ]
+    },
+    "OverlaysAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "duration": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Seconds; null for a still image."
+        },
+        "every": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Seconds between the frames read: the asked every, or more for a long video; null for a still image."
+        },
+        "frames": {
+          "type": "integer",
+          "description": "How many frames were read."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "The reading seen most."
+              },
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4,
+                "description": "[x1, y1, x2, y2] as shares of the width and height, 0 to 1, from the top left."
+              },
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              },
+              "seen": {
+                "type": "integer",
+                "description": "In how many frames it was read."
+              }
+            },
+            "required": [
+              "text",
+              "box",
+              "start",
+              "end",
+              "seen"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "duration",
+        "every",
+        "frames",
+        "items"
+      ]
     }
   }
 }

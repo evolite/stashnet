@@ -22,6 +22,7 @@
     "stashnet_checks",
     "stashnet_learning",
     "stashnet_identify",
+    "stashnet_overlays",
     "stashnet_search",
     "stashnet_profile",
     "stashnet"

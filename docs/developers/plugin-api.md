@@ -34,7 +34,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
 
 ### Paging
 
@@ -508,6 +508,46 @@ await ask({ mode: 'unmatched', min_items: 20 });
 - Only short lines count (one or two words), as a watermark reads. Captions, numbers, account handles and words under 5 letters don't.
 - Overlay and ad words that name nobody (Lovense, level, queue, promo code) are left out.
 - Once you add the studio or alias, [`studio`](#studio) finds it in all those items; nothing is read again.
+
+## overlays
+
+The text on screen in one video, where it is and when: an ad, a watermark or a handle overlaid on it, for a tool that covers it. Unlike [`text`](#text) it reads the file itself, a frame a second, so it takes about a quarter of the video's length (15 s for a minute-long clip) and finds text that shows only for a moment. Needs **Text reading** on.
+
+```js
+await ask({ mode: 'overlays', item: 'http://localhost:9999/scenes/123' });
+await ask({ mode: 'overlays', item: { type: 'image', id: 456 }, every: 0.5 });   // a clip, twice a second
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | yes | One scene, or an image (a clip or a still), as `{type, id}` or a Stash link. |
+| `every` | optional | Seconds between the frames read, 0.25 or more. Default 1. A video is read in 600 frames at most, so a long one is read further apart. |
+
+**Response**
+
+```js
+{
+  problem,            // null, ocr_off
+  duration,           // seconds; null for a still image
+  every,              // seconds between the frames read; null for a still image
+  frames,             // how many frames were read
+  items: [
+    {
+      text,           // the reading seen most: 'u/GiannaJ'
+      box,            // [x1, y1, x2, y2] as shares of the width and height, from the top left
+      start, end,     // seconds it is on screen: from half a frame before it was first read to half a frame after the last
+      seen,           // in how many frames it was read
+    },
+  ],
+}
+```
+
+- A line read again in about the same place, or with the same letters, within 5 frames is the same overlay; its box takes in every place it was read, so a moving banner's box covers its whole path.
+- Lines with no letters or digits (emoji, OCR's guesses at a picture) are left out.
+- A still image gives each line once, with `start` and `end` 0.
+- Without `item`, or with a marker, it's a GraphQL error.
 
 ### The matching and the index format as a Python library
 

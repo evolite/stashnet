@@ -60,6 +60,20 @@ def ml_text(image_bytes):
     return [t for t in found.get("text") or [] if str(t).strip()]
 
 
+def ml_text_boxes(image_bytes):
+    """The text OCR reads in a picture with where it is: [(text, [x1, y1, x2, y2] as shares of the width and
+    height)], in reading order. Immich ML gives each line's four corners, x and y, one line after another."""
+    found = ml_predict(OCR_ENTRIES, image_bytes=image_bytes).get("ocr") or {}
+    corners = found.get("box") or []
+    out = []
+    for k, line in enumerate(found.get("text") or []):
+        quad = corners[8 * k:8 * k + 8]
+        if str(line).strip() and len(quad) == 8:
+            xs, ys = quad[0::2], quad[1::2]
+            out.append((str(line), [round(min(xs), 4), round(min(ys), 4), round(max(xs), 4), round(max(ys), 4)]))
+    return out
+
+
 def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
     """Returns [(box, unit embedding)] from Immich ML, highest-confidence face first."""
     entries = {
