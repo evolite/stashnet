@@ -177,9 +177,11 @@
   // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.
   // a row's check is being made: Stash's own LoadingIndicator, where the badge goes
   const Loading = api.components?.LoadingIndicator;
+  // in the box a state icon takes, so a name doesn't move when its check is done
   function Busy() {
-    if (Loading) return h(Loading, { inline: true, small: true, message: "" });
-    return BS.Spinner ? h(BS.Spinner, { animation: "border", size: "sm", role: "status" }) : h(Badge, { state: "info" }, "…");
+    if (!Loading && !BS.Spinner) return h(Badge, { state: "info" }, "…");
+    return h("span", { className: "stashnet-state" }, Loading ? h(Loading, { inline: true, small: true, message: "" })
+      : h(BS.Spinner, { animation: "border", size: "sm", role: "status" }));
   }
 
   // `bare`: a row with no state, and no room left for one
