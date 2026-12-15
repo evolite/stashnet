@@ -16,6 +16,7 @@ import stashnet_identify
 EVERY = 1.0  # seconds between the frames read
 MIN_EVERY = 0.25
 MAX_FRAMES = 600  # a longer video is read further apart: ~1 s of OCR a frame
+MIN_FRAMES = 20  # a short clip is read more often than every EVERY s (MIN_EVERY at most): 3 frames missed half its text
 GAP = 5  # an overlay OCR misses in up to this many frames in a row is still the same one
 SAME_PLACE = 0.3  # how much two boxes must overlap (intersection over union) to be the same overlay
 
@@ -25,7 +26,8 @@ def overlays(conn, args):
     item = stashnet_reading.item_arg(args, "overlays")
     if item is None:
         raise ValueError("overlays needs an item: {type: scene|image, id} or its Stash link")
-    every = float(args["every"]) if args.get("every") is not None else EVERY
+    asked = float(args["every"]) if args.get("every") is not None else None
+    every = EVERY if asked is None else asked
     if every < MIN_EVERY:
         raise ValueError(f"every is {MIN_EVERY} seconds or more, not {every}")
     if not core.READ_TEXT:
@@ -38,6 +40,8 @@ def overlays(conn, args):
         lines = stashnet_ml.ml_text_boxes(stashnet_frames.extract_frame(file["path"], None))
         found = [{"text": line, "box": box, "start": 0, "end": 0, "seen": 1} for line, box in lines]
         return {"problem": None, "duration": None, "every": None, "frames": 1, "items": found}
+    if asked is None:
+        every = min(every, max(MIN_EVERY, duration / MIN_FRAMES))
     every = max(every, duration / MAX_FRAMES)
     count = max(1, int(duration / every))
     times = [round(every * (k + 0.5), 2) for k in range(count)]
@@ -70,7 +74,9 @@ def overlap(a, b):
 def tracks(readings, every, duration):
     """The overlays in `readings`: a line read again in about the same place within GAP frames is the same overlay.
     Its box takes in every place it was read (a moving banner's whole path), its text is the reading seen most,
-    and it runs from half a frame before it was first read to half a frame after the last."""
+    and it runs from half a frame before it was first read to half a frame after the last, or to the end when the
+    last frame read has it."""
+    final = readings[-1][0] if readings else 0
     found = []
     for at, lines in readings:
         for line, box in lines:
@@ -89,5 +95,6 @@ def tracks(readings, every, duration):
                 found.append({"key": key, "box": list(box), "at": box, "first": at, "last": at, "seen": 1,
                               "texts": collections.Counter([line])})
     return [{"text": t["texts"].most_common(1)[0][0], "box": t["box"],
-             "start": round(max(0.0, t["first"] - every / 2), 2), "end": round(min(duration, t["last"] + every / 2), 2),
+             "start": round(max(0.0, t["first"] - every / 2), 2),
+             "end": round(duration if t["last"] >= final else min(duration, t["last"] + every / 2), 2),
              "seen": t["seen"]} for t in sorted(found, key=lambda t: (t["first"], t["box"][1]))]

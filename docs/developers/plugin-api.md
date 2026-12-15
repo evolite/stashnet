@@ -550,7 +550,7 @@ await ask({ mode: 'overlays', item: { type: 'image', id: 456 }, every: 0.5 });  
 | Argument | Required | Meaning |
 |---|---|---|
 | `item` | yes | One scene, or an image (a clip or a still), as `{type, id}` or a Stash link. |
-| `every` | optional | Seconds between the frames read, 0.25 or more. Default 1. A video is read in 600 frames at most, so a long one is read further apart. |
+| `every` | optional | Seconds between the frames read, 0.25 or more. Default 1, or less for a clip under 20 s, so it is read in at least 20 frames (4 a second at most). A video is read in 600 frames at most, so a long one is read further apart. |
 
 **Response**
 
@@ -564,7 +564,8 @@ await ask({ mode: 'overlays', item: { type: 'image', id: 456 }, every: 0.5 });  
     {
       text,           // the reading seen most: 'u/GiannaJ'
       box,            // [x1, y1, x2, y2] as shares of the width and height, from the top left
-      start, end,     // seconds it is on screen: from half a frame before it was first read to half a frame after the last
+      start, end,     // seconds it is on screen: from half a frame before it was first read to half a frame after the
+                      // last, or to the end of the video when the last frame read has it
       seen,           // in how many frames it was read
     },
   ],
