@@ -40,7 +40,7 @@ HANDLE_PATHS = ("u", "user", "users", "model", "models", "pornstar", "pornstars"
 HANDLE_PREFIXES = (
     ("reddit", r"/?u\s?/"),             # u/ann, /u/ann
     ("instagram", r"(?:ig|insta)\s?:"),  # IG: ann, insta:ann
-    ("onlyfans", r"of\s?:"),             # OF: ann
+    ("onlyfans", r"(?-i:OF)\s?:"),       # OF: ann; capitals only, so 'Best of: Mary' gives none
     ("twitter", r"x\.com\s?/"),          # x.com/ann
 )
 
@@ -257,7 +257,8 @@ def handles(texts, hosts):
             spans += [m.span() for m in hits]
         for host, handle in found:
             handle = handle.rstrip(".-")
-            if normalise(handle) in hosts or len(normalise(handle)) < 3 or normalise(handle) in seen:
+            key = normalise(handle)
+            if key in hosts or key in HANDLE_PATHS or len(key) < 3 or key in seen:  # 'pornhub.com/model': no one
                 continue
             seen.add(normalise(handle))
             out.append({"host": host, "handle": handle})
