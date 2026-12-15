@@ -581,7 +581,7 @@
       accuracy: "reference/accuracy/#speed-or-accuracy", performance: "reference/performance/#first-updates",
       quality: "Right performer", qualityFrom: 70,
       gives: "Performer suggestions: suggests performers for a frame, a scene or an image.",
-      note: "Performer model: 1–2 GB of RAM, ~1 GB of GPU memory.",
+      note: "Performer model: 1–2 GB of RAM, ~1 GB of GPU memory. A change of level keeps what was learned: a higher one reads only what's missing, and High reads again from your files what was read from previews.",
       options: [
         { value: "off", name: "Off" },
         { value: "databases", name: "Indexes only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
