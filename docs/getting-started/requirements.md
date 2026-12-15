@@ -30,7 +30,7 @@ What StashNet needs, for a library of ~800 scenes, 12,800 images and 2,800 marke
 ## GPU
 
 - Speeds up the first update: minutes instead of hours or a day ([First updates](../reference/performance.md#first-updates)).
-- On a NAS or slow CPU, choose Performers **Quick** ([Speed or accuracy](../features/performers.md#speed-or-accuracy)).
+- On a NAS or slow CPU, choose Performers **Low** ([Speed or accuracy](../features/performers.md#speed-or-accuracy)).
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
 - **Windows:** NVIDIA with Immich ML in Docker; AMD and Intel with stashnet-ml (DirectML).
 - **Mac:** the Apple GPU and Neural Engine with stashnet-ml; Immich ML in Docker uses the CPU.
@@ -55,10 +55,10 @@ StashNet reads the sprites, covers, previews and thumbnails Stash has made, not 
 
 | Item | Visual search | Performers | Text reading |
 |---|---|---|---|
-| Scene | Sprite tiles: 81 (Full), 27 (Improved) or 9 (Quick); 3–12 frames of the file without a sprite | Cover, up to 4 marker screenshots, then frames of its preview (of the file with Full): 5 in all | 5 frames of the file (of its preview with Quick) |
+| Scene | Sprite tiles: 81 (High), 27 (Medium) or 9 (Low); 3–12 frames of the file without a sprite | Cover, up to 4 marker screenshots, then frames of its preview (of the file with High): 5 in all | 5 frames of the file (of its preview with Low) |
 | Marker | Screenshot, plus a frame every 4 seconds to its end (3–8) | Through its scene | – |
-| Clip | A frame every 4 seconds of the file (3–8; at most 3 with Improved, 2 with Quick) | 4 frames of its preview (of the file with Full) | 5 frames of the file |
-| Still image | Thumbnail | Thumbnail (the file with Full) | The file (its thumbnail with Quick) |
+| Clip | A frame every 4 seconds of the file (3–8; at most 3 with Medium, 2 with Low) | 4 frames of its preview (of the file with High) | 5 frames of the file |
+| Still image | Thumbnail | Thumbnail (the file with High) | The file (its thumbnail with Low) |
 
 - Any file Stash can play works.
 - On a NAS, reading files means reading over the network.

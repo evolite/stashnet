@@ -21,19 +21,19 @@
   <rect x="42" y="105" width="22.8" height="18" rx="4" fill="#0f9960"/>
   <text class="i" x="53.4" y="118" text-anchor="middle">On</text>
   <text class="rb" x="80" y="119">Performers</text>
-  <text class="s" x="165.9" y="119">Full</text>
+  <text class="s" x="165.9" y="119">High</text>
   <text class="s" x="361.333" y="119" text-anchor="end">▾</text>
   <rect x="383.333" y="94" width="343.333" height="40" rx="9" class="card"/>
   <rect x="395.333" y="105" width="22.8" height="18" rx="4" fill="#0f9960"/>
   <text class="i" x="406.733" y="118" text-anchor="middle">On</text>
   <text class="rb" x="433.333" y="119">Visual search</text>
-  <text class="s" x="529.533" y="119">Full</text>
+  <text class="s" x="529.533" y="119">High</text>
   <text class="s" x="714.667" y="119" text-anchor="end">▾</text>
   <rect x="736.667" y="94" width="343.333" height="40" rx="9" class="card"/>
   <rect x="748.667" y="105" width="22.8" height="18" rx="4" fill="#0f9960"/>
   <text class="i" x="760.067" y="118" text-anchor="middle">On</text>
   <text class="rb" x="786.667" y="119">Text reading</text>
-  <text class="s" x="878.667" y="119">Full</text>
+  <text class="s" x="878.667" y="119">High</text>
   <text class="s" x="1068" y="119" text-anchor="end">▾</text>
   <text class="h" x="30" y="168">Tasks</text>
   <circle cx="88" cy="163" r="7.5" fill="#8a9ba8"/>

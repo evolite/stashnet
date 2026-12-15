@@ -4,11 +4,11 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Speed or accuracy
 
-![Performers choices, right and wrong performer on top: Instant (indexes only) 79.7% right and 15.3% wrong; Quick 91.2% and 6.2% (recommended); Improved 92.9% and 4.7%; Full 93.2% and 4.7%.](../accuracy-choices.svg)
+![Performers choices, right and wrong performer on top: Indexes only 79.7% right and 15.3% wrong; Low 91.2% and 6.2% (recommended); Medium 92.9% and 4.7%; High 93.2% and 4.7%.](../accuracy-choices.svg)
 
-- **Quick** is the one to pick.
-- **Improved** is about as good, but reads more of your library.
-- **Instant** when nothing is learned from your library.
+- **Low** is the one to pick.
+- **Medium** is about as good, but reads more of your library.
+- **Indexes only** when nothing is learned from your library.
 - With a large performer index alongside, the choice matters less.
 
 ## Thresholds
@@ -29,10 +29,10 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Visual search levels
 
-![Visual search levels, search quality against Full and the first update on a GPU: Quick 95% and about 9 minutes; Improved 97% and about 14 minutes (recommended); Full 100% and about 29 minutes.](../accuracy-levels.svg)
+![Visual search levels, search quality against High and the first update on a GPU: Low 95% and about 9 minutes; Medium 97% and about 14 minutes (recommended); High 100% and about 29 minutes.](../accuracy-levels.svg)
 
-- **Improved** is the one to pick: 97% of the quality in half the time.
-- Lower levels place a moment less exactly: ~30 s (Full), ~1 min (Improved), ~4 min (Quick).
+- **Medium** is the one to pick: 97% of the quality in half the time.
+- Lower levels place a moment less exactly: ~30 s (High), ~1 min (Medium), ~4 min (Low).
 
 ## Search by your tags
 
@@ -48,9 +48,9 @@ What each feature gets right on a real library, and which choice to pick.
 
 ## Text from previews or files
 
-![Text reading, the studio of 60 scenes from the text read: Full 38 right, 6 wrong, 16 none named (recommended); Quick (previews) 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
+![Text reading, the studio of 60 scenes from the text read: High 38 right, 6 wrong, 16 none named (recommended); Low (previews) 32 right, 6 wrong, 22 none named.](../accuracy-text-sources.svg)
 
-- **Full** names more studios; **Quick** avoids network reads on a NAS.
+- **High** names more studios; **Low** avoids network reads on a NAS.
 
 ## The model
 

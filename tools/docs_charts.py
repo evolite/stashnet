@@ -153,8 +153,8 @@ def idle_memory():
 
 # Each Performers choice as it ships: right and wrong performer on top; the chosen default in colour
 def choices():
-    rows = [("Instant", 79.7, 15.3, False), ("Quick", 91.2, 6.2, True),
-            ("Improved", 92.9, 4.7, False), ("Full", 93.2, 4.7, False)]
+    rows = [("Indexes only", 79.7, 15.3, False), ("Low", 91.2, 6.2, True),
+            ("Medium", 92.9, 4.7, False), ("High", 93.2, 4.7, False)]
     W, L, top, bh, gap = 760, 210, 74, 22, 16
     p1, p2 = (L, 480), (520, 720)  # right from 70 to 100%, wrong from 0 to 20%
     b = [f'<text x="20" y="26" class="t">Performers choices</text>',
@@ -175,15 +175,15 @@ def choices():
             b.append(f'<path d="M{x0} {y} H{x0+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{x0} Z" fill="{colour}"/>')
             b.append(f'<text x="{x0+w+6}" y="{y+16}" class="{"b" if chosen else "m"} s">{text}</text>')
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">recommended in colour</text>')
-    svg("accuracy-choices.svg", W, bottom + 56, "Performers choices, right and wrong performer on top: Instant (indexes only) 79.7% right and 15.3% wrong; Quick 91.2% and 6.2% (recommended); Improved 92.9% and 4.7%; Full 93.2% and 4.7%.", b)
+    svg("accuracy-choices.svg", W, bottom + 56, "Performers choices, right and wrong performer on top: Indexes only 79.7% right and 15.3% wrong; Low 91.2% and 6.2% (recommended); Medium 92.9% and 4.7%; High 93.2% and 4.7%.", b)
 
 # Each Visual search level: search quality against the GPU's first update; the recommended level in colour
 def levels():
-    rows = [("Quick", 95, 9, False), ("Improved", 97, 14, True), ("Full", 100, 29, False)]
+    rows = [("Low", 95, 9, False), ("Medium", 97, 14, True), ("High", 100, 29, False)]
     W, L, top, bh, gap = 760, 150, 74, 22, 16
     p1, p2 = (L, 400), (480, 680)  # quality from 90 to 100%, minutes from 0 to 30
     b = [f'<text x="20" y="26" class="t">Visual search levels</text>',
-         f'<text x="{p1[0]}" y="{top-18}" class="m s">search quality, against Full</text>',
+         f'<text x="{p1[0]}" y="{top-18}" class="m s">search quality, against High</text>',
          f'<text x="{p2[0]}" y="{top-18}" class="m s">first update on a GPU</text>']
     bottom = top + 3 * (bh + gap) - gap
     for v in (90, 95, 100):
@@ -200,11 +200,11 @@ def levels():
             b.append(f'<path d="M{x0} {y} H{x0+w-4} a4 4 0 0 1 4 4 V{y+bh-4} a4 4 0 0 1 -4 4 H{x0} Z" fill="{colour}"/>')
             b.append(f'<text x="{x0+w+6}" y="{y+16}" class="{"b" if chosen else "m"} s">{text}</text>')
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">quality from 90% · recommended in colour</text>')
-    svg("accuracy-levels.svg", W, bottom + 56, "Visual search levels, search quality against Full and the first update on a GPU: Quick 95% and about 9 minutes; Improved 97% and about 14 minutes (recommended); Full 100% and about 29 minutes.", b)
+    svg("accuracy-levels.svg", W, bottom + 56, "Visual search levels, search quality against High and the first update on a GPU: Low 95% and about 9 minutes; Medium 97% and about 14 minutes (recommended); High 100% and about 29 minutes.", b)
 
 # Text reading from previews or files: each scene's studio right, wrong or not named, stacked to 60
 def text_sources():
-    rows = [("Full", 38, 6, 16, True), ("Quick", 32, 6, 22, False)]
+    rows = [("High", 38, 6, 16, True), ("Low", 32, 6, 22, False)]
     W, L, R, top, bh, gap = 760, 150, 40, 74, 24, 18
     pw = W - L - R
     X = lambda n: L + pw * n / 60
@@ -224,6 +224,6 @@ def text_sources():
             b.append(f'<text x="{(X(x)+X(x+n))/2}" y="{y+17}" class="b s" text-anchor="middle" style="fill:{ink}">{n}</text>')
             x += n
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">60 scenes, 46 studios · a sister studio counts as wrong · recommended in bold</text>')
-    svg("accuracy-text-sources.svg", W, bottom + 56, "Text reading, the studio of 60 scenes from the text read: Full 38 right, 6 wrong, 16 none named (recommended); Quick (previews) 32 right, 6 wrong, 22 none named.", b)
+    svg("accuracy-text-sources.svg", W, bottom + 56, "Text reading, the studio of 60 scenes from the text read: High 38 right, 6 wrong, 16 none named (recommended); Low (previews) 32 right, 6 wrong, 22 none named.", b)
 
 model(); tags(); performance(); first_update(); idle_memory(); choices(); levels(); text_sources()

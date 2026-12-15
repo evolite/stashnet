@@ -12,9 +12,9 @@ StashNet reads every marker, clip, image and scene once and saves what each look
 
 Chosen under **Visual search** on the StashNet page. Markers are read in full at every level; lower levels read fewer moments of each scene and frames of each clip.
 
-- **Full:** 100% search quality, 81 moments of each scene.
-- **Improved:** 97%, in about half the time. Pick this on a CPU.
-- **Quick:** 95%. Pick this on a NAS.
+- **High:** 100% search quality, 81 moments of each scene.
+- **Medium:** 97%, in about half the time. Pick this on a CPU.
+- **Low:** 95%. Pick this on a NAS.
 - A change of level reads scenes and clips again, reusing pictures already read.
 
 Measured in [Accuracy](../reference/accuracy.md#visual-search-levels).

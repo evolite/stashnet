@@ -573,7 +573,7 @@
   // Features: what StashNet does, each chosen on Tools → StashNet and saved as a plugin setting. A feature that's
   // off reads nothing and loads no model. A choice's `work` is what its first update reads for this library (frames
   // or pictures), compared between choices; `quality` is measured (Accuracy).
-  // Text reading's first Read text against Visual search's Full: ~2 s a scene or image, 1.9 pictures a second
+  // Text reading's first Read text against Visual search's High: ~2 s a scene or image, 1.9 pictures a second
   const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const FEATURES = [
     {
@@ -584,14 +584,14 @@
       note: "Performer model: 1–2 GB of RAM, ~1 GB of GPU memory.",
       options: [
         { value: "off", name: "Off" },
-        { value: "databases", name: "Instant", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
-          reads: "Nothing from your library: suggestions come only from the performer indexes you add, wrong about 2.5 times as often as Quick." },
-        { value: "one", name: "Quick", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 6 * c.performers,
+        { value: "databases", name: "Indexes only", tag: "For a NAS", source: "none", good: "Basic", time: "Nothing read", quality: 80,
+          reads: "Nothing from your library: suggestions come only from the performer indexes you add, wrong about 2.5 times as often as Low." },
+        { value: "one", name: "Low", recommended: true, tag: "For a CPU or NAS", source: "generated", good: "Good", time: "Fast", quality: 91, work: (c) => 6 * c.performers,
           reads: "Each performer's profile picture and one scene where they're alone." },
-        { value: "previews", name: "Improved", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 53 * c.performers,
-          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at 640 px: about 9× the frames of Quick." },
-        { value: "all", name: "Full", tag: "For local files", source: "files", good: "Best", time: "Slow, slower on a NAS", quality: 93.2, work: (c) => 53 * c.performers,
-          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at full size: twice the pictures of Improved, about as often right." },
+        { value: "previews", name: "Medium", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 53 * c.performers,
+          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at 640 px: about 9× the frames of Low." },
+        { value: "all", name: "High", tag: "For local files", source: "files", good: "Best", time: "Slow, slower on a NAS", quality: 93.2, work: (c) => 53 * c.performers,
+          reads: "Each performer's profile picture, up to 8 scenes and 12 images, at full size: twice the pictures of Medium, about as often right." },
       ],
     },
     {
@@ -622,12 +622,12 @@
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
         { value: false, name: "Off" },
-        { value: "quick", name: "Quick", tag: "For a CPU or NAS", source: "mixed", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
+        { value: "quick", name: "Low", tag: "For a CPU or NAS", source: "mixed", good: "Good", time: "Fast", work: (c) => 9 * c.scenes + 6.3 * c.markers + 2 * c.images,
           quality: 95, reads: "9 moments of each scene, up to 2 frames of a clip, every marker: the smallest index. A moment is found to within ~4 min." },
-        { value: "fewer", name: "Improved", recommended: true, tag: "For a CPU", source: "mixed", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
-          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, every marker: about half the pictures of Full. A moment is found to within ~1 min." },
-        { value: "all", name: "Full", tag: "Needs a GPU", source: "mixed", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
-          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip, every marker: 3× the pictures of Quick. A moment is found to within ~30 s." },
+        { value: "fewer", name: "Medium", recommended: true, tag: "For a CPU", source: "mixed", good: "Better", time: "Medium", work: (c) => 27 * c.scenes + 6.3 * c.markers + 3 * c.images,
+          quality: 97, reads: "27 moments of each scene, up to 3 frames of a clip, every marker: about half the pictures of High. A moment is found to within ~1 min." },
+        { value: "all", name: "High", tag: "Needs a GPU", source: "mixed", good: "Best", time: "Slow", work: (c) => 81 * c.scenes + 6.3 * c.markers + 5.8 * c.images,
+          quality: 100, reads: "81 moments of each scene, up to 8 frames of a clip, every marker: 3× the pictures of Low. A moment is found to within ~30 s." },
       ],
     },
     {
@@ -650,13 +650,13 @@
       },
       options: [
         { value: false, name: "Off" },
-        // text takes ~2 s a scene or image on 4 CPU cores; its time is drawn against Visual search's Full
+        // text takes ~2 s a scene or image on 4 CPU cores; its time is drawn against Visual search's High
         // (1.9 pictures a second), so the two features' bars compare. Studio named: 60 scenes with a known studio,
         // from previews 32 right, from the files 38 (Accuracy)
-        { value: "previews", name: "Quick", tag: "For a NAS", source: "previewsClips", quality: 53,
+        { value: "previews", name: "Low", tag: "For a NAS", source: "previewsClips", quality: 53,
           good: "Good", time: "~2 s an item", timeShare: textTime,
           reads: "5 frames of each scene and clip, and each image, at 640 px: small watermarks are missed more often." },
-        { value: "files", name: "Full", recommended: true, source: "files", quality: 63, good: "Better",
+        { value: "files", name: "High", recommended: true, source: "files", quality: 63, good: "Better",
           time: "~2 s an item", timeShare: textTime,
           reads: "5 frames of each scene and clip, and each image, at full size: the most studios named." },
       ],
@@ -1176,7 +1176,7 @@
     const readsPreviews = learning === "one" || learning === "previews";  // faces from what Stash generated
     return h(Section, { title: "Performers", docs: "features/performers/" },
       h(Indexes, { data, reload: page.reload }),
-      h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Instant: performer indexes only"
+      h(FoldCard, { title: "Steps", checking: page.checking, summary: learnsNothing ? "Performer indexes only"
         : `Performer gallery ${number(data.faces.performers)} performers` },
         !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
@@ -1186,7 +1186,7 @@
         !learnsNothing && countRow(page, "scenes_with_performers", "Scenes with performers"),
         updateRow(page, { id: "faces_pending", name: "Performer gallery", task: "Update performer gallery",
           error: data.faces.task_error, label: "Update performers",
-          value: learnsNothing ? "Instant: performer indexes only" : `${number(data.faces.performers)} performers`,
+          value: learnsNothing ? "Performer indexes only" : `${number(data.faces.performers)} performers`,
           empty: !data.faces.performers && !learnsNothing })),
       h(Suggestions, { data, save }),
       h(FoldCard, { title: "Info", checking: page.checking },
