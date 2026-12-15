@@ -37,6 +37,8 @@ import sysconfig
 import time
 import unicodedata
 
+import filelock
+
 FORMAT = 2
 LINES = "people.lines.i8"
 
@@ -200,15 +202,36 @@ def name_lookup(db_dir, key_of, half, min_near):
     path = os.path.join(db_dir, "index", NAMES_DB)
     people_path = sources[0][0]
     stamp = json.dumps([getattr(key_of, "__name__", ""), half, min_near, sources])
-    if os.path.exists(path):
-        try:
-            conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-            row = conn.execute("SELECT v FROM meta WHERE k = 'stamp'").fetchone()
-            if row and row[0] == stamp:
-                return NameLookup(conn, people_path)
-            conn.close()
-        except sqlite3.Error:
-            pass
+    found = _names_current(path, stamp, people_path)
+    if found:
+        return found
+    try:
+        lock = open(path + ".lock", "a+")
+    except OSError:  # a folder it can't write to: built in memory below
+        return _names_build(db_dir, key_of, half, min_near, path, stamp, people_path)
+    with lock:  # calls that find it stale together build it once: the others wait and read it
+        filelock.lock(lock)
+        return _names_current(path, stamp, people_path) or _names_build(db_dir, key_of, half, min_near, path,
+                                                                         stamp, people_path)
+
+
+def _names_current(path, stamp, people_path):
+    """names.db as a NameLookup when it was built from the files `stamp` names, else None."""
+    if not os.path.exists(path):
+        return None
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        row = conn.execute("SELECT v FROM meta WHERE k = 'stamp'").fetchone()
+        if row and row[0] == stamp:
+            return NameLookup(conn, people_path)
+        conn.close()
+    except sqlite3.Error:
+        pass
+    return None
+
+
+def _names_build(db_dir, key_of, half, min_near, path, stamp, people_path):
+    """Builds names.db (name_lookup)."""
     entries = _index_entries(db_dir, key_of)
     if not entries:
         return {}

@@ -95,7 +95,8 @@ def search_choice(value):
     if text in core.SEARCH_LEVELS:
         return text
     return False
-AUTO_QUIET = 30  # an auto-update starts once no edit has come in for this long: a bulk edit ends first
+AUTO_QUIET = 60  # an auto-update starts once no edit has come in for this long: a bulk edit ends first
+AUTO_GAP = 5 * 60  # and this long after the last round it queued ended: edits that keep coming run it every few minutes
 AUTO_POLL = 5  # while it waits, it looks this often whether edits stopped or other Stash jobs are waiting
 AUTO_MAX_WAIT = 3600  # edits that never stop: it runs anyway after this long
 
@@ -181,13 +182,15 @@ def settle(conn, mode):
             core.log("i", f"auto-update: {core.TASKS[mode]} waits for the Stash jobs queued after it")
             return not core.queue_task(conn, core.TASKS[mode])
         with core.auto_state(conn) as state:
-            quiet = time.time() - (state.get("edited_at") or 0)
-        if quiet >= AUTO_QUIET or time.time() - started >= AUTO_MAX_WAIT:
+            now = time.time()
+            wait = max(AUTO_QUIET - (now - (state.get("edited_at") or 0)), AUTO_GAP - (now - (state.get("ended_at") or 0)))
+        if wait <= 0 or time.time() - started >= AUTO_MAX_WAIT:
             return True
         if not told:  # Stash shows the job at 0% meanwhile: the log says why
-            core.log("i", f"auto-update: {core.TASKS[mode]} starts once no edit has come in for {AUTO_QUIET} s")
+            core.log("i", f"auto-update: {core.TASKS[mode]} starts once no edit has come in for {AUTO_QUIET} s, "
+                          f"{AUTO_GAP // 60} min after the last auto-update")
             told = True
-        time.sleep(min(AUTO_POLL, AUTO_QUIET - quiet))
+        time.sleep(min(AUTO_POLL, wait))
 
 
 def update_ended(conn, task):
@@ -203,16 +206,42 @@ def update_ended(conn, task):
             round_["left"] = [t for t in round_["left"] if t not in round_["then"] or core.queue_task(conn, t)]
             round_["then"] = []
         state["round"] = round_
+        if not round_["left"]:
+            state["ended_at"] = now
         if not round_["left"] and state.get("again") and core.AUTO_UPDATE:
             core.queue_updates(conn, state, now)
 
 
+# What the updates read of a performer: an edit of anything else (a rating, a favourite, tags, measurements) needn't run them
+PERFORMER_FIELDS = {"name", "disambiguation", "alias_list", "image", "gender", "stash_ids"}
+# Edits of a scene, image or marker the updates don't read: ratings, plays and such (For you reads ratings itself)
+UNREAD_FIELDS = {"rating100", "rating", "favorite", "organized", "o_counter", "play_count", "play_duration",
+                 "resume_time", "last_played_at", "details", "custom_fields", "ignore_auto_tag", "url", "urls",
+                 "director", "code", "date", "title"}
+
+
+def worth_updating(context):
+    """Whether a hook's change can change what the updates read: an add or a delete does; an edit only when it
+    changes a field they read, so other plugins rating or tagging performers don't run them each time."""
+    hook_type = str(context.get("type") or "")
+    if ".Update." not in hook_type:
+        return True
+    fields = set(context.get("inputFields") or (context.get("input") or {}).keys()) - {"id", "ids", "clientMutationId"}
+    if not fields:
+        return True
+    if hook_type.startswith("Performer."):
+        return bool(fields & PERFORMER_FIELDS)
+    return not fields <= UNREAD_FIELDS
+
+
 def hook(conn, context=None):
-    """A Stash hook: any add, edit or delete starts the auto-update. A deleted scene, image or marker is noted
-    (record_deletion), as the update that follows only asks Stash for what changed."""
-    stashnet_indexing.record_deletion(conn, context or {})
-    stashnet_taste.note_rating(conn, context or {})
-    return {"queued": core.start_update(conn, edited=True)}
+    """A Stash hook: any add, edit or delete starts the auto-update, unless it only changed what the updates don't
+    read (worth_updating). A deleted scene, image or marker is noted (record_deletion), as the update that follows
+    only asks Stash for what changed."""
+    context = context or {}
+    stashnet_indexing.record_deletion(conn, context)
+    stashnet_taste.note_rating(conn, context)
+    return {"queued": worth_updating(context) and core.start_update(conn, edited=True)}
 
 
 def check_ml(args):

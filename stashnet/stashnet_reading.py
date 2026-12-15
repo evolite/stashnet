@@ -18,6 +18,7 @@ import stashnet_core as core
 import stashnet_performers
 import stashnet_studios
 import stashnet_frames
+import stashnet_gallery
 import stashnet_ml
 import stashnet_sources
 import stashnet_indexing
@@ -617,7 +618,7 @@ def handle_entries(stash, root, handles, everyone=None):
     names = {str(p["id"]): p["name"] for p in people_found}
     asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
              if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
-    by_index = people.name_lookup(root, text.normalise, text.HALF, text.FUZZY_KEY - 1) if asked else {}
+    by_index = stashnet_gallery.names(root) if asked else {}
     out = {}
     for c, found in handles.items():
         out[c] = []

@@ -134,6 +134,9 @@ What got faster, and what was tried and left out.
 - The performer database is rebuilt only when something changed, and reuses saved work.
 - Workers default to half the cores Stash can use.
 - The people index's average faces stored as float16: half the reads, same matches.
+- While the people index is rebuilt, suggestions use the one there instead of waiting for the build.
+- Its name lookup is built with the index, once, not in the first text or studio call after it.
+- Auto-update runs only for edits it reads (not ratings or favourites), at most every 5 minutes.
 
 **Search**
 

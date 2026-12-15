@@ -68,7 +68,9 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 - Each runs only once you've run it yourself the first time, as a first run can take hours.
 - It asks Stash only for what changed since the last update (and, for the gallery, every item of a performer whose profile picture changed), and forgets what you deleted, so an edit costs seconds on any library. Once a day, and whenever you run an update yourself, it checks the whole library, which also finds sprites Stash made since.
 - **Read text** waits for **Update search index** to end.
-- It waits until no edit has come in for 30 seconds, so a bulk edit finishes first. Meanwhile the job shows 0% and the log says it's waiting.
+- It waits until no edit has come in for a minute, so a bulk edit finishes first, and starts at least 5 minutes after the last auto-update ended, so edits that keep coming run it every few minutes, not after each one. Meanwhile the job shows 0% and the log says it's waiting.
+- Edits the updates don't read don't run it: a rating, a play count, a favourite, or a performer's tags or other details than their name, aliases, gender, picture and Stash IDs. Other plugins that rate or tag performers often (auto-raters, sync plugins) don't keep it busy.
+- While it rebuilds the people index after a performer changed, performer suggestions use the index there; a performer just added is suggested once that build ends.
 - Stash's own jobs queued behind it, such as **Generate**, go first, so new items have their previews and sprites when it reads them.
 - Bulk edits run it twice at most: edits made while it runs queue one more round.
 - Only what changed is read: with nothing new, an update takes seconds.

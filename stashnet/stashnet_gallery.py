@@ -12,6 +12,7 @@ import time
 
 import filelock
 import people
+import stashnet_text as text
 
 import stashnet_core as core
 
@@ -238,11 +239,12 @@ def within_caps(candidates, scenes_left, images_left):
     return chosen
 
 
-def build_index(gallery, performers, reuse=False, if_stale=False):
+def build_index(gallery, performers, reuse=False, if_stale=False, busy=None):
     """Builds the people database; with `reuse`, not when it was built from the same gallery, performers and
     performer indexes (6 of the 9 s of a face update with nothing new, on 59k people); with `if_stale`, not when
     it is up to date. One process builds at a time: requests that find the index stale together would otherwise
-    write over each other's files, and one waiting for another's build uses it. Returns its manifest."""
+    write over each other's files, and one waiting for another's build uses it. Returns its manifest; with `busy`,
+    returns `busy` at once instead of waiting while another process builds."""
     sites = [(os.path.basename(path), manifest) for path, manifest in people.site_dirs(gallery.root, core.MODEL)]
     mine = sorted(([p["id"], p["name"], p.get("disambiguation"), p.get("gender"), sorted(p.get("alias_list") or []),
                     sorted((s["endpoint"], s["stash_id"]) for s in p.get("stash_ids") or [])] for p in performers),
@@ -251,20 +253,38 @@ def build_index(gallery, performers, reuse=False, if_stale=False):
                                        sort_keys=True, default=str).encode(), digest_size=16).hexdigest()
     os.makedirs(gallery.root, exist_ok=True)
     with open(os.path.join(gallery.root, "index.lock"), "a+") as lock:
-        filelock.lock(lock)
+        try:
+            filelock.lock(lock, blocking=busy is None)
+        except OSError:
+            return busy
         if reuse or if_stale:
             manifest, stale = people.index_state(gallery.root, core.MODEL, gallery.updated_at)
             if manifest and not stale and (if_stale or manifest.get("stamp") == stamp):
                 return manifest
-        return people.build(core.np, gallery.root, core.MODEL, core.MATCH_THRESHOLD, performers, stamp=stamp)
+        manifest = people.build(core.np, gallery.root, core.MODEL, core.MATCH_THRESHOLD, performers, stamp=stamp)
+        try:  # here, under the lock, not in the first text or studio call after it; that call builds it if this fails
+            names(gallery.root)
+        except Exception as e:
+            core.log("w", f"people index: its name lookup wasn't built: {e}")
+        return manifest
+
+
+def names(root):
+    """The people index's names (people.name_lookup) as text and studio match them; built once per index."""
+    return people.name_lookup(root, text.normalise, text.HALF, text.FUZZY_KEY - 1)
 
 
 def load_index(stash, gallery):
-    """The people index, rebuilt first when it's missing or stale; None when it holds nobody."""
+    """The people index, rebuilt first when it's missing or stale; None when it holds nobody. While another process
+    rebuilds it (an auto-update, after a performer was edited), the one there is used: suggestions wait for nothing,
+    and a performer added a moment ago is suggested once that build ends."""
     for attempt in range(2):
         manifest, stale = people.index_state(gallery.root, core.MODEL, gallery.updated_at)
         if stale:
-            manifest = build_index(gallery, stash.performers(), if_stale=True)
+            old = people.read_json(os.path.join(gallery.root, "index", people.MANIFEST), None)
+            usable = old if old and old.get("format") == people.FORMAT and old.get("model") == core.MODEL \
+                and people.whole(gallery.root, old) else None
+            manifest = build_index(gallery, stash.performers(), if_stale=True, busy=usable)
         if not manifest or not manifest.get("people"):
             return None
         try:
