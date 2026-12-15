@@ -590,7 +590,7 @@
           reads: "Each performer's profile picture and one scene where they're alone." },
         { value: "previews", name: "Medium", tag: "Best with a GPU", source: "generated", good: "Better", time: "Slow", quality: 92.9, work: (c) => 53 * c.performers,
           reads: "Each performer's profile picture, up to 8 scenes and 12 images, at 640 px: about 9× the frames of Low." },
-        { value: "all", name: "High", tag: "For local files", source: "files", good: "Best", time: "Slower", quality: 93.2, work: (c) => 53 * c.performers,
+        { value: "all", name: "High", tag: "For local files", source: "files", good: "Best", time: "Slow, slower on a NAS", quality: 93.2, work: (c) => 53 * c.performers,
           reads: "Each performer's profile picture, up to 8 scenes and 12 images, at full size: twice the pictures of Medium, about as often right." },
       ],
     },
