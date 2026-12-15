@@ -143,6 +143,7 @@ What got faster, and what was tried and left out.
 - Names found in one pass.
 - One item's studio asks Stash only for it and its look-alikes.
 - Performers and their name keys kept between calls until one changes.
+- The studios' keys, the known-studios list's too, kept between calls until a studio, the list or the hosts change.
 
 **Every call**
 

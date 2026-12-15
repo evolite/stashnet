@@ -3,8 +3,6 @@ modes).
 """
 
 import contextlib
-import functools
-import gzip
 import json
 import os
 import tempfile
@@ -18,6 +16,7 @@ import textdb
 
 import stashnet_core as core
 import stashnet_performers
+import stashnet_studios
 import stashnet_frames
 import stashnet_ml
 import stashnet_sources
@@ -255,12 +254,12 @@ def studio_read(conn, args, asked, root, read):
     stash = core.Stash(conn)
     studios = {str(s["id"]): s for s in stash.studios()}
     hosts = text.host_set(args.get("hosts"))
-    keys, host_ids = text.studio_keys(studios.values(), hosts)
+    known = stashnet_studios.known(studios, hosts, root)
+    keys, host_ids = known.keys, known.host_ids
     sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
     stored = stash.item_studios([code] if code else None)  # one item: its own, and its look's neighbours later
     found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
-    listed, unlisted = studios_not_in_stash(studios, hosts)
-    new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
+    listed, new_keys = known.listed, known.new_keys
     new = {}
     handle_hosts = text.handle_hosts(hosts)
     for c in universe:
@@ -335,33 +334,6 @@ def page_arg(args, default=None):
 def page(items, offset, limit):
     """The page of `items` page_arg() asked for."""
     return items[offset:offset + limit] if limit else items[offset:]
-
-
-STUDIO_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studios.json.gz")
-
-
-@functools.lru_cache(maxsize=1)
-def studio_list():
-    """{id: studio} of the studio list that ships with StashNet: the studios of stash-boxes, so a watermark can name a
-    studio that isn't in Stash yet. Each studio: {id, name, endpoint, aliases?, sites?, parent?}."""
-    try:
-        with gzip.open(STUDIO_LIST, "rt", encoding="utf-8") as f:
-            doc = json.load(f)
-    except (OSError, ValueError):
-        return {}
-    return {s["id"]: {**s, "endpoint": part["endpoint"]} for part in doc.get("lists") or [] for s in part["studios"]}
-
-
-def studios_not_in_stash(studios, hosts=()):
-    """(every listed studio, the listed studios not in Stash): not linked to one of Stash's studios by stash ID, and
-    not named like one (by name or alias). A host (`hosts`, normalised names) is never one: a network named after a
-    host is the host."""
-    listed = studio_list()
-    linked = {(x.get("endpoint"), x["stash_id"]) for s in studios.values() for x in s.get("stash_ids") or []}
-    names = {n for s in studios.values() for n in text.studio_names(s)} | set(hosts)
-    return listed, {i: s for i, s in listed.items() if (s["endpoint"], i) not in linked
-                    and not names & set(map(text.normalise, [s.get("name"), *(s.get("aliases") or [])]))
-                    and not set(hosts) & {text.domain_label(site) for site in s.get("sites") or []}}
 
 
 def studio_chosen(which, found, new, stored, studios, host_ids):
@@ -482,12 +454,13 @@ def unmatched_mode(conn, args):
     stash = core.Stash(conn)
     studios = {str(s["id"]): s for s in stash.studios()}
     hosts = text.host_set(args.get("hosts"))
-    studio_keys = text.studio_keys(studios.values(), hosts)[0]
-    performers = text.HandleTable(text.performer_handles(stash.performer_urls()))
-    listed, unlisted = studios_not_in_stash(studios, hosts)
-    new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
+    known = stashnet_studios.known(studios, hosts, core.data_dir(conn))
+    studio_keys, new_keys = known.keys, known.new_keys
+    everyone = stashnet_performers.everyone(stash, core.data_dir(conn))
+    stashnet_performers.keep(everyone, core.data_dir(conn))
+    performers = everyone.handles
     report = StudioReport(stash, studios, set(), {}, {}, {})
-    report.listed = listed
+    report.listed = known.listed
     out = []
     for key, written, codes in text.unmatched(items, studio_keys, performers, text.handle_hosts(hosts), min_items):
         new = text.names_in([written], new_keys)
@@ -512,7 +485,7 @@ def text_read(conn, args, asked, read, root):
     everyone = stashnet_performers.everyone(stash, root) if "performer" in names else None
     handles, people_found = handle_entries(stash, root, handles, everyone)
     performer_names = {str(p["id"]): p["name"] for p in people_found}
-    finders = name_finders(stash, names, hosts, everyone, performer_names)
+    finders = name_finders(stash, root, names, hosts, everyone, performer_names)
     if everyone is not None:
         stashnet_performers.keep(everyone, root)
     out = []
@@ -544,13 +517,13 @@ def text_codes(read, types, query):
     return read.matching(types, query)
 
 
-def name_finders(stash, names, hosts, everyone, performer_names):
+def name_finders(stash, root, names, hosts, everyone, performer_names):
     """{kind: (keys, sizes, {id: name}, {id: urls})} to find studios and performers named in text, for the kinds in
     `names` (urls: a studio's own, for its link)."""
     finders = {}
     if "studio" in names:
         studios = {str(s["id"]): s for s in stash.studios()}
-        keys, _ = text.studio_keys(studios.values(), hosts)
+        keys = stashnet_studios.known(studios, hosts, root).keys
         sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
         finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()},
                              {sid: s.get("urls") for sid, s in studios.items()})
