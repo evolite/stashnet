@@ -17,6 +17,7 @@ import stashnet_text as text
 import textdb
 
 import stashnet_core as core
+import stashnet_performers
 import stashnet_frames
 import stashnet_ml
 import stashnet_sources
@@ -508,10 +509,12 @@ def text_read(conn, args, asked, read, root):
     stash = core.Stash(conn)
     hosts = text.host_set(args.get("hosts"))
     handles = {c: text.handles(read[c].get("text"), text.handle_hosts(hosts)) for c in codes}
-    handles, people_found = handle_entries(stash, root, handles,
-                                           stash.performer_urls() if "performer" in names else None)
+    everyone = stashnet_performers.everyone(stash, root) if "performer" in names else None
+    handles, people_found = handle_entries(stash, root, handles, everyone)
     performer_names = {str(p["id"]): p["name"] for p in people_found}
-    finders = name_finders(stash, names, hosts, people_found, performer_names)
+    finders = name_finders(stash, names, hosts, everyone, performer_names)
+    if everyone is not None:
+        stashnet_performers.keep(everyone, root)
     out = []
     for c in codes:
         texts = read[c].get("text") or []
@@ -541,7 +544,7 @@ def text_codes(read, types, query):
     return read.matching(types, query)
 
 
-def name_finders(stash, names, hosts, people_found, performer_names):
+def name_finders(stash, names, hosts, everyone, performer_names):
     """{kind: (keys, sizes, {id: name}, {id: urls})} to find studios and performers named in text, for the kinds in
     `names` (urls: a studio's own, for its link)."""
     finders = {}
@@ -552,7 +555,7 @@ def name_finders(stash, names, hosts, people_found, performer_names):
         finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()},
                              {sid: s.get("urls") for sid, s in studios.items()})
     if "performer" in names:
-        finders["performer"] = (text.performer_keys(people_found, hosts), {}, performer_names, {})
+        finders["performer"] = (everyone.keys(hosts), {}, performer_names, {})
     return finders
 
 
@@ -616,24 +619,29 @@ def performer_entry(pid, names):
 FEW_HANDLES = 10  # up to this many handles, handle_entries asks Stash only for the performers they're in
 
 
-def handle_entries(stash, root, handles, people_found=None):
-    """({code: [{host, handle, url, performer, new_performer}]}, Stash's performers (url: text.profile_url) (people_found, or read when a handle
-    needs them)): each handle with the performer whose name, alias or link it is, or one OCR error from it for 8 or more
-    letters (text.find_handle). Else, when the handle looks like one
+def handle_entries(stash, root, handles, everyone=None):
+    """({code: [{host, handle, url, performer, new_performer}]}, Stash's performers (url: text.profile_url) (everyone's,
+    or read when a handle needs them)): each handle with the performer whose name, alias or link it is, or one OCR
+    error from it for 8 or more letters (text.find_handle). Else, when the handle looks like one
     (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
-    joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet."""
-    people_found = people_found or []
+    joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet.
+    `everyone` is stashnet_performers.everyone(), when the caller has it."""
+    people_found = []
     written = {h["handle"] for hs in handles.values() for h in hs}
-    if written and not people_found and len(written) <= FEW_HANDLES:
+    if written and everyone is None and len(written) <= FEW_HANDLES:
         # only the performers a handle is in: a few tens of ms, against every performer's links (~0.3 s for 1,400)
         people_found = stash.performers_with(sorted(written))
         by_handle = text.performer_handles(people_found)
         if any(text.normalise(w) not in by_handle for w in written):
             people_found = []  # one isn't written as Stash has it: compare with everyone (one OCR error off too)
-    if written and not people_found:
-        people_found = stash.performer_urls()
+    if written and not people_found and everyone is None:
+        everyone = stashnet_performers.everyone(stash, root)
+        stashnet_performers.keep(everyone, root)
+    if everyone is not None:
+        people_found, by_handle = everyone.performers, everyone.handles
+    else:
+        by_handle = text.HandleTable(text.performer_handles(people_found))
     names = {str(p["id"]): p["name"] for p in people_found}
-    by_handle = text.HandleTable(text.performer_handles(people_found))
     asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
              if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
     by_index = people.name_lookup(root, text.normalise, text.HALF, text.FUZZY_KEY - 1) if asked else {}

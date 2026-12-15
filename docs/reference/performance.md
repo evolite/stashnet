@@ -141,6 +141,12 @@ What got faster, and what was tried and left out.
 
 - Frames averaged in numpy.
 - Names found in one pass.
+- One item's studio asks Stash only for it and its look-alikes.
+- Performers and their name keys kept between calls until one changes.
+
+**Every call**
+
+- Stash and the ML server opened without setting up HTTPS when their address is `http://`.
 
 ### Tried and left out
 

@@ -564,6 +564,12 @@ class Stash:
         return {f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None
                 for kind in asked for row in data[lists[kind]][kind + "s"]}
 
+    def performers_stamp(self):
+        """(count, latest updated_at) of the performers: changes when one is added, changed or deleted."""
+        found = self.query('{ findPerformers(filter: {per_page: 1, sort: "updated_at", direction: DESC}) '
+                           '{ count performers { updated_at } } }')["findPerformers"]
+        return found["count"], (found["performers"] or [{}])[0].get("updated_at")
+
     def performer_urls(self):
         return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[
             "findPerformers"]["performers"]
