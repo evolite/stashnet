@@ -33,7 +33,7 @@ SOURCES = {"js": "tool-kit.js", "css": "tool-kit.css", "client": "stashnet-clien
 
 def body(kind):
     """The kit's code without its opening comment, which is about the kit itself."""
-    lines = (HERE / SOURCES[kind]).read_text().split("\n")
+    lines = (HERE / SOURCES[kind]).read_text(encoding="utf-8").split("\n")
     if kind != "css":
         while lines and lines[0].startswith("//"):
             lines.pop(0)
@@ -50,7 +50,7 @@ def prefixed(text, prefix, var):
 
 def synced(path, kind, prefix, var):
     """(the file's text now, its text with the kit copied in)."""
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     start, end = MARKERS[kind]
     starts = [i for i, line in enumerate(text.split("\n")) if line.strip().startswith(start.strip().split(" (")[0])]
     if len(starts) != 1 or text.count(end.strip()) != 1:
@@ -87,7 +87,7 @@ def main():
             stale.append(path)
             sys.stdout.writelines(difflib.unified_diff(now.splitlines(True), new.splitlines(True), path, "kit", n=1))
         else:
-            Path(path).write_text(new)
+            Path(path).write_text(new, encoding="utf-8", newline="")
             print(f"{path}: kit copied in")
     if stale:
         sys.exit(f"\nNot the kit's code: {', '.join(stale)}. Run kit/sync.py without --check, from the StashNet repo's kit.")
