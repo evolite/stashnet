@@ -149,11 +149,12 @@ DISLIKE_PUSH = 0.1  # how far down a picture at DISLIKE_SAME would be pushed; li
 
 
 def liked_items(stash):
-    """([(kind, id, weight)], {marker ids}) for every scene and image rated stashnet_taste.LIKE_RATING or more or with an
-    O-count, weighted rating/100 (a liked rating only) + 0.3 per O (up to five), leaving out one rated
-    stashnet_taste.DISLIKE_RATING or less whatever its O's, plus every scene, image and marker with StashGifs' heart
-    (FAVORITE_WEIGHT more), and the markers of those scenes and the hearted markers."""
-    rated = "{rating100: {value: " + str(stashnet_taste.LIKE_RATING - 1) + ", modifier: GREATER_THAN}}"
+    """([(kind, id, weight)], {marker ids}, [(kind, id, strength)], scale) from your ratings, O's and hearts. The scale
+    is stashnet_taste.rating_scale of every rating. Liked: every scene and image rated at its like cut-off or more or
+    with an O-count, weighted rating/100 (a liked rating only) + 0.3 per O (up to five), and every scene, image and
+    marker with StashGifs' heart (FAVORITE_WEIGHT more), plus the markers of those scenes and the hearted markers.
+    Disliked: rated at its dislike cut-off or less, whatever its O's, with its strength."""
+    rated = "{rating100: {value: 0, modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
     every = "filter: {per_page: -1}"
     scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
@@ -163,33 +164,27 @@ def liked_items(stash):
         "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") " + scene + " "
         "ratedImages: findImages(" + every + ", image_filter: " + rated + ") " + image + " "
         "lovedImages: findImages(" + every + ", image_filter: " + loved + ") " + image + " }")
-    out, markers = {}, set()
-    for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
-                              ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
-        for row in (data.get(field) or {}).get(rows) or []:
-            rating = row.get("rating100") or 0
-            if 0 < rating <= stashnet_taste.DISLIKE_RATING:
-                continue
-            weight = (rating / 100 if rating >= stashnet_taste.LIKE_RATING else 0) + 0.3 * min(row.get("o_counter") or 0, 5)
-            if weight > 0:
-                out[(kind, str(row["id"]))] = weight
-                markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
+    rows = {}
+    for field, kind, key in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
+                             ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
+        for row in (data.get(field) or {}).get(key) or []:
+            rows[(kind, str(row["id"]))] = row
+    scale = stashnet_taste.rating_scale([row.get("rating100") for row in rows.values()])
+    out, markers, disliked = {}, set(), []
+    for (kind, item_id), row in rows.items():
+        signal, weight = stashnet_taste.judge(row.get("rating100"), scale)
+        if signal == "dislike":
+            disliked.append((kind, item_id, weight))
+            continue
+        weight = (weight if signal == "like" else 0) + 0.3 * min(row.get("o_counter") or 0, 5)
+        if weight > 0:
+            out[(kind, item_id)] = weight
+            markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
     for kind, item_id in favorite_items(stash):
         out[(kind, item_id)] = out.get((kind, item_id), 0) + FAVORITE_WEIGHT
         if kind == "marker":
             markers.add(item_id)
-    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
-
-
-def disliked_items(stash):
-    """[(kind, id, strength)] of every scene and image rated stashnet_taste.DISLIKE_RATING or less."""
-    low = "{rating100: {value: " + str(stashnet_taste.DISLIKE_RATING + 1) + ", modifier: LESS_THAN}}"
-    every = "filter: {per_page: -1}"
-    data = stash.query("{ dislikedScenes: findScenes(" + every + ", scene_filter: " + low + ") { scenes { id rating100 } } "
-                       "dislikedImages: findImages(" + every + ", image_filter: " + low + ") { images { id rating100 } } }")
-    return [(kind, str(row["id"]), stashnet_taste.dislike_strength(row["rating100"]))
-            for field, kind, rows in (("dislikedScenes", "scene", "scenes"), ("dislikedImages", "image", "images"))
-            for row in ((data or {}).get(field) or {}).get(rows) or [] if (row.get("rating100") or 0) > 0]
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers, disliked, scale
 
 
 def in_stash(stash, items, batch=200):
@@ -246,8 +241,8 @@ def for_you(conn, args):
     if args.get("react"):
         stashnet_taste.react(conn, {"items": args["react"]})
     stash = core.Stash(conn)
-    liked, liked_markers = liked_items(stash)
-    low = disliked_items(stash)
+    liked, liked_markers, low, scale = liked_items(stash)
+    stashnet_taste.save_scale(conn, scale)
     stashnet_taste.remember(conn, index, liked, low, lambda items: in_stash(stash, items))
     live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
     kept, gone_low = stashnet_taste.taste(conn, index, live | {f"{kind}:{item_id}" for kind, item_id, _ in low})

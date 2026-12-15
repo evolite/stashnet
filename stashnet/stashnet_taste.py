@@ -1,8 +1,9 @@
 """Taste: how the items you reacted to look, kept apart from Stash so a deleted item still counts.
 
-Ratings follow the net promoter score's bands: rated LIKE_RATING or more is a like (a promoter), DISLIKE_RATING or
-less a dislike (a detractor), the stronger the lower it is, and in between counts for nothing. A reaction is such a
-rating or a like from StashGifs (watched to the end or looped), noted without numpy by the hook or the react mode, and turned into the item's look from the
+Ratings are judged against how you rate (your own percentiles, rating_scale): your top LIKE_SHARE of ratings is a
+like, your bottom DISLIKE_SHARE a dislike (at full strength in the bottom STRONG_SHARE), and in between counts for
+nothing; with fewer than MIN_RATED ratings, FIXED_SCALE is used. A reaction is such a rating or a like from StashGifs
+(watched to the end or looped), noted without numpy by the hook or the react mode, and turned into the item's look from the
 search index the next time the index is open (For you, or a search update before it forgets deleted items). For you
 also keeps the looks of every liked and disliked item it reads from Stash (ratings, O's, hearts). Ratings are
 rating100, the same whatever rating system Stash shows. A look from Stash (SOURCE_STASH) counts only once its item is
@@ -22,14 +23,12 @@ EVENTS_FILE = "events.jsonl"  # reactions not yet turned into looks
 LOOKS_FILE = "looks.npz"
 SIGNALS = ("like", "dislike")
 KINDS = ("scene", "image", "marker")
-LIKE_RATING = 90  # a rating at or above this (9.0 of ten, 4.5 stars) is a like, weighted rating/100 like For you does
-DISLIKE_RATING = 60  # a rating at or below this (6.0 of ten, 3 stars) is a dislike
-STRONG_RATING = 20  # at or below this (2.0 of ten, 1 star) a dislike is at full strength; at DISLIKE_RATING a fifth
-
-
-def dislike_strength(rating):
-    """How strongly a rating of DISLIKE_RATING or less dislikes: 1 at STRONG_RATING or less, a fifth at DISLIKE_RATING."""
-    return min(1.0, 0.2 + 0.8 * (DISLIKE_RATING - rating) / (DISLIKE_RATING - STRONG_RATING))
+LIKE_SHARE = 0.25  # your top quarter of ratings is a like, weighted rating/100 like For you does
+DISLIKE_SHARE = 0.10  # your bottom tenth is a dislike
+STRONG_SHARE = 0.05  # your bottom twentieth a full-strength one (leaves near copies out); the rest of the tenth half
+MIN_RATED = 30  # fewer ratings than this can't give percentiles: FIXED_SCALE instead
+FIXED_SCALE = {"like": 80, "dislike": 20, "strong": 20}  # four stars or 8.0 and up, one star or 2.0 and down
+SCALE_FILE = "scale.json"  # the last scale For you worked out, for the hook
 WATCHED_WEIGHT = 0.6  # a look watched to the end (StashGifs) counts like a rating of 60
 PENDING_DAYS = 14  # a reaction to an item not in the index yet waits this long for it
 HALF_LIFE_DAYS = 120
@@ -40,6 +39,49 @@ SOURCE_STASH, SOURCE_VIEWER = "stash", "viewer"
 
 def taste_dir(conn):
     return os.path.join(core.data_dir(conn), TASTE_DIR)
+
+
+def rating_scale(ratings):
+    """{like, dislike, strong}: rating100 cut-offs from your ratings (above 0). A like is rated `like` or more, a
+    dislike `dislike` or less (never as much as a like), at full strength `strong` or less."""
+    rated = sorted(r for r in ratings if r and r > 0)
+    if len(rated) < MIN_RATED:
+        return dict(FIXED_SCALE)
+    at = lambda share: rated[max(0, int(len(rated) * share + 0.5) - 1)]
+    like = rated[min(len(rated) - 1, int(len(rated) * (1 - LIKE_SHARE)))]
+    dislike, strong = at(DISLIKE_SHARE), at(STRONG_SHARE)
+    if dislike >= like:
+        dislike = strong = 0
+    return {"like": like, "dislike": dislike, "strong": min(strong, dislike)}
+
+
+def save_scale(conn, scale):
+    path = os.path.join(taste_dir(conn), SCALE_FILE)
+    if load_scale(conn) == scale and os.path.exists(path):
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "w") as f:
+        json.dump(scale, f)
+    os.replace(path + ".part", path)
+
+
+def load_scale(conn):
+    with contextlib.suppress(OSError, ValueError):
+        with open(os.path.join(taste_dir(conn), SCALE_FILE)) as f:
+            return {k: int(v) for k, v in json.load(f).items() if k in FIXED_SCALE}
+    return dict(FIXED_SCALE)
+
+
+def judge(rating, scale):
+    """("like", weight), ("dislike", strength) or (None, 0) for a rating100 on `scale`."""
+    rating = int(rating or 0)
+    if rating <= 0:
+        return None, 0
+    if rating >= scale["like"]:
+        return "like", rating / 100
+    if rating <= scale["dislike"]:
+        return "dislike", 1.0 if rating <= scale["strong"] else 0.5
+    return None, 0
 
 
 def reaction(item_type, item_id, signal, at=None, weight=None, source=SOURCE_VIEWER):
@@ -73,25 +115,21 @@ def react(conn, args):
 
 
 def note_rating(conn, context):
-    """The hook's part for a rating: a scene or image rated LIKE_RATING or more is liked, DISLIKE_RATING or less
-    disliked; rated in between or cleared, it is forgotten. Other edits are ignored."""
+    """The hook's part for a rating, judged on the last scale For you worked out: liked or disliked, or forgotten
+    when rated in between or cleared. Other edits are ignored."""
     hook_type = str(context.get("type") or "")
     kind = HOOK_KINDS.get(hook_type.split(".")[0])
     data = context.get("input") or {}
     if kind is None or ".Update." not in hook_type or "rating100" not in data or context.get("id") is None:
         return
-    rating = int(data.get("rating100") or 0)
-    if 0 < rating <= DISLIKE_RATING:
-        note(conn, [reaction(kind, context["id"], "dislike", weight=dislike_strength(rating), source=SOURCE_STASH)])
-    elif rating >= LIKE_RATING:
-        note(conn, [reaction(kind, context["id"], "like", weight=rating / 100, source=SOURCE_STASH)])
-    else:
-        note(conn, [reaction(kind, context["id"], "clear")])
+    signal, weight = judge(data.get("rating100"), load_scale(conn))
+    note(conn, [reaction(kind, context["id"], signal or "clear", weight=weight if signal else None,
+                         source=SOURCE_STASH if signal else SOURCE_VIEWER)])
 
 
 def forget(conn):
     """Forgets every reaction and look."""
-    for name in (EVENTS_FILE, LOOKS_FILE):
+    for name in (EVENTS_FILE, LOOKS_FILE, SCALE_FILE):
         with contextlib.suppress(FileNotFoundError):
             os.remove(os.path.join(taste_dir(conn), name))
     return {"forgotten": True}

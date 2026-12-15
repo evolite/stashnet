@@ -29,7 +29,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 
 A feed of markers, images and scene moments that look like what you like. StashGifs shows it as **✨ For you**.
 
-**Needs:** the [content index](content-indexing.md), and scenes or images rated 90 or more or with an O-count, or anything hearted in StashGifs.
+**Needs:** the [content index](content-indexing.md), and scenes or images you rated, or with an O-count, or anything hearted in StashGifs.
 
 **Try it:** [Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
 
@@ -41,11 +41,13 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 ### How it works
 
-1. **A sample of your favourites:** up to 100 scenes, images and markers rated 90 or more (9.0 on the decimal scale, 4.5 stars), O-counted or hearted (StashGifs' heart), picked at random each call, and what you watched to the end in StashGifs, in any feed. Higher ratings, more O's and a heart are picked more often; something watched months ago counts for less.
+1. **A sample of your favourites:** up to 100 scenes, images and markers in your top quarter of ratings, O-counted or hearted (StashGifs' heart), picked at random each call, and what you watched to the end in StashGifs, in any feed. Higher ratings, more O's and a heart are picked more often; something watched months ago counts for less.
 2. **Every picture is ranked** by its closest favourite, so the feed mixes look-alikes of different favourites.
-3. **Less of what you dislike:** a scene or image rated 60 or less (6.0 on the decimal scale, 3 stars) is a dislike, the lower the stronger, like a net promoter score's detractors. Pictures that look a lot like it come later. At 20 or less (2.0, 1 star), ones that look almost the same are left out. A low rating wins over the item's O's.
+3. **Less of what you dislike:** a scene or image in your bottom tenth of ratings is a dislike. Pictures that look a lot like it come later; in your bottom twentieth, ones that look almost the same are left out. A low rating wins over the item's O's.
 4. **What you know is left out:** the favourites themselves, the markers of liked scenes and hearted markers.
 
-StashNet keeps the look of each favourite and dislike, so it still counts after you delete the item. While the item is in Stash, its rating now is what counts. Rating it in between (61 to 89) counts for nothing. **Forget my taste** on Tools → StashNet forgets the kept looks; ratings, O's and hearts in Stash count again from the next call.
+StashNet keeps the look of each favourite and dislike, so it still counts after you delete the item. While the item is in Stash, its rating now is what counts.
+
+**Ratings are judged against how you rate**, not on fixed numbers, so it works for harsh and generous raters and for any rating system. With fewer than 30 ratings, 4 stars (8.0) and up is a favourite and 1 star (2.0) and down a dislike. A rating in between counts for nothing. **Forget my taste** on Tools → StashNet forgets the kept looks; ratings, O's and hearts in Stash count again from the next call.
 
 Each call gives a new mix; send a `seed` to repeat one.
