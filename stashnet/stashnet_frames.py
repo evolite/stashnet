@@ -243,24 +243,30 @@ def extract_frames(path, times, start, end, keyframes=True):
     at or after each of `times`, with the second it is at; a frame two times land on comes once."""
     rel = [round(t - start, 3) for t in sorted(times)]
     pick = "+".join(f"gte(t,{r})*lt(if(isnan(prev_selected_t),-1,prev_selected_t),{r})" for r in rel)
-    with tempfile.TemporaryDirectory() as tmp, on_disk(path) as local:
+    with on_disk(path) as local:  # frames come down a pipe, not into files: ffmpeg stops when StashNet is killed
         cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
                *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", local,
-               "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-q:v", "3",
-               os.path.join(tmp, "%03d.jpg")]
+               "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-f", "image2pipe",
+               "-c:v", "mjpeg", "-q:v", "3", "-"]
         out = core.run(cmd, capture_output=True, timeout=120)
-        log_text = out.stderr.decode(errors="replace")
-        if out.returncode != 0:
-            raise Unreadable(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
-        ats = [float(a) for a in re.findall(r"Parsed_showinfo.*?pts_time:\s*(-?[\d.]+)", log_text)]
-        names = sorted(os.listdir(tmp))
-        if len(ats) != len(names):
-            raise RuntimeError(f"ffmpeg wrote {len(names)} frames for {len(ats)} times")
-        frames = []
-        for at, name in zip(ats, names):
-            with open(os.path.join(tmp, name), "rb") as f:
-                frames.append((round(start + at, 1), f.read()))
-    return frames
+    log_text = out.stderr.decode(errors="replace")
+    if out.returncode != 0:
+        raise Unreadable(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
+    ats = [float(a) for a in re.findall(r"Parsed_showinfo.*?pts_time:\s*(-?[\d.]+)", log_text)]
+    jpegs = split_jpegs(out.stdout)
+    if len(ats) != len(jpegs):
+        raise RuntimeError(f"ffmpeg wrote {len(jpegs)} frames for {len(ats)} times")
+    return [(round(start + at, 1), jpeg) for at, jpeg in zip(ats, jpegs)]
+
+
+def split_jpegs(data):
+    """The JPEGs in ffmpeg's image2pipe output, one after another. A JPEG's own data never holds its end marker
+    followed by a start marker (0xFF is stuffed in it), so that pair is where one ends and the next begins."""
+    if not data:
+        return []
+    parts = data.split(b"\xff\xd9\xff\xd8")
+    return [(b"\xff\xd8" if k else b"") + part + (b"\xff\xd9" if k < len(parts) - 1 else b"")
+            for k, part in enumerate(parts)]
 
 
 def search_times(start, end, every, counts):
