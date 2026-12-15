@@ -400,13 +400,21 @@
               "type": "null"
             }
           ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The handle's profile page on its host (onlyfans.com/<handle>, reddit.com/user/<handle>…), or null: no host, or a host without profile pages."
         }
       },
       "required": [
         "host",
         "handle",
         "performer",
-        "new_performer"
+        "new_performer",
+        "url"
       ]
     },
     "StudioRef": {
@@ -1048,6 +1056,13 @@
               },
               "new_studio": {
                 "$ref": "#/$defs/NewStudio"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "description": "Every profile, subreddit and studio site the text points at, each once."
               }
             },
             "required": [
@@ -1060,7 +1075,8 @@
               "handles",
               "text",
               "cam",
-              "new_studio"
+              "new_studio",
+              "links"
             ]
           }
         }
@@ -1183,6 +1199,13 @@
                 "items": {
                   "$ref": "#/$defs/Handle"
                 }
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Link"
+                },
+                "description": "Every profile, subreddit and studio site the text points at, each once."
               }
             },
             "required": [
@@ -1190,7 +1213,8 @@
               "id",
               "text",
               "found",
-              "handles"
+              "handles",
+              "links"
             ]
           }
         }
@@ -2230,6 +2254,33 @@
           "type": "null"
         }
       ]
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "url",
+        "name"
+      ],
+      "description": "A place the item's text points at.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "profile",
+            "community",
+            "studio"
+          ],
+          "description": "profile: a handle's profile page; community: a subreddit; studio: the site of a studio the text names."
+        },
+        "url": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The handle, 'r/<subreddit>' or the studio's name."
+        }
+      }
     }
   }
 }

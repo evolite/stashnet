@@ -407,6 +407,11 @@ class StudioReport:
         if c in self.cam and guess and guess["how"] == "look" and guess["id"] not in self.platforms:
             guess["sure"] = False  # a cam recording that looks like a studio's scenes, not a cam site's
         kind, item_id = c.split(":", 1)
+        sites = [(studio_name(sid, studios), text.studio_site((studios.get(sid) or {}).get("urls"), key))
+                 for sid, key in found]
+        if new:
+            sites.append((self.listed[new[0]]["name"], text.studio_site(
+                [f"https://{site}" for site in self.listed[new[0]].get("sites") or []], new[1])))
         return {"type": kind, "id": item_id,
                 "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
                 "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
@@ -415,6 +420,7 @@ class StudioReport:
                 "new_studio": new and self.new_entry(*new),
                 "cam": c in self.cam,
                 "handles": self.handles.get(c, []),
+                "links": text.links(self.handles.get(c, []), read_words(self.read, c), sites),
                 "text": read_words(self.read, c) or []}
 
 
@@ -510,8 +516,10 @@ def text_read(conn, args, asked, read, root):
         if names and not code and not query and not found:
             continue  # asked only for names: the items that name something
         kind, item_id = c.split(":", 1)
+        sites = [(f["name"], text.studio_site(finders["studio"][3].get(f["id"]), f["key"]))
+                 for f in found if f["kind"] == "studio"]
         out.append({"type": kind, "id": item_id, "text": texts, "found": found,
-                    "handles": handles[c]})
+                    "handles": handles[c], "links": text.links(handles[c], texts, sites)})
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
 
@@ -531,22 +539,25 @@ def text_codes(read, types, query):
 
 
 def name_finders(stash, names, hosts, people_found, performer_names):
-    """{kind: (keys, sizes, {id: name})} to find studios and performers named in text, for the kinds in `names`."""
+    """{kind: (keys, sizes, {id: name}, {id: urls})} to find studios and performers named in text, for the kinds in
+    `names` (urls: a studio's own, for its link)."""
     finders = {}
     if "studio" in names:
         studios = {str(s["id"]): s for s in stash.studios()}
         keys, _ = text.studio_keys(studios.values(), hosts)
         sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
-        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()})
+        finders["studio"] = (keys, sizes, {sid: s["name"] for sid, s in studios.items()},
+                             {sid: s.get("urls") for sid, s in studios.items()})
     if "performer" in names:
-        finders["performer"] = (text.performer_keys(people_found, hosts), {}, performer_names)
+        finders["performer"] = (text.performer_keys(people_found, hosts), {}, performer_names, {})
     return finders
 
 
 def names_found(texts, finders):
     """[{kind, id, name, key}] of what `finders` find in `texts`."""
     return [{"kind": kind, "id": found_id, "name": label.get(found_id, ""), "key": key}
-            for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
+            for kind, (keys, sizes, label, _) in finders.items()
+            for found_id, key in text.names_in(texts, keys, sizes)]
 
 
 def item_looks(index, codes, stored, host_ids, cam=None, k=text.NEIGHBOURS, chunk=512):
@@ -600,7 +611,7 @@ FEW_HANDLES = 10  # up to this many handles, handle_entries asks Stash only for 
 
 
 def handle_entries(stash, root, handles, people_found=None):
-    """({code: [{host, handle, performer, new_performer}]}, Stash's performers (people_found, or read when a handle
+    """({code: [{host, handle, url, performer, new_performer}]}, Stash's performers (url: text.profile_url) (people_found, or read when a handle
     needs them)): each handle with the performer whose name, alias or link it is, or one OCR error from it for 8 or more
     letters (text.find_handle). Else, when the handle looks like one
     (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
@@ -629,7 +640,8 @@ def handle_entries(stash, root, handles, people_found=None):
             if pid is None and key and by_index:
                 person = text.find_handle(key, by_index)
                 pid = person and person.get("local_id")
-            out[c].append({**h, "performer": performer_entry(pid, names),
+            out[c].append({**h, "url": text.profile_url(h["host"], h["handle"]),
+                           "performer": performer_entry(pid, names),
                            "new_performer": None if pid or not person else new_performer(person)})
     return out, people_found
 

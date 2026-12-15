@@ -78,6 +78,7 @@ The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Ins
 - **Cam sites** (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams) are studios, not hosts, but the word after their site is the performer's handle.
 - A fragment of a handle read beside the whole one (`soika` beside `soika_here`) is left out.
 - A handle of 8 or more letters one OCR error from a performer's (`lilah_Iovesyou`) still finds them.
+- **Links:** each item comes with the places its text points at: a handle's profile page (`onlyfans.com/ann_rose`, `reddit.com/user/ann_rose`, `x.com/ann_rose`…), a subreddit (`r/CamDolls`) and the site of a studio it names, from that studio's own links in Stash or the known-studios list, never the misread text. A handle after `@` alone, or on a host without profile pages (ManyVids, XVideos, the reposting sites), gets no link.
 - **Face suggestions:** a suggested performer whose handle is on screen comes with that `handle` ([`identify`](../developers/plugin-api.md#identify)): face and handle agree, so it's all but sure.
 
 ## Studios

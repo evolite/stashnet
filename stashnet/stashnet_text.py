@@ -328,6 +328,66 @@ def _host_of(word, hosts):
     return near[0] if len(near) == 1 else None
 
 
+# A host's or cam site's profile page for a handle. A host without one (ManyVids, XVideos, the reposting sites) or
+# one of your own gives no link.
+PROFILE_URLS = {"onlyfans": "https://onlyfans.com/{}", "fansly": "https://fansly.com/{}",
+                "reddit": "https://www.reddit.com/user/{}", "instagram": "https://www.instagram.com/{}",
+                "twitter": "https://x.com/{}", "tiktok": "https://www.tiktok.com/@{}",
+                "redgifs": "https://www.redgifs.com/users/{}", "pornhub": "https://www.pornhub.com/model/{}",
+                "chaturbate": "https://chaturbate.com/{}", "stripchat": "https://stripchat.com/{}",
+                "camsoda": "https://www.camsoda.com/{}", "bongacams": "https://bongacams.com/{}"}
+_URL_HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
+# A subreddit: 'r/CamDolls', '/r/CamDolls' (3 to 21 letters, digits or underscores), not inside a word or a path.
+_SUBREDDIT = re.compile(r"(?<![A-Za-z0-9/])/?r/([A-Za-z0-9][A-Za-z0-9_]{2,20})(?![A-Za-z0-9_])")
+
+
+def profile_url(host, handle):
+    """The profile page of `handle` on `host` (PROFILE_URLS), or None: no host ('@ann'), a host without profile pages,
+    or a handle with characters a profile address can't have."""
+    template = PROFILE_URLS.get(host or "")
+    handle = (handle or "").strip().lstrip("@").rstrip(".-")
+    return template.format(handle) if template and _URL_HANDLE.fullmatch(handle) else None
+
+
+def subreddits(texts):
+    """The subreddits written in `texts` ('CamDolls' from 'r/CamDolls'), each once (case ignored), as first written."""
+    out = {}
+    for t in texts or []:
+        for m in _SUBREDDIT.finditer(t):
+            out.setdefault(m.group(1).lower(), m.group(1))
+    return list(out.values())
+
+
+def studio_site(urls, key):
+    """'https://<site>' of the one of a studio's `urls` whose site is the matched `key` ('evilangel' gives
+    https://evilangel.com, not a link to a database or social page about it); None when none is."""
+    for url in urls or []:
+        site = home_site(url)
+        if site and key and key in normalise(site.rsplit(".", 1)[0]):
+            return f"https://{site}"
+    return None
+
+
+def links(handles, texts, studios=()):
+    """[{kind, url, name}] of the places an item's text points at, each once: 'profile' for each handle with a profile
+    page (its `url`, from profile_url), 'community' for each subreddit and 'studio' for each (name, url) of `studios`
+    with a url."""
+    out, seen = [], set()
+
+    def add(kind, url, name):
+        if url and url.lower() not in seen:
+            seen.add(url.lower())
+            out.append({"kind": kind, "url": url, "name": name})
+
+    for h in handles:
+        add("profile", h.get("url"), h["handle"])
+    for sub in subreddits(texts):
+        add("community", f"https://www.reddit.com/r/{sub}", f"r/{sub}")
+    for name, url in studios:
+        add("studio", url, name)
+    return out
+
+
 def handles(texts, hosts):
     """[{host, handle}] read in `texts`, each handle once, as written. A handle follows:
     - a host's site or name and a separator ('instagram.com/ann', 'instagram/ann'), skipping one HANDLE_PATHS word
