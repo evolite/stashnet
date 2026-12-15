@@ -1,13 +1,18 @@
-"""Copies the tool-page kit (tool-kit.js and tool-kit.css, next to this file) into a Stash plugin's own JS and CSS,
-between its stash-tool-kit markers, with `kit-` and `--kit-` swapped for the plugin's prefixes. With --check it changes
-nothing and fails when a copy isn't what the kit makes, so a plugin's CI catches a kit that moved on.
+"""Copies the kit next to this file into a Stash plugin's own files, between its markers:
+- the tool-page kit (tool-kit.js and tool-kit.css), with `kit-` and `--kit-` swapped for the plugin's prefixes;
+- the StashNet client (stashnet-client.js), as it is, for any plugin that asks StashNet.
+With --check it changes nothing and fails when a copy isn't what the kit makes, so a plugin's CI catches a kit that
+moved on.
 
-  python3 kit/sync.py --js stashnet/stashnet.js --css stashnet/stashnet.css --prefix stashnet --var sn [--check]
+  python3 kit/sync.py --js stashnet/stashnet.js --css stashnet/stashnet.css --prefix stashnet --var sn \
+      --client stashnet/stashnet.js [--check]
+  python3 kit/sync.py --client page/stashnet.mjs --check      (the client only)
 
-The markers, which must be in the plugin's files already (the kit goes inside the plugin's own function, after it
-sets api, PLUGIN and DOCS):
+The markers, which must be in the plugin's files already (inside the plugin's own function; the tool-page kit after
+it sets api, PLUGIN and DOCS):
   JS   // stash-tool-kit: start ... // stash-tool-kit: end
   CSS  /* stash-tool-kit: start ... */ ... /* stash-tool-kit: end */
+  JS   // stashnet-client: start ... // stashnet-client: end
 """
 import argparse
 import difflib
@@ -20,13 +25,16 @@ NOTE = "kit/tool-kit.{} of the StashNet repo, copied by kit/sync.py: edit it the
 MARKERS = {
     "js": ("  // stash-tool-kit: start ({})".format(NOTE.format("js")), "  // stash-tool-kit: end"),
     "css": ("/* stash-tool-kit: start ({}) */".format(NOTE.format("css")), "/* stash-tool-kit: end */"),
+    "client": ("  // stashnet-client: start (kit/stashnet-client.js of the StashNet repo, copied by kit/sync.py: edit it "
+               "there, not here)", "  // stashnet-client: end"),
 }
+SOURCES = {"js": "tool-kit.js", "css": "tool-kit.css", "client": "stashnet-client.js"}
 
 
 def body(kind):
     """The kit's code without its opening comment, which is about the kit itself."""
-    lines = (HERE / f"tool-kit.{kind}").read_text().split("\n")
-    if kind == "js":
+    lines = (HERE / SOURCES[kind]).read_text().split("\n")
+    if kind != "css":
         while lines and lines[0].startswith("//"):
             lines.pop(0)
     else:
@@ -50,20 +58,28 @@ def synced(path, kind, prefix, var):
     lines = text.split("\n")
     a = starts[0]
     b = next(i for i, line in enumerate(lines) if line.strip() == end.strip())
-    new = lines[:a] + [start, prefixed(body(kind), prefix, var), end] + lines[b + 1:]
+    code = body(kind) if kind == "client" else prefixed(body(kind), prefix, var)
+    new = lines[:a] + [start, code, end] + lines[b + 1:]
     return text, "\n".join(new)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--js", required=True)
-    parser.add_argument("--css", required=True)
-    parser.add_argument("--prefix", required=True, help="the plugin's class and storage prefix, e.g. stashnet")
-    parser.add_argument("--var", required=True, help="its CSS variable prefix, e.g. sn for --sn-*")
+    parser.add_argument("--js", help="the plugin's JS, for the tool-page kit")
+    parser.add_argument("--css", help="the plugin's CSS, for the tool-page kit")
+    parser.add_argument("--prefix", help="the plugin's class and storage prefix, e.g. stashnet")
+    parser.add_argument("--var", help="its CSS variable prefix, e.g. sn for --sn-*")
+    parser.add_argument("--client", help="the JS file to copy the StashNet client into")
     parser.add_argument("--check", action="store_true", help="change nothing; fail when a copy differs from the kit")
     args = parser.parse_args()
+    kit = [args.js, args.css, args.prefix, args.var]
+    if any(kit) and not all(kit):
+        parser.error("the tool-page kit needs --js, --css, --prefix and --var")
+    if not any(kit) and not args.client:
+        parser.error("give the tool-page kit's files, --client, or both")
+    parts = ([(args.js, "js"), (args.css, "css")] if all(kit) else []) + ([(args.client, "client")] if args.client else [])
     stale = []
-    for path, kind in ((args.js, "js"), (args.css, "css")):
+    for path, kind in parts:
         now, new = synced(path, kind, args.prefix, args.var)
         if now == new:
             continue
