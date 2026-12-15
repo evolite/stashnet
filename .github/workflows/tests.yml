@@ -52,4 +52,5 @@ jobs:
           python tests/test_text.py
           python tests/test_studio.py
           python tests/test_page.py
+          python tests/test_rules.py
           python tests/test_streaming.py

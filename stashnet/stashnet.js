@@ -760,7 +760,7 @@
 
   function Lane({ share, before, word, kind }) {
     const scale = (x) => `${(x * 68).toFixed(1)}%`;
-    return h("span", { className: `stashnet-lane ${kind}` },
+    return h("span", { className: `stashnet-lane stashnet-${kind}` },
       before > 0 && h("span", { className: "stashnet-lane-before", style: { width: scale(before) } }),
       share > before && h("span", { className: "stashnet-lane-step",
         style: { left: scale(before), width: scale(Math.max(share - before, 0.012)) } }),
@@ -785,7 +785,7 @@
   // A box that folds open: badge, name, what's chosen or in it, and ▾. Features and Performers' Indexes use it.
   function FoldHead({ badge, name, summary, open, onToggle, attention, disabled }) {
     return h("button", {
-      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
+      type: "button", className: `stashnet-feature stashnet-feature-closed${open ? " stashnet-open" : ""}${attention ? " stashnet-feature-choose" : ""}`,
       "aria-expanded": open, onClick: onToggle, disabled,
     }, badge, h("span", { className: "stashnet-feature-name" }, name),
       h("span", { className: "text-muted stashnet-feature-choice" }, summary),
@@ -831,9 +831,9 @@
       h("div", { className: "small text-muted" }, feature.gives),
       // each bar's name links to where it's measured: quality in Accuracy, time in Performance
       h("div", { className: "stashnet-flow-legend small" },
-        quality && h("span", null, flow && h("i", { className: "good", "aria-hidden": true }), feature.quality,
+        quality && h("span", null, flow && h("i", { className: "stashnet-good", "aria-hidden": true }), feature.quality,
           h(Help, { docs: feature.accuracy, about: `${feature.quality}, measured` })),
-        h("span", null, flow && h("i", { className: "time", "aria-hidden": true }), "First update",
+        h("span", null, flow && h("i", { className: "stashnet-time", "aria-hidden": true }), "First update",
           h(Help, { docs: feature.performance, about: `${feature.name}, first update times` }))),
       h("div", { className: `stashnet-picker${flow ? " stashnet-flow" : ""}`, role: "radiogroup", "aria-label": feature.name },
         feature.options.map((choice) => {
@@ -841,7 +841,7 @@
           const button = h("button", {
             key: String(choice.value), type: "button", role: "radio", "aria-checked": value === choice.value,
             disabled: saving,
-            className: `stashnet-choice${value === choice.value ? " active" : ""}`, onClick: () => pick(choice),
+            className: `stashnet-choice${value === choice.value ? " stashnet-active" : ""}`, onClick: () => pick(choice),
           },
             h("span", { className: "stashnet-dot", "aria-hidden": true }),
             h("span", null,
@@ -850,12 +850,12 @@
                 choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
               h("span", { className: "small text-muted d-block" },
                 choiceReads(choice)),
-              choice.source && h("span", { className: `small d-block stashnet-source ${choice.source}`,
+              choice.source && h("span", { className: `small d-block stashnet-source stashnet-source-${choice.source}`,
                 title: SOURCES[choice.source].title }, SOURCES[choice.source].text),
             ));
           if (!flow) return button;
           if (!lane) return h("div", { key: String(choice.value), className: "stashnet-flow-wide" }, button);
-          const cls = value === choice.value ? " active" : "";
+          const cls = value === choice.value ? " stashnet-active" : "";
           return h(React.Fragment, { key: String(choice.value) }, button,
             h("span", { className: `stashnet-flow-bars${cls}`, "aria-hidden": true },
               quality && h(Lane, { share: lane.good || 0, before: lane.goodBefore, word: lane.goodWord, kind: "good" }),
@@ -878,7 +878,7 @@
     const pick = async (next) => { try { await save({ [limit.setting]: next }); } catch (e) { failed(toast, e); } };
     return h("div", { className: "stashnet-feature-toggle" },
       h("div", { className: "stashnet-also small text-muted" }, limit.name, h(Help, { docs: limit.docs, about: limit.name })),
-      h("div", { className: "stashnet-choice active stashnet-limit" },
+      h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
         h("span", { className: "small text-muted" }, limit.sub(value)),
         h(Segments, { label: limit.name, options: limit.options, isOn: (v) => v === value, onPick: pick })));
   }
@@ -895,7 +895,7 @@
     };
     return h("div", { className: "stashnet-feature-toggle" },
       h("div", { className: "stashnet-also small text-muted" }, pick.name, h(Help, { docs: pick.docs, about: pick.name })),
-      h("div", { className: "stashnet-choice active stashnet-limit" },
+      h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
         h("span", { className: "small text-muted" }, pick.sub(chosen)),
         h(Segments, { label: pick.name, multi: true, options: pick.options.map((o) => ({ ...o,
           disabled: chosen.length === 1 && chosen.includes(o.value), title: chosen.length === 1 && chosen.includes(o.value) ? "At least one" : undefined })),
@@ -913,7 +913,7 @@
       h("div", { className: "stashnet-also small text-muted" }, "Also", h(Help, { docs: toggle.docs, about: toggle.name })),
       h("button", {
         type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
-        className: `stashnet-choice${on ? " active" : ""}`, onClick: flip,
+        className: `stashnet-choice${on ? " stashnet-active" : ""}`, onClick: flip,
       },
         h("span", { className: "stashnet-dot", "aria-hidden": true }),
         h("span", null,

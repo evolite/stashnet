@@ -1,5 +1,12 @@
 /* Colours, lines and corners come from the user's theme: the page reads them from Stash's own .btn-primary, .card and
    text classes into --sn-* variables (readTheme in stashnet.js), since themes style those rather than Bootstrap's variables. */
+/* Their fallbacks, in one place: readTheme sets the theme's values on the page, these stay for anything drawn before
+   it reads them or outside the page. Every rule below uses only these, never a raw colour. */
+:root {
+  --sn-accent: currentColor; --sn-muted: currentColor; --sn-card: transparent; --sn-line: rgba(128, 128, 128, 0.3);
+  --sn-radius: 0.25rem; --sn-success: #0f9960; --sn-warning: #d9822b; --sn-danger: #db3737;
+  --sn-hover: rgba(128, 128, 128, 0.08); --sn-active: rgba(128, 128, 128, 0.12);
+}
 .stashnet-page { max-width: 1180px; padding-bottom: 2rem; }
 .stashnet-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
 .stashnet-version { font-size: 0.55em; font-weight: normal; }
@@ -7,7 +14,7 @@
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin-bottom: 0.5rem; }
 .stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
   padding: 0.5rem 0; overflow-wrap: anywhere; }
-.stashnet-card > * + * { border-top: 1px solid var(--sn-line, rgba(128,128,128,.3)); }
+.stashnet-card > * + * { border-top: 1px solid var(--sn-line); }
 .stashnet-below { grid-column: 2 / -1; }
 .stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
 .stashnet-actions { display: flex; gap: 0.5rem; }
@@ -20,11 +27,11 @@
 .stashnet-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 .stashnet-panels > .card { display: block; padding: 0.9rem; margin: 0; }
 .stashnet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-.stashnet-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--sn-line, rgba(128,128,128,.3)); }
+.stashnet-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--sn-line); }
 .stashnet-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .stashnet-thumb .badge { position: absolute; right: 0.3rem; bottom: 0.3rem; }
 .stashnet-name { margin-top: 0.3rem; overflow-wrap: anywhere; }
-.stashnet-score { height: 4px; margin-top: 0.3rem; background: var(--sn-line, rgba(128,128,128,.3)); }
+.stashnet-score { height: 4px; margin-top: 0.3rem; background: var(--sn-line); }
 .stashnet-score i { display: block; height: 100%; background: currentColor; }
 .stashnet-query { text-align: center; font-size: 1.1rem; padding: 1.5rem 0; }
 .stashnet-field { display: flex; gap: 0.4rem; }
@@ -32,8 +39,8 @@
 .stashnet-within label { margin: 0; }
 .stashnet-field select { width: auto; }
 .stashnet-match { display: flex; gap: 0.5rem; align-items: center; width: 100%; padding: 0.3rem 0; background: none;
-  border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; border-radius: var(--sn-radius, .25rem); }
-.stashnet-match:hover, .stashnet-match:focus-visible { background: rgba(128, 128, 128, 0.12); }
+  border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; border-radius: var(--sn-radius); }
+.stashnet-match:hover, .stashnet-match:focus-visible { background: var(--sn-active); }
 .stashnet-match img { width: 3rem; height: 2rem; object-fit: contain; }
 .stashnet-picked { margin-top: 0.75rem; }
 .stashnet-picked .btn { display: block; margin-top: 0.5rem; }
@@ -43,29 +50,25 @@
 }
 .stashnet-picker { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.75rem 0; }
 .stashnet-choice { display: grid; grid-template-columns: 1rem minmax(0, 1fr); gap: 0.75rem; align-items: start; width: 100%;
-  text-align: left; color: inherit; background: none; border: 1px solid var(--sn-line, rgba(128,128,128,.3)); border-radius: var(--sn-radius, .5rem);
+  text-align: left; color: inherit; background: none; border: 1px solid var(--sn-line); border-radius: var(--sn-radius);
   padding: 0.7rem 0.9rem; }
-.stashnet-choice:hover { background: rgba(128, 128, 128, 0.08); }
-.stashnet-choice.active { border-color: var(--sn-accent, currentColor); background: rgba(128, 128, 128, 0.12); }
-.stashnet-dot { width: 0.9rem; height: 0.9rem; margin-top: 0.2rem; border-radius: 50%; border: 2px solid var(--sn-line, rgba(128,128,128,.3)); }
-.stashnet-choice.active .stashnet-dot { border-color: var(--sn-accent, currentColor); background: var(--sn-accent, currentColor); }
+.stashnet-choice:hover { background: var(--sn-hover); }
+.stashnet-choice.stashnet-active { border-color: var(--sn-accent); background: var(--sn-active); }
+.stashnet-dot { width: 0.9rem; height: 0.9rem; margin-top: 0.2rem; border-radius: 50%; border: 2px solid var(--sn-line); }
+.stashnet-choice.stashnet-active .stashnet-dot { border-color: var(--sn-accent); background: var(--sn-accent); }
 .stashnet-choice-name { display: block; font-weight: 600; margin-bottom: 0.2rem; }
 /* features: chosen first, each folds to one line once chosen */
 .stashnet-features { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
 .stashnet-features-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; }
 .stashnet-features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 0.75rem; align-items: start; }
-.stashnet-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--sn-radius, .5rem);
-  border: 1px solid var(--sn-line, rgba(128,128,128,.3)); background: var(--sn-card, transparent); color: inherit; }
-.stashnet-feature-choose { border-color: var(--sn-accent, currentColor); }
+.stashnet-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--sn-radius);
+  border: 1px solid var(--sn-line); background: var(--sn-card); color: inherit; }
+.stashnet-feature-choose { border-color: var(--sn-accent); }
 .stashnet-feature-closed { flex-direction: row; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
   padding: 0.6rem 0.9rem; cursor: pointer; }
-.stashnet-feature-closed:hover { background: rgba(128, 128, 128, 0.12); }
-.stashnet-feature-head { display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left; color: inherit;
-  background: none; border: 0; padding: 0; }
-.stashnet-feature-head:disabled { cursor: default; }
+.stashnet-feature-closed:hover { background: var(--sn-active); }
 .stashnet-feature-name { font-weight: 600; flex: 0 0 auto; }
-.stashnet-feature-head .stashnet-feature-name { flex: 1; }
 .stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stashnet-feature .stashnet-picker { padding: 0.25rem 0; }
 .stashnet-choice:disabled { opacity: 0.65; cursor: default; }
@@ -79,21 +82,21 @@
 .stashnet-tasks-link { padding: 0.4rem 0; }
 .stashnet-flow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; }
 .stashnet-flow-wide { grid-column: 1 / -1; }
-.stashnet-flow-legend { display: flex; justify-content: flex-end; gap: 0.9rem; color: var(--sn-muted, inherit); margin-bottom: -0.25rem; }
+.stashnet-flow-legend { display: flex; justify-content: flex-end; gap: 0.9rem; color: var(--sn-muted); margin-bottom: -0.25rem; }
 .stashnet-flow-legend i { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.3rem; }
-.stashnet-flow-legend i.good, .stashnet-flow-bars.active .stashnet-lane.good .stashnet-lane-step { background: var(--sn-accent, currentColor); }
-.stashnet-flow-legend i.time, .stashnet-flow-bars.active .stashnet-lane.time .stashnet-lane-step { background: var(--sn-warning, #d9822b); }
+.stashnet-flow-legend i.stashnet-good, .stashnet-flow-bars.stashnet-active .stashnet-lane.stashnet-good .stashnet-lane-step { background: var(--sn-accent); }
+.stashnet-flow-legend i.stashnet-time, .stashnet-flow-bars.stashnet-active .stashnet-lane.stashnet-time .stashnet-lane-step { background: var(--sn-warning); }
 .stashnet-flow-bars { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
 .stashnet-lane { position: relative; display: block; height: 1rem; }
 .stashnet-lane-before, .stashnet-lane-step { position: absolute; top: 0.25rem; height: 0.5rem; }
-.stashnet-lane-before { left: 0; background: var(--sn-line, rgba(128,128,128,.3)); border-radius: 0.25rem 0 0 0.25rem; }
+.stashnet-lane-before { left: 0; background: var(--sn-line); border-radius: 0.25rem 0 0 0.25rem; }
 .stashnet-lane-step { border-radius: 0 0.25rem 0.25rem 0; }
 .stashnet-lane-step:first-child { border-radius: 0.25rem; }
-.stashnet-lane.good .stashnet-lane-step { background: color-mix(in srgb, var(--sn-accent, #888) 45%, transparent); }
-.stashnet-lane.time .stashnet-lane-step { background: color-mix(in srgb, var(--sn-warning, #d9822b) 40%, transparent); }
-.stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--sn-muted, inherit); }
-.stashnet-flow-bars.active .stashnet-lane-word { color: inherit; font-weight: 600; }
-.stashnet-feature-closed.open { border-color: var(--sn-accent, currentColor); background: rgba(128, 128, 128, 0.12); }
+.stashnet-lane.stashnet-good .stashnet-lane-step { background: color-mix(in srgb, var(--sn-accent) 45%, transparent); }
+.stashnet-lane.stashnet-time .stashnet-lane-step { background: color-mix(in srgb, var(--sn-warning) 40%, transparent); }
+.stashnet-lane-word { position: absolute; top: 0; line-height: 1rem; font-size: 0.75rem; white-space: nowrap; color: var(--sn-muted); }
+.stashnet-flow-bars.stashnet-active .stashnet-lane-word { color: inherit; font-weight: 600; }
+.stashnet-feature-closed.stashnet-open { border-color: var(--sn-accent); background: var(--sn-active); }
 .stashnet-feature-toggle { padding: 0 0 0.5rem; }
 .stashnet-limit { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .stashnet-also { text-transform: uppercase; letter-spacing: 0.05em; margin: 0.25rem 0 0.4rem; }
@@ -101,9 +104,9 @@
 .stashnet-source { margin-top: 0.2rem; }
 .stashnet-source::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
   margin-right: 0.4rem; background: currentColor; }
-.stashnet-source.none { color: var(--sn-success, #0f9960); }
-.stashnet-source.generated, .stashnet-source.mixed, .stashnet-source.previewsClips { color: var(--sn-warning, #d9822b); }
-.stashnet-source.files { color: var(--sn-danger, #db3737); }
+.stashnet-source-none { color: var(--sn-success); }
+.stashnet-source-generated, .stashnet-source-mixed, .stashnet-source-previewsClips { color: var(--sn-warning); }
+.stashnet-source-files { color: var(--sn-danger); }
 /* a fold-out box outside Features (Face databases): the box, then its ? */
 .stashnet-fold { margin: 0.75rem 0 0.5rem; }
 .stashnet-add .input-group { flex: 1; }
