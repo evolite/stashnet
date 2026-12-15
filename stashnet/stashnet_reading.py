@@ -256,7 +256,7 @@ def studio_read(conn, args, asked, root, read):
     hosts = text.host_set(args.get("hosts"))
     keys, host_ids = text.studio_keys(studios.values(), hosts)
     sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
-    stored = stash.item_studios()
+    stored = stash.item_studios([code] if code else None)  # one item: its own, and its look's neighbours later
     found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
     listed, unlisted = studios_not_in_stash(studios, hosts)
     new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
@@ -269,7 +269,8 @@ def studio_read(conn, args, asked, root, read):
     report.new, report.listed = new, listed
     report.cam = {c for c in chosen if text.is_cam(read_words(read, c))}
     report.platforms = text.platform_ids(studios.values())
-    report.seen = item_looks(index, chosen, stored, host_ids, (report.cam, report.platforms)) if indexed else {}
+    report.seen = item_looks(index, chosen, stash.item_studios if code else lambda codes: stored, host_ids,
+                             (report.cam, report.platforms)) if indexed else {}
     report.read_handles(chosen, handle_hosts, root)
     out = [entry for entry in map(report.entry, chosen)
            if entry["guess"] is not None or entry["new_studio"] or code or which != "missing"]
@@ -562,10 +563,11 @@ def names_found(texts, finders):
             for found_id, key in text.names_in(texts, keys, sizes)]
 
 
-def item_looks(index, codes, stored, host_ids, cam=None, k=text.NEIGHBOURS, chunk=512):
+def item_looks(index, codes, studios_of, host_ids, cam=None, k=text.NEIGHBOURS, chunk=512):
     """{item code: (studio id, share)} of the look of each item in `codes`: the studios of the k items of its type
-    whose average picture is most like its own (the item itself left out). `cam` is (the codes of cam recordings, the
-    cam sites' studio ids): for those items a cam site among the neighbours wins (text.look's prefer)."""
+    whose average picture is most like its own (the item itself left out). `studios_of(codes)` gives {code: studio id
+    or None} of the neighbours, asked once per type. `cam` is (the codes of cam recordings, the cam sites' studio
+    ids): for those items a cam site among the neighbours wins (text.look's prefer)."""
     cam_codes, platforms = cam or ((), ())
     looks = {}
     for kind in STUDIO_TYPES:
@@ -575,18 +577,20 @@ def item_looks(index, codes, stored, host_ids, cam=None, k=text.NEIGHBOURS, chun
         found, vectors = index.item_vectors(kind)
         position = {f"{t}:{i}": n for n, (t, i) in enumerate(found)}
         rows = [position[c] for c in wanted if c in position]
-        labels = [stored.get(f"{t}:{i}") for t, i in found]
         keep = min(k, len(found) - 1)
+        nearest = []
         for start in range(0, len(rows) if keep > 0 else 0, chunk):
             part = rows[start:start + chunk]
             scores = vectors[part] @ vectors.T
             scores[core.np.arange(len(part)), part] = -core.np.inf
-            top = core.np.argpartition(-scores, keep - 1, axis=1)[:, :keep]
-            for row, near in zip(part, top):
-                code = f"{found[row][0]}:{found[row][1]}"
-                guess = text.look([labels[n] for n in near], host_ids, platforms if code in cam_codes else ())
-                if guess:
-                    looks[code] = guess
+            nearest += zip(part, core.np.argpartition(-scores, keep - 1, axis=1)[:, :keep].tolist())
+        name = lambda n: f"{found[n][0]}:{found[n][1]}"  # noqa: E731
+        labels = studios_of({name(n) for _, near in nearest for n in near}) if nearest else {}
+        for row, near in nearest:
+            code = name(row)
+            guess = text.look([labels.get(name(n)) for n in near], host_ids, platforms if code in cam_codes else ())
+            if guess:
+                looks[code] = guess
     return looks
 
 

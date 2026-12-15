@@ -386,6 +386,24 @@ def prefetched(pages):
         yield page
 
 
+@functools.cache
+def _plain_opener():
+    """urllib's opener without its HTTPS handler, whose SSL context takes ~20 ms to make: one per process."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (urllib.request.ProxyHandler, urllib.request.UnknownHandler, urllib.request.HTTPHandler,
+                    urllib.request.HTTPDefaultErrorHandler, urllib.request.HTTPRedirectHandler, urllib.request.HTTPErrorProcessor):
+        opener.add_handler(handler())
+    return opener
+
+
+def urlopen(request, timeout):
+    """urllib.request.urlopen, without making an SSL context for an http:// address (Stash, the ML server)."""
+    url = request.full_url if isinstance(request, urllib.request.Request) else request
+    if url.lower().startswith("http://"):
+        return _plain_opener().open(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
 class Stash:
     def __init__(self, conn):
         self.base = f"{conn.get('Scheme', 'http')}://localhost:{conn.get('Port', 9999)}"
@@ -400,7 +418,7 @@ class Stash:
                 self.headers = {"ApiKey": key}
 
     def get(self, url):
-        with urllib.request.urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as resp:
+        with urlopen(urllib.request.Request(url, headers=self.headers), timeout=30) as resp:
             return resp.read()
 
     def query(self, query, variables=None):
@@ -464,7 +482,7 @@ class Stash:
             data=json.dumps({"query": query, "variables": variables or {}}).encode(),
             headers={**self.headers, "Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=300) as resp:
+        with urlopen(req, timeout=300) as resp:
             body = json.load(resp)
         if body.get("errors"):
             raise RuntimeError(body["errors"][0].get("message", "graphql error"))
@@ -533,13 +551,18 @@ class Stash:
                           "parent_studio { id } stash_ids { endpoint stash_id } scene_count image_count } } }"
                           )["findStudios"]["studios"]
 
-    def item_studios(self):
-        """{"scene:3" / "image:2": studio id or None} of every scene and image."""
-        data = self.query("{ findScenes(filter: {per_page: -1}) { scenes { id studio { id } } } "
-                          "findImages(filter: {per_page: -1}) { images { id studio { id } } } }")
+    def item_studios(self, codes=None):
+        """{"scene:3" / "image:2": studio id or None} of every scene and image, or of only `codes` (item codes)."""
+        lists = {"scene": "findScenes", "image": "findImages"}
+        ids = {kind: [int(c.split(":", 1)[1]) for c in codes if c.startswith(kind + ":")] for kind in lists} if codes is not None else None
+        asked = [kind for kind in lists if ids is None or ids[kind]]  # an empty id list would be every item
+        if not asked:
+            return {}
+        data = self.query("{ %s }" % " ".join(
+            "%s(%sfilter: {per_page: -1}) { %ss { id studio { id } } }"
+            % (lists[kind], "" if ids is None else f"{kind}_ids: {json.dumps(ids[kind])}, ", kind) for kind in asked))
         return {f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None
-                for kind, rows in (("scene", data["findScenes"]["scenes"]), ("image", data["findImages"]["images"]))
-                for row in rows}
+                for kind in asked for row in data[lists[kind]][kind + "s"]}
 
     def performer_urls(self):
         return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[

@@ -41,7 +41,7 @@ def ml_predict(entries, image_bytes=None, text=None):
     req = urllib.request.Request(
         f"{core.ML_URL}/predict", data=body, headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with core.urlopen(req, timeout=120) as resp:
         return json.load(resp)
 
 
@@ -81,7 +81,7 @@ def ml_faces(image_bytes, min_score=MIN_FACE_SCORE):
 
 def ml_reachable(url=None):
     try:
-        with urllib.request.urlopen(f"{(url or core.ML_URL).rstrip('/')}/ping", timeout=5) as resp:
+        with core.urlopen(f"{(url or core.ML_URL).rstrip('/')}/ping", timeout=5) as resp:
             return resp.status == 200
     except Exception:
         return False
