@@ -403,7 +403,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
                       // a performer index person has it as name or alias; add them from that stash-box
       links,          // [{ kind: 'profile' | 'community' | 'studio', url, name }]: where the text points, each
                       // once: handles' profile pages, subreddits (r/name) and the sites of the studios it names
-      text,           // what was read
+      text,           // what was read, most letters first (as in text)
     },
   ],
   total,              // every item there is, for paging
@@ -448,7 +448,7 @@ With none of `item`, `query` and `names`, every item read is returned.
   items: [
     {
       type, id,
-      text,           // what was read, as OCR returned it
+      text,           // what was read, most letters first (watermarks and handles before an overlay's numbers)
       found,          // with names: [{ kind: 'studio' | 'performer', id, name, key }], likeliest first per kind
       cam,            // true when the text shows a cam stream's overlay (Lovense): a cam recording, as in studio
       handles,        // [{ host, handle, url, performer: { id, name } | null, new_performer }]: account handles

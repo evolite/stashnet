@@ -103,6 +103,13 @@ def is_cam(texts):
     return any(word in joined for word in CAM_OVERLAY)
 
 
+def longest_first(texts):
+    """`texts` to show: most letters first, then longest, so a watermark or handle comes before an overlay's
+    numbers ('99', '1000~2221'). Only for answers: matching keeps OCR's order, which joins a host's site to the
+    next text (handles)."""
+    return sorted(texts or [], key=lambda t: (-sum(c.isalpha() for c in t), -len(t)))
+
+
 def platform_ids(studios):
     """Ids of the studios that are cam sites (PLATFORMS) and of their child studios."""
     ids = {str(s["id"]) for s in studios if any(n in PLATFORMS or n.startswith(PLATFORMS) for n in studio_names(s))}

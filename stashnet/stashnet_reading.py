@@ -423,7 +423,7 @@ class StudioReport:
                 "new_studio": new and self.new_entry(*new),
                 "handles": self.handles.get(c, []),
                 "links": text.links(self.handles.get(c, []), read_words(self.read, c), sites),
-                "text": read_words(self.read, c) or []}
+                "text": text.longest_first(read_words(self.read, c))}
 
 
 TEXT_NAMES = ("studio", "performer")
@@ -520,7 +520,7 @@ def text_read(conn, args, asked, read, root):
         kind, item_id = c.split(":", 1)
         sites = [(f["name"], text.studio_site(finders["studio"][3].get(f["id"]), f["key"], texts))
                  for f in found if f["kind"] == "studio"]
-        out.append({"type": kind, "id": item_id, "text": texts, "found": found, "cam": text.is_cam(texts),
+        out.append({"type": kind, "id": item_id, "text": text.longest_first(texts), "found": found, "cam": text.is_cam(texts),
                     "handles": handles[c], "links": text.links(handles[c], texts, sites)})
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
