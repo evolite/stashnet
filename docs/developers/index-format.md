@@ -60,6 +60,16 @@ One folder with these files:
 
 `faces × dim` little-endian float16 numbers: one row per face, the embeddings the ML server returns for `buffalo_l`.
 
+### Making the embeddings
+
+Use InsightFace's `buffalo_l` model: other models' embeddings don't match. These projects aren't ours:
+
+- [InsightFace's Python package](https://github.com/deepinsight/insightface/tree/master/python-package): `FaceAnalysis()` uses `buffalo_l` and gives each face's embedding.
+- [Immich machine learning](https://github.com/immich-app/immich/tree/main/machine-learning): the ML server StashNet uses, which serves `buffalo_l` over HTTP.
+- [FaceDetectionViaImmich](https://github.com/tinohager/FaceDetectionViaImmich): a C# client for that server's face embeddings.
+
+The `buffalo_l` models are for non-commercial research only.
+
 
 ### Catalog
 
