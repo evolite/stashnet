@@ -150,7 +150,7 @@
     return h("div", { className: "kit-title" },
       h("h3", null, text, version && h("small", { className: "text-muted kit-version" }, ` ${version}`),
         update && h("small", { className: "kit-version" }, " · ",
-          h(Link, { to: "/settings?tab=plugins", title: "Update it under Settings → Plugins" }, `${update} is available`))),
+          h(Link, { to: "/settings?tab=plugins", title: "Stash installs it: in Settings → Plugins, press Check for updates, then Update" }, `${update} is available`))),
       h("div", { className: "kit-links" },
         h(Link, { to }, toLabel),
         h("a", { href: docs, target: "_blank", rel: "noopener noreferrer" }, "Docs")),

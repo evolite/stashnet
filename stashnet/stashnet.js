@@ -156,7 +156,7 @@
     return h("div", { className: "stashnet-title" },
       h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`),
         update && h("small", { className: "stashnet-version" }, " · ",
-          h(Link, { to: "/settings?tab=plugins", title: "Update it under Settings → Plugins" }, `${update} is available`))),
+          h(Link, { to: "/settings?tab=plugins", title: "Stash installs it: in Settings → Plugins, press Check for updates, then Update" }, `${update} is available`))),
       h("div", { className: "stashnet-links" },
         h(Link, { to }, toLabel),
         h("a", { href: docs, target: "_blank", rel: "noopener noreferrer" }, "Docs")),
