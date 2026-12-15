@@ -8,11 +8,11 @@ Finds videos and pictures that are in your library more than once: the same clip
 
 ## Removing copies
 
-StashNet only finds duplicates: it never changes or deletes anything in your library. [DeDeDuplicatorrr](https://github.com/evolite/deduplicatorrr) is a plugin that shows the groups and, only when you confirm, removes the copies:
+StashNet only finds duplicates: it never changes or deletes anything in your library. [DeDuplicatorrr](https://github.com/evolite/deduplicatorrr) is a plugin that shows the groups and removes copies you choose. It asks first, in the same dialog as Stash's own Delete, with **Delete file** and **Delete generated supporting files**:
 
-- **Scenes** are merged with Stash's own scene merge, the same as **Merge** on the Scenes page. The copy's file becomes an extra file of the scene you keep, with its markers, play and O history. Its tags, performers, studio and higher rating move too. The file stays on disk unless you choose to delete it.
-- **Images** have no merge in Stash, so a copy's tags, performers, studio, rating and O-count are moved over, then the copy is deleted with its file. Without its file, Stash's next Scan would add it back.
-- **Cuts** get a marker in the kept scene where they start. Nothing is removed. A cut whose moment the scene already has a marker for adds nothing, so it's offered as a copy to remove.
+- **Scenes** are merged with Stash's own scene merge, the same as **Merge** on the Scenes page. The copy's tags, performers, studio, markers, and play and O history go to the scene you keep. As in Stash's merge, the kept scene keeps its own rating, or gets the copy's if it has none. The copy's file is deleted, or, without Delete file, stays as an extra file of the kept scene.
+- **Clips and pictures** have no merge in Stash, so DeDuplicatorrr moves the same things over itself, then deletes the copy. As with Stash's Delete, a copy whose file isn't deleted is added back at the next Scan.
+- **Cuts** get a marker in the kept scene where they start, and nothing is removed. A cut that adds nothing is offered as a copy to remove: one whose moment the scene already has a marker for, or a shorter clip that is entirely inside a longer clip.
 
 !!! tip "Build on it"
     A plugin of your own could:
