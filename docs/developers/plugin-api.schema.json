@@ -1362,6 +1362,11 @@
         "cpus": {
           "type": "integer"
         },
+        "text_max_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Longest scene or clip Read text reads, in minutes; 0 reads all."
+        },
         "match_threshold": {
           "type": "number"
         },
@@ -1519,6 +1524,10 @@
             "learned_tags": {
               "type": "integer"
             },
+            "learn_tags": {
+              "type": "boolean",
+              "description": "The Learn your tags setting."
+            },
             "ocr": {
               "type": "object",
               "properties": {
@@ -1598,6 +1607,13 @@
         {
           "type": "object",
           "properties": {
+            "mode": {
+              "enum": [
+                "full",
+                "delta"
+              ],
+              "description": "full: the whole library was listed; delta: only what Stash says changed since the last listing."
+            },
             "performers": {
               "type": "integer"
             },
@@ -1648,6 +1664,13 @@
         {
           "type": "object",
           "properties": {
+            "mode": {
+              "enum": [
+                "full",
+                "delta"
+              ],
+              "description": "full: the whole library was listed; delta: only what Stash says changed since the last listing."
+            },
             "pictures": {
               "type": "integer"
             },
