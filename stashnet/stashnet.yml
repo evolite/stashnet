@@ -11,6 +11,9 @@ ui:
     - stashnet.js
   css:
     - stashnet.css
+  csp:
+    connect-src:
+      - https://api.github.com  # the title asks GitHub for the latest release and its Highlights
 tasks:
   - name: Update performer gallery
     description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Performers: learns what your performers look like for performer suggestions and updates the performer indexes you added. Only what's new is read again."
