@@ -105,7 +105,7 @@ def load_site(np, path, manifest, sums_dir=None):
     """Nodes of one source folder, with their faces summed per performer. With `sums_dir`, the sums are kept there
     and read back while the folder's files are unchanged (summing a performer index's faces is most of loading
     it)."""
-    dim, performers, faces = manifest["dim"], manifest["performers"], manifest["faces"]
+    performers, faces = manifest["performers"], manifest["faces"]
     with open(os.path.join(path, "centroids.jsonl"), "rb") as f:
         lines = f.read().split(b"\n", performers)[:performers]
     rows = [json.loads(line) for line in lines]

@@ -678,8 +678,11 @@ class Stash:
         those also matching `where`, or those of `ids`: [(item key, [performer ids], [(path, seconds|None)])].
         With `previews`, frames come from what Stash generated (scene_frames, image_frames), else the files."""
         fields, field, needs, frames = tagged_fields()[kind]
-        rows = self.by_ids(kind, fields, ids) if ids else self.pages(
-            kind, fields, {**HAS_PERFORMERS, **({"AND": where} if where else {})})
+        if ids:
+            rows = self.by_ids(kind, fields, ids)
+        else:
+            wanted = {**HAS_PERFORMERS, "AND": where} if where else {**HAS_PERFORMERS}
+            rows = self.pages(kind, fields, wanted)
         for page in prefetched(rows):
             yield [(f"{kind}:{row['id']}", [p["id"] for p in row["performers"]], frames(row, f, previews))
                    for row in page for f in [(row.get(field) or [None])[0]]
@@ -930,7 +933,7 @@ def on_disk(path):
                     shutil.copyfileobj(src, f)
             except Unreadable:
                 raise
-            except (zipfile.BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError, zlib.error) as e:
+            except (zipfile.BadZipFile, RuntimeError, OSError, EOFError, zlib.error) as e:  # NotImplementedError is a RuntimeError
                 # a damaged archive, a compression method or encryption Python can't read: reported, not retried
                 raise Unreadable(f"Can't read it from its ZIP ({e}): {path}"[:200]) from None
         yield f.name
@@ -5568,14 +5571,15 @@ FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "searc
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
-SETUP_NAMES = {"update_faces": "Performers", "update_search": "Visual search", "find_duplicates": "Visual search",
+SEARCH_NAME = "Visual search"
+SETUP_NAMES = {"update_faces": "Performers", "update_search": SEARCH_NAME, "find_duplicates": SEARCH_NAME,
                "update_text": "Text reading"}
 
 
 def not_set_up(root, mode):
     """The message a task fails with while its feature hasn't been chosen on Settings → Tools → StashNet, else None."""
     name = SETUP_NAMES.get(mode)
-    chosen = {"Performers": learning, "Visual search": search_feature, "Text reading": text_feature}.get(name)
+    chosen = {"Performers": learning, SEARCH_NAME: search_feature, "Text reading": text_feature}.get(name)
     if chosen and chosen(root) is None:
         return f"StashNet isn't set up yet: open Settings → Tools → StashNet and choose {name} before running this task"
     return None
