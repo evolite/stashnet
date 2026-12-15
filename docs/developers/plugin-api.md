@@ -266,7 +266,7 @@ With **Text reading** off: `{ off: true }`. It fails when the ML server isn't re
 
 ## duplicates
 
-Videos in the library more than once: clips (StashNet's word for videos Stash lists as images; their type is `image`), scenes and markers ([Duplicates](../features/duplicate-clips.md)).
+Videos in the library more than once: clips (StashNet's word for videos Stash lists as images; their type is `image`), scenes and markers, and pictures (Stash's other images) when `image` is in both `of` and `against`. A picture is only ever a copy of another picture, never a cut ([Duplicates](../features/duplicate-clips.md)).
 
 === "Clips"
 
@@ -319,7 +319,7 @@ Videos in the library more than once: clips (StashNet's word for videos Stash li
       markers: [{ type: 'marker', id: '7' }] }
     ```
 
-`problem` is `null`, `index_empty`, or `type_not_indexed` when a type asked for isn't in the index (the user chose not to index it). With `item`, also `not_video` and `not_indexed`.
+`problem` is `null`, `index_empty`, or `type_not_indexed` when a type asked for isn't in the index (the user chose not to index it). With `item`, also `not_video` (Stash has no video or picture by that id) and `not_indexed`; a picture answers with its `copies` only.
 
 The first call for new types takes a while. Later ones answer in seconds.
 

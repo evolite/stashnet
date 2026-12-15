@@ -3682,6 +3682,100 @@ def duplicate_groups(conn, of, against):
     return items, groups
 
 
+STILL_BITS = 6  # most differing bits (of 64) between two still images' picture hashes for them to be copies
+STILL_SHAPE = 0.03  # most two copies' width:height may differ: a resize keeps it, a crop or a border doesn't
+STILL_HASHES = "stills.json"  # in the search index's folder: {image key: [what was read, hash in hex]}
+STILL_FIELDS = "paths { thumbnail } visual_files { ... on ImageFile { path width height size mod_time } }"
+
+
+def still_items(stash):
+    """{"image:12": item} of the still images (not videos): their file's fields plus type, id and thumbnail."""
+    items = {}
+    for rows in stash.pages("image", STILL_FIELDS):
+        for i in rows:
+            f = (i.get("visual_files") or [None])[0] or {}
+            if f.get("path") and f.get("width") and f.get("height"):
+                items[f"image:{i['id']}"] = {**f, "type": "image", "id": str(i["id"]),
+                                             "thumbnail": (i.get("paths") or {}).get("thumbnail")}
+    return items
+
+
+def still_duplicates(conn, keys=None):
+    """[{keep, copies, cuts: [], markers: []}] of the still images that are in the library more than once: they
+    look alike in the search index, have the same shape and their pictures hash alike, as they are or mirrored left to
+    right (a resized, re-saved or mirrored copy; a cropped one isn't found). The one with the most pixels is kept,
+    then the biggest file. With `keys`, only the groups those images are in."""
+    stash = Stash(conn)
+    items = still_items(stash)
+    index = run_index(conn)
+    wanted = set(items) if keys is None else {k for k in keys if k in items}
+    if len(items) < 2 or not wanted:
+        return []
+    saved = os.path.join(index.dir, "lookalikes", "stills.json")
+    pairs = lookalike_pairs_of(index, items, wanted, set(items), saved if keys is None else None)
+    hashes = still_hashes(stash, index.dir, items, {c for pair in pairs for c in pair})
+    return still_groups(items, pairs, hashes)
+
+
+def still_groups(items, pairs, hashes):
+    """The groups of still_duplicates(), from the look-alike `pairs` and the pictures' `hashes` ({key: int})."""
+    same = [(a, b) for a, b in pairs if a in hashes and b in hashes and same_still(items[a], items[b], hashes[a], hashes[b])]
+    out = []
+    for members in same_clip_groups(same):
+        files = sorted(members, key=lambda c: (-items[c]["width"] * items[c]["height"], -(items[c].get("size") or 0),
+                                               int(items[c]["id"])))
+        out.append({"keep": _ref(items, files[0]), "copies": [_ref(items, c) for c in files[1:]], "cuts": [],
+                    "markers": []})
+    return sorted(out, key=lambda g: _order(*g["keep"].values()))
+
+
+def same_still(a, b, hash_a, hash_b):
+    """Two still images are copies: the same shape (STILL_SHAPE) and hashes within STILL_BITS, or mirrored."""
+    shape_a, shape_b = a["width"] / a["height"], b["width"] / b["height"]
+    if abs(shape_a - shape_b) > STILL_SHAPE * max(shape_a, shape_b):
+        return False
+    mirrored = int(_mirror([hash_a])[0])
+    return min(bin(hash_a ^ hash_b).count("1"), bin(mirrored ^ hash_b).count("1")) <= STILL_BITS
+
+
+def still_hashes(stash, folder, items, keys):
+    """{key: 64-bit difference hash of the still's picture} of `keys`, from its thumbnail (else its file). Each is
+    read once and kept in STILL_HASHES until the file changes; one that can't be read is left out."""
+    path = os.path.join(folder, STILL_HASHES)
+    saved = people.read_json(path, {})
+    out, changed = {}, False
+    for key in sorted(keys):
+        item = items[key]
+        stamp = f"{item['path']}|{item.get('size')}|{item.get('mod_time')}"
+        known = saved.get(key)
+        if isinstance(known, list) and len(known) == 2 and known[0] == stamp:
+            out[key] = int(known[1], 16)
+            continue
+        try:
+            value = picture_hash(stash, item)
+        except Exception as e:  # a missing or broken file: the image just isn't compared
+            log("w", f"duplicates: can't read {key} ({e})")
+            continue
+        if value is not None:
+            out[key], saved[key], changed = value, [stamp, f"{value:016x}"], True
+    if changed:
+        write_json_file(path, saved)
+    return out
+
+
+def picture_hash(stash, item):
+    """The difference hash of a still's thumbnail (Stash's, else the file itself), None if ffmpeg reads nothing."""
+    args = ["ffmpeg", "-v", "quiet", "-threads", "1"]
+    vf = ["-vf", "scale=9:8,format=gray", "-frames:v", "1", "-f", "rawvideo", "-"]
+    if item.get("thumbnail"):
+        r = subprocess.run([*args, "-i", "-", *vf], input=stash.get(item["thumbnail"]), capture_output=True, timeout=60)
+    else:
+        with on_disk(item["path"]) as local:
+            r = subprocess.run([*args, "-i", local, *vf], capture_output=True, timeout=60)
+    rows = _dhash_rows(r.stdout)
+    return rows[0] if rows else None
+
+
 def marker_scenes(items, found):
     """[(marker, its scene, where it starts in it)] for the markers in `found` whose scene is in `items`: a clip cut
     from late in a scene matches a marker there, but not the scene itself (a cut is looked for in the first seconds of
@@ -3712,6 +3806,12 @@ def duplicates_of(conn, item, against):
     items = duplicate_items(stash, types)
     key = f"{kind}:{item_id}"
     if key not in items:
+        if kind == "image" and "image" in against:  # a still image: its copies among the stills
+            for group in still_duplicates(conn, [key]):
+                members = [group["keep"], *group["copies"]]
+                out["copies"] = [m for m in members if (m["type"], m["id"]) != ("image", item_id)]
+            if out["copies"] or key in still_items(stash):
+                return out
         return {**out, "problem": "not_video"}
     index = search.Index(np, data_dir(conn), CLIP_MODEL)
     if not index.item_vectors(kind, [(kind, item_id)])[0]:
@@ -3867,7 +3967,10 @@ def duplicates(conn, args):
     if not len(search.Index(np, data_dir(conn), CLIP_MODEL)):
         return {"problem": "index_empty", "groups": []}
     remember_duplicates(conn, of, against)
-    return {"problem": None, "groups": typed_duplicates(conn, of, against)}
+    groups = typed_duplicates(conn, of, against)
+    if "image" in of and "image" in against:  # still images are copies only of other still images
+        groups = groups + still_duplicates(conn)
+    return {"problem": None, "groups": groups}
 
 
 def _duplicate_types(value, name):
