@@ -6,6 +6,7 @@ import cProfile
 import json
 import os
 import pstats
+import sys
 import time
 
 FLAG = "profile.on"
@@ -38,12 +39,21 @@ def _process_seconds():
 
 
 def _peak_mb():
-    """This process's peak memory (resident) in MB, or None where the resource module is missing (Windows)."""
+    """This process's peak memory (resident) in MB: VmHWM, which starts afresh when Stash starts the plugin (ru_maxrss
+    carries Stash's own peak over, as Stash starts it); ru_maxrss where /proc is missing (macOS); None on Windows."""
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return round(int(line.split()[1]) / 1024, 1)
+    except OSError:
+        pass
     try:
         import resource
     except ImportError:
         return None
-    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)  # KB on Linux
+    scale = 1024 * 1024 if sys.platform == "darwin" else 1024  # bytes on macOS, KB on Linux
+    return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / scale, 1)
 
 
 def _where(func):
