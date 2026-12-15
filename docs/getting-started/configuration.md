@@ -61,6 +61,8 @@ Set in Stash's environment. A choice made on the StashNet page wins.
 | `FACE_LEARNING` | Performers (`off`, `databases` (Indexes only), `one` (Low), `previews` (Medium) or `all` (High)) |
 | `FACE_WORKERS` | Workers |
 | `FACE_AUTO_UPDATE` | Auto-update (`true`) |
+| `FACE_SEARCH_TYPES` | Index: `scene`, `marker` and `image`, comma-separated (all by default) |
+| `FACE_LEARN_TAGS` | Learn your tags (`false` turns it off) |
 | `FACE_READ_TEXT` | Text reading: `files` (or `true`) or `previews` |
 | `FACE_TEXT_MAX_MINUTES` | Text reading's longest scene or clip, in minutes (`0`, the default, reads all) |
 | `FACE_CLIP_FRAMES` | Frames read per clip when identifying (default `8`) |

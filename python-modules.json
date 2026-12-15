@@ -1,0 +1,41 @@
+{
+  "folder": "stashnet",
+  "layers": [
+    "filelock",
+    "stashnet_text",
+    "textdb",
+    "learned",
+    "search",
+    "stashnet_index",
+    "people",
+    "stashnet_core",
+    "stashnet_frames",
+    "stashnet_ml",
+    "stashnet_gallery",
+    "stashnet_sources",
+    "stashnet_cuts",
+    "stashnet_duplicates",
+    "stashnet_indexing",
+    "stashnet_reading",
+    "stashnet_checks",
+    "stashnet_learning",
+    "stashnet_identify",
+    "stashnet_search",
+    "stashnet"
+  ],
+  "keep": {
+    "people": {
+      "index_names": "tests read the gallery's names with it"
+    },
+    "stashnet_index": {
+      "check_zip": "the index library's API: the crawler checks the indexes it exports",
+      "write_zip": "the index library's API: the crawler writes the indexes it exports"
+    },
+    "stashnet_indexing": {
+      "read_into_index": "tests build a search index with it"
+    },
+    "stashnet_learning": {
+      "items_for": "tests list a performer's items with it"
+    }
+  }
+}

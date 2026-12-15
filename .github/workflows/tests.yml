@@ -37,8 +37,8 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Install numpy
-        run: pip install "numpy>=2,<3"
+      - name: Install numpy and pyflakes
+        run: pip install "numpy>=2,<3" pyflakes
 
       - name: Test
         run: |
@@ -54,6 +54,8 @@ jobs:
           python kit/sync.py --js stashnet/page/core.js --css stashnet/stashnet.css --prefix stashnet --var sn --client stashnet/page/core.js --check
           python kit/build_page.py stashnet/stashnet.js --check
           python kit/file_limits.py
+          python kit/python_modules.py
+          python tests/test_docs.py
           python tests/test_studio.py
           python tests/test_page.py
           python tests/test_rules.py
