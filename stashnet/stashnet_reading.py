@@ -443,7 +443,7 @@ def unread_problem(stash, code):
 
 def text_mode(conn, args):
     """{item?, query?, names?, types?, hosts?, limit?, offset?} -> {problem, read, items: [{type, id, text, found,
-    handles}], total}:
+    cam, handles, links}], total}:
     the text read in scenes and images (Text reading), one item's, those whose text contains `query`
     (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
     stored text is used, so it answers in about a second for a whole library."""
@@ -519,7 +519,7 @@ def text_read(conn, args, asked, read, root):
         kind, item_id = c.split(":", 1)
         sites = [(f["name"], text.studio_site(finders["studio"][3].get(f["id"]), f["key"], texts))
                  for f in found if f["kind"] == "studio"]
-        out.append({"type": kind, "id": item_id, "text": texts, "found": found,
+        out.append({"type": kind, "id": item_id, "text": texts, "found": found, "cam": text.is_cam(texts),
                     "handles": handles[c], "links": text.links(handles[c], texts, sites)})
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 

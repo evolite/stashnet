@@ -1194,6 +1194,10 @@
                   ]
                 }
               },
+              "cam": {
+                "type": "boolean",
+                "description": "The text shows a cam stream's overlay (Lovense): a cam recording, as in the studio answer."
+              },
               "handles": {
                 "type": "array",
                 "items": {
@@ -1213,6 +1217,7 @@
               "id",
               "text",
               "found",
+              "cam",
               "handles",
               "links"
             ]

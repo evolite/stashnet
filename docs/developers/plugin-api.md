@@ -450,6 +450,7 @@ With none of `item`, `query` and `names`, every item read is returned.
       type, id,
       text,           // what was read, as OCR returned it
       found,          // with names: [{ kind: 'studio' | 'performer', id, name, key }], likeliest first per kind
+      cam,            // true when the text shows a cam stream's overlay (Lovense): a cam recording, as in studio
       handles,        // [{ host, handle, url, performer: { id, name } | null, new_performer }]: account handles
                       // read (see Text reading); url is the handle's profile page on its host, or null (no host,
                       // or a host without profile pages); new_performer is { name, disambiguation, image_url,
