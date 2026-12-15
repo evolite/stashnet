@@ -38,9 +38,9 @@ nav:
       - Performers: features/performers.md
       - Content Indexing: features/content-indexing.md
       - Visual Search: features/visual-search.md
+      - Text Reading (OCR): features/text-reading.md
       - Similar and For You: features/similar.md
       - Duplicates: features/duplicate-clips.md
-      - Text Reading (OCR): features/text-reading.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Problems and errors: developers/plugin-api-troubleshooting.md
