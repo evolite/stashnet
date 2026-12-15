@@ -151,6 +151,31 @@ def idle_memory():
     b.append(f'<text x="{W-R}" y="{H-8}" class="m s" text-anchor="end">Immich ML on an AMD GPU (RX 9070 XT), measured</text>')
     svg("idle-memory.svg", W, H, "The ML server's memory over time with the default 5-minute timeout, Immich ML on an AMD GPU, measured: 2.4 GB at start with the performer models loaded; about 6 GB after a search loads the search model, the first search waiting about 5 to 8 seconds; 0.7 GB after 5 idle minutes with both unloaded; back to 2.4 GB when a performer suggestion loads the performer models, waiting about 1 to 2 seconds.", b)
 
+# Slow disks and little RAM: each call's seconds with the files in RAM, on a slow CPU, and read from an HDD-speed disk
+def slow_disks():
+    rows = [("Similar, Search", .30, .63, 2.29, 250), ("For you", .70, 1.75, 2.56, 280),
+            ("Performer suggestions", .78, 1.42, 1.32, 57), ("Studio of one item", .32, .41, .75, 27),
+            ("Text of one item", .16, .23, .26, 5)]   # s: this PC, 4 cores at 40%, disk at 120 MB/s not cached; MB read
+    W, L, R, T, rh = 760, 210, 160, 86, 40
+    pw = W - L - R
+    X = lambda v: L + pw * v / 3
+    H = T + len(rows) * rh + 34
+    b = [f'<text x="20" y="26" class="t">Seconds per call: files in RAM, a slow CPU, files read from disk</text>']
+    for x, colour, name in ((26, S1, "Files in RAM"), (146, S3, "Slow CPU (40%), files in RAM"), (376, S2, "Files read from a hard disk")):
+        b.append(f'<circle cx="{x}" cy="56" r="6" fill="{colour}"/><text x="{x+12}" y="60" class="s">{name}</text>')
+    for v in (0, 1, 2, 3):
+        b.append(f'<line x1="{X(v)}" y1="{T-12}" x2="{X(v)}" y2="{T+len(rows)*rh-14}" stroke="{GRID}"/><text x="{X(v)}" y="{T+len(rows)*rh+4}" class="m s" text-anchor="middle">{v} s</text>')
+    for i, (name, ram, cpu, disk, mb) in enumerate(rows):
+        y = T + i * rh
+        b.append(f'<text x="{L-14}" y="{y+5}" text-anchor="end">{name}</text>')
+        b.append(f'<line x1="{X(min(ram, cpu, disk))}" y1="{y}" x2="{X(max(ram, cpu, disk))}" y2="{y}" stroke="{DIM}" stroke-width="3"/>')
+        for v, colour in ((cpu, S3), (ram, S1), (disk, S2)):
+            b.append(f'<circle cx="{X(v)}" cy="{y}" r="6" fill="{colour}" stroke="{BG}" stroke-width="2"/>')
+        b.append(f'<text x="{X(max(ram, cpu, disk))+14}" y="{y+5}" class="s"><tspan class="b">{disk:.1f} s</tspan><tspan class="m" dx="5">from disk, {mb} MB</tspan></text>')
+    b.append(f'<text x="{W-20}" y="{H-8}" class="m s" text-anchor="end">17,000 items, 160,000 pictures · disk read at 120 MB/s · lower is better</text>')
+    svg("performance-slow-disks.svg", W, H, "Seconds per call with StashNet's files in RAM, on a slow CPU (4 cores at 40%) with the files in RAM, and with the files read from a disk at 120 MB/s: "
+        + "; ".join(f"{n} {r} s, {c} s, {d} s reading {m} MB" for n, r, c, d, m in rows) + ".", b)
+
 # Each Performers choice as it ships: right and wrong performer on top; the chosen default in colour
 def choices():
     rows = [("Indexes only", 79.7, 15.3, False), ("Low", 91.2, 6.2, True),
@@ -226,4 +251,4 @@ def text_sources():
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">60 scenes, 46 studios · a sister studio counts as wrong · recommended in bold</text>')
     svg("accuracy-text-sources.svg", W, bottom + 56, "Text reading, the studio of 60 scenes from the text read: High 38 right, 6 wrong, 16 none named (recommended); Low (previews) 32 right, 6 wrong, 22 none named.", b)
 
-model(); tags(); performance(); first_update(); idle_memory(); choices(); levels(); text_sources()
+model(); tags(); performance(); first_update(); idle_memory(); choices(); levels(); text_sources(); slow_disks()

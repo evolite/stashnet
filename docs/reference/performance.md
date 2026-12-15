@@ -73,15 +73,9 @@ Run by auto-update, each update asks Stash only for what changed since it last l
 
 ## Slow disks and little RAM
 
-A NAS with a hard disk is fast while StashNet's files stay in RAM after the first call. When there's too little free RAM to keep them, each call reads them from the disk again. Measured on a 17,000-item library (160,000 pictures) with StashNet's files on a disk read at 120 MB/s and not in RAM:
+A NAS with a hard disk is fast while StashNet's files stay in RAM after the first call. When there's too little free RAM to keep them, each call reads them from the disk again. Measured on a 17,000-item library (160,000 pictures): each call with StashNet's files in RAM, on a slow CPU, and read from a disk at 120 MB/s.
 
-| Call | Read from disk | Time | Files in RAM |
-|---|---|---|---|
-| Similar, Search | 250 MB | 2.3 s | 0.3 s |
-| For you | 280 MB | 2.6 s | 0.7 s |
-| Performer suggestions | 57 MB | 1.3 s | 0.8 s |
-| Studio of one item | 27 MB | 0.8 s | 0.3 s |
-| Text of one item | 5 MB | 0.3 s | 0.2 s |
+![Seconds per call with StashNet's files in RAM, on a slow CPU (4 cores at 40%) with the files in RAM, and with the files read from a disk at 120 MB/s: Similar and Search 0.3 s, 0.6 s, 2.3 s reading 250 MB; For you 0.7 s, 1.8 s, 2.6 s reading 280 MB; Performer suggestions 0.8 s, 1.4 s, 1.3 s reading 57 MB; Studio of one item 0.3 s, 0.4 s, 0.8 s reading 27 MB; Text of one item 0.2 s, 0.2 s, 0.3 s reading 5 MB.](../performance-slow-disks.svg)
 
 - **Leave free RAM** the size of `<stash config>/stashnet/search` plus `index` (here 300 MB) and the disk is read only once.
 - **Visual search level Low** keeps fewer pictures per scene and clip, so a smaller index to read.
