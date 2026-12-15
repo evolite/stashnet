@@ -2,6 +2,15 @@
 
 Suggests the performers in a frame, an image or a whole scene: from your library, and from your [performer indexes](#your-own-indexes) for people not in your Stash yet. StashNet learns each performer from their profile picture and the scenes and images they're in.
 
+!!! danger "Indexes are biometric data"
+    A performer index holds face embeddings linked to named persons. Such embeddings are biometric data within the meaning of Article 4(14) of the EU General Data Protection Regulation (GDPR) and the UK GDPR, and their processing for the purpose of uniquely identifying a natural person is prohibited under Article 9(1) unless an exception applies, such as the data subject's explicit consent (Article 9(2)(a)).
+
+    Use confined to a purely personal or household activity falls outside the GDPR (Article 2(2)(c)). Publishing, distributing or otherwise making an index available to others does not, and may constitute unlawful processing of special category data.
+
+    In the United States, comparable obligations arise under state law, including the Illinois Biometric Information Privacy Act (740 ILCS 14), which prohibits the disclosure or sale of biometric identifiers without consent and provides a private right of action; Texas Business and Commerce Code § 503.001; and Washington RCW 19.375. Other jurisdictions may impose similar restrictions.
+
+    You are solely responsible for the lawfulness of any index you create, import or hold. This notice is provided for information only and does not constitute legal advice.
+
 **Needs:** the ML server, and a performer gallery or a performer index. On a NAS, the indexes alone are enough ([Speed or accuracy](#speed-or-accuracy)).
 
 **Run it:** **Update performers** on [the StashNet page](stashnet-page.md) (the **Update performer gallery** task). Each run reads only what's new, and a stopped run picks up where it left off.
@@ -94,15 +103,6 @@ A performer index is a set of vectors with the performers they belong to ([forma
 
 !!! warning "StashNet comes with no indexes"
     StashNet doesn't ship performer indexes, now or ever. Your performer gallery is built from your own library; any other index you make yourself ([Make an index](../developers/index-format.md#make-an-index)) or import.
-
-!!! danger "Indexes are biometric data"
-    A performer index holds face embeddings linked to named persons. Such embeddings are biometric data within the meaning of Article 4(14) of the EU General Data Protection Regulation (GDPR) and the UK GDPR, and their processing for the purpose of uniquely identifying a natural person is prohibited under Article 9(1) unless an exception applies, such as the data subject's explicit consent (Article 9(2)(a)).
-
-    Use confined to a purely personal or household activity falls outside the GDPR (Article 2(2)(c)). Publishing, distributing or otherwise making an index available to others does not, and may constitute unlawful processing of special category data.
-
-    In the United States, comparable obligations arise under state law, including the Illinois Biometric Information Privacy Act (740 ILCS 14), which prohibits the disclosure or sale of biometric identifiers without consent and provides a private right of action; Texas Business and Commerce Code § 503.001; and Washington RCW 19.375. Other jurisdictions may impose similar restrictions.
-
-    You are solely responsible for the lawfulness of any index you create, import or hold. This notice is provided for information only and does not constitute legal advice.
 
 Import one under **Performers → Indexes** on the StashNet page:
 
