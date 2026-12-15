@@ -24,7 +24,6 @@ Suggests the performers in a frame, an image or a whole scene: from your library
     - **Review your library.** Run [`identify`](../developers/plugin-api.md#identify) on scenes and images without performers, and accept or skip each suggestion. Stash's Identify needs a stash-box fingerprint and skips images; suggestions need neither.
     - **Review only what matters.** Skip anyone who isn't a favourite or is in fewer than, say, 5 of your scenes.
     - **Catch wrong performers.** A performer on a scene that `identify` never finds there may have been added by mistake. List those scenes for a second look.
-    - **Tag the right person.** For a tag such as "glasses", [`search`](../developers/plugin-api.md#search) the scene, `identify` the performers on screen at each hit, and tag only them.
     - **Confirm with a name.** A name read by [`text`](../developers/plugin-api.md#text) with `names: ['performer']` is a second signal.
     - **Choose profile pictures.** For performers without one, run [`identify`](../developers/plugin-api.md#identify) across their scenes and offer the frame where they're largest and match best.
     - **Check performer images.** Before a scraped or downloaded picture becomes a performer's image, `identify` it and keep it only if the performer is in it.
