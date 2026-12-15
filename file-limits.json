@@ -7,7 +7,6 @@
   ],
   "over": {
     "stashnet/stashnet.py": 1297,
-    "stashnet/stashnet_core.py": 1588,
-    "stashnet/stashnet_duplicates.py": 1113
+    "stashnet/stashnet_core.py": 1588
   }
 }
