@@ -3985,7 +3985,7 @@ def _duplicate_types(value, name):
 
 def find_duplicates(conn, args):
     """The find_duplicates mode, started as a plugin job (runPluginTask without a task name; it isn't in Stash's task
-    list, since it is for plugins such as Duplicatorrr): compares what a duplicates call for `of` and `against` would, as a Stash task, so a
+    list, since it is for plugins such as DeDuplicatorrr): compares what a duplicates call for `of` and `against` would, as a Stash task, so a
     caller can show its progress in Stash's task list, and saves the verdicts, so the duplicates call that follows
     answers in seconds. It changes nothing in the library."""
     answer = duplicates(conn, {k: args[k] for k in ("of", "against") if args.get(k) is not None})

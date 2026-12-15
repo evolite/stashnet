@@ -171,7 +171,7 @@
     h("h3", null, text, version && h("small", { className: "text-muted stashnet-version" }, ` ${version}`)),
     h("div", { className: "stashnet-links" },
       h(Link, { to }, toLabel),
-      h("a", { href: docs, target: "_blank", rel: "noopener" }, "Docs")));
+      h("a", { href: docs, target: "_blank", rel: "noopener noreferrer" }, "Docs")));
 
   // One line of a card: badge, name with its description under it, value, buttons. The ? to its docs ends the
   // description, as on Stash's settings (after the name when there's none). `below`: a full-width line under it.
@@ -193,8 +193,40 @@
       below && h("div", { className: "stashnet-below" }, below));
   }
 
+  // The user's theme as Stash draws it: read once from hidden elements with Stash's own classes, and kept as variables
+  // on the page, so every colour, line and corner here follows the theme (a theme styles .btn-primary and .card,
+  // often not Bootstrap's --primary variable).
+  function readTheme(el, prefix) {
+    if (!el || el.dataset.theme) return;
+    el.dataset.theme = "read";
+    const probe = (tag, className) => {
+      const e = document.createElement(tag);
+      e.className = className;
+      e.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+      el.appendChild(e);
+      const s = getComputedStyle(e);
+      const out = { bg: s.backgroundColor, color: s.color, border: s.borderTopColor, radius: s.borderTopLeftRadius };
+      e.remove();
+      return out;
+    };
+    const button = probe("button", "btn btn-primary"), card = probe("div", "card");
+    const vars = {
+      accent: button.bg, "accent-text": button.color, card: card.bg, line: card.border, radius: card.radius,
+      muted: probe("span", "text-muted").color, success: probe("span", "text-success").color,
+      warning: probe("span", "text-warning").color, danger: probe("span", "text-danger").color,
+    };
+    for (const [name, value] of Object.entries(vars)) if (value) el.style.setProperty(`--${prefix}-${name}`, value);
+  }
+
   // Buttons side by side for a setting's choices: one is on (radio), or with `multi` any of them (toggles).
   function Segments({ label, options, isOn, onPick, multi }) {
+    // several that can each be on or off: Stash's own switches, as on its Settings pages
+    if (multi) return h("div", { className: "stashnet-switches", role: "group", "aria-label": label },
+      options.map((option) => h(Form.Check, {
+        key: String(option.value), type: "switch", id: `stashnet-${label}-${option.value}`.replace(/\W+/g, "-"),
+        label: option.name, title: option.title, checked: isOn(option.value), disabled: option.disabled,
+        onChange: () => onPick(option.value),
+      })));
     return h(ButtonGroup, { size: "sm", className: "stashnet-segments", role: multi ? "group" : "radiogroup", "aria-label": label },
       options.map((option) => h(Button, {
         key: String(option.value), title: option.title,
@@ -287,7 +319,7 @@
   }
 
   // A button for work Stash queues: it stays "Queued" until the job is done and the page has been checked again.
-  function TaskButton({ label, run, primary, done, job, title, disabled }) {
+  function TaskButton({ label, run, done, job, title, disabled }) {
     const [state, setState] = React.useState(null);
     const alive = React.useRef(true);
     React.useEffect(() => () => { alive.current = false; }, []);
@@ -303,7 +335,7 @@
       }
     }
     return h(Button, {
-      size: "sm", variant: primary ? "primary" : "secondary",
+      size: "sm", variant: "secondary",  // an action, as Stash's task buttons
       disabled: disabled || state === "Queued" || state === "Running",
       title,
       onClick: () => follow(run),
@@ -333,10 +365,10 @@
             percent != null && h(ProgressBar, { now: percent, className: "stashnet-progress", "aria-hidden": true }),
             (job.subTasks || []).slice(-1).join("") || (job.status === "READY" ? "Waiting" : null)),
           value: jobValue(job, percent),
-        }, job.status !== "STOPPING" && h(Button, {
-          size: "sm", variant: "secondary",
+        }, h(Button, {  // Stash's own Stop in its task list: an icon, off while stopping
+          className: "minimal stop", size: "sm", title: "Stop", "aria-label": "Stop", disabled: job.status === "STOPPING",
           onClick: () => gql("mutation($id: ID!) { stopJob(job_id: $id) }", { id: job.id }).catch(() => {}),
-        }, "Stop"));
+        }, h(Icon, { icon: SOLID.faTimes })));
       }),
       h("div", { className: "small text-muted stashnet-tasks-link" },
         h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks"))));
@@ -487,7 +519,7 @@
         key: db.site, state: dbState(db), name: name || db.name || db.site,
         sub: versionLine(db), value: notLearned(db) ? "Not learned" : `${number(db.performers)} performers`,
       }, ["catalog", "link"].includes(db.source) && h(Button, {
-        size: "sm", variant: "secondary", onClick: () => setRemoving(db),
+        size: "sm", variant: "danger", onClick: () => setRemoving(db),
       }, "Remove"));
     }
     function addRow(source, name) {
@@ -497,7 +529,7 @@
             source.version && `Version ${source.version}`].filter(Boolean).join(" · "),
         value: `${number(source.performers)} performers`,
       }, h(Button, {
-        size: "sm", variant: "primary", disabled: busy !== null,
+        size: "sm", variant: "secondary", disabled: busy !== null,
         onClick: () => addSource(source),
       }, busy === sourceKey(source) ? "Adding…" : "Add"));
     }
@@ -517,7 +549,7 @@
         key: `catalog-${catalog.url}`, state: catalog.problem ? "warn" : "info", name: `Catalog: ${catalog.name}`,
         sub: catalog.problem ? `${catalog.url} · can't be reached right now` : catalog.url,
       }, h(Button, {
-        size: "sm", variant: "secondary", onClick: () => setRemoving({ ...catalog, catalog: catalog.url }),
+        size: "sm", variant: "danger", onClick: () => setRemoving({ ...catalog, catalog: catalog.url }),
       }, "Remove"))),
       h(Form, { className: "stashnet-add", onSubmit: addLink },
         h(InputGroup, { size: "sm" },
@@ -757,7 +789,7 @@
       "aria-expanded": open, onClick: onToggle, disabled,
     }, badge, h("span", { className: "stashnet-feature-name" }, name),
       h("span", { className: "text-muted stashnet-feature-choice" }, summary),
-      h("span", { className: "text-muted", "aria-hidden": true }, open ? "▴" : "▾"));
+      h(Icon, { icon: open ? SOLID.faChevronUp : SOLID.faChevronDown, className: "text-muted", fixedWidth: true }));
   }
 
   function FeatureHead({ feature, value, open, onToggle, data }) {
@@ -978,7 +1010,7 @@
         h("span", { className: "d-block small text-muted" }, (broken
           ? models.items.map((item) => `${item.id}: ${item.error}`).join(" · ")
           : h(React.Fragment, null, "Immich ML or stashnet-ml · ",
-            h("a", { href: GUIDE, target: "_blank", rel: "noopener" }, "Setup guide"))))),
+            h("a", { href: GUIDE, target: "_blank", rel: "noopener noreferrer" }, "Setup guide"))))),
     });
   }
 
@@ -1054,7 +1086,7 @@
       value: `${number(check.ok)} / ${number(check.total)}`,
     },
       scanOff && h(Button, {
-        size: "sm", variant: "primary",
+        size: "sm", variant: "secondary",
         onClick: () => turnOnScanOption(option).then(page.reload),
       }, "Turn on"),
       missing(check) > 0 && h(TaskButton, {
@@ -1096,7 +1128,7 @@
     if (waiting) sub = waiting;
     else if (failed) sub = `Last run failed: ${failed}`;
     return h(Row, { state, name, value, sub, busy: busy && !waiting && !failed }, h(TaskButton, {
-      label, primary: pending > 0, job: page.jobs[task], run: () => runTask(task), done: page.reload, disabled: !!waiting,
+      label, job: page.jobs[task], run: () => runTask(task), done: page.reload, disabled: !!waiting,
     }));
   }
 
@@ -1307,7 +1339,7 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page" }, h(Title, { text: "StashNet", docs: `${DOCS}features/stashnet-page/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version }), body);
+    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") }, h(Title, { text: "StashNet", docs: `${DOCS}features/stashnet-page/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version }), body);
   }
 
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
@@ -1758,7 +1790,7 @@
         item && pickedItem(item, Boolean(picked[name]), () => pick(undefined)));
     }
 
-    return h("div", { className: "container-fluid stashnet-page" },
+    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") },
       h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
       h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
         key: each, type: "button", disabled: unusable,
@@ -1768,7 +1800,7 @@
       h("div", { className: "stashnet-panels" },
         h("section", { className: "card" },
           h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
-          h("button", { type: "button", className: "btn btn-primary mt-3", disabled: blocked, onClick: test }, "Run")),
+          h("button", { type: "button", className: "btn btn-secondary mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },
             ["Preview", "JSON", "Code"].map((each) => h("button", {
