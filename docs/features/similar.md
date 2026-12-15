@@ -29,7 +29,7 @@ Finds markers, images and scene moments that look like the one you're watching: 
 
 A feed of markers, images and scene moments that look like what you like. StashGifs shows it as **✨ For you**.
 
-**Needs:** the [content index](content-indexing.md), and scenes or images rated above 60 or with an O-count.
+**Needs:** the [content index](content-indexing.md), and scenes or images rated above 60 or with an O-count, or anything hearted in StashGifs.
 
 **Try it:** [Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
 
@@ -41,8 +41,8 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 ### How it works
 
-1. **A sample of your favourites:** up to 100 rated or O-counted scenes and images, picked at random each call. Higher ratings and more O's are picked more often.
+1. **A sample of your favourites:** up to 100 rated, O-counted or hearted (StashGifs' heart) scenes, images and markers, picked at random each call. Higher ratings, more O's and a heart are picked more often.
 2. **Every picture is ranked** by its closest favourite, so the feed mixes look-alikes of different favourites.
-3. **What you know is left out:** the favourites themselves and the markers of liked scenes.
+3. **What you know is left out:** the favourites themselves, the markers of liked scenes and hearted markers.
 
 Each call gives a new mix; send a `seed` to repeat one.

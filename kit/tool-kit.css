@@ -1,0 +1,49 @@
+/* The look of the parts in tool-kit.js: kit/sync.py copies this into each plugin's own CSS between its stash-tool-kit
+   markers, with `kit-` and `--kit-` swapped for the plugin's prefixes. Edit it here, never a copy.
+   Colours, lines and corners come from the user's theme: readTheme reads them from Stash's own .btn-primary, .card and
+   text classes into --kit-* variables, since themes style those rather than Bootstrap's variables. Their fallbacks
+   are here, in one place, for anything drawn before readTheme or outside the page; no rule uses a raw colour. */
+:root {
+  --kit-accent: currentColor; --kit-muted: currentColor; --kit-card: transparent; --kit-line: rgba(128, 128, 128, 0.3);
+  --kit-radius: 0.25rem; --kit-success: #0f9960; --kit-warning: #d9822b; --kit-danger: #db3737;
+  --kit-hover: rgba(128, 128, 128, 0.08); --kit-active: rgba(128, 128, 128, 0.12);
+}
+.kit-page { max-width: 1180px; padding-bottom: 2rem; }
+.kit-title { display: flex; gap: 1rem; align-items: baseline; justify-content: space-between; }
+.kit-version { font-size: 0.55em; font-weight: normal; }
+.kit-links { display: flex; gap: 1rem; }
+.kit-section { margin-top: 1.5rem; }
+.kit-section > h5 { margin-bottom: 0; }
+.kit-card { display: block; padding: 0.25rem 0.9rem; margin: 0 0 0.5rem; }  /* all margins: themes give .card side ones */
+.kit-card > * + * { border-top: 1px solid var(--kit-line); }
+.kit-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
+  padding: 0.5rem 0; overflow-wrap: anywhere; }
+.kit-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
+.kit-below { grid-column: 2 / -1; }
+.kit-row-bare .kit-below { grid-column: 1 / -1; }
+.kit-value { text-align: right; font-variant-numeric: tabular-nums; }
+.kit-actions { display: flex; gap: 0.5rem; }
+.kit-actions .btn, .kit-segments .btn { white-space: nowrap; }
+/* OK and Info as Stash's icons, in the badge's place; a check being made takes the same box */
+.kit-state { display: inline-flex; flex: 0 0 auto; justify-content: center; align-items: center; width: 1.25em;
+  font-size: 1.15rem; line-height: 1; }
+/* Stash's LoadingIndicator, small and inline, where a row's or fold's badge goes */
+.kit-page .LoadingIndicator.inline { width: auto; margin: 0; padding: 0; display: inline-flex; }
+/* a box that folds to one line: its badge, name and summary, then ▾ */
+.kit-fold { margin: 0.75rem 0 0.5rem; }
+.kit-feature { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.9rem; border-radius: var(--kit-radius);
+  border: 1px solid var(--kit-line); background: var(--kit-card); color: inherit; }
+.kit-feature-choose { border-color: var(--kit-accent); }
+.kit-feature-closed { flex-direction: row; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+  padding: 0.6rem 0.9rem; cursor: pointer; }
+.kit-feature-closed:hover { background: var(--kit-active); }
+.kit-feature-closed.kit-open { border-color: var(--kit-accent); background: var(--kit-active); }
+.kit-feature-name { font-weight: 600; flex: 0 0 auto; }
+.kit-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* choices: buttons side by side, or Stash's switches side by side for several on/off ones */
+.kit-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
+.kit-switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; }
+.kit-switches .custom-switch { white-space: nowrap; }
+/* Stash's task queue */
+.kit-progress { height: 4px; margin: 0.3rem 0; }
+.kit-tasks-link { padding: 0.4rem 0; }

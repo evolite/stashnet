@@ -5016,11 +5016,14 @@ def search_health(conn):
 
 
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
+FAVORITE_TAG = "StashGifs Favorite"  # the tag StashGifs' heart adds
+FAVORITE_WEIGHT = 1.0  # a heart counts like a top rating
 
 
 def liked_items(stash):
     """([(kind, id, weight)], {marker ids}) for every scene and image rated above 60 or with an O-count, weighted
-    rating/100 + 0.3 per O (up to five) like StashGifs does, and the markers of those scenes."""
+    rating/100 + 0.3 per O (up to five) like StashGifs does, plus every scene, image and marker with StashGifs' heart
+    (FAVORITE_WEIGHT more), and the markers of those scenes and the hearted markers."""
     rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
     every = "filter: {per_page: -1}"
@@ -5039,7 +5042,29 @@ def liked_items(stash):
             if weight > 0:
                 out[(kind, str(row["id"]))] = weight
                 markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
+    for kind, item_id in favorite_items(stash):
+        out[(kind, item_id)] = out.get((kind, item_id), 0) + FAVORITE_WEIGHT
+        if kind == "marker":
+            markers.add(item_id)
     return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
+
+
+def favorite_items(stash):
+    """[(kind, id)] of the scenes, images and markers with StashGifs' favourite tag (its heart); [] without the tag."""
+    tags = stash.query('{ findTags(tag_filter: {name: {value: "' + FAVORITE_TAG + '", modifier: EQUALS}}, '
+                       'filter: {per_page: 1}) { tags { id } } }')
+    found = ((tags or {}).get("findTags") or {}).get("tags") or []
+    if not found:
+        return []
+    tagged = '{tags: {value: ["' + str(found[0]["id"]) + '"], modifier: INCLUDES}}'
+    every = "filter: {per_page: -1}"
+    data = stash.query(
+        "{ favScenes: findScenes(" + every + ", scene_filter: " + tagged + ") { scenes { id } } "
+        "favImages: findImages(" + every + ", image_filter: " + tagged + ") { images { id } } "
+        "favMarkers: findSceneMarkers(" + every + ", scene_marker_filter: " + tagged + ") { scene_markers { id } } }")
+    return [(kind, str(row["id"])) for field, kind, rows in (("favScenes", "scene", "scenes"), ("favImages", "image", "images"),
+                                                             ("favMarkers", "marker", "scene_markers"))
+            for row in ((data or {}).get(field) or {}).get(rows) or []]
 
 
 def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE):

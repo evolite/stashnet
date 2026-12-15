@@ -15,7 +15,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
 | `gallery_empty` | `health`, `identify` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
 | `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
-| `nothing_liked` | `for_you` | No scene or image with a rating or a counter in the search index yet. |
+| `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
