@@ -107,15 +107,6 @@ def read_profile(stash, key, url):
     return emb
 
 
-def items_for(pid, candidates, refs, seen, mode="all"):
-    """One performer's next items, solo first: not seen yet, within the scene and image caps. Someone without a
-    profile picture starts from solo items only. Learning from one item: a scene first (4 frames), else an image."""
-    picker = stashnet_gallery.Picker(pid, refs, seen, mode)
-    for candidate in candidates:
-        picker.add(candidate)
-    return picker.chosen()
-
-
 def read_item(stash, frames):
     """Learnable faces per frame: [[(box, emb), ...], ...] (frames are kept in memory for the second learning
     pass). Raises if every frame failed."""

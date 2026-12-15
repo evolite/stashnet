@@ -169,7 +169,7 @@ def pick_items(items, refs, mined, names, mode="all"):
 
 
 class Picker:
-    """items_for over items as they come: keeps one performer's best scene and image candidates (by `order`), as many
+    """One performer's next items, picked as the items come: keeps their's best scene and image candidates (by `order`), as many
     as the caps let through, which are the ones sorting every candidate would pick."""
 
     def __init__(self, pid, refs, seen, mode):

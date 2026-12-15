@@ -85,16 +85,12 @@ def site_dirs(db_dir, model):
     return out
 
 
-def index_names(db_dir, key_of):
-    """{key: person (a people.jsonl row)}: each person's name and their aliases in every performer index they're in,
-    as `key_of` makes them, from the built index. Entries without a usable face, so not in it, count by their aliases
-    alone: one with a site's entry of the same key on another site is one person ({name: the alias, ids, endpoints}).
-    A key two people share is left out. {} before a build."""
-    return {key: person for key, (_, person) in _index_entries(db_dir, key_of).items()}
-
-
 def _index_entries(db_dir, key_of):
-    """index_names() as {key: (byte offset of the person's people.jsonl line, or None for one not in it, person)}."""
+    """{key: (byte offset of the person's people.jsonl line, or None for one not in it, person)}: each person's name
+    and their aliases in every performer index they're in, as `key_of` makes them, from the built index. Entries
+    without a usable face, so not in it, count by their aliases alone: one with a site's entry of the same key on
+    another site is one person ({name: the alias, ids, endpoints}). A key two people share is left out. {} before a
+    build."""
     path = os.path.join(db_dir, "index", "people.jsonl")
     model = read_json(os.path.join(db_dir, "index", MANIFEST), {}).get("model")
     if not model or not os.path.exists(path):
@@ -137,11 +133,11 @@ def _index_entries(db_dir, key_of):
     return out
 
 
-NAMES_DB = "names.db"  # in index/: index_names() kept for lookups (name_lookup)
+NAMES_DB = "names.db"  # in index/: _index_entries() kept for lookups (name_lookup)
 
 
 def _names_sources(db_dir):
-    """[(path, mtime_ns, size)] of the files index_names() reads, or [] before a build."""
+    """[(path, mtime_ns, size)] of the files _index_entries() reads, or [] before a build."""
     index = os.path.join(db_dir, "index")
     model = read_json(os.path.join(index, MANIFEST), {}).get("model")
     paths = [os.path.join(index, "people.jsonl"), os.path.join(index, MANIFEST)]
@@ -152,7 +148,7 @@ def _names_sources(db_dir):
 
 
 class NameLookup:
-    """index_names() read from index/names.db, a key at a time: `key in lookup`, `lookup[key]` (the person) and
+    """The index's names (_index_entries) read from index/names.db, a key at a time: `key in lookup`, `lookup[key]` (the person) and
     near(key), the keys sharing its first or last `half` letters and a length one apart (as text.HandleTable), so
     text.find_handle() takes it. A few milliseconds a handle, however many people the indexes hold."""
 
@@ -188,7 +184,7 @@ class NameLookup:
 
 
 def name_lookup(db_dir, key_of, half, min_near):
-    """index_names() as a NameLookup, or {} before a build. index/names.db is built from it the first time and again
+    """The index's names (_index_entries) as a NameLookup, or {} before a build. index/names.db is built from it the first time and again
     whenever people.jsonl, the manifest or an aliases.json changes (about a second once, then milliseconds); keys of
     `min_near` or more letters get their first and last `half` letters for near(). Where it can't be written, it's
     built in memory."""

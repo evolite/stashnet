@@ -24,18 +24,9 @@
     "stashnet"
   ],
   "keep": {
-    "people": {
-      "index_names": "tests read the gallery's names with it"
-    },
     "stashnet_index": {
       "check_zip": "the index library's API: the crawler checks the indexes it exports",
       "write_zip": "the index library's API: the crawler writes the indexes it exports"
-    },
-    "stashnet_indexing": {
-      "read_into_index": "tests build a search index with it"
-    },
-    "stashnet_learning": {
-      "items_for": "tests list a performer's items with it"
     }
   }
 }

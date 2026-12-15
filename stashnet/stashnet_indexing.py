@@ -319,18 +319,6 @@ def timed_out(error, last):
     return f"{error} ({times} updates in a row)", times >= core.SEARCH_TIMEOUTS
 
 
-def read_into_index(stash, index, todo, reuse=None, on_save=None, drop=()):
-    """Reads each item of `todo` ([(item, src, how)]) into the index, storing them now and then; returns (pictures
-    added, [(item, src, error, lasting)] of the items that failed: lasting when the item can't be read as it is,
-    stopped: why it stopped early or None). A picture in `reuse` ({picture: vector}) keeps its vector. An item in
-    `drop` (stored before, changed since) keeps its old entry until its new one is stored, or it fails to read for
-    good."""
-    reader = IndexReader(stash, index, on_save)
-    drop = set(drop)
-    reader.run([([(item, src, how, item in drop) for item, src, how in todo], reuse or {})])
-    return reader.added, reader.failed, reader.stopped
-
-
 class IndexReader:
     """Reads items into the index in worker threads, keeping what finished until it's saved."""
 
