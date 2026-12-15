@@ -4,10 +4,13 @@ Frames and pictures are in stashnet_frames, the ML server in stashnet_ml, the pe
 """
 
 import datetime
+import functools
 import json
 import os
 import queue
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -130,6 +133,25 @@ def text_feature(root):
 def features(root):
     """What health reports: each feature's choice, None while not chosen."""
     return {"faces": learning(root), "search": search_feature(root), "text": text_feature(root)}
+
+
+@functools.cache
+def _dies_with_us():
+    """`setpriv --pdeathsig KILL` where it works (Linux with util-linux), else nothing. Stash kills only StashNet's own
+    process when a request is cancelled, so an ffmpeg started through it stops then instead of running on."""
+    if not sys.platform.startswith("linux") or not shutil.which("setpriv"):
+        return ()
+    guard = ("setpriv", "--pdeathsig", "KILL")
+    try:
+        works = subprocess.run([*guard, "true"], capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        works = False
+    return guard if works else ()
+
+
+def run(cmd, **kwargs):
+    """subprocess.run for ffmpeg and ffprobe: the program stops when StashNet is killed, where the system allows."""
+    return subprocess.run([*_dies_with_us(), *cmd], **kwargs)
 
 
 def cpu_limit(cgroup="/sys/fs/cgroup"):

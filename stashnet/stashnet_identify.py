@@ -106,7 +106,7 @@ def face_picture(frames, images):
             f":'max(0,min({cy}-out_h/2,ih-out_h))',scale={FACE_PICTURE}:{FACE_PICTURE}")
     cmd = ["ffmpeg", "-v", "error", "-i", "-", *stashnet_frames.ONE_FRAME, "-vf", crop, "-f", "image2pipe", *stashnet_frames.JPEG, "-"]
     try:
-        out = subprocess.run(cmd, input=image, capture_output=True, timeout=30)
+        out = core.run(cmd, input=image, capture_output=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as e:
         core.log("w", f"identify: no face picture: {e}")
         return None

@@ -95,7 +95,7 @@ def on_disk(path):
 
 def video_length(path):
     with on_disk(path) as local:
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", local],
+        out = core.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", local],
                              capture_output=True, text=True, timeout=60)
     try:
         return float(out.stdout.strip())
@@ -121,7 +121,7 @@ def sprite_tiles(sprite, cues):
     cols, rows = max(c[2] for c in cues) // w + 1, max(c[3] for c in cues) // h + 1
     at = {(c[2], c[3]): round((c[0] + c[1]) / 2, 1) for c in cues}
     with tempfile.TemporaryDirectory() as tmp:
-        out = subprocess.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"untile={cols}x{rows}", "-q:v", "2",
+        out = core.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"untile={cols}x{rows}", "-q:v", "2",
                               os.path.join(tmp, "%03d.jpg")], input=sprite, capture_output=True, timeout=60)
         if out.returncode != 0:
             raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg couldn't cut the sprite")
@@ -248,7 +248,7 @@ def extract_frames(path, times, start, end, keyframes=True):
                *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", local,
                "-vf", f"select='{pick}',showinfo,{SEARCH_SCALE}", "-fps_mode", "passthrough", "-q:v", "3",
                os.path.join(tmp, "%03d.jpg")]
-        out = subprocess.run(cmd, capture_output=True, timeout=120)
+        out = core.run(cmd, capture_output=True, timeout=120)
         log_text = out.stderr.decode(errors="replace")
         if out.returncode != 0:
             raise Unreadable(log_text.strip().splitlines()[-1][:200] if log_text.strip() else "ffmpeg failed")
@@ -293,7 +293,7 @@ def as_picture(data):
         with tempfile.NamedTemporaryFile() as f:  # a file, not stdin: ffmpeg can't probe some formats from a pipe
             f.write(data)
             f.flush()
-            out = subprocess.run(["ffmpeg", "-v", "error", "-i", f.name, *ONE_FRAME, "-f", "image2pipe",
+            out = core.run(["ffmpeg", "-v", "error", "-i", f.name, *ONE_FRAME, "-f", "image2pipe",
                                   "-c:v", "mjpeg", "-q:v", "2", "-"], capture_output=True, timeout=60)
         if out.returncode == 0 and out.stdout:
             return out.stdout
@@ -319,7 +319,7 @@ def extract_frame(path, seconds, scale=FACE_SCALE, encode=JPEG):
     def grab(local, seek):
         cmd = ["ffmpeg", "-v", "error", "-threads", "1", *seek, "-i", local, *ONE_FRAME,
                "-vf", scale, "-f", "image2pipe", *encode, "-"]
-        return subprocess.run(cmd, capture_output=True, timeout=60)
+        return core.run(cmd, capture_output=True, timeout=60)
     with on_disk(path) as local:
         if seconds is None:
             out = grab(local, [])

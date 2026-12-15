@@ -6,7 +6,6 @@ gallery").
 import contextlib
 import json
 import os
-import subprocess
 import tempfile
 import time
 
@@ -64,7 +63,7 @@ def upscale_small(image_bytes):
     cmd = ["ffmpeg", "-v", "error", "-i", "-", *stashnet_frames.ONE_FRAME,
            "-vf", f"scale='if(lt(max(iw,ih),{side}),iw*{side * 2}/max(iw,ih),iw)':-2:flags=lanczos",
            "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "2", "-"]
-    out = subprocess.run(cmd, input=image_bytes, capture_output=True, timeout=60)
+    out = core.run(cmd, input=image_bytes, capture_output=True, timeout=60)
     return out.stdout if out.returncode == 0 and out.stdout else image_bytes
 
 

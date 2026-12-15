@@ -6,7 +6,6 @@ The duplicates mode (stashnet_duplicates) asks it of the pairs that look alike.
 
 import collections
 import functools
-import subprocess
 import tempfile
 
 import stashnet_core as core
@@ -52,7 +51,7 @@ def hashes_at(path, at, seconds):
     aren't decoded: 1.46x faster on 12 clips, with hashes within 7 bits of every frame decoded (0.4 on average), so
     hashes saved either way still compare."""
     with stashnet_frames.on_disk(path) as local:
-        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
+        r = core.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
                             "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
                             "-vf", f"fps={DUPLICATE_RATE},scale=9:8,format=gray", "-f", "rawvideo", "-"],
                            capture_output=True, timeout=120)
@@ -148,7 +147,7 @@ def unboxed_hashes_at(path, at, seconds):
     """(hashes, has bars) like hashes_at(), but of the picture inside the black bars around it, if any: in a clip
     that's mostly bars, the 9x8 hash of the whole frame is mostly the bars, so different clips hash alike."""
     with stashnet_frames.on_disk(path) as local:
-        r = subprocess.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
+        r = core.run(["ffmpeg", "-v", "quiet", "-threads", "1", "-skip_loop_filter", "all", "-skip_frame",
                             "noref", *(["-ss", f"{at:.2f}"] if at > 0 else []), "-i", local, "-t", str(seconds),
                             "-vf", f"fps={DUPLICATE_RATE},scale=64:48,format=gray", "-f", "rawvideo", "-"],
                            capture_output=True, timeout=120)
