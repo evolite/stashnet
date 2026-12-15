@@ -189,6 +189,14 @@ def named_lines(texts):
     return [t for t in texts or [] if not _COUNTER.match(t)]
 
 
+def stacked(texts):
+    """Two neighbouring lines read the other way round, as one word ('LUSH', 'DEEP' -> 'deeplush'): OCR doesn't keep a
+    stacked logo's order. Only a key that is exactly such a pair counts (names_in), never a piece of one, which would
+    read ads and words that happen to meet ('PROMOCODE', '1WINPORN')."""
+    lines = [normalise(t) for t in named_lines(texts)]
+    return {b + a for a, b in zip(lines, lines[1:]) if a and b}
+
+
 def sites_in(texts):
     """{normalised name} of everything written as a site in `texts` ('premiumbukkake' from 'PREMIUMBUKKAKE.COM')."""
     return {normalise(m.group(1)) for t in named_lines(texts) for m in _SITE.finditer(t)} - {""}
@@ -205,7 +213,12 @@ def names_in(texts, keys, sizes=None):
     joined = normalise(" ".join(named_lines(texts)))
     if len(joined) < MIN_KEY:
         return []
-    best = longest_keys(joined, keys if isinstance(keys, Keys) else Keys(keys))
+    keys = keys if isinstance(keys, Keys) else Keys(keys)
+    best = longest_keys(joined, keys)
+    for key in stacked(texts):
+        for sid in keys.get(key, ()):
+            if len(key) > len(best.get(sid, "")):
+                best[sid] = key
     sizes = sizes or {}
     return sorted(best.items(), key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
 
