@@ -335,7 +335,7 @@ def tagged_fields():
 
 
 def text_source(kind, row, field, previews):
-    """(src, path, duration or None) a scene or image's text is read from (see Stash.text_sources); None without a
+    """(src, path, duration or None) a scene or image's text is read from (see Stash.text_source_pages); None without a
     file to read."""
     f = (row.get(field) or [None])[0] or {}
     if not (f.get("path") and (kind == "image" or f.get("duration"))):
@@ -509,15 +509,6 @@ class Stash:
                    for row in page for f in [(row.get(field) or [None])[0]]
                    if row.get("performers") and f and f.get(needs)]
 
-    def item_tags(self):
-        """({"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items, {tag name: [aliases]}), for the
-        whole library at once."""
-        aliases, pages = self.item_tag_pages()
-        items = {}
-        for page in pages:
-            items.update(page)
-        return items, aliases
-
     def item_tag_pages(self):
         """({tag name: [aliases]}, pages of {"marker:1" / "image:2" / "scene:3": {tag names}} of the tagged items).
         A marker's tags include its primary tag, and an item's tags their parents that are tags in use
@@ -535,10 +526,6 @@ class Stash:
                                {"i": item_id})["findImage"]
             files = (image or {}).get("visual_files") or []
         return (files[0] if files else {}).get("duration") or None
-
-    def text_sources(self):
-        """{code: (src, path, duration)} of every scene and image with a file (text_source_pages), at once."""
-        return {code: source for kind in TEXT_TYPES for _, page in self.text_source_pages(kind) for code, source in page}
 
     def text_source_pages(self, kind, where=None, ids=None):
         """Yields (rows, [(code, (src, path, duration or None for a still))]) for each page of the scenes or images
