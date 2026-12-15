@@ -751,6 +751,15 @@ class Stash:
         return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[
             "findPerformers"]["performers"]
 
+    def performers_with(self, words):
+        """The performers whose name, an alias or a link contains one of `words` (case ignored): one query."""
+        where = None
+        for word in words:
+            for field in ("url", "aliases", "name"):
+                where = {field: {"value": word, "modifier": "INCLUDES"}, **({"OR": where} if where else {})}
+        return self.ask("query($f: PerformerFilterType) { findPerformers(filter: {per_page: -1}, performer_filter: $f) "
+                        "{ performers { id name alias_list urls } } }", {"f": where})["findPerformers"]["performers"]
+
     def search_sources(self):
         """What the search index reads, per item: {"marker:1" / "image:2" / "scene:3": (src, how)} (search_source),
         for the whole library at once: for tests and small libraries; updates read it a page at a time."""
@@ -4976,6 +4985,9 @@ def performer_entry(pid, names):
     return None if pid is None else {"id": pid, "name": names.get(pid, "")}
 
 
+FEW_HANDLES = 10  # up to this many handles, handle_entries asks Stash only for the performers they're in
+
+
 def handle_entries(stash, root, handles, people_found=None):
     """({code: [{host, handle, performer, new_performer}]}, Stash's performers (people_found, or read when a handle
     needs them)): each handle with the performer whose name, alias or link it is, or one OCR error from it for 8 or more
@@ -4983,7 +4995,14 @@ def handle_entries(stash, root, handles, people_found=None):
     (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
     joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet."""
     people_found = people_found or []
-    if any(handles.values()) and not people_found:
+    written = {h["handle"] for hs in handles.values() for h in hs}
+    if written and not people_found and len(written) <= FEW_HANDLES:
+        # only the performers a handle is in: a few tens of ms, against every performer's links (~0.3 s for 1,400)
+        people_found = stash.performers_with(sorted(written))
+        by_handle = text.performer_handles(people_found)
+        if any(text.normalise(w) not in by_handle for w in written):
+            people_found = []  # one isn't written as Stash has it: compare with everyone (one OCR error off too)
+    if written and not people_found:
         people_found = stash.performer_urls()
     names = {str(p["id"]): p["name"] for p in people_found}
     by_handle = text.HandleTable(text.performer_handles(people_found))
