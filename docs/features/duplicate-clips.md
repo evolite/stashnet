@@ -38,7 +38,7 @@ StashNet only finds duplicates: it never changes or deletes anything in your lib
 
 - **Update search index** prepares new clips: about 15 minutes for 4,000 the first time.
 - After that, a `duplicates` call answers in seconds.
-- A plugin can start the **Find duplicates** task instead of waiting on a call, so the comparison shows in Stash's task list ([`find_duplicates`](../developers/plugin-api.md#find-duplicates)).
+- A plugin can start the comparison as a job instead of waiting on a call, so the comparison shows in Stash's task list ([`find_duplicates`](../developers/plugin-api.md#find-duplicates)).
 - Scenes and markers are prepared the first time a plugin compares them.
 - `frames.json` and `lookalikes/` in `<stash config>/stashnet/search/` are safe to delete.
 

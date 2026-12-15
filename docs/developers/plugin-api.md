@@ -325,11 +325,11 @@ The first call for new types takes a while. Later ones answer in seconds.
 
 ### Find duplicates
 
-To show that first, slow comparison in Stash's task list, with its progress and a Stop button, start the **Find duplicates** task with the same `of` and `against`, wait for its job to end, then call `duplicates`, which then answers in seconds. The task changes nothing in the library; it fails, with the reason in Stash's log, when `duplicates` would answer with a `problem`.
+To show that first, slow comparison in Stash's task list, with its progress and a Stop button, start a plugin job with `mode: 'find_duplicates'` and the same `of` and `against`, wait for its job to end, then call `duplicates`, which then answers in seconds. Pass no `task_name`: the mode isn't one of StashNet's tasks under **Settings → Tasks**, since only plugins need it. `description` names the job in the task list. The job changes nothing in the library; it fails, with the reason in Stash's log, when `duplicates` would answer with a `problem`.
 
 ```js
-const job = (await gql(`mutation($a: Map) { runPluginTask(plugin_id: "stashnet", task_name: "Find duplicates", args_map: $a) }`,
-  { a: { of: ['image'], against: ['image', 'scene', 'marker'] } })).runPluginTask;
+const job = (await gql(`mutation($a: Map) { runPluginTask(plugin_id: "stashnet", description: "Find duplicates", args_map: $a) }`,
+  { a: { mode: 'find_duplicates', of: ['image'], against: ['image', 'scene', 'marker'] } })).runPluginTask;
 // wait until jobQueue no longer lists `job`, then:
 await ask({ mode: 'duplicates', of: ['image'], against: ['image', 'scene', 'marker'] });
 ```

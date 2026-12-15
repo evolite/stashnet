@@ -3881,7 +3881,8 @@ def _duplicate_types(value, name):
 
 
 def find_duplicates(conn, args):
-    """The Find duplicates task: compares what a duplicates call for `of` and `against` would, as a Stash task, so a
+    """The find_duplicates mode, started as a plugin job (runPluginTask without a task name; it isn't in Stash's task
+    list, since it is for plugins such as Duplicatorrr): compares what a duplicates call for `of` and `against` would, as a Stash task, so a
     caller can show its progress in Stash's task list, and saves the verdicts, so the duplicates call that follows
     answers in seconds. It changes nothing in the library."""
     answer = duplicates(conn, {k: args[k] for k in ("of", "against") if args.get(k) is not None})
@@ -5464,6 +5465,19 @@ FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "searc
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
+SETUP_NAMES = {"update_faces": "Performers", "update_search": "Visual search", "find_duplicates": "Visual search",
+               "update_text": "Text reading"}
+
+
+def not_set_up(root, mode):
+    """The message a task fails with while its feature hasn't been chosen on Settings → Tools → StashNet, else None."""
+    name = SETUP_NAMES.get(mode)
+    chosen = {"Performers": learning, "Visual search": search_feature, "Text reading": text_feature}.get(name)
+    if chosen and chosen(root) is None:
+        return f"StashNet isn't set up yet: open Settings → Tools → StashNet and choose {name} before running this task"
+    return None
+
+
 def feature_off(root, mode):
     """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
     feature, problem = FEATURE_MODES.get(mode, (None, None))
@@ -5550,6 +5564,11 @@ def main():
         if np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
+        setup = not args.get("auto") and not_set_up(data_dir(conn), mode)
+        if setup:
+            def refuse(c):
+                raise RuntimeError(setup)
+            run_task(conn, mode, refuse)
         off = feature_off(data_dir(conn), mode)
         if off:
             print(json.dumps({"output": empty_answer(mode, args, off)}))

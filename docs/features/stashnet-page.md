@@ -31,6 +31,7 @@ See [Configuration](../getting-started/configuration.md#features).
 ## Tasks
 
 - **StashNet tasks** runs **Update performer gallery**, **Update search index** and **Read text** for the features that are on, as **Settings → Tasks** does.
+- The same tasks are under **Settings → Tasks → Plugin Tasks**. There, a task stops with a note to come here first while its feature hasn't been chosen on this page.
 - A running or queued task shows its progress, a **Stop** button and a link to its log.
 - The page checks again when a task ends.
 

@@ -1,5 +1,5 @@
 name: StashNet
-description: "Performer suggestions, visual search and text reading for Stash. Set it up in Settings → Tools → StashNet: features and settings are chosen there, not here."
+description: "Performer suggestions, visual search and text reading for Stash. Set it up in Settings → Tools → StashNet before running its tasks: features and settings are chosen there, not here."
 url: https://github.com/evolite/stashnet
 version: 0.26.0
 exec:
@@ -13,19 +13,15 @@ ui:
     - stashnet.css
 tasks:
   - name: Update performer gallery
-    description: "Performers: learns what your performers look like for performer suggestions, as much as chosen on Settings → Tools → StashNet, and updates the performer indexes you added. Only what's new is read again."
+    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Performers: learns what your performers look like for performer suggestions and updates the performer indexes you added. Only what's new is read again."
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: "Visual search: learns what each scene, marker and image looks like. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Visual search: learns what each scene, marker and image looks like. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_search
-  - name: Find duplicates
-    description: "Duplicates: compares look-alike videos and saves what it finds, so plugins asking for duplicates get their answer in seconds. Plugins start it with the types to compare; run here, it compares clips with clips. Changes nothing in your library."
-    defaultArgs:
-      mode: find_duplicates
   - name: Read text
-    description: "Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. Turned on in Settings → Tools → StashNet. The first run can take hours; after that only what's new is read."
+    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_text
 hooks:
