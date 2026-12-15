@@ -1050,10 +1050,6 @@
                   "type": "string"
                 }
               },
-              "cam": {
-                "type": "boolean",
-                "description": "The item shows a cam stream's overlay (Lovense): a cam recording."
-              },
               "new_studio": {
                 "$ref": "#/$defs/NewStudio"
               },
@@ -1074,7 +1070,6 @@
               "look",
               "handles",
               "text",
-              "cam",
               "new_studio",
               "links"
             ]

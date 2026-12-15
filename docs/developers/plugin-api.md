@@ -402,7 +402,6 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
                       // a performer index person has it as name or alias; add them from that stash-box
       links,          // [{ kind: 'profile' | 'community' | 'studio', url, name }]: where the text points, each
                       // once: handles' profile pages, subreddits (r/name) and the sites of the studios it names
-      cam,            // true when the item shows a cam stream's overlay (Lovense): a cam recording
       text,           // what was read
     },
   ],
@@ -413,7 +412,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 - A watermark is sure. Without one, the look is sure when its `share` is over 0.5. Below that, decide yourself how low a share you trust.
 - `share` is the look's even when the watermark is the guess, so you see when the two agree. Hosts are never the look, but count in its share.
 - `guess` is always a studio in Stash. A watermark of one that isn't comes as `new_studio`, and then the look's guess isn't sure.
-- For a cam recording (`cam`), a cam site among the alike items wins the look (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams, or a studio under one). A look of any other studio isn't sure.
+- For a cam recording (its text shows a cam stream's overlay, see `cam` in the text mode), a cam site among the alike items wins the look (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams, or a studio under one). A look of any other studio isn't sure.
 - A marker as `item`, or an unknown value in `types` or `which`, is a GraphQL error.
 
 ## text

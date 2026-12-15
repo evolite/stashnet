@@ -419,7 +419,6 @@ class StudioReport:
                 "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
                 "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
                 "new_studio": new and self.new_entry(*new),
-                "cam": c in self.cam,
                 "handles": self.handles.get(c, []),
                 "links": text.links(self.handles.get(c, []), read_words(self.read, c), sites),
                 "text": read_words(self.read, c) or []}
