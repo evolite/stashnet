@@ -2,6 +2,8 @@
 
 A performer index is a folder of vectors and the people they belong to. Your performer gallery and every index you add use this format. [Performer suggestions](../features/performers.md) match against all of them at once.
 
+StashNet comes with no indexes and never will: you build or import your own. An index is biometric data about real people, so don't share it ([Don't share an index](../features/performers.md#your-own-indexes)).
+
 ## Add an index
 
 - **From a catalog:** paste the catalog link under **Performers → Indexes** in [the StashNet page](../features/stashnet-page.md) and press **Add**, then **Add** the indexes you want. An update downloads an index again only when the catalog lists a new `sha256`, and checks the download against it. **Remove** next to the catalog removes it and its indexes.

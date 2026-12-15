@@ -22,7 +22,7 @@ It reads watermarks, website addresses and handles on screen, and suggests a stu
 
 ## 3. Performer Suggestions
 
-Pause on a frame and StashNet suggests the performers in it, from your library and from any performer indexes you add. Right about 9 times in 10 with the default choice. [Learn more](features/performers.md)
+Pause on a frame and StashNet suggests the performers in it, from your library and from any performer indexes you build or import (none come with StashNet). Right about 9 times in 10 with the default choice. [Learn more](features/performers.md)
 
 ![How performer suggestions work: StashNet learns each performer from your library, then compares a frame and the frames around it with them, and suggests the closest](identify.svg)
 

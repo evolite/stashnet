@@ -90,7 +90,15 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 ## Your own indexes
 
-A performer index is a set of vectors with the performers they belong to ([format](../developers/index-format.md)). Add one under **Performers → Indexes** on the StashNet page:
+A performer index is a set of vectors with the performers they belong to ([format](../developers/index-format.md)).
+
+!!! warning "StashNet comes with no indexes"
+    StashNet doesn't ship performer indexes, now or ever. Your performer gallery is built from your own library; any other index you make yourself ([Make an index](../developers/index-format.md#make-an-index)) or import.
+
+!!! danger "Don't share an index"
+    An index links face vectors to names: biometric data about real, identifiable people. Collecting or sharing it without each person's consent is likely unlawful in the EU and the UK (GDPR, Article 9) and in US states with biometric privacy laws, such as Illinois (BIPA), Texas and Washington, and may be elsewhere. Keep your indexes for your own use and don't publish them. This isn't legal advice.
+
+Import one under **Performers → Indexes** on the StashNet page:
 
 - paste the web address of a `.zip` index, or of a catalog (a list of indexes kept up to date), and press **Add**; or
 - unzip an index into `<stash config>/stashnet/external/<name>/`.

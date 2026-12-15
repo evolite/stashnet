@@ -52,7 +52,7 @@ Matched when you ask, so a new studio or alias needs no new read.
 | Studios you don't have | A watermark of a studio from the list StashNet ships (about 15,000): only by a name of 8 or more letters or its website, never by a handle | `new_studio`, ready to add |
 | Your studio first | One of yours wins unless the listed one's name holds it | Studio X Raw over your Studio X |
 | Performer | Their name, alias or the end of a link on their page | `ann_rose` from `instagram.com/ann_rose` |
-| Performer you don't have | A handle that names nobody in your Stash, found as a name or alias in your [performer indexes](performer-suggestions.md): only a handle of 8 or more letters, or with a digit, an underscore or a capital inside | `u/soika_here` gives `new_performer`; `u/brenda` gives nobody |
+| Performer you don't have | A handle that names nobody in your Stash, found as a name or alias in your [performer indexes](performers.md#your-own-indexes): only a handle of 8 or more letters, or with a digit, an underscore or a capital inside | `u/soika_here` gives `new_performer`; `u/brenda` gives nobody |
 | Hosts | Video sites and social networks are never a studio; their handles are read (below) | `REDGIFS` alone names nothing |
 | Tags | Not matched: their names are rarely on screen | |
 
