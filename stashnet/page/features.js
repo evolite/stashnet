@@ -49,7 +49,7 @@
       },
       forget: {
         name: "Your taste", docs: "features/similar/#how-it-works", button: "Forget my taste",
-        sub: (scale) => `For you keeps the look of what you liked (rated ${scale.like} or more, O's, hearts, and posts watched to the end in StashGifs) and of what you rated ${scale.dislike} or less, so it still counts once deleted.`,
+        sub: (scale) => `Like a net promoter score: rated ${scale.like} or more is a favourite, ${scale.dislike} or less a dislike (the lower, the stronger), in between counts for nothing. O's, hearts and posts watched to the end in StashGifs are favourites too. For you keeps each one's look, so it still counts once deleted.`,
         title: "Forget your taste?", text: "For you forgets the looks it kept. Ratings, O's and hearts on items still in Stash count again on the next For you page.",
       },
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
@@ -333,10 +333,9 @@
   }
 
   // a feature's stored state that can be cleared, under its choices (Visual search: Forget my taste), asked first
-  // the like and dislike cut-offs (rating100 above 60, 20 or below) in the rating system Stash shows
-  const STAR_LIKES = { full: "4 stars", half: "3.5 stars", quarter: "3.25 stars", tenth: "3.1 stars" };
-  const ratingScale = (options) => (options?.type === "decimal" ? { like: "6.1", dislike: "2.0" }
-    : { like: STAR_LIKES[options?.starPrecision] || STAR_LIKES.full, dislike: "1 star" });
+  // the like and dislike cut-offs (rating100 90 or more, 60 or less) in the rating system Stash shows
+  const ratingScale = (options) => (options?.type === "decimal" ? { like: "9.0", dislike: "6.0" }
+    : { like: options?.starPrecision && options.starPrecision !== "full" ? "4.5 stars" : "5 stars", dislike: "3 stars" });
 
   function FeatureForget({ forget }) {
     const toast = useToast();

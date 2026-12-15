@@ -24,7 +24,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
   similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
   for_you   {types?, limit?, seed?, react?} -> like search: what looks most like your rated and O-counted scenes and
             images and the looks you watched to the end, leaving those out; a random sample of them each call, so the
-            order changes; near copies of a disliked look (rated one star) are left out, look-alikes come later
+            order changes; look-alikes of a disliked look (rated 60 or less) come later, near copies of one rated 20 or less are left out
   react     {items: [{type, id, signal: like|dislike|clear}]} -> {noted}: reactions for for_you (stashnet_taste);
             forget_taste -> {forgotten} forgets them all
   duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],

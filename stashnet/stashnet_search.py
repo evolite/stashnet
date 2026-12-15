@@ -149,10 +149,11 @@ DISLIKE_PUSH = 0.1  # how far down a picture at DISLIKE_SAME would be pushed; li
 
 
 def liked_items(stash):
-    """([(kind, id, weight)], {marker ids}) for every scene and image rated above 60 or with an O-count, weighted
-    rating/100 + 0.3 per O (up to five) like StashGifs does, plus every scene, image and marker with StashGifs' heart
+    """([(kind, id, weight)], {marker ids}) for every scene and image rated stashnet_taste.LIKE_RATING or more or with an
+    O-count, weighted rating/100 (a liked rating only) + 0.3 per O (up to five), leaving out one rated
+    stashnet_taste.DISLIKE_RATING or less whatever its O's, plus every scene, image and marker with StashGifs' heart
     (FAVORITE_WEIGHT more), and the markers of those scenes and the hearted markers."""
-    rated = "{rating100: {value: 60, modifier: GREATER_THAN}}"
+    rated = "{rating100: {value: " + str(stashnet_taste.LIKE_RATING - 1) + ", modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
     every = "filter: {per_page: -1}"
     scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
@@ -166,7 +167,10 @@ def liked_items(stash):
     for field, kind, rows in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
                               ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
         for row in (data.get(field) or {}).get(rows) or []:
-            weight = (row.get("rating100") or 0) / 100 + 0.3 * min(row.get("o_counter") or 0, 5)
+            rating = row.get("rating100") or 0
+            if 0 < rating <= stashnet_taste.DISLIKE_RATING:
+                continue
+            weight = (rating / 100 if rating >= stashnet_taste.LIKE_RATING else 0) + 0.3 * min(row.get("o_counter") or 0, 5)
             if weight > 0:
                 out[(kind, str(row["id"]))] = weight
                 markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
@@ -175,6 +179,17 @@ def liked_items(stash):
         if kind == "marker":
             markers.add(item_id)
     return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers
+
+
+def disliked_items(stash):
+    """[(kind, id, strength)] of every scene and image rated stashnet_taste.DISLIKE_RATING or less."""
+    low = "{rating100: {value: " + str(stashnet_taste.DISLIKE_RATING + 1) + ", modifier: LESS_THAN}}"
+    every = "filter: {per_page: -1}"
+    data = stash.query("{ dislikedScenes: findScenes(" + every + ", scene_filter: " + low + ") { scenes { id rating100 } } "
+                       "dislikedImages: findImages(" + every + ", image_filter: " + low + ") { images { id rating100 } } }")
+    return [(kind, str(row["id"]), stashnet_taste.dislike_strength(row["rating100"]))
+            for field, kind, rows in (("dislikedScenes", "scene", "scenes"), ("dislikedImages", "image", "images"))
+            for row in ((data or {}).get(field) or {}).get(rows) or [] if (row.get("rating100") or 0) > 0]
 
 
 def favorite_items(stash):
@@ -218,11 +233,16 @@ def for_you(conn, args):
         return {"problem": "index_empty", "results": [], "total": 0}
     if args.get("react"):
         stashnet_taste.react(conn, {"items": args["react"]})
-    liked, liked_markers = liked_items(core.Stash(conn))
-    stashnet_taste.remember(conn, index, liked)
-    kept, disliked = stashnet_taste.taste(conn, index)
+    stash = core.Stash(conn)
+    liked, liked_markers = liked_items(stash)
+    low = disliked_items(stash)
+    stashnet_taste.remember(conn, index, liked, low)
+    kept, gone_low = stashnet_taste.taste(conn, index)
     live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
     looks = [(vector, weight) for item, weight, vector in kept if item not in live]
+    found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in low])
+    strength = {(kind, item_id): w for kind, item_id, w in low}
+    disliked = gone_low + [(f"{kind}:{item_id}", strength[(kind, item_id)], vectors[n]) for n, (kind, item_id) in enumerate(found)]
     sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")), looks=looks)
     if not sample:
         return {"problem": "nothing_liked", "results": [], "total": 0}
@@ -230,21 +250,25 @@ def for_you(conn, args):
     exclude = ({(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
                | {tuple(item.split(":", 1)) for item, _, _ in disliked})
     types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
-    score = for_you_score(sample, core.np.stack([vector for _, _, vector in disliked]).T if disliked else None)
+    score = for_you_score(sample, (core.np.stack([vector for _, _, vector in disliked]).T,
+                                   core.np.array([weight for _, weight, _ in disliked], core.np.float32)) if disliked else None)
     results = [r for r in index.rank_by(score, types, offset + limit, exclude) if r["score"] > -1]
     return {"problem": None, "results": results[offset:], "total": index.count(types, exclude)}
 
 
 def for_you_score(sample, disliked):
-    """Each picture's likeness to its closest liked look, pushed down by DISLIKE_PUSH as it nears a disliked look
-    (from DISLIKE_NEAR) and left out (-2) from DISLIKE_SAME."""
+    """Each picture's likeness to its closest liked look, pushed down by up to DISLIKE_PUSH times a dislike's strength
+    as it nears that disliked look (from DISLIKE_NEAR), and left out (-2) from DISLIKE_SAME to a full-strength one.
+    `disliked` is (unit vectors as columns, strengths) or None."""
     np = core.np
 
     def score(vectors):
         best = (vectors @ sample).max(axis=1)
         if disliked is None:
             return best
-        near = (vectors @ disliked).max(axis=1)
-        push = np.clip((near - DISLIKE_NEAR) / (DISLIKE_SAME - DISLIKE_NEAR), 0.0, 1.0) * DISLIKE_PUSH
-        return np.where(near >= DISLIKE_SAME, -2.0, best - push)
+        looks, strength = disliked
+        near = vectors @ looks
+        push = (np.clip((near - DISLIKE_NEAR) / (DISLIKE_SAME - DISLIKE_NEAR), 0.0, 1.0) * strength).max(axis=1) * DISLIKE_PUSH
+        same = ((near >= DISLIKE_SAME) & (strength >= 1.0)).any(axis=1)
+        return np.where(same, -2.0, best - push)
     return score
