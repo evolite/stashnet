@@ -272,14 +272,18 @@
   // closes on a click and stays as you last left it; it's also open while you work in it (`attention`: adding or
   // removing an index). One whose rows say Fix or Run is only marked, never opened by itself: checks answer
   // seconds after the page draws, and opening then would move the page.
-  function Fold({ name, state, summary, attention, busy, children }) {
+  // `badge`: another badge than the state's (a gear for settings); `remember: false` for folds that come and go (one
+  // per result), which start closed and aren't kept in the browser.
+  function Fold({ name, state, summary, attention, busy, badge, remember = true, children }) {
     const section = React.useContext(SectionName);
-    const [open, setOpen] = useRemembered(`kit-fold:${section}/${name}`);
+    const [kept, keep] = useRemembered(`kit-fold:${section}/${name}`);
+    const [now, setNow] = React.useState(false);
+    const [open, setOpen] = remember ? [kept, keep] : [now, setNow];
     const shown = open || attention;
     return h("div", { className: "kit-fold" },
       // closed, Info rows (fine, only telling) count as OK: the badge says Fix or Run, or OK
-      h(FoldHead, { badge: busy ? h(Busy) : h(Badge, { state: needsYou(state) ? state : "ok" }), name, summary, open: shown,
-        attention: needsYou(state), onToggle: () => setOpen(!shown) }),
+      h(FoldHead, { badge: badge || (busy ? h(Busy) : h(Badge, { state: needsYou(state) ? state : "ok" })), name, summary,
+        open: shown, attention: needsYou(state), onToggle: () => setOpen(!shown) }),
       shown && h(BsCard, { className: "kit-card" }, children));
   }
 
@@ -331,17 +335,20 @@
     }, state || label);
   }
 
-  // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. A finished
-  // task reloads the page, as it may have changed what the checks count.
+  // Stash's own task queue, as Settings → Tasks shows it: only while something is queued or running. `onFinished`
+  // hears the descriptions of the tasks that ended (a page checks again, as they may have changed what it counts).
   function StashTasks({ onFinished, actions, docs }) {
     const [jobs, setJobs] = React.useState([]);
-    const seen = React.useRef(new Set());
+    const seen = React.useRef(new Map());
+    const heard = React.useRef(onFinished);
+    heard.current = onFinished;
     React.useEffect(() => jobFeed.listen((now) => {
       const ids = new Set(now.map((job) => job.id));
-      if ([...seen.current].some((id) => !ids.has(id))) onFinished();
-      seen.current = ids;
+      const ended = [...seen.current].filter(([id]) => !ids.has(id)).map(([, description]) => description);
+      if (ended.length) heard.current(ended);
+      seen.current = new Map(now.map((job) => [job.id, String(job.description)]));
       setJobs(now);
-    }), [onFinished]);
+    }), []);
     if (!jobs.length && !actions) return null;
     return h(Section, { title: "Tasks", docs: "features/kit-page/#tasks" }, h(Card, null,
       actions,
@@ -361,6 +368,19 @@
       }),
       h("div", { className: "small text-muted kit-tasks-link" },
         h(Link, { to: "/settings?tab=tasks" }, "All tasks and their log in Settings → Tasks"))));
+  }
+
+  // the plugin's installed version, as Stash lists it, for the title (null until known)
+  function usePluginVersion() {
+    const [version, setVersion] = React.useState(null);
+    React.useEffect(() => {
+      let alive = true;
+      gql("{ plugins { id version } }").then(({ plugins }) => {
+        if (alive) setVersion((plugins || []).find((p) => p.id === PLUGIN)?.version || null);
+      }).catch(() => {});
+      return () => { alive = false; };
+    }, []);
+    return version;
   }
 
   // a Stash task's state, for its row
