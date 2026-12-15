@@ -40,7 +40,7 @@ nav:
       - Visual Search: features/visual-search.md
       - Similar and For You: features/similar.md
       - Duplicates: features/duplicate-clips.md
-      - Text Reading: features/text-reading.md
+      - Text Reading (OCR): features/text-reading.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Problems and errors: developers/plugin-api-troubleshooting.md
