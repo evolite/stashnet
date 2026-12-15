@@ -31,6 +31,19 @@ _NOT_KEY = re.compile(r"[^a-z0-9]")
 _DOMAIN = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:www\.)?([^/.:?#]+)\.", re.I)
 _HANDLE = r"([A-Za-z0-9_][A-Za-z0-9_.-]{1,40}[A-Za-z0-9_])"
 
+# How account handles are written, for handles(). Add a line here to read a new form.
+# Words between a host's site and the handle, skipped: reddit.com/user/ann, pornhub.com/model/ann.
+HANDLE_PATHS = ("u", "user", "users", "model", "models", "pornstar", "pornstars", "channel", "channels", "profile",
+                "profiles", "creator", "creators")
+# (host, prefix regex): a short form that names its host, read only while that host is in the hosts. Matched
+# case-insensitively, after no letter, digit, '_' or '.', and followed by an optional space or '@' and the handle.
+HANDLE_PREFIXES = (
+    ("reddit", r"/?u\s?/"),             # u/ann, /u/ann
+    ("instagram", r"(?:ig|insta)\s?:"),  # IG: ann, insta:ann
+    ("onlyfans", r"of\s?:"),             # OF: ann
+    ("twitter", r"x\.com\s?/"),          # x.com/ann
+)
+
 
 def normalise(text):
     return _NOT_KEY.sub("", str(text or "").lower())
@@ -213,25 +226,36 @@ def _id_order(sid):
 
 
 def handles(texts, hosts):
-    """[{host, handle}] read in `texts`: the word after a host's name ('instagram.com/ann', 'instagram/ann'), or
-    after '@' (host None). After a host's name and only a space ('OnlyFans Mary_VX'), a word counts when it ends its
-    line or looks like a handle (_handle_like), so 'OnlyFans exclusive content' gives none. Each handle once, as
-    written."""
+    """[{host, handle}] read in `texts`, each handle once, as written. A handle follows:
+    - a host's site or name and a separator ('instagram.com/ann', 'instagram/ann'), skipping one HANDLE_PATHS word
+      ('pornhub.com/model/ann', 'reddit.com/user/ann');
+    - a host's name and only a space ('OnlyFans Mary_VX'): a word that ends its line or looks like a handle
+      (_handle_like), so 'OnlyFans exclusive content' gives none;
+    - a HANDLE_PREFIXES prefix whose host is in `hosts` ('u/ann' is reddit, 'IG: ann' instagram);
+    - '@' (host None).
+    The first form that reads a stretch of text takes it."""
     out, seen = [], set()
     names = sorted(hosts, key=len, reverse=True)
     hosts_re = "|".join(map(re.escape, names))
-    after_host = re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*@?%s" % (hosts_re, _HANDLE), re.I) if names else None
-    spaced = re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I) if names else None
+    paths_re = "|".join(map(re.escape, HANDLE_PATHS))
+    forms = []  # (regex with groups host and handle (host None: given), fixed host, keep(match, text))
+    if names:
+        forms.append((re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?%s"
+                                 % (hosts_re, paths_re, _HANDLE), re.I), None, None))
+        forms.append((re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I), None,
+                      lambda m, text: _handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip()))
+    for host, prefix in HANDLE_PREFIXES:
+        if host in hosts:
+            forms.append((re.compile(r"(?<![A-Za-z0-9_.])()(?:%s)\s?@?%s" % (prefix, _HANDLE), re.I), host, None))
+    forms.append((re.compile(r"()@\s?%s" % _HANDLE), None, None))
     for text in texts or []:
-        found = [(m.group(1).lower(), m.group(2), m.span()) for m in after_host.finditer(text)] if after_host else []
-        spans = [span for *_, span in found]
-        found += [(m.group(1).lower(), m.group(2), m.span()) for m in (spaced.finditer(text) if spaced else [])
-                  if not any(a <= m.start() < b for a, b in spans)
-                  and (_handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip())]
-        spans = [span for *_, span in found]
-        found += [(None, m.group(1), m.span()) for m in re.finditer(r"@\s?%s" % _HANDLE, text)
-                  if not any(a <= m.start() < b for a, b in spans)]
-        for host, handle, _ in found:
+        found, spans = [], []
+        for regex, fixed, keep in forms:
+            hits = [m for m in regex.finditer(text) if not any(a <= m.start() < b for a, b in spans)
+                    and (keep is None or keep(m, text))]
+            found += [(fixed or (m.group(1).lower() or None), m.group(2)) for m in hits]
+            spans += [m.span() for m in hits]
+        for host, handle in found:
             handle = handle.rstrip(".-")
             if normalise(handle) in hosts or len(normalise(handle)) < 3 or normalise(handle) in seen:
                 continue
