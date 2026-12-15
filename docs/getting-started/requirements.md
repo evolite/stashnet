@@ -4,6 +4,7 @@ What StashNet needs, for a library of ~800 scenes, 12,800 images and 2,800 marke
 
 - A 64-bit CPU with 4 or more cores.
 - Python 3 for Stash's plugins.
+- Stash in a container: an init in that container (`init: true`, `--init` or `RunInit=true`), so finished ffmpeg processes are cleaned up ([Install the plugin](installation.md#2-install-the-plugin)).
 - A GPU is optional ([GPU](#gpu)).
 
 | | Performers | Visual search | Both | [Text reading](../features/text-reading.md) |

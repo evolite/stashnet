@@ -30,6 +30,8 @@ In Stash, open **Settings → Plugins → Available Plugins**, add this source a
 https://surging9143.codeberg.page/index.yml
 ```
 
+Stash in Docker or Podman? Turn on its container's init (`init: true`, `--init` or `RunInit=true`), or leftover ffmpeg processes pile up ([why](installation.md#2-install-the-plugin)).
+
 ## 3. Choose features
 
 Open **Settings → Tools → StashNet**:

@@ -15,7 +15,7 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
 
 === "Linux"
 
-    Stash runs in Docker or Podman; Immich ML runs next to it, on the same network. Pick how you run containers, then your hardware:
+    Stash runs in Docker or Podman; Immich ML runs next to it, on the same network. Stash's own container needs an init too ([why](#2-install-the-plugin)). Pick how you run containers, then your hardware:
 
     === "Docker Compose"
 
@@ -522,6 +522,34 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
 ## 2. Install the plugin
 
 In Stash, open **Settings → Plugins → Available Plugins**, add the source `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
+
+!!! warning "Stash in Docker or Podman? Give its container an init"
+    StashNet runs ffmpeg to read frames. When a request is cancelled, for example when you scroll on in StashGifs, Stash stops StashNet but its ffmpeg is left behind. In a container without an init, nothing cleans these up, and finished `ffmpeg <defunct>` processes pile up until Stash restarts. Turn on the container's init for **Stash's** container, then recreate it:
+
+    === "Docker Compose"
+
+        ```yaml
+        services:
+          stash:
+            init: true
+        ```
+
+    === "docker run"
+
+        Add `--init`.
+
+    === "Podman Quadlet"
+
+        ```ini
+        [Container]
+        RunInit=true
+        ```
+
+    === "Unraid"
+
+        Add `--init` under **Extra Parameters** (Advanced View).
+
+    Check it: `docker exec stash ps -o pid,args | head -2` shows an init (such as `docker-init` or `podman-init`) as PID 1, not `stash`.
 
 ---
 
