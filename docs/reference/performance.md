@@ -77,15 +77,15 @@ A NAS with a hard disk is fast while StashNet's files stay in RAM after the firs
 
 | Call | Read from disk | Time | Files in RAM |
 |---|---|---|---|
-| Similar, Search | 250 MB | 2.2 s | 0.3 s |
-| For you | 280 MB | 5.4 s | 3.8 s |
-| Performer suggestions | 95 MB | 1.5 s | 0.9 s |
-| Studio of one item | 30 MB | 0.5 s | 0.3 s |
-| Text of one item | 5 MB | 0.2 s | 0.2 s |
+| Similar, Search | 250 MB | 2.3 s | 0.3 s |
+| For you | 280 MB | 2.6 s | 0.7 s |
+| Performer suggestions | 57 MB | 1.3 s | 0.8 s |
+| Studio of one item | 27 MB | 0.8 s | 0.3 s |
+| Text of one item | 5 MB | 0.3 s | 0.2 s |
 
 - **Leave free RAM** the size of `<stash config>/stashnet/search` plus `index` (here 300 MB) and the disk is read only once.
 - **Visual search level Low** keeps fewer pictures per scene and clip, so a smaller index to read.
-- A slower CPU matters less: on 4 cores at 40% of this machine's speed, calls took at most twice as long.
+- A slower CPU matters less: on 4 cores at 40% of this machine's speed, with the files in RAM, calls took at most two and a half times as long (For you 1.8 s, Similar 0.6 s).
 
 ## Duplicate clips
 
@@ -119,7 +119,7 @@ A NAS with a hard disk is fast while StashNet's files stay in RAM after the firs
 
 For developers: create an empty file `profile.on` in `<stash config>/stashnet/`, and while it's there each call adds a line to `profile.jsonl` beside it.
 
-- **What's in a line:** the mode and its arguments, the seconds the call took, the seconds its process ran (Python starting and imports too), and the 15 slowest functions, counted with what they called (`total`) and on their own (`own`).
+- **What's in a line:** the mode and its arguments, the seconds the call took, the seconds its process ran (Python starting and imports too), its peak memory (`peak_mb`), and the 15 slowest functions, counted with what they called (`total`) and on their own (`own`).
 - **Cost:** calls run a little slower while it's on. Delete `profile.on` when done.
 - **Size:** past 20 MB the log moves to `profile.jsonl.1`.
 
