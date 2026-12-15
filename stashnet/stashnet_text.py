@@ -13,10 +13,12 @@ other people's work online: their name is never a watermark, a studio that is on
 after one is read as an account handle. "The look" is the studio most common among an item's nearest neighbours in
 the search index. Measured on a real library (#29): a watermark was right 39 times in 60 scenes and never wrong;
 the look alone 30/60, but 9/9 when over half the neighbours agree.
-Pure functions, no numpy.
+Pure functions, Python's standard library only, so other projects can use them too: pip install
+"stashnet-text @ git+https://github.com/evolite/stashnet.git", then import stashnet_text.
 """
 import collections
 import re
+import urllib.parse
 
 RULES = 1  # raised when what's read changes (frames, model, options): everything is read again
 MIN_KEY = 5
@@ -55,6 +57,20 @@ def root_label(url):
     url = str(url or "").strip()
     rest = re.sub(r"^[a-z][a-z0-9+.-]*://", "", url, flags=re.I)
     return domain_label(url) if not re.sub(r"^[^/?#]*", "", rest).strip("/") else ""
+
+
+TWO_PART = {"co", "com", "net", "org", "ac", "gov"}  # second-level labels of country domains: example.co.uk
+
+
+def home_site(url):
+    """'studio.com' from 'https://www.studio.com/', None for a page below a domain's root or a subdomain's."""
+    parts = urllib.parse.urlparse(url if "://" in url else f"https://{url}")
+    host = (parts.hostname or "").lower().removeprefix("www.")
+    labels = host.split(".")
+    if parts.path.strip("/") or parts.query or len(labels) < 2:
+        return None
+    size = 3 if len(labels) >= 3 and labels[-2] in TWO_PART and len(labels[-1]) == 2 else 2
+    return host if len(labels) == size else None
 
 
 def domain_label(url):

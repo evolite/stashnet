@@ -11,7 +11,7 @@ import json
 import os
 import sqlite3
 
-import text
+import stashnet_text as text
 
 DB, LEGACY = "text.db", "text.json"
 CHUNK = 500  # codes per IN (...) query, below SQLite's limit on parameters

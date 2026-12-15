@@ -93,7 +93,7 @@ import filelock  # noqa: E402
 import learned  # noqa: E402
 import people  # noqa: E402
 import search  # noqa: E402
-import text  # noqa: E402
+import stashnet_text as text  # noqa: E402
 import textdb  # noqa: E402
 
 np = None  # numpy, set by main() (people.ensure_numpy)
@@ -161,7 +161,7 @@ ONE_RUN_UPTO = {"clip": 120, "scene": 30}
 # throughput, so more are held back (leaving room for identify and search calls during a build).
 ML_SEARCH_SLOTS = threading.Semaphore(env("SEARCH_ML_REQUESTS", "4", int))
 MIN_FACE_SCORE = env("FACE_MIN_SCORE", "0.7")
-# Text in frames (the studio mode, text.py): PaddleOCR's PP-OCRv5 mobile, which Immich ML downloads by default and
+# Text in frames (the studio mode, stashnet_text.py): PaddleOCR's PP-OCRv5 mobile, which Immich ML downloads by default and
 # stashnet-ml serves too, with the options measured in #29
 OCR_MODEL = "PP-OCRv5_mobile"
 OCR_ENTRIES = {"ocr": {"detection": {"modelName": OCR_MODEL, "options": {"maxResolution": 736, "minScore": 0.5}},
@@ -3113,7 +3113,7 @@ def text_lock(folder):
 def read_text(stash, folder, on_save=None, mode="full", since=None, deleted=()):
     """Reads the text in new and changed scenes and images (OCR) into <folder>/text.db (textdb.py): a video from one
     picture averaged over TEXT_FRAMES, and only if that names no studio from each of those frames; a still as it is.
-    Only the text is kept; the studio mode matches it (text.py). Lists the library a page at a time and reads each
+    Only the text is kept; the studio mode matches it (stashnet_text.py). Lists the library a page at a time and reads each
     page's new and changed items as it goes (`mode` "full"), or only what Stash changed since `since` ("delta", with
     the items the hook noted as `deleted`). Saves every SAVE_SECONDS (on_save after each), so a stopped run keeps
     what it read; stops when SEARCH_FAILS_IN_A_ROW fail in a row (the ML server or Stash is down).
@@ -4613,7 +4613,7 @@ def studio(conn, args):
     """{item?, which?, types?, hosts?, limit?, offset?} -> {problem, read, items: [{type, id, studio, guess, watermark,
     look, handles, text}], total}: the studio of scenes and images, from the text read in them (a watermark) and from the studios
     of the items that look most alike (the look). With Text reading off, or before an item's text is read, the look
-    alone answers; with Visual search off (the look needs its index), the watermarks alone. See text.py; changes
+    alone answers; with Visual search off (the look needs its index), the watermarks alone. See stashnet_text.py; changes
     nothing in Stash."""
     item, which, types, (offset, limit) = studio_args(args)
     root = data_dir(conn)
