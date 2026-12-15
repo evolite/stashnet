@@ -68,6 +68,10 @@
     "remove_index": {
       "args": "#/$defs/RemoveIndexArgs",
       "answer": "#/$defs/RemoveIndexAnswer"
+    },
+    "unmatched": {
+      "args": "#/$defs/UnmatchedArgs",
+      "answer": "#/$defs/UnmatchedAnswer"
     }
   },
   "oneOf": [
@@ -115,6 +119,9 @@
     },
     {
       "$ref": "#/$defs/RemoveIndexArgs"
+    },
+    {
+      "$ref": "#/$defs/UnmatchedArgs"
     }
   ],
   "$defs": {
@@ -519,6 +526,13 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "handle": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "An account handle read in the item's text (Text reading) that names this person: all but sure. Null without one."
                     }
                   },
                   "required": [
@@ -1027,6 +1041,13 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "cam": {
+                "type": "boolean",
+                "description": "The item shows a cam stream's overlay (Lovense): a cam recording."
+              },
+              "new_studio": {
+                "$ref": "#/$defs/NewStudio"
               }
             },
             "required": [
@@ -1037,7 +1058,9 @@
               "watermark",
               "look",
               "handles",
-              "text"
+              "text",
+              "cam",
+              "new_studio"
             ]
           }
         }
@@ -2080,6 +2103,133 @@
         "at"
       ],
       "description": "A cut in a duplicates answer: `at` seconds into the longer item."
+    },
+    "UnmatchedArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "unmatched"
+        },
+        "types": {
+          "$ref": "#/$defs/StudioTypes"
+        },
+        "hosts": {
+          "$ref": "#/$defs/Hosts"
+        },
+        "min_items": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "UnmatchedAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "read": {
+          "type": "integer"
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "The line as first read, e.g. 'ZFilmz' or 'kuray.com'."
+              },
+              "key": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer",
+                "description": "How many scenes and images show it."
+              },
+              "examples": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Ref"
+                }
+              },
+              "new_studio": {
+                "$ref": "#/$defs/NewStudio"
+              }
+            },
+            "required": [
+              "text",
+              "key",
+              "count",
+              "examples",
+              "new_studio"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "read",
+        "total",
+        "items"
+      ]
+    },
+    "NewStudio": {
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "A studio from the list of known studios StashNet ships that isn't in Stash: add it from that stash-box.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "stash_id": {
+              "type": "string"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "parent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sites": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "name",
+            "stash_id",
+            "endpoint",
+            "key",
+            "parent",
+            "sites"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   }
 }

@@ -34,7 +34,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`.
 
 ### Paging
 
@@ -137,7 +137,8 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
     {
       "box": [x1, y1, x2, y2],
       "matches": [
-        { "id": "12", "name": "Ann", "score": 0.61, "local": true, "stash_ids": [...], "disambiguation": "" },
+        { "id": "12", "name": "Ann", "score": 0.61, "local": true, "stash_ids": [...], "disambiguation": "",
+          "handle": "ann_rose" },
         { "id": "person:my-site:<id>", "name": "Bea", "score": 0.42, "local": false,
           "stash_ids": [{ "endpoint": "https://stash-box.example/graphql", "stash_id": "<id>" }],
           "image_url": "https://...", "disambiguation": "" }
@@ -147,6 +148,7 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
 }
 ```
 
+- `handle`: an account handle read in the item's text ([Text Reading](../features/text-reading.md)) that names this person, or null. The face and the handle on screen agree, so the suggestion is all but sure. Only with an `item` and **Text reading** on, once the item's text is read.
 - One entry per person on screen, biggest first. Without one, the whole clip is one entry with `box: []`, and `picture`: a square base64 JPEG of the clearest face in the frames StashNet read (left out when there's none). Show it where you'd crop the box. With two or more people in those frames, it may not be the one matched.
 - `local: false`: not in Stash yet. `stash_ids`, `name` and `image_url` let you create it.
 - An unknown gender in `genders` is a GraphQL error.
@@ -397,6 +399,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
                       // (see Text reading); new_performer is { name, disambiguation, image_url, stash_ids:
                       // [{ endpoint, stash_id }] } or null: no performer in Stash has the handle, but a
                       // performer index person has it as name or alias; add them from that stash-box
+      cam,            // true when the item shows a cam stream's overlay (Lovense): a cam recording
       text,           // what was read
     },
   ],
@@ -407,6 +410,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 - A watermark is sure. Without one, the look is sure when its `share` is over 0.5. Below that, decide yourself how low a share you trust.
 - `share` is the look's even when the watermark is the guess, so you see when the two agree. Hosts are never the look, but count in its share.
 - `guess` is always a studio in Stash. A watermark of one that isn't comes as `new_studio`, and then the look's guess isn't sure.
+- For a cam recording (`cam`), a cam site among the alike items wins the look (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams, or a studio under one). A look of any other studio isn't sure.
 - A marker as `item`, or an unknown value in `types` or `which`, is a GraphQL error.
 
 ## text
@@ -456,6 +460,47 @@ With none of `item`, `query` and `names`, every item read is returned.
 - A name counts when its name, alias or website (studios) or account handle (performers: the end of a link on their page) is in the text, at least 5 letters or digits long. A host's name never counts.
 - `key` is what was matched, lowercased without spaces or punctuation.
 - A marker as `item`, an empty `query`, or an unknown value in `names` or `types` is a GraphQL error.
+
+## unmatched
+
+Text that recurs across your library but names nothing: no studio or performer in Stash, no host or cam site. Most items first, so the top of the list is what one new studio or alias in Stash would name in the most items. It only reads what *Read text* stored. Needs **Text reading** on.
+
+```js
+await ask({ mode: 'unmatched' });                    // in 5 or more items
+await ask({ mode: 'unmatched', min_items: 20 });
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `min_items` | optional | Only text in at least this many items. Default 5. |
+| `types` | optional | Any of `scene` and `image`. Default both. |
+| `hosts` | optional | As in [`studio`](#studio). |
+| `limit`, `offset` | optional | As in [`studio`](#studio). |
+
+**Response**
+
+```js
+{
+  problem,            // null, needs_numpy, ocr_off, nothing_read
+  read,               // items whose text is stored
+  items: [
+    {
+      text,           // the line as first read: 'ZFilmz', 'kuray.com'
+      key,            // the same lowercased without spaces, punctuation or a site's ending: 'zfilmz', 'kuray'
+      count,          // how many scenes and images show it
+      examples,       // up to 5 of them: [{ type, id }]
+      new_studio,     // as in studio: a known studio StashNet ships that the text names, to add, or null
+    },
+  ],
+  total,
+}
+```
+
+- Only short lines count (one or two words), as a watermark reads. Captions, numbers, account handles and words under 5 letters don't.
+- Overlay and ad words that name nobody (Lovense, level, queue, promo code) are left out.
+- Once you add the studio or alias, [`studio`](#studio) finds it in all those items; nothing is read again.
 
 ### The matching and the index format as a Python library
 

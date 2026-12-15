@@ -62,6 +62,8 @@ Matched when you ask, so a new studio or alias needs no new read.
 |---|---|---|
 | A host's site, then the handle | `onlyfans.com/ann_rose`, `instagram/ann_rose`, `fansly: ann_rose` | that host |
 | The same with a profile word in between | `reddit.com/user/ann_rose`, `pornhub.com/model/ann_rose`, `…/channel/`, `…/profile/`, `…/creator/` | that host |
+| A host's site as OCR misreads it | `OniyFans.com/ann_rose` (a letter off, for OnlyFans, ManyVids and Instagram), `OnlyFan5.com/…`, `OnlyFans,com/…`, `OnlyFans com/…`, `fansly.co.uk/…` | that host |
+| A cam site, then the handle | `chaturbate.com/ann_rose` | the cam site |
 | A host's name, a space, the handle | `OnlyFans Mary_VX` (only when the word ends its line or has a digit, an underscore or a capital inside) | that host |
 | Reddit's user form | `u/ann_rose`, `/u/ann_rose` | Reddit |
 | Instagram's short form | `IG: ann_rose`, `insta:ann_rose` | Instagram |
@@ -69,7 +71,12 @@ Matched when you ask, so a new studio or alias needs no new read.
 | X | `x.com/ann_rose` | Twitter |
 | `@` | `@ann_rose` | none |
 
-The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok, unless you set your own. A short form counts only while its host is one of them.
+The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok, and the sites that repost clips (PornFans, XXXTik, FanFapper, OurLiveChat), unless you set your own. A short form counts only while its host is one of them.
+
+- **Cam sites** (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams) are studios, not hosts, but the word after their site is the performer's handle.
+- A fragment of a handle read beside the whole one (`soika` beside `soika_here`) is left out.
+- A handle of 8 or more letters one OCR error from a performer's (`lilah_Iovesyou`) still finds them.
+- **Face suggestions:** a suggested performer whose handle is on screen comes with that `handle` ([`identify`](../developers/plugin-api.md#identify)): face and handle agree, so it's all but sure.
 
 ## Studios
 
@@ -83,6 +90,8 @@ The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Ins
 - `which: 'differs'`: items whose watermark names another studio than Stash's, parent and children aside.
 - With the look added, 50 of 60 scenes got the right studio ([issue #29](https://github.com/evolite/stashnet/issues/29)). Without text, trust only the sure guesses.
 - Most misses are watermarks that don't match a studio's name: split words, short names, a network's logo, only a site's handle.
+- **Cam recordings:** an item showing the Lovense overlay of a cam stream is one (`cam`). Its look takes a cam site among the alike items, and a look of any other studio isn't sure.
+- **Text that names nothing:** [`unmatched`](../developers/plugin-api.md#unmatched) lists the watermarks that recur across your library but name no studio or performer you have, most items first, with the known studio one names, if any. Add that studio or an alias once, and every item showing it finds it.
 - **Studios you don't have yet:** StashNet ships a list of about 15,000 known studios and networks, updated for every release, so updating StashNet brings the newest studios. A watermark of one that isn't in your Stash comes back as `new_studio`, with its parent network and a link to add it, instead of no guess. A listed studio counts only by a name of 8 or more letters or its website (`studio.com`, not `studio`), never by a handle after a host. One of your own studios wins unless the listed one's name holds it (Studio X Raw over your Studio X).
 
 ## The model

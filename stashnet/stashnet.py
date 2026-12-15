@@ -104,7 +104,7 @@ API = 2  # reported by health; raised when a change breaks callers (2: 0.19 rena
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
-                "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text"]
+                "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"
@@ -2689,10 +2689,34 @@ def identify(conn, args):
     tracks = face_tracks(current, frames[1:]) if current else [([], frames)]
     faces = [{"box": box, "matches": suggest_for_track(stash, index, track, weights, exclude, limit, genders)}
              for box, track in tracks]
+    on_screen = handles_on_screen(conn, stash, item)
+    for match in (m for face in faces for m in face["matches"]):
+        match["handle"] = (on_screen.get(("local", match["id"])) if match["local"] else None) or next(
+            (on_screen[(x["endpoint"], x["stash_id"])] for x in match["stash_ids"]
+             if (x["endpoint"], x["stash_id"]) in on_screen), None)
     picture = None if current else face_picture(frames, images)
     if picture:
         faces[0]["picture"] = picture
     return answer(None, faces, sum(1 for f in frames if f))
+
+
+def handles_on_screen(conn, stash, item):
+    """{("local", performer id) or (endpoint, stash id): handle} of the people the account handles read in `item`
+    (a scene or image, Text reading) name (handle_entries): a face suggestion that one names is all but sure. Empty
+    without an item, with Text reading off or before the item's text is read."""
+    if not item or item.get("type") not in STUDIO_TYPES or not READ_TEXT:
+        return {}
+    root, code = data_dir(conn), f"{item['type']}:{item['id']}"
+    with read_text_file(os.path.join(root, "search")) as read:
+        texts = read_words(read, code)
+    found = text.handles(texts, text.handle_hosts(text.host_set())) if texts else []
+    out = {}
+    for h in handle_entries(stash, root, {code: found})[0][code] if found else []:
+        if h["performer"]:
+            out[("local", h["performer"]["id"])] = h["handle"]
+        for x in (h["new_performer"] or {}).get("stash_ids") or []:
+            out[(x["endpoint"], x["stash_id"])] = h["handle"]
+    return out
 
 
 def identify_frames(stash, args, item):
@@ -4615,14 +4639,16 @@ def studio_read(conn, args, asked, root, read):
     listed, unlisted = studios_not_in_stash(studios, hosts)
     new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
     new = {}
-    handle_hosts = {h for h in hosts if not h.isdigit()}
+    handle_hosts = text.handle_hosts(hosts)
     for c in universe:
         new[c], found[c] = text.listed_watermark(read_words(read, c), new_keys, found[c], handle_hosts)
     chosen = [code] if code else studio_chosen(which, found, new, stored, studios, host_ids)
     report = StudioReport(stash, studios, host_ids, stored, read, found)
     report.new, report.listed = new, listed
-    report.seen = item_looks(index, chosen, stored, host_ids) if indexed else {}
-    report.read_handles(chosen, {h for h in hosts if not h.isdigit()}, root)
+    report.cam = {c for c in chosen if text.is_cam(read_words(read, c))}
+    report.platforms = text.platform_ids(studios.values())
+    report.seen = item_looks(index, chosen, stored, host_ids, (report.cam, report.platforms)) if indexed else {}
+    report.read_handles(chosen, handle_hosts, root)
     out = [entry for entry in map(report.entry, chosen)
            if entry["guess"] is not None or entry["new_studio"] or code or which != "missing"]
     out.sort(key=guess_order)
@@ -4738,6 +4764,7 @@ class StudioReport:
         self.stash, self.studios, self.host_ids, self.stored = stash, studios, host_ids, stored
         self.read, self.found, self.seen, self.handles = read, found, {}, {}
         self.new, self.listed = {}, {}
+        self.cam, self.platforms = set(), set()
 
     def read_handles(self, chosen, hosts, root):
         """The handles read in `chosen`, with the performers they may be (handle_entries)."""
@@ -4757,6 +4784,8 @@ class StudioReport:
         guess = text.combine(found[0][0] if found else None, seen)
         if new and guess:
             guess["sure"] = False  # the text names a studio Stash doesn't have: the look can't be sure of another
+        if c in self.cam and guess and guess["how"] == "look" and guess["id"] not in self.platforms:
+            guess["sure"] = False  # a cam recording that looks like a studio's scenes, not a cam site's
         kind, item_id = c.split(":", 1)
         return {"type": kind, "id": item_id,
                 "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
@@ -4764,6 +4793,7 @@ class StudioReport:
                 "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
                 "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
                 "new_studio": new and self.new_entry(*new),
+                "cam": c in self.cam,
                 "handles": self.handles.get(c, []),
                 "text": read_words(self.read, c) or []}
 
@@ -4801,6 +4831,41 @@ def text_mode(conn, args):
         return text_read(conn, args, (item, query, names, types, offset, limit), read, root)
 
 
+def unmatched_mode(conn, args):
+    """{types?, hosts?, min_items?, limit?, offset?} -> {problem, read, items: [{text, key, count, examples,
+    new_studio}], total}: the short lines of text (a watermark's) read in `min_items` (default 5) or more scenes and
+    images that name none of Stash's studios or performers, nor a host or cam site (text.unmatched), most items first.
+    A studio or alias made in Stash names them all from then on; new_studio is the listed studio (studio()'s
+    new_studio) one names, to add from its stash-box. Only the stored text is used."""
+    types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "unmatched's types are scene and image")
+    min_items = int(args["min_items"]) if args.get("min_items") is not None else 5
+    if min_items < 1:
+        raise ValueError(f"min_items is 1 or more, not {min_items}")
+    offset, limit = page_arg(args)
+    if not READ_TEXT:
+        return {"problem": "ocr_off", "read": 0, "items": [], "total": 0}
+    with read_text_file(os.path.join(data_dir(conn), "search")) as read:
+        if not read:
+            return {"problem": "nothing_read", "read": 0, "items": [], "total": 0}
+        items = {c: read_words(read, c) for c in read if c.split(":")[0] in types}
+        count = len(read)
+    stash = Stash(conn)
+    studios = {str(s["id"]): s for s in stash.studios()}
+    hosts = text.host_set(args.get("hosts"))
+    known = set(text.studio_keys(studios.values(), hosts)[0]) | set(text.performer_handles(stash.performer_urls()))
+    listed, unlisted = studios_not_in_stash(studios, hosts)
+    new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
+    report = StudioReport(stash, studios, set(), {}, {}, {})
+    report.listed = listed
+    out = []
+    for key, written, codes in text.unmatched(items, known, text.handle_hosts(hosts), min_items):
+        new = text.names_in([written], new_keys)
+        out.append({"text": written, "key": key, "count": len(codes),
+                    "examples": [dict(zip(("type", "id"), c.split(":", 1))) for c in codes[:5]],
+                    "new_studio": report.new_entry(*new[0]) if new else None})
+    return {"problem": None, "read": count, "items": page(out, offset, limit), "total": len(out)}
+
+
 def text_read(conn, args, asked, read, root):
     """text_mode() with the text read so far (`read`) open."""
     item, query, names, types, offset, limit = asked
@@ -4812,7 +4877,7 @@ def text_read(conn, args, asked, read, root):
     codes = [code] if code else text_codes(read, types, query)
     stash = Stash(conn)
     hosts = text.host_set(args.get("hosts"))
-    handles = {c: text.handles(read[c].get("text"), {h for h in hosts if not h.isdigit()}) for c in codes}
+    handles = {c: text.handles(read[c].get("text"), text.handle_hosts(hosts)) for c in codes}
     handles, people_found = handle_entries(stash, root, handles,
                                            stash.performer_urls() if "performer" in names else None)
     performer_names = {str(p["id"]): p["name"] for p in people_found}
@@ -4863,9 +4928,11 @@ def names_found(texts, finders):
             for kind, (keys, sizes, label) in finders.items() for found_id, key in text.names_in(texts, keys, sizes)]
 
 
-def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
+def item_looks(index, codes, stored, host_ids, cam=None, k=text.NEIGHBOURS, chunk=512):
     """{item code: (studio id, share)} of the look of each item in `codes`: the studios of the k items of its type
-    whose average picture is most like its own (the item itself left out)."""
+    whose average picture is most like its own (the item itself left out). `cam` is (the codes of cam recordings, the
+    cam sites' studio ids): for those items a cam site among the neighbours wins (text.look's prefer)."""
+    cam_codes, platforms = cam or ((), ())
     looks = {}
     for kind in STUDIO_TYPES:
         wanted = [c for c in codes if c.startswith(f"{kind}:")]
@@ -4882,9 +4949,10 @@ def item_looks(index, codes, stored, host_ids, k=text.NEIGHBOURS, chunk=512):
             scores[np.arange(len(part)), part] = -np.inf
             top = np.argpartition(-scores, keep - 1, axis=1)[:, :keep]
             for row, near in zip(part, top):
-                guess = text.look([labels[n] for n in near], host_ids)
+                code = f"{found[row][0]}:{found[row][1]}"
+                guess = text.look([labels[n] for n in near], host_ids, platforms if code in cam_codes else ())
                 if guess:
-                    looks[f"{found[row][0]}:{found[row][1]}"] = guess
+                    looks[code] = guess
     return looks
 
 
@@ -5682,7 +5750,7 @@ def apply_features(root):
     SEARCH_LEVEL = search_feature(root) or "all"
 
 
-PAGED_MODES = ("search", "similar", "for_you", "studio", "text")  # take offset and answer a total
+PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched")  # take offset and answer a total
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
@@ -5721,12 +5789,12 @@ def empty_answer(mode, args, problem):
     """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
-             "studio": ("items",), "text": ("items",)}
+             "studio": ("items",), "text": ("items",), "unmatched": ("items",)}
     if mode not in empty:  # a task: it fails, and Stash's log says why
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -5779,6 +5847,7 @@ def main():
                     "find_duplicates": lambda: run_task(conn, mode, lambda c: find_duplicates(c, args)),
                     "studio": lambda: studio(conn, args),
                     "text": lambda: text_mode(conn, args),
+                    "unmatched": lambda: unmatched_mode(conn, args),
                     "sources": lambda: list_sources(conn),
                     "add_index": lambda: add_index(conn, args),
                     "remove_index": lambda: remove_index(conn, args),

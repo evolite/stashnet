@@ -27,7 +27,14 @@ LISTED_NAME = 8  # a listed studio's name counts from this many characters, its 
 SURE_SHARE = 0.5  # the look is sure when more than this share of the neighbours share a studio
 NEIGHBOURS = 25
 DEFAULT_HOSTS = ("onlyfans", "fansly", "redgifs", "pornhub", "manyvids", "reddit", "xvideos", "instagram",
-                 "twitter", "tiktok")
+                 "twitter", "tiktok", "pornfans", "xxxtik", "fanfapper", "ourlivechat")  # the last four repost clips
+# Cam sites: studios in their own right, but the word after their site is the performer's handle
+# ('chaturbate.com/ann'), read as after a host's (handle_hosts). Never hosts.
+PLATFORMS = ("chaturbate", "stripchat", "camsoda", "myfreecams", "bongacams")
+# The Lovense overlay of cam streams (its toy, tip menu and queue): an item showing one is a cam recording (is_cam).
+CAM_OVERLAY = ("lovense", "livecontrol", "respondingto", "tipmenu")
+# Overlay and ad words that recur on many items without naming anyone: never in unmatched().
+NOT_NAMES = CAM_OVERLAY + ("level", "queue", "promocode", "subscribe", "follow")
 
 _NOT_KEY = re.compile(r"[^a-z0-9]")
 _DOMAIN = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:www\.)?([^/.:?#]+)\.", re.I)
@@ -81,6 +88,23 @@ def domain_label(url):
 
 def host_set(hosts=None):
     return {normalise(h) for h in (DEFAULT_HOSTS if hosts is None else hosts) if normalise(h)}
+
+
+def handle_hosts(hosts):
+    """The names a handle follows: the hosts' (not studio ids) and the cam sites'."""
+    return {h for h in hosts if not str(h).isdigit()} | set(PLATFORMS)
+
+
+def is_cam(texts):
+    """Whether `texts` show a cam stream's overlay (CAM_OVERLAY): a cam recording."""
+    joined = normalise(" ".join(texts or []))
+    return any(word in joined for word in CAM_OVERLAY)
+
+
+def platform_ids(studios):
+    """Ids of the studios that are cam sites (PLATFORMS) and of their child studios."""
+    ids = {str(s["id"]) for s in studios if any(n in PLATFORMS or n.startswith(PLATFORMS) for n in studio_names(s))}
+    return ids | {str(s["id"]) for s in studios if str((s.get("parent_studio") or {}).get("id")) in ids}
 
 
 def studio_names(studio):
@@ -358,6 +382,41 @@ class HandleTable(dict):
                 if abs(len(k) - len(key)) <= 1]
 
 
+_SITE_TAIL = re.compile(r"\s?[.,]\s?(?:com|net|tv|org|co|xxx|app|vip|me)\b.*$", re.I)
+
+
+def short_lines(texts):
+    """{key: as written} of the short lines in `texts` (one or two words, a site's ending dropped: 'ZFilmz',
+    'kuray.com'), as a watermark reads, leaving out lines that read as a handle and keys under MIN_KEY or all digits."""
+    out = {}
+    for line in texts or []:
+        line = line.strip().lstrip("©@ ").strip()
+        if not line or len(line.split()) > 2 or handles([line], set(DEFAULT_HOSTS) | set(PLATFORMS)):
+            continue
+        key = normalise(_SITE_TAIL.sub("", line))
+        if len(key) >= MIN_KEY and not key.isdigit():
+            out.setdefault(key, line)
+    return out
+
+
+def unmatched(items, known, hosts, min_items=5):
+    """[(key, as first written, [codes])] of the short lines (short_lines) in `min_items` or more of `items`
+    ({code: texts}) that name nothing: no key of `known` (studios, performers) in it or it in one, no host or cam
+    site (misread ones too, _host_of), nothing NOT_NAMES starts. Most items first: text a studio or alias added to
+    Stash would name in all of them."""
+    seen, written = collections.defaultdict(list), {}
+    for code, texts in items.items():
+        for key, line in short_lines(texts).items():
+            seen[key].append(code)
+            written.setdefault(key, line)
+    names = set(hosts) | set(PLATFORMS)
+    known = [k for k in known if len(k) >= MIN_KEY]
+    out = [(key, written[key], codes) for key, codes in seen.items() if len(codes) >= min_items
+           and not key.startswith(NOT_NAMES) and not any(n in key for n in names) and not _host_of(key, names)
+           and not any(k in key or key in k for k in known)]
+    return sorted(out, key=lambda e: (-len(e[2]), e[0]))
+
+
 def index_key(handle):
     """The key a handle is looked up by among the performer indexes' names and aliases, which hold far more people
     than a Stash library: only a handle that looks like one (_handle_like) or has FUZZY_KEY or more letters, so
@@ -383,12 +442,15 @@ def performer_handles(performers):
     return out
 
 
-def look(neighbour_studios, host_ids=()):
+def look(neighbour_studios, host_ids=(), prefer=()):
     """(studio id, share) of the studio most common among the neighbours (their studio ids, None for none). A host
     is never the answer but still counts in the share, which is of the neighbours with any studio: one studio among
-    24 RedGifs neighbours isn't a sure look. None when no neighbour has a studio that isn't a host."""
+    24 RedGifs neighbours isn't a sure look. With `prefer` (the cam sites, for a cam recording), only those vote when
+    any neighbour has one. None when no neighbour has a studio that isn't a host."""
     with_studio = [s for s in neighbour_studios if s is not None]
     votes = collections.Counter(s for s in with_studio if s not in host_ids)
+    preferred = collections.Counter({s: n for s, n in votes.items() if s in prefer})
+    votes = preferred or votes
     if not votes:
         return None
     top = min(votes.items(), key=lambda kv: (-kv[1], _id_order(kv[0])))
