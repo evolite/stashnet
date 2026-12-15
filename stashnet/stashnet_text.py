@@ -34,7 +34,7 @@ PLATFORMS = ("chaturbate", "stripchat", "camsoda", "myfreecams", "bongacams")
 # The Lovense overlay of cam streams (its toy, tip menu and queue): an item showing one is a cam recording (is_cam).
 CAM_OVERLAY = ("lovense", "livecontrol", "respondingto", "tipmenu")
 # Overlay and ad words that recur on many items without naming anyone: never in unmatched().
-NOT_NAMES = CAM_OVERLAY + ("level", "queue", "promocode", "subscribe", "follow")
+NOT_NAMES = CAM_OVERLAY + ("level", "queue", "promocode", "subscribe", "follow", "custompattern")
 
 _NOT_KEY = re.compile(r"[^a-z0-9]")
 _DOMAIN = re.compile(r"^(?:[a-z][a-z0-9+.-]*://)?(?:www\.)?([^/.:?#]+)\.", re.I)
@@ -387,34 +387,42 @@ _SITE_TAIL = re.compile(r"\s?[.,]\s?(?:com|net|tv|org|co|xxx|app|vip|me)\b.*$", 
 
 def short_lines(texts):
     """{key: as written} of the short lines in `texts` (one or two words, a site's ending dropped: 'ZFilmz',
-    'kuray.com'), as a watermark reads, leaving out lines that read as a handle and keys under MIN_KEY or all digits."""
+    'kuray.com'), as a watermark reads, leaving out links ('/'), lines that read as a handle and keys under MIN_KEY
+    or with under 4 letters."""
     out = {}
     for line in texts or []:
         line = line.strip().lstrip("©@ ").strip()
-        if not line or len(line.split()) > 2 or handles([line], set(DEFAULT_HOSTS) | set(PLATFORMS)):
+        if not line or "/" in line or len(line.split()) > 2 or handles([line], set(DEFAULT_HOSTS) | set(PLATFORMS)):
             continue
         key = normalise(_SITE_TAIL.sub("", line))
-        if len(key) >= MIN_KEY and not key.isdigit():
+        if len(key) >= MIN_KEY and sum(c.isalpha() for c in key) >= 4:
             out.setdefault(key, line)
     return out
 
 
-def unmatched(items, known, hosts, min_items=5):
+def unmatched(items, studios, performers, hosts, min_items=5):
     """[(key, as first written, [codes])] of the short lines (short_lines) in `min_items` or more of `items`
-    ({code: texts}) that name nothing: no key of `known` (studios, performers) in it or it in one, no host or cam
-    site (misread ones too, _host_of), nothing NOT_NAMES starts. Most items first: text a studio or alias added to
-    Stash would name in all of them."""
+    ({code: texts}) that name nothing as StashNet matches: no studio watermark of `studios` (a Keys, one edit away
+    included), not a performer's handle or name of `performers` (a HandleTable, find_handle), no host or cam site
+    (misread or cut short too: _host_of, 'OnlyFa'), no overlay word (NOT_NAMES, one letter off too). Most items first: text a studio
+    or alias added to Stash would name in all of them."""
     seen, written = collections.defaultdict(list), {}
     for code, texts in items.items():
         for key, line in short_lines(texts).items():
             seen[key].append(code)
             written.setdefault(key, line)
     names = set(hosts) | set(PLATFORMS)
-    known = [k for k in known if len(k) >= MIN_KEY]
     out = [(key, written[key], codes) for key, codes in seen.items() if len(codes) >= min_items
-           and not key.startswith(NOT_NAMES) and not any(n in key for n in names) and not _host_of(key, names)
-           and not any(k in key or key in k for k in known)]
+           and not _overlay(key) and not any(n in key or n.startswith(key) or n.endswith(key) for n in names)
+           and not _host_of(key, names)
+           and not watermarks([written[key]], studios) and find_handle(key, performers) is None]
     return sorted(out, key=lambda e: (-len(e[2]), e[0]))
+
+
+def _overlay(key):
+    """Whether `key` starts with an overlay word of NOT_NAMES, or is one with a letter misread ('lovensg', 'ovense')."""
+    return key.startswith(NOT_NAMES) or any(len(w) >= 6 and one_edit(key[:len(w)], w) or one_edit(key, w)
+                                             for w in NOT_NAMES if len(w) >= 6)
 
 
 def index_key(handle):

@@ -4852,13 +4852,14 @@ def unmatched_mode(conn, args):
     stash = Stash(conn)
     studios = {str(s["id"]): s for s in stash.studios()}
     hosts = text.host_set(args.get("hosts"))
-    known = set(text.studio_keys(studios.values(), hosts)[0]) | set(text.performer_handles(stash.performer_urls()))
+    studio_keys = text.studio_keys(studios.values(), hosts)[0]
+    performers = text.HandleTable(text.performer_handles(stash.performer_urls()))
     listed, unlisted = studios_not_in_stash(studios, hosts)
     new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
     report = StudioReport(stash, studios, set(), {}, {}, {})
     report.listed = listed
     out = []
-    for key, written, codes in text.unmatched(items, known, text.handle_hosts(hosts), min_items):
+    for key, written, codes in text.unmatched(items, studio_keys, performers, text.handle_hosts(hosts), min_items):
         new = text.names_in([written], new_keys)
         out.append({"text": written, "key": key, "count": len(codes),
                     "examples": [dict(zip(("type", "id"), c.split(":", 1))) for c in codes[:5]],
