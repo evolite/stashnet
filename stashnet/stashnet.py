@@ -4909,24 +4909,26 @@ def performer_entry(pid, names):
 
 def handle_entries(stash, root, handles, people_found=None):
     """({code: [{host, handle, performer, new_performer}]}, Stash's performers (people_found, or read when a handle
-    needs them)): each handle with the performer whose name, alias or link it is. Else, when the handle looks like one
+    needs them)): each handle with the performer whose name, alias or link it is, or one OCR error from it for 8 or more
+    letters (text.find_handle). Else, when the handle looks like one
     (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
     joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet."""
     people_found = people_found or []
     if any(handles.values()) and not people_found:
         people_found = stash.performer_urls()
     names = {str(p["id"]): p["name"] for p in people_found}
-    by_handle = text.performer_handles(people_found)
+    by_handle = text.HandleTable(text.performer_handles(people_found))
     asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
-             if text.normalise(h["handle"]) not in by_handle} - {None}
-    by_index = people.index_names(root, text.normalise) if asked else {}
+             if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
+    by_index = text.HandleTable(people.index_names(root, text.normalise)) if asked else {}
     out = {}
     for c, found in handles.items():
         out[c] = []
         for h in found:
-            pid, person = by_handle.get(text.normalise(h["handle"])), None
-            if pid is None:
-                person = by_index.get(text.index_key(h["handle"]))
+            pid, person = text.find_handle(text.normalise(h["handle"]), by_handle), None
+            key = text.index_key(h["handle"])
+            if pid is None and key and by_index:
+                person = text.find_handle(key, by_index)
                 pid = person and person.get("local_id")
             out[c].append({**h, "performer": performer_entry(pid, names),
                            "new_performer": None if pid or not person else new_performer(person)})

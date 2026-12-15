@@ -258,6 +258,25 @@ def _split_handles(texts, hosts_re, paths_re):
     return out
 
 
+# A domain ending as OCR reads it: '.com', ',com', ' com', '.c0m', '.co.uk'.
+_SITE_END = r"(?:\s?[.,]\s?|\s)[a-z0-9]{2,4}(?:\.[a-z]{2})?"
+_DIGIT_LETTERS = str.maketrans("0135", "oles")
+
+
+def _host_of(word, hosts):
+    """The host `word` names as OCR read it: written exactly, with digits for look-alike letters ('OnlyFan5'), or
+    one letter off a host of FUZZY_KEY or more letters ('OniyFans', 'Onlyrans': 'twister' isn't twitter); None for
+    none or more than one."""
+    word = word.lower()
+    if word in hosts:
+        return word
+    word = word.translate(_DIGIT_LETTERS)
+    if word in hosts:
+        return word
+    near = [h for h in hosts if len(h) >= FUZZY_KEY and one_edit(word, h)]
+    return near[0] if len(near) == 1 else None
+
+
 def handles(texts, hosts):
     """[{host, handle}] read in `texts`, each handle once, as written. A handle follows:
     - a host's site or name and a separator ('instagram.com/ann', 'instagram/ann'), skipping one HANDLE_PATHS word
@@ -265,8 +284,11 @@ def handles(texts, hosts):
     - a host's name and only a space ('OnlyFans Mary_VX'): a word that ends its line or looks like a handle
       (_handle_like), so 'OnlyFans exclusive content' gives none;
     - a HANDLE_PREFIXES prefix whose host is in `hosts` ('u/ann' is reddit, 'IG: ann' instagram);
+    - a site one OCR error from a host's (_host_of), with the domain ending OCR made of it, and '/' ('OniyFans.com/ann',
+      'OnlyFans,c0m/ann', 'fansly.co.uk/ann');
     - '@' (host None).
-    The first form that reads a stretch of text takes it. A text that ends in a host's site and separator
+    The first form that reads a stretch of text takes it, and a handle that starts another 3 or more letters
+    longer is left out. A text that ends in a host's site and separator
     ('Onlyfans.com/') is also read together with the next, when that's one word naming no host: OCR often reads a
     watermark's handle as a text of its own."""
     out, seen = [], set()
@@ -277,6 +299,8 @@ def handles(texts, hosts):
     if names:
         forms.append((re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?%s"
                                  % (hosts_re, paths_re, _HANDLE), re.I), None, None))
+        forms.append((re.compile(r"(?<![A-Za-z0-9])([A-Za-z0-9]{5,10})%s\s?/\s?(?:(?:%s)\s?/\s?)?@?%s"
+                                 % (_SITE_END, paths_re, _HANDLE), re.I), "misread", None))
         forms.append((re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I), None,
                       lambda m, text: _handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip()))
     for host, prefix in HANDLE_PREFIXES:
@@ -287,8 +311,10 @@ def handles(texts, hosts):
         found, spans = [], []
         for regex, fixed, keep in forms:
             hits = [m for m in regex.finditer(text) if not any(a <= m.start() < b for a, b in spans)
-                    and (keep is None or keep(m, text))]
-            found += [(fixed or (m.group(1).lower() or None), m.group(2)) for m in hits]
+                    and (keep is None or keep(m, text))
+                    and (fixed != "misread" or _host_of(m.group(1), hosts))]
+            found += [(_host_of(m.group(1), hosts) if fixed == "misread" else fixed or (m.group(1).lower() or None),
+                       m.group(2)) for m in hits]
             spans += [m.span() for m in hits]
         for host, handle in found:
             handle = handle.rstrip(".-")
@@ -297,7 +323,39 @@ def handles(texts, hosts):
                 continue
             seen.add(normalise(handle))
             out.append({"host": host, "handle": handle})
-    return out
+    # a fragment beside the whole ('u/soika here' and 'u/soika_here') goes; one a letter or two shorter stays, as
+    # OCR also adds letters ('mathemakitteny')
+    keys = [normalise(h["handle"]) for h in out]
+    return [h for h, key in zip(out, keys) if not any(len(o) >= len(key) + 3 and o.startswith(key) for o in keys)]
+
+
+def find_handle(key, table):
+    """table[key], else the one key of `table` one OCR error from it ('lilahiovesyou' for 'lilahlovesyou'), for keys
+    of FUZZY_KEY or more letters; None when none or more than one is. `table` is a dict or a HandleTable."""
+    if key in table:
+        return table[key]
+    if len(key) < FUZZY_KEY:
+        return None
+    table = table if isinstance(table, HandleTable) else HandleTable(table)
+    near = {k for k in table.near(key) if one_edit(key, k)}
+    return table[near.pop()] if len(near) == 1 else None
+
+
+class HandleTable(dict):
+    """A dict of handle keys that finds the keys one edit from a key quickly: one edit leaves either the first or the
+    last HALF letters as they were."""
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.heads, self.tails = {}, {}
+        for k in self:
+            if len(k) >= FUZZY_KEY - 1:
+                self.heads.setdefault(k[:HALF], []).append(k)
+                self.tails.setdefault(k[-HALF:], []).append(k)
+
+    def near(self, key):
+        return [k for k in self.heads.get(key[:HALF], []) + self.tails.get(key[-HALF:], [])
+                if abs(len(k) - len(key)) <= 1]
 
 
 def index_key(handle):
