@@ -401,8 +401,8 @@ def _edits(a, b, most):
 def _one_spelling(handles, texts):
     """`handles` with one spelling of each handle per host: OCR reads one handle several ways across frames
     ('bunni.emmie', 'bunni.emmi', 'bumni.emmie', 'bunni.en'). Spellings one edit apart (two from 10 letters:
-    'Mathenha-Kitten'), or one cut off from another (all but its last letter start it, at most 3 letters longer), are
-    one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
+    'Mathenha-Kitten'), or one cut off from another (all but its last letter start it, at most 3 letters longer; or 3
+    or more letters shorter with the same first 4: 'Mathena'), are one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
     those the one a performer has wins, then the one read most often in `texts` as a whole handle, then the longest."""
     def score(h):
         written = re.compile(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(h["handle"].lower()))
@@ -412,7 +412,8 @@ def _one_spelling(handles, texts):
     def same(a, b):
         a, b = sorted((normalise(a["handle"]), normalise(b["handle"])), key=len)
         return (one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
-                or (len(a) >= 10 and _edits(a, b, 2) <= 2))
+                or (len(a) >= 10 and _edits(a, b, 2) <= 2)
+                or (len(b) - len(a) >= 3 and len(a) >= 4 and a[:4] == b[:4]))
 
     group = list(range(len(handles)))  # each handle's group: the lowest index it's joined to
 
