@@ -384,10 +384,25 @@ def studio_site(urls, key, texts=()):
     return None
 
 
+def _edits(a, b, most):
+    """The edits (letters added, dropped or changed) from `a` to `b`, counted up to `most` + 1."""
+    if abs(len(a) - len(b)) > most:
+        return most + 1
+    row = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, cb in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (ca != cb))
+        if min(row) > most:
+            return most + 1
+    return row[-1]
+
+
 def _one_spelling(handles, texts):
     """`handles` with one spelling of each handle per host: OCR reads one handle several ways across frames
-    ('bunni.emmie', 'bunni.emmi', 'bumni.emmie', 'bunni.en'). Spellings one edit apart, or one cut off from another
-    (all but its last letter start it, at most 3 letters longer), are one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
+    ('bunni.emmie', 'bunni.emmi', 'bumni.emmie', 'bunni.en'). Spellings one edit apart (two from 10 letters:
+    'Mathenha-Kitten'), or one cut off from another (all but its last letter start it, at most 3 letters longer), are
+    one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
     those the one a performer has wins, then the one read most often in `texts` as a whole handle, then the longest."""
     def score(h):
         written = re.compile(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(h["handle"].lower()))
@@ -396,7 +411,8 @@ def _one_spelling(handles, texts):
 
     def same(a, b):
         a, b = sorted((normalise(a["handle"]), normalise(b["handle"])), key=len)
-        return one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
+        return (one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
+                or (len(a) >= 10 and _edits(a, b, 2) <= 2))
 
     group = list(range(len(handles)))  # each handle's group: the lowest index it's joined to
 
