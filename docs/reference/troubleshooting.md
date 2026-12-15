@@ -67,7 +67,7 @@ Failed items are retried on the next update. Files that can't be read, or that m
 
 `ps` in Stash's container lists many `ffmpeg <defunct>` processes, and the count only grows until Stash restarts. They use no CPU or memory, but they fill the process table over time.
 
-StashNet starts ffmpeg to read frames. When a request is cancelled, such as when you scroll on in StashGifs, Stash stops StashNet and its ffmpeg is handed to Stash. Stash runs as PID 1 in its container and doesn't clean up processes it didn't start. Give the container an init: `init: true` in Compose, `--init` with `docker run` or Unraid's **Extra Parameters**, `RunInit=true` in a Podman Quadlet. Then recreate the container ([Install the plugin](../getting-started/installation.md#2-install-the-plugin)).
+StashNet starts ffmpeg to read frames. When a request is cancelled, such as when you scroll on in StashGifs, Stash stops StashNet, its ffmpeg stops too, and the finished ffmpeg is handed to Stash. Stash runs as PID 1 in its container and doesn't clean up processes it didn't start. Give the container an init: `init: true` in Compose, `--init` with `docker run` or Unraid's **Extra Parameters**, `RunInit=true` in a Podman Quadlet. Then recreate the container ([Install the plugin](../getting-started/installation.md#2-install-the-plugin)).
 
 ## Still stuck?
 
