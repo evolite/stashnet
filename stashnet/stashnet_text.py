@@ -384,9 +384,41 @@ def studio_site(urls, key, texts=()):
     return None
 
 
+def _one_spelling(handles, texts):
+    """`handles` with one spelling of each handle per host: OCR reads one handle several ways across frames
+    ('bunni.emmie', 'bunni.emmi', 'bumni.emmie', 'bunni.en'). Spellings one edit apart, or one cut off from another
+    (all but its last letter start it, at most 3 letters longer), are one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
+    those the one a performer has wins, then the one read most often in `texts` as a whole handle, then the longest."""
+    def score(h):
+        written = re.compile(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(h["handle"].lower()))
+        return (bool(h.get("performer") or h.get("new_performer")),
+                sum(bool(written.search(t.lower())) for t in texts or []), len(normalise(h["handle"])))
+
+    def same(a, b):
+        a, b = sorted((normalise(a["handle"]), normalise(b["handle"])), key=len)
+        return one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
+
+    group = list(range(len(handles)))  # each handle's group: the lowest index it's joined to
+
+    def root(i):
+        while group[i] != i:
+            i = group[i]
+        return i
+
+    for i, a in enumerate(handles):
+        for j in range(i):
+            if a["host"] == handles[j]["host"] and same(a, handles[j]):
+                group[max(root(i), root(j))] = min(root(i), root(j))
+    best = {}
+    for i, h in enumerate(handles):
+        if root(i) not in best or score(h) > score(handles[best[root(i)]]):
+            best[root(i)] = i
+    return [h for i, h in enumerate(handles) if best[root(i)] == i]
+
+
 def links(handles, texts, studios=()):
     """[{kind, url, name}] of the places an item's text points at, each once: 'profile' for each handle with a profile
-    page (its `url`, from profile_url), 'community' for each subreddit and 'studio' for each (name, url) of `studios`
+    page (its `url`, from profile_url; one spelling of each, _one_spelling), 'community' for each subreddit and 'studio' for each (name, url) of `studios`
     with a url."""
     out, seen = [], set()
 
@@ -395,7 +427,7 @@ def links(handles, texts, studios=()):
             seen.add(url.lower())
             out.append({"kind": kind, "url": url, "name": name})
 
-    for h in handles:
+    for h in _one_spelling(handles, texts):
         add("profile", h.get("url"), h["handle"])
     for sub in subreddits(texts):
         add("community", f"https://www.reddit.com/r/{sub}", f"r/{sub}")
