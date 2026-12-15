@@ -371,7 +371,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 | Argument | Required | Meaning |
 |---|---|---|
 | `item` | optional | One scene or image, as `{type, id}` or a Stash link. `which` and `types` are ignored. |
-| `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a host as studio included; none without text. `all`: every item in the search index. |
+| `which` | optional | `missing` (default): items without a studio, or with a host as their studio, that have a guess or a `new_studio`. `differs`: items whose watermark names another studio than the stored one (or its parent or a child), a studio not in Stash included, a host as studio included; none without text. `all`: every item in the search index. |
 | `types` | optional | Any of `scene` and `image`. Default both. |
 | `hosts` | optional | Names or studio IDs to treat as hosts instead of the default list: video sites and social networks such as Instagram, Reddit, Twitter and TikTok. |
 | `limit` | optional | Most items to return. Default all. |
@@ -391,6 +391,8 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
       guess,          // { id, name, how: 'watermark' | 'look', sure, share } or null
       watermark,      // [{ id, name, key }]: every studio whose name, alias or website is in the text, likeliest first
       look,           // { id, name, share } or null: the studio most common among the 25 most alike items
+      new_studio,     // { name, parent, sites, stash_id, endpoint, key } or null: a watermark of a studio that isn't
+                      // in Stash yet, from the list of known studios StashNet ships; add it from that stash-box
       handles,        // [{ host, handle, performer: { id, name } | null }]: the word after a host or '@'
       text,           // what was read
     },
@@ -401,6 +403,7 @@ await ask({ mode: 'studio', which: 'differs', types: ['image'] });          // a
 
 - A watermark is sure. Without one, the look is sure when its `share` is over 0.5. Below that, decide yourself how low a share you trust.
 - `share` is the look's even when the watermark is the guess, so you see when the two agree. Hosts are never the look, but count in its share.
+- `guess` is always a studio in Stash. A watermark of one that isn't comes as `new_studio`, and then the look's guess isn't sure.
 - A marker as `item`, or an unknown value in `types` or `which`, is a GraphQL error.
 
 ## text

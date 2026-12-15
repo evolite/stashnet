@@ -59,6 +59,7 @@ Matched when you ask, so a new studio or alias needs no new read. Case, spaces a
 - `which: 'differs'`: items whose watermark names another studio than Stash's, parent and children aside.
 - With the look added, 50 of 60 scenes got the right studio ([issue #29](https://github.com/evolite/stashnet/issues/29)). Without text, trust only the sure guesses.
 - Most misses are watermarks that don't match a studio's name: split words, short names, a network's logo, only a site's handle.
+- **Studios you don't have yet:** StashNet ships a list of about 15,000 known studios and networks. A watermark of one that isn't in your Stash comes back as `new_studio`, with its parent network and a link to add it, instead of no guess. A listed studio counts only by a name of 8 or more letters or its website (`studio.com`, not `studio`), never by a handle after a host. One of your own studios wins unless the listed one's name holds it (Studio X Raw over your Studio X).
 
 ## The model
 

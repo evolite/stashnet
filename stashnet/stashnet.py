@@ -64,6 +64,7 @@ import collections
 import contextlib
 import datetime
 import functools
+import gzip
 import hashlib
 import heapq
 import io
@@ -734,7 +735,8 @@ class Stash:
 
     def studios(self):
         return self.query("{ findStudios(filter: {per_page: -1}) { studios { id name aliases urls "
-                          "parent_studio { id } scene_count image_count } } }")["findStudios"]["studios"]
+                          "parent_studio { id } stash_ids { endpoint stash_id } scene_count image_count } } }"
+                          )["findStudios"]["studios"]
 
     def item_studios(self):
         """{"scene:3" / "image:2": studio id or None} of every scene and image."""
@@ -4644,11 +4646,19 @@ def studio_read(conn, args, asked, root, read):
     sizes = {sid: (s.get("scene_count") or 0) + (s.get("image_count") or 0) for sid, s in studios.items()}
     stored = stash.item_studios()
     found = {c: text.watermarks(read_words(read, c), keys, sizes) for c in universe}
-    chosen = [code] if code else studio_chosen(which, found, stored, studios, host_ids)
+    listed, unlisted = studios_not_in_stash(studios, hosts)
+    new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
+    new = {}
+    handle_hosts = {h for h in hosts if not h.isdigit()}
+    for c in universe:
+        new[c], found[c] = text.listed_watermark(read_words(read, c), new_keys, found[c], handle_hosts)
+    chosen = [code] if code else studio_chosen(which, found, new, stored, studios, host_ids)
     report = StudioReport(stash, studios, host_ids, stored, read, found)
+    report.new, report.listed = new, listed
     report.seen = item_looks(index, chosen, stored, host_ids) if indexed else {}
     report.read_handles(chosen, {h for h in hosts if not h.isdigit()})
-    out = [entry for entry in map(report.entry, chosen) if entry["guess"] is not None or code or which != "missing"]
+    out = [entry for entry in map(report.entry, chosen)
+           if entry["guess"] is not None or entry["new_studio"] or code or which != "missing"]
     out.sort(key=guess_order)
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
 
@@ -4711,14 +4721,41 @@ def page(items, offset, limit):
     return items[offset:offset + limit] if limit else items[offset:]
 
 
-def studio_chosen(which, found, stored, studios, host_ids):
+STUDIO_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studios.json.gz")
+
+
+@functools.lru_cache(maxsize=1)
+def studio_list():
+    """{id: studio} of the studio list that ships with StashNet: the studios of stash-boxes, so a watermark can name a
+    studio that isn't in Stash yet. Each studio: {id, name, endpoint, aliases?, sites?, parent?}."""
+    try:
+        with gzip.open(STUDIO_LIST, "rt", encoding="utf-8") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {s["id"]: {**s, "endpoint": part["endpoint"]} for part in doc.get("lists") or [] for s in part["studios"]}
+
+
+def studios_not_in_stash(studios, hosts=()):
+    """(every listed studio, the listed studios not in Stash): not linked to one of Stash's studios by stash ID, and
+    not named like one (by name or alias). A host (`hosts`, normalised names) is never one: a network named after a
+    host is the host."""
+    listed = studio_list()
+    linked = {(x.get("endpoint"), x["stash_id"]) for s in studios.values() for x in s.get("stash_ids") or []}
+    names = {n for s in studios.values() for n in text.studio_names(s)} | set(hosts)
+    return listed, {i: s for i, s in listed.items() if (s["endpoint"], i) not in linked
+                    and not names & set(map(text.normalise, [s.get("name"), *(s.get("aliases") or [])]))
+                    and not set(hosts) & {text.domain_label(site) for site in s.get("sites") or []}}
+
+
+def studio_chosen(which, found, new, stored, studios, host_ids):
     """The items of `found` ({code: watermarks}) that studio() answers for: with no studio in Stash (or a host),
-    with a watermark of another studio than Stash's, or all."""
+    with a watermark of another studio than Stash's (`new`: {code: a listed studio not in Stash, or None}), or all."""
     if which == "missing":
         return [c for c in found if stored.get(c) is None or stored[c] in host_ids]
     if which == "differs":
-        return [c for c in found if found[c] and stored.get(c) is not None
-                and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}]
+        return [c for c in found if stored.get(c) is not None and (new.get(c) or (
+                found[c] and not studio_family(stored[c], studios) & {sid for sid, _ in found[c]}))]
     return list(found)
 
 
@@ -4735,6 +4772,7 @@ class StudioReport:
         self.stash, self.studios, self.host_ids, self.stored = stash, studios, host_ids, stored
         self.read, self.found, self.seen, self.handles = read, found, {}, {}
         self.performers, self.names = {}, {}
+        self.new, self.listed = {}, {}
 
     def read_handles(self, chosen, hosts):
         """The handles read in `chosen`, and the performers they may be."""
@@ -4743,15 +4781,26 @@ class StudioReport:
         self.performers = text.performer_handles(people_found)
         self.names = {str(p["id"]): p["name"] for p in people_found}
 
+    def new_entry(self, sid, key):
+        """A listed studio Stash doesn't have, as studio() answers it: what to add, and where it's described."""
+        studio = self.listed[sid]
+        parent = self.listed.get(studio.get("parent") or "")
+        return {"name": studio["name"], "stash_id": sid, "endpoint": studio["endpoint"], "key": key,
+                "parent": parent and parent["name"], "sites": studio.get("sites") or []}
+
     def entry(self, c):
         studios, found, seen = self.studios, self.found[c], self.seen.get(c)
+        new = self.new.get(c)
         guess = text.combine(found[0][0] if found else None, seen)
+        if new and guess:
+            guess["sure"] = False  # the text names a studio Stash doesn't have: the look can't be sure of another
         kind, item_id = c.split(":", 1)
         return {"type": kind, "id": item_id,
                 "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
                 "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
                 "watermark": [{"id": sid, "name": studio_name(sid, studios), "key": key} for sid, key in found],
                 "look": seen and {"id": seen[0], "name": studio_name(seen[0], studios), "share": seen[1]},
+                "new_studio": new and self.new_entry(*new),
                 "handles": [{**h, "performer": performer_entry(self.performers.get(text.normalise(h["handle"])),
                                                                self.names)} for h in self.handles[c]],
                 "text": read_words(self.read, c) or []}

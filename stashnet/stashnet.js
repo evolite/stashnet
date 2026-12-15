@@ -1541,6 +1541,10 @@
     return h("div", null,
       h("p", null, guess ? h("strong", null, guess.name) : "No guess",
         guess && ` · from ${guessSource(guess)}${guess.sure ? " · sure" : ""}`),
+      entry.new_studio && h("p", null, "Its watermark is ", h("a", {
+        href: entry.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${entry.new_studio.stash_id}`),
+        target: "_blank", rel: "noopener noreferrer",
+      }, entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
       entry.studio && h("p", { className: "small text-muted" },
         `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
       entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles.map(handleText).join(", ")),

@@ -18,6 +18,7 @@ import re
 
 RULES = 1  # raised when what's read changes (frames, model, options): everything is read again
 MIN_KEY = 5
+LISTED_NAME = 8  # a listed studio's name counts from this many characters, its website from MIN_KEY
 SURE_SHARE = 0.5  # the look is sure when more than this share of the neighbours share a studio
 NEIGHBOURS = 25
 DEFAULT_HOSTS = ("onlyfans", "fansly", "redgifs", "pornhub", "manyvids", "reddit", "xvideos", "instagram",
@@ -47,6 +48,15 @@ def studio_names(studio):
     names = [studio.get("name"), *(studio.get("aliases") or [])]
     names += [domain_label(u) for u in [studio.get("url"), *(studio.get("urls") or [])] if u]
     return [n for n in (normalise(n) for n in names) if n]
+
+
+def listed_names(studio):
+    """The names a studio from the studio list (studios.json.gz) counts by in text. Thousands of studios the user never
+    chose would otherwise find common words and misread ones, so only from LISTED_NAME characters: its name, aliases
+    and websites; a shorter website only written out with its domain ('studio.com', not 'studio')."""
+    names = [n for n in map(normalise, [studio.get("name"), *(studio.get("aliases") or [])]) if len(n) >= LISTED_NAME]
+    sites = [(normalise(domain_label(s)), normalise(s)) for s in studio.get("sites") or []]
+    return names + [label if len(label) >= LISTED_NAME else whole for label, whole in sites if label]
 
 
 def performer_names(performer):
@@ -115,6 +125,21 @@ def longest_keys(joined, keys):
 
 
 watermarks = names_in  # studios found in text
+
+
+def listed_watermark(texts, keys, found, hosts):
+    """(the studio-list studio named in `texts` as (id, key), or None; `found` without the studios inside its name)
+    from `keys` of the studios not in Stash and `found`, the user's studios found there (watermarks()). With one of the
+    user's found, a listed one counts only when its name holds it: 'STUDIOXRAW' is the listed Studio X Raw, not the user's
+    Studio X, but the user's Studio Y stays beside a listed studio named in other words. An account handle after a host
+    ('onlyfans.com/ann') names a person, not a studio."""
+    listed = names_in(texts, keys)
+    if listed:
+        held = [h for h in (normalise(h["handle"]) for h in handles(texts, hosts)) if len(h) >= MIN_KEY]
+        listed = [(i, k) for i, k in listed if not any(k in h or h in k for h in held)]
+    if not listed or (found and (found[0][1] not in listed[0][1] or found[0][1] == listed[0][1])):
+        return None, found
+    return listed[0], [f for f in found if f[1] not in listed[0][1]]
 
 
 def _id_order(sid):
