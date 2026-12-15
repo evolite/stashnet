@@ -20,3 +20,7 @@ GEMINI.md
 .clinerules
 .github/copilot-instructions.md
 .aider*
+
+# a local pip install -e of the libraries
+*.egg-info/
+/build/

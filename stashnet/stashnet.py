@@ -94,6 +94,7 @@ import learned  # noqa: E402
 import people  # noqa: E402
 import search  # noqa: E402
 import stashnet_text as text  # noqa: E402
+import stashnet_index  # noqa: E402
 import textdb  # noqa: E402
 
 np = None  # numpy, set by main() (people.ensure_numpy)
@@ -1870,44 +1871,15 @@ class Learned:
                                "source": "mined"}, emb))
 
 
-class WrongModel(ValueError):
-    pass
-
-
-class SiteTaken(ValueError):
-    pass
+WrongModel, SiteTaken = stashnet_index.WrongModel, stashnet_index.SiteTaken
 
 
 def install_index(root, data, fallback_name, allowed=None):
-    """Unpacks a premade index (a .zip of one external/ folder) into external/<site>/; returns (site, manifest).
-    Raises ValueError when the zip isn't one database made with our model, and SiteTaken when `allowed` (site -> bool)
-    says another database already holds that site."""
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        manifests = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == MANIFEST]
-        if len(manifests) != 1:
-            raise ValueError("the zip must hold exactly one manifest.json")
-        prefix = manifests[0][: -len(MANIFEST)]
-        manifest = json.loads(z.read(manifests[0]))
-        if manifest.get("model") != MODEL:
-            raise WrongModel(f"made with {manifest.get('model')}, but StashNet uses {MODEL}")
-        site = re.sub(r"[^A-Za-z0-9._-]+", "-", str(manifest.get("site") or fallback_name))
-        if allowed and not allowed(site):
-            raise SiteTaken(f"another index already uses {site}")
-        target = os.path.join(root, "external", site)
-        tmp = target + ".download"
-        shutil.rmtree(tmp, ignore_errors=True)
-        os.makedirs(tmp)
-        for member in z.namelist():
-            rel = member[len(prefix):]
-            if not member.startswith(prefix) or not rel or member.endswith("/") or "/" in rel or rel == MANIFEST:
-                continue
-            with open(os.path.join(tmp, rel), "wb") as f:
-                f.write(z.read(member))
-        with open(os.path.join(tmp, MANIFEST), "wb") as f:  # written last, like a source should be
-            f.write(z.read(manifests[0]))
-    shutil.rmtree(target, ignore_errors=True)
-    os.replace(tmp, target)
-    return site, manifest
+    """Unpacks a premade index (a .zip of one external/ folder, stashnet_index) into external/<site>/; returns
+    (site, manifest). Raises ValueError (stashnet_index.NotAnIndex) when the zip doesn't hold exactly one manifest,
+    WrongModel when it was made with another model, and SiteTaken when `allowed` (site -> bool) says another database
+    already holds that site."""
+    return stashnet_index.unpack_zip(data, os.path.join(root, "external"), fallback_name, MODEL, allowed)
 
 
 def database_name(url):

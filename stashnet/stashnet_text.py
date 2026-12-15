@@ -14,7 +14,7 @@ after one is read as an account handle. "The look" is the studio most common amo
 the search index. Measured on a real library (#29): a watermark was right 39 times in 60 scenes and never wrong;
 the look alone 30/60, but 9/9 when over half the neighbours agree.
 Pure functions, Python's standard library only, so other projects can use them too: pip install
-"stashnet-text @ git+https://github.com/evolite/stashnet.git", then import stashnet_text.
+"stashnet-lib @ git+https://github.com/evolite/stashnet.git", then import stashnet_text.
 """
 import collections
 import re

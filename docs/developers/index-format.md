@@ -64,6 +64,8 @@ One folder with these files:
 
 Zip the folder, with exactly one `manifest.json` in the zip, and host the zip where a link reaches it, such as a GitHub release. Others add it from that link.
 
+In Python, `stashnet_index` writes and checks the zip for you: see [the Plugin API](plugin-api.md#the-matching-and-the-index-format-as-a-python-library).
+
 To ship updates, also publish a catalog. Users add the catalog link once and get each new version at their next update, checked against its `sha256`.
 
 ### Catalog

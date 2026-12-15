@@ -1,17 +1,18 @@
-# Installs StashNet's text matching (stashnet/stashnet_text.py: studio watermarks and account handles in text read
-# from frames) as a library for other projects; the plugin itself needs no install.
-#   pip install "stashnet-text @ git+https://github.com/evolite/stashnet.git"
+# Installs StashNet's libraries for other projects; the plugin itself needs no install:
+#   stashnet/stashnet_text.py   studio watermarks and account handles in text read from frames
+#   stashnet/stashnet_index.py  the performer index format: write, check and unpack an index zip
+#   pip install "stashnet-lib @ git+https://github.com/evolite/stashnet.git"
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stashnet-text"
-version = "1.0.0"
-description = "StashNet's matching of text read in frames to studios and account handles"
+name = "stashnet-lib"
+version = "1.1.0"
+description = "StashNet's text matching (studios, account handles) and its performer index format"
 requires-python = ">=3.10"
 license = "MIT"
 
 [tool.setuptools]
 package-dir = {"" = "stashnet"}
-py-modules = ["stashnet_text"]
+py-modules = ["stashnet_text", "stashnet_index"]
