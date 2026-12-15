@@ -3640,6 +3640,27 @@ def middle_matches(short, long, start):
     return True
 
 
+def mirrored_match(cache, keys, short, long):
+    """True when the shorter item's opening turns up in the longer one only mirrored left to right: from the hashes
+    frames.json keeps, nothing is read. False when it turns up as it is, or can't be told (no saved hashes)."""
+    a, b = cache.get(keys.get(short)) or {}, cache.get(keys.get(long)) or {}
+    if "seq" not in a or "seq" not in b:
+        return False
+    opening, long_seq = _opening(a["seq"])[0], _seq(b)
+    n = DUPLICATE_CUT_SECONDS * DUPLICATE_RATE
+    if len(opening) < n or len(long_seq) < n:
+        return False
+    found = lambda o: bool(((_distances(o, long_seq) <= DUPLICATE_BITS).mean(1) >= DUPLICATE_SHARE).any())
+    return not found(opening) and found(_mirror(opening))
+
+
+def mirror_flags(conn, items):
+    """mirrored(short, long) -> {"mirrored": True} or {}, from the search index's frames.json."""
+    cache = frame_cache(os.path.join(run_index(conn).dir, "frames.json"))
+    keys = item_cache_keys(items)
+    return lambda short, long: {"mirrored": True} if mirrored_match(cache, keys, short, long) else {}
+
+
 DUPLICATE_TYPES = ("image", "scene", "marker")
 DUPLICATE_RANK = {"image": 0, "scene": 1}  # which file is kept when two are otherwise equal
 VIDEO_FIELDS = "path duration width height bit_rate size mod_time"
@@ -3650,13 +3671,15 @@ def typed_duplicates(conn, of, against):
     as items of the types `against`. A copy is within DUPLICATE_LENGTH of the length of `keep`, a cut is shorter and
     starts `at` seconds into it; markers are never kept, copies or cuts, and a group of only markers has no keep."""
     items, groups = duplicate_groups(conn, of, against)
+    mirrored = mirror_flags(conn, items) if groups else None
     out = []
     for files, markers, pos in groups:
         keep = files[0] if files else None
         long_enough = (1 - DUPLICATE_LENGTH) * items[keep]["duration"] if keep else 0
         out.append({"keep": _ref(items, keep) if keep else None,
-                    "copies": [_ref(items, c) for c in files[1:] if items[c]["duration"] >= long_enough],
-                    "cuts": [{**_ref(items, c), "at": round(pos.get(c, 0.0), 1)} for c in files[1:]
+                    "copies": [{**_ref(items, c), **mirrored(c, keep)} for c in files[1:]
+                               if items[c]["duration"] >= long_enough],
+                    "cuts": [{**_ref(items, c), "at": round(pos.get(c, 0.0), 1), **mirrored(c, keep)} for c in files[1:]
                              if items[c]["duration"] < long_enough],
                     "markers": [_ref(items, c) for c in markers]})
     return sorted(out, key=lambda g: _order(*(g["keep"] or g["markers"][0]).values()))
@@ -3727,8 +3750,9 @@ def still_groups(items, pairs, hashes):
     for members in same_clip_groups(same):
         files = sorted(members, key=lambda c: (-items[c]["width"] * items[c]["height"], -(items[c].get("size") or 0),
                                                int(items[c]["id"])))
-        out.append({"keep": _ref(items, files[0]), "copies": [_ref(items, c) for c in files[1:]], "cuts": [],
-                    "markers": []})
+        out.append({"keep": _ref(items, files[0]), "cuts": [], "markers": [],
+                    "copies": [{**_ref(items, c), **({"mirrored": True} if still_mirrored(hashes[c], hashes[files[0]]) else {})}
+                               for c in files[1:]]})
     return sorted(out, key=lambda g: _order(*g["keep"].values()))
 
 
@@ -3739,6 +3763,11 @@ def same_still(a, b, hash_a, hash_b):
         return False
     mirrored = int(_mirror([hash_a])[0])
     return min(bin(hash_a ^ hash_b).count("1"), bin(mirrored ^ hash_b).count("1")) <= STILL_BITS
+
+
+def still_mirrored(hash_a, hash_b):
+    """Two copies' pictures hash alike only mirrored left to right."""
+    return bin(hash_a ^ hash_b).count("1") > STILL_BITS >= bin(int(_mirror([hash_a])[0]) ^ hash_b).count("1")
 
 
 def still_hashes(stash, folder, items, keys):
@@ -3812,7 +3841,10 @@ def duplicates_of(conn, item, against):
         if kind == "image" and "image" in against:  # a still image: its copies among the stills
             for group in still_duplicates(conn, [key]):
                 members = [group["keep"], *group["copies"]]
-                out["copies"] = [m for m in members if (m["type"], m["id"]) != ("image", item_id)]
+                # mirrored as seen from this picture: flipped against the keep, or the keep flipped against it
+                mine = next((bool(m.get("mirrored")) for m in members if (m["type"], m["id"]) == ("image", item_id)), False)
+                out["copies"] = [{"type": m["type"], "id": m["id"], **({"mirrored": True} if bool(m.get("mirrored")) != mine else {})}
+                                 for m in members if (m["type"], m["id"]) != ("image", item_id)]
             if out["copies"] or key in still_items(stash):
                 return out
         return {**out, "problem": "not_video"}
@@ -3820,8 +3852,9 @@ def duplicates_of(conn, item, against):
     if not index.item_vectors(kind, [(kind, item_id)])[0]:
         return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
     found = same_items(stash, index, items, {key}, {k for k, v in items.items() if v["type"] in against}, types)
+    mirrored = mirror_flags(conn, items) if found else None
     for short, long, at in found:
-        file_duplicate(out, items, key, short, long, at)
+        file_duplicate(out, items, key, short, long, at, mirrored(short, long))
     # what it is a cut of through a marker: the marker's scene, from the marker's start on (marker_scenes)
     if items[key]["type"] != "marker":
         listed = {(r["type"], r["id"]) for r in out["cut_of"] + out["copies"]}
@@ -4031,15 +4064,16 @@ def video_clips(stash):
 VIDEO_IMAGES = {"files_filter": {"video_file_filter": {"duration": {"value": 0, "modifier": "GREATER_THAN"}}}}
 
 
-def file_duplicate(out, items, key, short, long, at):
-    """Put the other item of a same-clip pair into out's markers, copies, cut_of or cuts, as seen from `key`."""
-    other = long if short == key else short
+def file_duplicate(out, items, key, short, long, at, flags=None):
+    """Put the other item of a same-clip pair into out's markers, copies, cut_of or cuts, as seen from `key`;
+    `flags`: {"mirrored": True} when it matched mirrored."""
+    other, flags = long if short == key else short, flags or {}
     if items[other]["type"] == "marker":
         out["markers"].append(_ref(items, other))
     elif items[short]["duration"] >= (1 - DUPLICATE_LENGTH) * items[long]["duration"]:
-        out["copies"].append(_ref(items, other))
+        out["copies"].append({**_ref(items, other), **flags})
     else:
-        out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1)})
+        out["cut_of" if short == key else "cuts"].append({**_ref(items, other), "at": round(at, 1), **flags})
 
 
 def duplicate_items(stash, types):
@@ -4280,10 +4314,20 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     return out
 
 
+_FRAMES = {}  # {path: (mtime, frames.json)}: read once per call while the file is unchanged
+
+
 def frame_cache(path):
-    """frames.json's hashes and verdicts, read once per prepare_duplicates (8 MB on 17,000 items)."""
+    """frames.json's hashes and verdicts, read once per prepare_duplicates (8 MB on 17,000 items), and once per call
+    otherwise (a duplicates answer's mirrored flags read it after same_clip_pairs did)."""
     if _RUN is None:
-        return people.read_json(path, {})
+        try:
+            stamp = os.stat(path).st_mtime_ns
+        except OSError:
+            stamp = None
+        if path not in _FRAMES or _FRAMES[path][0] != stamp:
+            _FRAMES[path] = (stamp, people.read_json(path, {}))
+        return _FRAMES[path][1]
     if "frames" not in _RUN:
         _RUN["frames"] = people.read_json(path, {})
     return _RUN["frames"]

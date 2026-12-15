@@ -306,6 +306,7 @@ Videos in the library more than once: clips (StashNet's word for videos Stash li
     ```
 
     - `keep` is the best copy. `copies` are within 10 % of its length; `cuts` are shorter and start `at` seconds into it.
+    - A copy or cut that matched only mirrored left to right has `mirrored: true`.
     - `markers` show the same moment. A group of only markers has `keep: null`.
     - With scenes in `against`, a clip that matches a marker is a cut of the marker's scene, starting there.
 

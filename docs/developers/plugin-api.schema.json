@@ -726,13 +726,13 @@
                   "copies": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/Ref"
+                      "$ref": "#/$defs/CopyRef"
                     }
                   },
                   "cuts": {
                     "type": "array",
                     "items": {
-                      "$ref": "#/$defs/RefAt"
+                      "$ref": "#/$defs/CutRef"
                     }
                   },
                   "markers": {
@@ -765,19 +765,19 @@
             "copies": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Ref"
+                "$ref": "#/$defs/CopyRef"
               }
             },
             "cut_of": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/RefAt"
+                "$ref": "#/$defs/CutRef"
               }
             },
             "cuts": {
               "type": "array",
               "items": {
-                "$ref": "#/$defs/RefAt"
+                "$ref": "#/$defs/CutRef"
               }
             },
             "markers": {
@@ -1987,6 +1987,50 @@
       "required": [
         "groups"
       ]
+    },
+    "CopyRef": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mirrored": {
+          "type": "boolean",
+          "description": "Present and true when it matched only mirrored left to right."
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "description": "A copy in a duplicates answer."
+    },
+    "CutRef": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number"
+        },
+        "mirrored": {
+          "type": "boolean",
+          "description": "Present and true when it matched only mirrored left to right."
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "at"
+      ],
+      "description": "A cut in a duplicates answer: `at` seconds into the longer item."
     }
   }
 }
