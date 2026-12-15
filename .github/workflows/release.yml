@@ -74,28 +74,20 @@ jobs:
           python tests/test_for_you.py
           python tests/test_streaming.py
 
-      # Each release ships a freshly crawled list of known studios (stashnet/studios.json.gz), made by the private
-      # stashnet-crawler (CRAWLER_DEPLOY_KEY: a read-only deploy key for it) from the stash-boxes in STUDIO_SOURCES
-      # (a stash_boxes: list as in Stash's config.yml). When the crawl fails, the release keeps the list in the repo.
-      - uses: actions/checkout@v7
+      # Each release ships the latest list of known studios (stashnet/studios.json.gz): the private stashnet-crawler
+      # crawls it every week and pushes it to the studio-list branch. A list that's missing or doesn't read keeps the
+      # one in the repo.
+      - name: Take the latest studio list
         continue-on-error: true
-        with:
-          repository: evolite/stashnet-crawler
-          ssh-key: ${{ secrets.CRAWLER_DEPLOY_KEY }}
-          path: .crawler
-          persist-credentials: false
-      - name: Crawl the studio list
-        continue-on-error: true
-        timeout-minutes: 20
-        env:
-          STUDIO_SOURCES: ${{ secrets.STUDIO_SOURCES }}
         run: |
-          pip install ./.crawler
-          printf '%s\n' "$STUDIO_SOURCES" > "$RUNNER_TEMP/sources.yml"
-          STASH_CONFIG="$RUNNER_TEMP/sources.yml" stashnet-crawler studios --out stashnet/studios.json.gz
-      - name: Remove the crawler
-        if: always()
-        run: rm -rf .crawler "$RUNNER_TEMP/sources.yml"
+          git fetch --depth=1 origin studio-list
+          git show FETCH_HEAD:studios.json.gz > "$RUNNER_TEMP/studios.json.gz"
+          python3 -c "
+          import gzip, json, sys
+          doc = json.loads(gzip.open(sys.argv[1]).read())
+          assert doc['format'] == 1 and sum(len(part['studios']) for part in doc['lists']) > 1000
+          " "$RUNNER_TEMP/studios.json.gz"
+          mv "$RUNNER_TEMP/studios.json.gz" stashnet/studios.json.gz
 
       - name: Bump version
         run: |
