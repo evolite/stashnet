@@ -2,7 +2,7 @@
 
 A performer index is a folder of vectors and the people they belong to. Your performer gallery and every index you add use this format. [Performer suggestions](../features/performers.md) match against all of them at once.
 
-StashNet comes with no indexes and never will: you build or import your own. An index is biometric data about real people, so don't share it ([Don't share an index](../features/performers.md#your-own-indexes)).
+StashNet comes with no indexes and never will: you build or import your own. An index is biometric data under the GDPR and comparable laws; see [Indexes are biometric data](../features/performers.md#your-own-indexes) before you share one.
 
 ## Add an index
 
