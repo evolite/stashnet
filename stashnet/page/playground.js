@@ -9,6 +9,7 @@
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
+    Unmatched: { mode: "unmatched", docs: "developers/plugin-api/#unmatched" },
   };
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
@@ -104,6 +105,7 @@
       } };
     }
     if (mode === "for_you") return { call: { mode, limit: 12 } };
+    if (mode === "unmatched") return { call: { mode, limit: 10 } };
     if (picked === ALL) return { call: { mode } };
     if (!picked) throw new Error("Choose an item to test with");
     if (mode === "duplicates") {
@@ -154,6 +156,7 @@
     (result.faces || []).forEach((face) => face.matches.forEach((match) => {
       if (match.local) own.push({ type: "performer", id: match.id });
     }));
+    if (result.items?.[0]?.examples) result.items.forEach((line) => own.push(...line.examples.slice(0, 4)));
     return own;
   }
 
@@ -176,13 +179,29 @@
   const nothing = (text) => h("p", { className: "text-muted" }, text);
   const tileOf = (ref, found, extra) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`], ...extra });
 
+  const outside = (url, text, title) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: title || url }, text);
+
+  // a handle read in an item: a link to its profile when its site has profile pages, and the performer it belongs to
+  const handleLink = (found) => h(React.Fragment, { key: `${found.host}${found.handle}` },
+    found.host ? `${found.host} ` : "@",
+    found.url ? outside(found.url, handleText(found)) : handleText(found));
+  const joined = (parts) => parts.flatMap((part, i) => (i ? [", ", part] : [part]));
+
+  // the links an item's text gives: profiles, communities (a subreddit) and studio sites
+  const LINK_KINDS = { profile: "profile", community: "community", studio: "studio site" };
+  const linksLine = (links) => links?.length > 0 && h("p", { className: "small" }, "Links: ",
+    joined(links.map((link) => h(React.Fragment, { key: link.url },
+      outside(link.url, link.name), h("span", { className: "text-muted" }, ` (${LINK_KINDS[link.kind] || link.kind})`)))));
+  const camLine = (cam) => cam && h("p", { className: "small" }, "A cam recording: a cam site's overlay is on screen");
+
   // text mode: what was read, and the studios and performers it names
   function textPreview(entry) {
-    const named = entry.found.map((found) => `${found.kind} ${found.name}`)
-      .concat(entry.handles.map((found) => `${found.host || "@"} ${handleText(found)}`));
+    const named = entry.found.map((found) => `${found.kind} ${found.name}`);
     return h("div", null,
       h("p", null, entry.text.length ? entry.text.join(" · ") : "No text read"),
-      named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`));
+      named.length > 0 && h("p", { className: "small text-muted" }, `Names: ${named.join(", ")}`),
+      entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", joined(entry.handles.map(handleLink))),
+      linksLine(entry.links), camLine(entry.cam));
   }
 
   function guessSource(guess) {
@@ -203,8 +222,22 @@
       }, entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
       entry.studio && h("p", { className: "small text-muted" },
         `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
-      entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", entry.handles.map(handleText).join(", ")),
+      entry.watermark?.length > 1 && h("p", { className: "small text-muted" },
+        `Watermarks read: ${entry.watermark.map((studio) => studio.name).join(", ")}`),
+      entry.handles.length > 0 && h("p", { className: "small" }, "Handles: ", joined(entry.handles.map(handleLink))),
+      linksLine(entry.links),
       h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
+  }
+
+  // unmatched mode: text read in many items that names no studio, performer or site, most items first
+  function unmatchedPreview(items, found) {
+    if (!items.length) return nothing("No recurring text left unmatched");
+    return items.map((line) => h("div", { key: line.key },
+      h("p", null, h("strong", null, line.text), ` · in ${line.count} items`,
+        line.new_studio && h(React.Fragment, null, " · the studio ", outside(
+          line.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${line.new_studio.stash_id}`), line.new_studio.name),
+        ", not in your Stash yet")),
+      h("div", { className: "stashnet-grid" }, line.examples.slice(0, 4).map((ref) => tileOf(ref, found)))));
   }
 
   // duplicates of one item: its copies and cuts, and the markers that are the same moment
@@ -236,15 +269,17 @@
       const local = match.local && found[`performer:${match.id}`];
       return h(Tile, {
         key: match.id, type: "performer", id: match.id, score: match.score, of: 1,
-        found: { title: match.name, to: local?.to, picture: local ? local.picture : match.image_url },
+        found: { title: match.handle ? `${match.name} · @${match.handle} on screen` : match.name, to: local?.to,
+          picture: local ? local.picture : match.image_url },
       });
     })));
   }
 
-  function Preview({ result, found }) {
+  function Preview({ result, found, mode }) {
     if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
-    if (result.items?.[0]?.found) return textPreview(result.items[0]);
-    if (result.items) return studioPreview(result.items[0]);
+    if (mode === "unmatched") return unmatchedPreview(result.items, found);
+    if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
+    if (mode === "studio") return studioPreview(result.items[0]);
     if (result.copies) return copiesPreview(result, found);
     if (result.results) return resultsPreview(result.results, found);
     if (result.groups) return groupsPreview(result.groups, found);
@@ -338,7 +373,7 @@
   function runOutput(run, tab) {
     if (run?.busy) return h("p", { className: "text-muted" }, "Running…");
     if (run?.error) return h("div", { className: "alert alert-danger" }, run.error);
-    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found });
+    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found, mode: run.call.mode });
     if (run?.result && tab === "JSON") {
       return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
     }
@@ -435,7 +470,7 @@
     const missing = mode === "search" && !within.length;
     const blocked = unusable || missing || loading || Boolean(run?.busy);
 
-    let input = h("div", { className: "stashnet-query" }, "Your ratings");
+    let input = h("div", { className: "stashnet-query" }, mode === "unmatched" ? "The text read in your library" : "Your ratings");
     if (mode === "search") {
       const toggle = (type) => {
         reset();

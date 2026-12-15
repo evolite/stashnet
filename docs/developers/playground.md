@@ -7,7 +7,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 ## Use it
 
 1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [the StashNet page](../features/stashnet-page.md).
-2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **Studio** or **Text**.
+2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **Studio**, **Text** or **Unmatched**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.
 
@@ -15,13 +15,14 @@ The playground runs every StashNet feature on your own library and shows the ans
 
 | Test | Ready-made input | Your own input |
 |---|---|---|
-| **Identify** | Your newest scene, image or performer | A scene, image or performer. For a performer, their profile picture is sent. |
+| **Identify** | Your newest scene, image or performer | A scene, image or performer. For a performer, their profile picture is sent. A handle read on screen shows next to the performer it names. |
 | **Search** | `outdoors` | Your own words. Untick **Scenes**, **Images** or **Markers** to leave them out. |
 | **Similar** | Your newest scene, image or marker | A scene, image or marker. |
 | **Duplicates** | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |
 | **For you** | Your ratings, O-counts and StashGifs hearts | |
-| **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, and the text read ([Studios](../features/text-reading.md#studios)). |
-| **Text** | Your newest scene | A scene or image: the text read in it, and the studios and performers it names. Needs **Text reading**. |
+| **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, the handles and links read, and the text read ([Studios](../features/text-reading.md#studios)). |
+| **Text** | Your newest scene | A scene or image: the text read in it, the studios and performers it names, its handles and links (profiles, subreddits, studio sites), and whether it's a cam recording. Needs **Text reading**. |
+| **Unmatched** | The text read in your library: text in many items that names no studio, performer or site, most items first, with examples. Needs **Text reading**. | |
 
 To choose an input, pick a type and type a few words to search your library, or paste a Stash link. A scene link with `?t=` (seconds) tests that moment.
 
