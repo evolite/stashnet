@@ -41,11 +41,11 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 ### How it works
 
-1. **A sample of your favourites:** up to 100 rated, O-counted or hearted (StashGifs' heart) scenes, images and markers, picked at random each call, and what you watched to the end in StashGifs, in any feed. Higher ratings, more O's and a heart are picked more often; something watched months ago counts for less.
+1. **A sample of your favourites:** up to 100 scenes, images and markers rated above 60 (4 stars, or 6.1 on the decimal scale), O-counted or hearted (StashGifs' heart), picked at random each call, and what you watched to the end in StashGifs, in any feed. Higher ratings, more O's and a heart are picked more often; something watched months ago counts for less.
 2. **Every picture is ranked** by its closest favourite, so the feed mixes look-alikes of different favourites.
-3. **Less of what you dislike:** a scene or image rated one star is a dislike. Pictures that look almost the same are left out, and ones that look a lot like it come later. Rating it higher again forgets it.
+3. **Less of what you dislike:** a scene or image rated 20 or less (1 star, or 2.0 on the decimal scale) is a dislike. Pictures that look almost the same are left out, and ones that look a lot like it come later. Rating it higher again forgets it.
 4. **What you know is left out:** the favourites themselves, the markers of liked scenes and hearted markers.
 
-StashNet keeps the look of each item you reacted to, so it still counts after you delete the item. **Forget my taste** on Tools → StashNet forgets them all.
+StashNet keeps the look of each favourite and dislike, so it still counts after you delete the item. Rating it in between again forgets it. **Forget my taste** on Tools → StashNet forgets them all; favourites still in Stash count again from the next call.
 
 Each call gives a new mix; send a `seed` to repeat one.

@@ -143,7 +143,6 @@ def picture_vector(stash, item, args):
 FOR_YOU_SAMPLE = 100  # liked items picked at random per call, so the feed changes from call to call
 FAVORITE_TAG = "StashGifs Favorite"  # the tag StashGifs' heart adds
 FAVORITE_WEIGHT = 1.0  # a heart counts like a top rating
-WATCHED_WEIGHT = 0.6  # a look you watched to the end (StashGifs) counts like a rating of 60, fading with age
 DISLIKE_NEAR = 0.85  # likeness to a disliked look from which a picture is pushed down (about its 100 nearest)
 DISLIKE_SAME = 0.93  # likeness from which it is left out (a near copy)
 DISLIKE_PUSH = 0.1  # how far down a picture at DISLIKE_SAME would be pushed; liked likeness spans about 0.85 to 0.95
@@ -220,8 +219,10 @@ def for_you(conn, args):
     if args.get("react"):
         stashnet_taste.react(conn, {"items": args["react"]})
     liked, liked_markers = liked_items(core.Stash(conn))
-    watched, disliked = stashnet_taste.taste(conn, index)
-    looks = [(vector, WATCHED_WEIGHT * weight) for _, weight, vector in watched]
+    stashnet_taste.remember(conn, index, liked)
+    kept, disliked = stashnet_taste.taste(conn, index)
+    live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
+    looks = [(vector, weight) for item, weight, vector in kept if item not in live]
     sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")), looks=looks)
     if not sample:
         return {"problem": "nothing_liked", "results": [], "total": 0}

@@ -360,8 +360,8 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 
 The same shape as [`search`](#search), best first.
 
-- Looks watched to the end (from [`react`](#react)) count as liked too, a deleted item's included, fading with age.
-- A picture that looks almost the same as a disliked one (a scene or image rated one star) is left out; one that looks a lot like it comes later.
+- Looks watched to the end (from [`react`](#react)) count as liked too. StashNet keeps the look of every liked item, so a deleted one still counts, fading with age.
+- A picture that looks almost the same as a disliked one (a scene or image rated 20 or less) is left out; one that looks a lot like it comes later.
 
 ## react
 
@@ -384,7 +384,7 @@ await ask({ mode: 'forget_taste' });   // forgets every reaction
 { noted }   // how many reactions were kept; forget_taste answers { forgotten: true }
 ```
 
-A rating needs no call: rating a scene or image one star (20 or lower) is a dislike, and rating it higher again forgets it, whoever rates it.
+A rating needs no call, whoever rates it: a scene or image rated 20 or less is a dislike, above 60 a like (weighted rating/100), and in between forgets it. `rating100` is the same whatever rating system Stash shows.
 
 ## studio
 

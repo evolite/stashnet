@@ -11,8 +11,9 @@ Each person appears once. Joins:
 Index, in <data>/index/ (written files first, manifest last):
   people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
                  endpoints: {site: graphql url}, faces}
-  centroids-<n>.f32  each person's unit-length average face over all their faces, same order; a new name for
-                 each build (manifest "centroids"), since Windows can't replace a file that a reader has mapped
+  centroids-<n>.f16  each person's unit-length average face over all their faces, same order, little-endian
+                 float16 (.f32: float32, from an older build); a new name for each build (manifest "centroids"),
+                 since Windows can't replace a file that a reader has mapped
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
   manifest.json  {format, model, dim, people, built_at, centroids, sources: {source: faces}, built_from:
                  {gallery: its updated_at, sites: {site: updated_at}}, stamp?}
@@ -388,7 +389,7 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
     manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "centroids": f"centroids-{time.time_ns()}.f32", "local": len(local_rows), "sources": sources,
+                "centroids": f"centroids-{time.time_ns()}.f16", "local": len(local_rows), "sources": sources,
                 "built_from": built_from(db_dir, model),
                 **({"stamp": stamp} if stamp else {})}
     write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
@@ -523,7 +524,7 @@ def write_index(out, matrix, people, local_rows, manifest):
     each time (Windows can't replace one that is open in an Index); older ones are removed when nothing has them
     open, else by a later build."""
     os.makedirs(out, exist_ok=True)
-    for name, write in ((manifest["centroids"], lambda f: matrix.tofile(f)),
+    for name, write in ((manifest["centroids"], lambda f: matrix.astype(centroid_type(manifest["centroids"])).tofile(f)),
                         ("people.jsonl", lambda f: f.write("".join(json.dumps(p) + "\n" for p in people).encode())),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
                         (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
@@ -532,7 +533,7 @@ def write_index(out, matrix, people, local_rows, manifest):
             write(f)
         os.replace(tmp, os.path.join(out, name))
     for name in os.listdir(out):
-        if re.fullmatch(r"centroids(-\d+)?\.f32", name) and name != manifest["centroids"]:
+        if re.fullmatch(r"centroids(-\d+)?\.f(16|32)", name) and name != manifest["centroids"]:
             try:
                 os.remove(os.path.join(out, name))
             except OSError:
@@ -551,12 +552,18 @@ def built_from(db_dir, model):
             "sites": {m.get("site"): m.get("updated_at") or 0 for _, m in site_dirs(db_dir, model)}}
 
 
+def centroid_type(name):
+    """The centroids file's numbers: float16, or float32 from an older build (its name ends in .f32)."""
+    return "<f4" if name.endswith(".f32") else "<f2"
+
+
 def whole(db_dir, manifest):
     """Whether the index's centroids file holds every person of its manifest (two builds at once could leave one
     build's file with the other's manifest, before builds took a lock)."""
-    path = os.path.join(db_dir, "index", manifest.get("centroids", "centroids.f32"))
+    name = manifest.get("centroids", "centroids.f32")
     try:
-        return os.path.getsize(path) == manifest.get("people", 0) * manifest.get("dim", 0) * 4
+        return (os.path.getsize(os.path.join(db_dir, "index", name))
+                == manifest.get("people", 0) * manifest.get("dim", 0) * (4 if centroid_type(name) == "<f4" else 2))
     except OSError:
         return False
 
@@ -582,8 +589,8 @@ class Index:
         self.np, self.manifest = np, manifest
         out = os.path.join(db_dir, "index")
         n, dim = manifest["people"], manifest["dim"]
-        self.centroids = np.memmap(os.path.join(out, manifest.get("centroids", "centroids.f32")), np.float32, "r",
-                                   shape=(n, dim))
+        name = manifest.get("centroids", "centroids.f32")
+        self.centroids = np.memmap(os.path.join(out, name), centroid_type(name), "r", shape=(n, dim))
         with open(os.path.join(out, "people.jsonl"), "rb") as f:
             self.lines = f.read().split(b"\n", n)[:n]
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}

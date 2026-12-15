@@ -16,7 +16,7 @@ time as they pile up, and a segment that is a quarter dead is rewritten without 
                     picture of each row (file, size and second), so a re-read item keeps the vectors of pictures
                     it still has. A single picture's picture is its src
   s<n>.del<g>.npy   optional: codes of the segment's items that are dead
-  s<n>.means.f32    optional: each item's average vector, unit length, little-endian float32, one row per item;
+  s<n>.means.f16    optional: each item's average vector, unit length, little-endian float16, one row per item;
                     written the first time it's needed, so asking for items' averages doesn't read every frame
   s<n>.lines.npy    int64 per item, plus one: where each line of items.jsonl starts, so one item's line can be read
                     without reading the rest (a library of millions doesn't fit in memory as dicts)
@@ -49,7 +49,7 @@ DEAD_SHARE = 0.25  # a segment with this share of dead rows is rewritten without
 VECTORS = "vectors.f16"
 ITEMS, PART = "items.jsonl", ".part"
 SEGMENT_PARTS = (VECTORS, "codes.npy", "at.npy", ITEMS)
-MEANS = "means.f32"
+MEANS = "means.f16"  # half of float32's reads, for the same rankings: a call often reads them all from disk
 LINES, SRC = "lines.npy", "src.npy"
 SEGMENT_FILE = re.compile(r"^s\d{6}\.")
 LEGACY_FILES = (VECTORS, "entries.jsonl")
@@ -245,19 +245,19 @@ class Segment:
         return np.concatenate(parts)
 
     def means(self):
-        """Each group's average vector, unit length (float32, groups x dim): read from s<n>.means.f32, else worked
+        """Each group's average vector, unit length (float16, groups x dim): read from s<n>.means.f16, else worked
         out from every row once and saved there (a segment's rows never change)."""
         np = self.np
         if self._means is not None:
             return self._means
         dim = self.vectors.shape[1]
         path = os.path.join(self.folder, f"{self.name}.{MEANS}") if self.folder else None
-        if path and os.path.exists(path) and os.path.getsize(path) == len(self.starts) * dim * 4:
-            self._means = np.memmap(path, "<f4", "r", shape=(len(self.starts), dim))
+        if path and os.path.exists(path) and os.path.getsize(path) == len(self.starts) * dim * 2:
+            self._means = np.memmap(path, "<f2", "r", shape=(len(self.starts), dim))
             return self._means
         sums = self.group_sums(np.ones(len(self.starts), bool)) if len(self.starts) else np.zeros((0, dim), np.float32)
         sums /= np.maximum(np.linalg.norm(sums, axis=1, keepdims=True), 1e-12)
-        self._means = sums.astype("<f4")
+        self._means = sums.astype("<f2")
         if path:
             save_whole(path, lambda f: f.write(self._means.tobytes()))
         return self._means

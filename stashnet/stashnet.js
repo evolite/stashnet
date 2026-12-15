@@ -822,8 +822,8 @@
       },
       forget: {
         name: "Your taste", docs: "features/similar/#how-it-works", button: "Forget my taste",
-        sub: "For you keeps the look of what you watched to the end in StashGifs and of scenes and images rated one star, even after they're deleted.",
-        title: "Forget your taste?", text: "For you forgets what you watched to the end and what you rated one star. Ratings, O's and hearts stay.",
+        sub: (scale) => `For you keeps the look of what you liked (rated ${scale.like} or more, O's, hearts, and posts watched to the end in StashGifs) and of what you rated ${scale.dislike} or less, so it still counts once deleted.`,
+        title: "Forget your taste?", text: "For you forgets the looks it kept. Ratings, O's and hearts on items still in Stash count again on the next For you page.",
       },
       note: "Search model: 1–2 GB of RAM, ~1.1 GB of GPU memory. After the first update, only what's new is read; a change of level reads what the new one adds.",
       options: [
@@ -1106,9 +1106,20 @@
   }
 
   // a feature's stored state that can be cleared, under its choices (Visual search: Forget my taste), asked first
+  // the like and dislike cut-offs (rating100 above 60, 20 or below) in the rating system Stash shows
+  const STAR_LIKES = { full: "4 stars", half: "3.5 stars", quarter: "3.25 stars", tenth: "3.1 stars" };
+  const ratingScale = (options) => (options?.type === "decimal" ? { like: "6.1", dislike: "2.0" }
+    : { like: STAR_LIKES[options?.starPrecision] || STAR_LIKES.full, dislike: "1 star" });
+
   function FeatureForget({ forget }) {
     const toast = useToast();
     const [asking, setAsking] = React.useState(false);
+    const [scale, setScale] = React.useState(() => ratingScale(null));
+    React.useEffect(() => {
+      gql("{ configuration { ui } }")
+        .then(({ configuration }) => setScale(ratingScale(configuration.ui?.ratingSystemOptions)))
+        .catch(() => setScale(ratingScale(null)));
+    }, []);
     async function clear() {
       setAsking(false);
       try {
@@ -1121,7 +1132,7 @@
     return h("div", { className: "stashnet-feature-toggle" },
       h("div", { className: "stashnet-also small text-muted" }, forget.name, h(Help, { docs: forget.docs, about: forget.name })),
       h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
-        h("span", { className: "small text-muted" }, forget.sub),
+        h("span", { className: "small text-muted" }, forget.sub(scale)),
         h(Button, { size: "sm", variant: "danger", onClick: () => setAsking(true) }, forget.button)),
       asking && h(Modal, { show: true, onHide: () => setAsking(false) },
         h(Modal.Header, { closeButton: true }, h(Modal.Title, null, forget.title)),
