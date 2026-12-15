@@ -64,21 +64,23 @@ Matched when you ask, so a new studio or alias needs no new read.
 |---|---|---|
 | A host's site, then the handle | `onlyfans.com/ann_rose`, `instagram/ann_rose`, `fansly: ann_rose` | that host |
 | The same with a profile word in between | `reddit.com/user/ann_rose`, `pornhub.com/model/ann_rose`, `…/channel/`, `…/profile/`, `…/creator/` | that host |
-| A host's site as OCR misreads it | `OniyFans.com/ann_rose` (a letter off, for OnlyFans, ManyVids and Instagram), `OnlyFan5.com/…`, `OnlyFans,com/…`, `OnlyFans com/…`, `fansly.co.uk/…` | that host |
+| A host's site as OCR misreads it | `OniyFans.com/ann_rose` (a letter off, for OnlyFans, ManyVids and Instagram), `yFans.com/…` (cut off at the left, 5 letters or more), `OnlyFan5.com/…`, `OnlyFans,com/…`, `OnlyFans com/…`, `fansly.co.uk/…` | that host |
 | A cam site, then the handle | `chaturbate.com/ann_rose` | the cam site |
 | A host's name, a space, the handle | `OnlyFans Mary_VX` (only when the word ends its line or has a digit, an underscore or a capital inside) | that host |
 | Reddit's user form | `u/ann_rose`, `/u/ann_rose` | Reddit |
 | Instagram's short form | `IG: ann_rose`, `insta:ann_rose` | Instagram |
 | OnlyFans' short form | `OF: ann_rose` (with the colon, so "proud of @ann" isn't one) | OnlyFans |
 | X | `x.com/ann_rose` | Twitter |
+| Fansly's short links | `fans.ly/ann_rose` | Fansly |
 | `@` | `@ann_rose` | none |
 
-The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter and TikTok, and the sites that repost clips (PornFans, XXXTik, FanFapper, OurLiveChat), unless you set your own. A short form counts only while its host is one of them.
+The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Instagram, Twitter, TikTok, Patreon, Fanvue and VK, and the sites that repost clips (PornFans, XXXTik, FanFapper, OurLiveChat), unless you set your own. A short form counts only while its host is one of them.
 
+- A studio named as a host's site (`pornfans.net`) is a host too.
 - **Cam sites** (Chaturbate, Stripchat, CamSoda, MyFreeCams, BongaCams) are studios, not hosts, but the word after their site is the performer's handle.
 - A fragment of a handle read beside the whole one (`soika` beside `soika_here`) is left out.
 - A handle of 8 or more letters one OCR error from a performer's (`lilah_Iovesyou`) still finds them.
-- **Links:** each item comes with the places its text points at: a handle's profile page (`onlyfans.com/ann_rose`, `reddit.com/user/ann_rose`, `x.com/ann_rose`…), a subreddit (`r/CamDolls`) and the site of a studio it names, from that studio's own links in Stash or the known-studios list, never the misread text. A handle after `@` alone, or on a host without profile pages (ManyVids, XVideos, the reposting sites), gets no link.
+- **Links:** each item comes with the places its text points at: a handle's profile page (`onlyfans.com/ann_rose`, `reddit.com/user/ann_rose`, `x.com/ann_rose`…), a subreddit (`r/CamDolls`) and the site of a studio it names: from that studio's own links in Stash or the known-studios list, else the site as written when it is the studio's name exactly (`TEAMSKEET.COM`), never a misread one. A handle after `@` alone, or on a host without profile pages (ManyVids, XVideos, the reposting sites), gets no link.
 - **Face suggestions:** a suggested performer whose handle is on screen comes with that `handle` ([`identify`](../developers/plugin-api.md#identify)): face and handle agree, so it's all but sure.
 
 ## Studios

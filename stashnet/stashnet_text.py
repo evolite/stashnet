@@ -27,7 +27,8 @@ LISTED_NAME = 8  # a listed studio's name counts from this many characters, its 
 SURE_SHARE = 0.5  # the look is sure when more than this share of the neighbours share a studio
 NEIGHBOURS = 25
 DEFAULT_HOSTS = ("onlyfans", "fansly", "redgifs", "pornhub", "manyvids", "reddit", "xvideos", "instagram",
-                 "twitter", "tiktok", "pornfans", "xxxtik", "fanfapper", "ourlivechat")  # the last four repost clips
+                 "twitter", "tiktok", "patreon", "fanvue", "vk",
+                 "pornfans", "xxxtik", "fanfapper", "ourlivechat")  # the last four repost clips
 # Cam sites: studios in their own right, but the word after their site is the performer's handle
 # ('chaturbate.com/ann'), read as after a host's (handle_hosts). Never hosts.
 PLATFORMS = ("chaturbate", "stripchat", "camsoda", "myfreecams", "bongacams")
@@ -51,6 +52,7 @@ HANDLE_PREFIXES = (
     ("instagram", r"(?:ig|insta)\s?:"),  # IG: ann, insta:ann
     ("onlyfans", r"(?-i:OF)\s?:"),       # OF: ann; capitals only, so 'Best of: Mary' gives none
     ("twitter", r"x\.com\s?/"),          # x.com/ann
+    ("fansly", r"fans\.ly\s?/"),         # fans.ly/ann, Fansly's short links
 )
 
 
@@ -167,7 +169,8 @@ def name_keys(rows, names_of, hosts):
 def studio_keys(studios, hosts):
     """(Keys, {ids of studios that are hosts}) for `studios` [{id, name, aliases, url?, urls}]. `hosts` is a set of
     normalised host names, or of studio ids to treat as hosts."""
-    host_ids = {str(s["id"]) for s in studios if str(s["id"]) in hosts or any(n in hosts for n in studio_names(s))}
+    host_ids = {str(s["id"]) for s in studios if str(s["id"]) in hosts or any(n in hosts for n in studio_names(s))
+                or normalise(_SITE_TAIL.sub("", s.get("name") or "")) in hosts}  # 'pornfans.net' is PornFans
     return name_keys([s for s in studios if str(s["id"]) not in host_ids], studio_names, hosts), host_ids
 
 
@@ -316,8 +319,8 @@ _DIGIT_LETTERS = str.maketrans("0135", "oles")
 
 def _host_of(word, hosts):
     """The host `word` names as OCR read it: written exactly, with digits for look-alike letters ('OnlyFan5'), or
-    one letter off a host of FUZZY_KEY or more letters ('OniyFans', 'Onlyrans': 'twister' isn't twitter); None for
-    none or more than one."""
+    one letter off a host of FUZZY_KEY or more letters ('OniyFans', 'Onlyrans': 'twister' isn't twitter), or the end of
+    one cut off at the left, 5 letters or more ('yFans', 'lyFans' for OnlyFans); None for none or more than one."""
     word = word.lower()
     if word in hosts:
         return word
@@ -325,6 +328,8 @@ def _host_of(word, hosts):
     if word in hosts:
         return word
     near = [h for h in hosts if len(h) >= FUZZY_KEY and one_edit(word, h)]
+    if not near and len(word) >= 5:
+        near = [h for h in hosts if len(h) >= FUZZY_KEY and h.endswith(word)]
     return near[0] if len(near) == 1 else None
 
 
@@ -334,7 +339,8 @@ PROFILE_URLS = {"onlyfans": "https://onlyfans.com/{}", "fansly": "https://fansly
                 "reddit": "https://www.reddit.com/user/{}", "instagram": "https://www.instagram.com/{}",
                 "twitter": "https://x.com/{}", "tiktok": "https://www.tiktok.com/@{}",
                 "redgifs": "https://www.redgifs.com/users/{}", "pornhub": "https://www.pornhub.com/model/{}",
-                "chaturbate": "https://chaturbate.com/{}", "stripchat": "https://stripchat.com/{}",
+                "patreon": "https://www.patreon.com/{}", "fanvue": "https://www.fanvue.com/{}",
+                "vk": "https://vk.com/{}", "chaturbate": "https://chaturbate.com/{}", "stripchat": "https://stripchat.com/{}",
                 "camsoda": "https://www.camsoda.com/{}", "bongacams": "https://bongacams.com/{}"}
 _URL_HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
 # A subreddit: 'r/CamDolls', '/r/CamDolls' (3 to 21 letters, digits or underscores), not inside a word or a path.
@@ -358,13 +364,23 @@ def subreddits(texts):
     return list(out.values())
 
 
-def studio_site(urls, key):
-    """'https://<site>' of the one of a studio's `urls` whose site is the matched `key` ('evilangel' gives
-    https://evilangel.com, not a link to a database or social page about it); None when none is."""
+_WRITTEN_SITE = re.compile(r"(?<![A-Za-z0-9-])((?:www\.)?[A-Za-z0-9][A-Za-z0-9-]*\.(?:com|net|tv|xxx|vip|app|co|me|org|io"
+                           r"|club|porn|sex)(?:\.[a-z]{2})?)(?![A-Za-z0-9])", re.I)
+
+
+def studio_site(urls, key, texts=()):
+    """'https://<site>' of the one of a studio's `urls` whose site holds the matched `key` ('evilangel' or
+    'evilangelcom' gives https://evilangel.com, not a page about it on a database or social site). Else a site
+    written in `texts` that is the key exactly ('TEAMSKEET.COM'), never a misread one; None when neither is."""
     for url in urls or []:
         site = home_site(url)
-        if site and key and key in normalise(site.rsplit(".", 1)[0]):
+        if site and key and key in normalise(site):
             return f"https://{site}"
+    for t in texts or []:
+        for m in _WRITTEN_SITE.finditer(t):
+            site = m.group(1).lower().removeprefix("www.")
+            if key and key in (normalise(site), normalise(site.split(".", 1)[0])):
+                return f"https://{site}"
     return None
 
 
@@ -402,7 +418,7 @@ def handles(texts, hosts):
     longer is left out. A text that ends in a host's site and separator
     ('Onlyfans.com/') is also read together with the next, when that's one word naming no host: OCR often reads a
     watermark's handle as a text of its own."""
-    out, seen = [], set()
+    out, seen = [], {}
     names = sorted(hosts, key=len, reverse=True)
     hosts_re = "|".join(map(re.escape, names))
     paths_re = "|".join(map(re.escape, HANDLE_PATHS))
@@ -430,9 +446,13 @@ def handles(texts, hosts):
         for host, handle in found:
             handle = handle.rstrip(".-")
             key = normalise(handle)
-            if key in hosts or key in HANDLE_PATHS or len(key) < 3 or key in seen:  # 'pornhub.com/model': no one
+            if key in hosts or key in HANDLE_PATHS or len(key) < 3:  # 'pornhub.com/model': no one
                 continue
-            seen.add(normalise(handle))
+            if key in seen:  # once; with its host when one place has it ('@ann' and 'onlyfans.com/ann')
+                if host and not out[seen[key]]["host"]:
+                    out[seen[key]] = {"host": host, "handle": handle}
+                continue
+            seen[key] = len(out)
             out.append({"host": host, "handle": handle})
     # a fragment beside the whole ('u/soika here' and 'u/soika_here') goes; one a letter or two shorter stays, as
     # OCR also adds letters ('mathemakitteny')

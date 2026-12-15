@@ -407,11 +407,12 @@ class StudioReport:
         if c in self.cam and guess and guess["how"] == "look" and guess["id"] not in self.platforms:
             guess["sure"] = False  # a cam recording that looks like a studio's scenes, not a cam site's
         kind, item_id = c.split(":", 1)
-        sites = [(studio_name(sid, studios), text.studio_site((studios.get(sid) or {}).get("urls"), key))
+        words = read_words(self.read, c)
+        sites = [(studio_name(sid, studios), text.studio_site((studios.get(sid) or {}).get("urls"), key, words))
                  for sid, key in found]
         if new:
             sites.append((self.listed[new[0]]["name"], text.studio_site(
-                [f"https://{site}" for site in self.listed[new[0]].get("sites") or []], new[1])))
+                [f"https://{site}" for site in self.listed[new[0]].get("sites") or []], new[1], words)))
         return {"type": kind, "id": item_id,
                 "studio": studio_entry(self.stored.get(c), studios, self.host_ids),
                 "guess": guess and {**guess, "name": studio_name(guess["id"], studios)},
@@ -516,7 +517,7 @@ def text_read(conn, args, asked, read, root):
         if names and not code and not query and not found:
             continue  # asked only for names: the items that name something
         kind, item_id = c.split(":", 1)
-        sites = [(f["name"], text.studio_site(finders["studio"][3].get(f["id"]), f["key"]))
+        sites = [(f["name"], text.studio_site(finders["studio"][3].get(f["id"]), f["key"], texts))
                  for f in found if f["kind"] == "studio"]
         out.append({"type": kind, "id": item_id, "text": texts, "found": found,
                     "handles": handles[c], "links": text.links(handles[c], texts, sites)})
