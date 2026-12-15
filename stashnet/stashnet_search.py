@@ -192,6 +192,18 @@ def disliked_items(stash):
             for row in ((data or {}).get(field) or {}).get(rows) or [] if (row.get("rating100") or 0) > 0]
 
 
+def in_stash(stash, items, batch=200):
+    """The scenes and images of `items` ("kind:id") that Stash still has."""
+    found = set()
+    for start in range(0, len(items), batch):
+        part = items[start:start + batch]
+        query = " ".join(f'i{n}: find{item.split(":", 1)[0].title()}(id: "{item.split(":", 1)[1]}") {{ id }}'
+                         for n, item in enumerate(part))
+        data = stash.query("{ " + query + " }") or {}
+        found.update(item for n, item in enumerate(part) if data.get(f"i{n}"))
+    return found
+
+
 def favorite_items(stash):
     """[(kind, id)] of the scenes, images and markers with StashGifs' favourite tag (its heart); [] without the tag."""
     tags = stash.query('{ findTags(tag_filter: {name: {value: "' + FAVORITE_TAG + '", modifier: EQUALS}}, '
@@ -236,9 +248,9 @@ def for_you(conn, args):
     stash = core.Stash(conn)
     liked, liked_markers = liked_items(stash)
     low = disliked_items(stash)
-    stashnet_taste.remember(conn, index, liked, low)
-    kept, gone_low = stashnet_taste.taste(conn, index)
+    stashnet_taste.remember(conn, index, liked, low, lambda items: in_stash(stash, items))
     live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
+    kept, gone_low = stashnet_taste.taste(conn, index, live | {f"{kind}:{item_id}" for kind, item_id, _ in low})
     looks = [(vector, weight) for item, weight, vector in kept if item not in live]
     found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in low])
     strength = {(kind, item_id): w for kind, item_id, w in low}

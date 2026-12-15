@@ -162,18 +162,23 @@ def resolve(conn, index):
         f.writelines(json.dumps(e) + "\n" for e in waiting)
 
 
-def remember(conn, index, liked, disliked):
+def remember(conn, index, liked, disliked, exists):
     """Keeps the looks of liked and disliked items as For you reads them from Stash ([(kind, id, weight)] each, a
-    dislike's weight its strength), so they still count once deleted. Writes only when one is new or changed."""
+    dislike's weight its strength), so they still count once deleted, and forgets Stash's looks of scenes and images
+    still in Stash (exists([item]) -> the ones that are) that are neither any more. Writes only when something
+    changed."""
     looks = load_looks(conn, index.model)
     weight = {f"{kind}:{item_id}": w for kind, item_id, w in liked}
     weight.update({f"{kind}:{item_id}": -w for kind, item_id, w in disliked})
     changed = [item for item, w in weight.items()
                if item not in looks or (looks[item][3] == SOURCE_STASH and abs(looks[item][0] - w) > 0.01)]
-    if not changed:
-        return
-    found, vectors = index.item_vectors(items=[tuple(item.split(":", 1)) for item in changed])
-    if not found:
+    stale = [item for item, look in looks.items() if look[3] == SOURCE_STASH and item not in weight and index.has(item)
+             and item.split(":", 1)[0] in HOOK_KINDS.values()]
+    stale = exists(stale) if stale else set()
+    for item in stale:
+        del looks[item]
+    found, vectors = index.item_vectors(items=[tuple(item.split(":", 1)) for item in changed]) if changed else ([], None)
+    if not found and not stale:
         return
     now = time.time()
     for n, (kind, item_id) in enumerate(found):
@@ -181,14 +186,15 @@ def remember(conn, index, liked, disliked):
     save_looks(conn, index.model, looks)
 
 
-def taste(conn, index):
-    """(liked, disliked): [(item, weight, vector)] each of the looks that count: a viewer's, and Stash's of deleted
-    items. A dislike's weight is its strength (above 0); both halve every HALF_LIFE_DAYS."""
+def taste(conn, index, live=()):
+    """(liked, disliked): [(item, weight, vector)] each of the looks that count: a viewer's, and Stash's of items no
+    longer liked or disliked in Stash (`live`, "kind:id"): deleted ones, once remember has forgotten the rest. A
+    dislike's weight is its strength (above 0); both halve every HALF_LIFE_DAYS."""
     resolve(conn, index)
     now = time.time()
     liked, disliked = [], []
     for item, (weight, at, vector, source) in load_looks(conn, index.model).items():
-        if source == SOURCE_STASH and index.has(item):
+        if source == SOURCE_STASH and item in live:
             continue
         fade = 0.5 ** (max(0.0, now - at) / (HALF_LIFE_DAYS * 86400))
         (liked if weight > 0 else disliked).append((item, abs(weight) * fade, vector))
