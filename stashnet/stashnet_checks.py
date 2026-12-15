@@ -1,10 +1,7 @@
 """The health checks: what each feature has done and what's left, for the StashNet page (health with checks).
 """
 
-import json
 import os
-import time
-import urllib.request
 
 import learned
 import people
@@ -200,46 +197,20 @@ def page_thumbnails(images, folder):
     return total, missing
 
 
-RELEASES = "https://api.github.com/repos/evolite/stashnet/releases/latest"
-RELEASE_KEPT = 12 * 3600  # GitHub is asked at most this often (seconds); a failed ask is tried again after an hour
-
-
-def latest_release(root, now=None):
-    """The latest StashNet release's version ("0.30.0"), asked of GitHub at most every 12 hours (kept in
-    release.json); None when it can't tell. Stash itself only knows of one after someone clicks Check for updates in
-    Settings → Plugins, so the page couldn't say an update is out until then."""
-    path, now = os.path.join(root, "release.json"), time.time() if now is None else now
-    try:
-        with open(path, encoding="utf-8") as f:
-            kept = json.load(f)
-    except (OSError, ValueError):
-        kept = {}
-    if now - kept.get("at", 0) < RELEASE_KEPT:
-        return kept.get("version")
-    try:
-        request = urllib.request.Request(RELEASES, headers={"User-Agent": "stashnet", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(request, timeout=5) as r:
-            version = str(json.load(r).get("tag_name") or "").lstrip("v") or None
-    except (OSError, ValueError):
-        version = None
-    try:
-        with open(path + ".part", "w", encoding="utf-8") as f:
-            json.dump({"version": version, "at": now if version else now - RELEASE_KEPT + 3600}, f)
-        os.replace(path + ".part", path)
-    except OSError:
-        pass
-    return version
-
-
 def version_key(version):
     """"0.29.1" as (0, 29, 1), for comparing versions."""
     return tuple(int(part) if part.isdigit() else 0 for part in str(version).split("-")[0].split(".")[:3])
 
 
-def update_checks(root):
-    """Whether a newer StashNet is released than the one running (latest_release); unknown when GitHub can't be
-    asked."""
-    latest = latest_release(root)
+def update_checks(stash):
+    """Whether the plugin source StashNet was installed from has a newer version than the one running. Asking Stash
+    for source_package makes it read the source's index there and then (its own plugins page asks only after Check
+    for updates). Unknown when StashNet wasn't installed from a source, or Stash can't read it."""
+    try:
+        packages = stash.query("{ installedPackages(type: Plugin) { package_id source_package { version } } }")["installedPackages"] or []
+    except Exception:  # Stash can't reach the source
+        return [unknown_check("stashnet_update")]
+    latest = ((next((p for p in packages if p["package_id"] == core.PLUGIN_ID), None) or {}).get("source_package") or {}).get("version")
     if not latest:
         return [unknown_check("stashnet_update")]
     newer = version_key(latest) > version_key(core.VERSION)
@@ -502,7 +473,7 @@ def health_checks(conn, gallery, only=None):
             *(((("search_pending", "search_failed", "search_unreadable"), lambda: search_index_checks(stash, conn)),)
               if search_on else ()),
             (("scan_options",), lambda: scan_option_checks(stash)),
-            (("stashnet_update",), lambda: update_checks(gallery.root)),
+            (("stashnet_update",), lambda: update_checks(stash)),
             (("library",), lambda: library_counts(stash)),
             *(((("text_pending", "text_failed"), lambda: text_checks(stash, conn)),) if core.READ_TEXT else ())):
         if only is not None and not set(names) & only:

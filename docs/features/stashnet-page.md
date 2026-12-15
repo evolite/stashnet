@@ -39,7 +39,7 @@ See [Configuration](../getting-started/configuration.md#features).
 
 | Row | What to do |
 |---|---|
-| **StashNet** | Shows **Fix** when a newer StashNet is out (StashNet checks for one itself, twice a day). In **Settings → Plugins**, click **Check for updates**, then update it. Not shown when StashNet can't reach GitHub. |
+| **StashNet** | Shows **Fix** when a newer StashNet is out in the plugin source you installed it from. In **Settings → Plugins**, click **Check for updates**, then update it. Not shown when Stash can't read the source. |
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
 | **Auto-update** | Updates the features that are on after every change, and once a day. |
