@@ -5,7 +5,7 @@
     "site/"
   ],
   "over": {
-    "stashnet/stashnet.js": 2025,
+    "stashnet/stashnet.js": 2011,
     "stashnet/stashnet.py": 1297,
     "stashnet/stashnet_core.py": 1588,
     "stashnet/stashnet_duplicates.py": 1113
