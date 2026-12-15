@@ -1335,14 +1335,14 @@
         problemsRow(page, "text_failed", "Items whose text couldn't be read")));
   }
 
-  // whether the plugin source StashNet was installed from has a newer one; no row when Stash can't tell. A Row
+  // whether a newer StashNet is released (StashNet asks GitHub itself); no row when it can't tell. A Row
   // element itself, not a component, as the fold reads its rows' state.
   function stashNetRow(check) {
     if (!check) return null;
     const newer = check.items[0];
     return h(Row, {
       state: newer ? "warn" : "ok", name: "StashNet", docs: "features/stashnet-page/#general",
-      sub: newer && `${newer.installed} is installed; your plugin source has ${newer.id}.`,
+      sub: newer && `${newer.installed} is installed; ${newer.id} is out. In Settings → Plugins, click Check for updates, then update.`,
       value: newer ? h(Link, { to: "/settings?tab=plugins" }, "Update in Settings → Plugins") : "Up to date",
     });
   }

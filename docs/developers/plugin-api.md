@@ -615,7 +615,7 @@ Find a check by `id`. `feature` is `faces`, `search`, `text` or `null` (every fe
 | `scene_covers` | Scenes with a cover. |
 | `scene_previews` | Scenes with a preview video, looked up in Stash's generated folder. |
 | `clip_previews` | Clips (videos shown as images) with a preview video. |
-| `stashnet_update` | StashNet is as new as the plugin source it was installed from (Stash's **Settings → Plugins**). Items: `{type: "version", id, installed}`, `id` being the newer version. `unknown` when it wasn't installed from a source. |
+| `stashnet_update` | StashNet is as new as its latest release, which it asks GitHub about at most every 12 hours (Stash itself only knows after **Check for updates** in **Settings → Plugins**). Items: `{type: "version", id, installed}`, `id` being the newer version. `unknown` when GitHub can't be reached. |
 | `library` | `info`. Its `counts`: `{performers, scenes, images, markers}`, for how long each feature's first update takes. |
 | `image_thumbnails` | Still images over 640 px with a thumbnail file. |
 | `scan_options` | Saved **Scan** options for covers, sprites and thumbnails that are on. Items: `{type: "option", id}`; all off until Scan options are saved. |
