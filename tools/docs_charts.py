@@ -57,69 +57,106 @@ def tags():
         b.append(f'<text x="{X(l)+12}" y="{y+4}" class="b s">{l:.2f}</text>')
     svg("accuracy-tags.svg", W, H, "Search for a tag, average precision, tag's name against learned: 30–59 tagged items 0.07 to 0.21; 60–119 0.06 to 0.16; 120–249 0.07 to 0.20; 250–499 0.09 to 0.31; 500–999 0.14 to 0.38; 1,000 or more 0.31 to 0.57.", b)
 
-def performance():
-    hw = ["4 CPU cores", "8 CPU cores", "GPU"]
-    for key, unit, vals, note, slow, fmt in [
-            ("performers", "frames per second", [7.1, 11.2, 74], "~10× faster on a GPU", None, "{:g}"),
-            ("search", "pictures per second", [1.9, 3.0, 90], "~45× faster on a GPU", None, "{:g}"),
-            ("suggestions", "seconds from Stash, typical; the tick is the slowest run", [1.8, 1.5, 0.6], "lower is better", [2.3, 1.8, 0.8], "{:g} s"),
-            ("search-time", "seconds from Stash, on 158,000 pictures", [0.69, 0.38, 0.35], "lower is better", None, "{:g} s"),
-            ("text-reading", "seconds per item, one at a time, 30 items; OCR call median 0.27, 0.24, 0.06 s", [2.0, 1.96, 1.51], "lower is better", None, "{:g} s")]:
-        W, L, top = 760, 110, 30
-        b = [f'<text x="20" y="{top+20}" class="m s">{unit} · {note}</text>']
-        bw = W - L - (190 if slow else 70)
-        for i, v in enumerate(vals):
-            y = top + 36 + i * 30
-            gpu = i == 2
-            b.append(f'<text x="{L-10}" y="{y+14}" text-anchor="end" class="s{" b" if gpu else " m"}">{hw[i]}</text>')
-            top_v = max(slow or vals)
-            w = max(bw * v / top_v, 4)
-            b.append(f'<path d="M{L} {y} H{L+w-4} a4 4 0 0 1 4 4 V{y+16} a4 4 0 0 1 -4 4 H{L} Z" fill="{S1 if gpu else DIM}"/>')
-            end = w
-            if slow:
-                sx = L + bw * slow[i] / top_v
-                b.append(f'<line x1="{sx}" y1="{y-2}" x2="{sx}" y2="{y+22}" stroke="{MUTED}" stroke-width="2"/>')
-                end = bw * slow[i] / top_v
-            extra = f" (slowest {slow[i]:g} s)" if slow else ""
-            b.append(f'<text x="{L+end+8}" y="{y+14}" class="s{" b" if gpu else " m"}">{fmt.format(v)}{extra}</text>')
-        what = {"performers": "Performer gallery update", "search": "Search index update", "suggestions": "Performer suggestions", "search-time": "Search", "text-reading": "Text reading"}[key]
-        values = ", ".join(f"{h} {fmt.format(v)}" + (f" (slowest {slow[i]:g} s)" if slow else "") for i, (h, v) in enumerate(zip(hw, vals)))
-        svg(f"performance-{key}.svg", W, top + 36 + 3 * 30 + 14, f"{what}, {unit}: {values}; {note.replace('×', ' times')}.", b)
-
 def times(f):
     """1.5x, 21x, ~150x: two significant figures, and ~ where the before or after was itself approximate."""
     return f"{f:.1f}×" if f < 10 else (f"{round(f):d}×" if f < 100 else f"~{round(f, -1):.0f}×")
 
-# 7. First update time by library size: log-log, so each setup is a straight line; worked out from measured rates
-def first_update():
-    setups = [("4 CPU cores", S3, 7.1, 1.9), ("8 CPU cores", S2, 11.2, 3.0), ("GPU", S1, 74, 90)]
-    W, T, L, PH = 760, 30, 64, 220
+SETUPS = [("4 CPU cores", S3), ("8 CPU cores", S2), ("GPU", S1)]   # fixed order and colours for every per-setup chart
+
+def legend(b, y, extra=()):
+    """The setups' legend on one row: a dot each, then any extra (svg, name) entries."""
+    x = 26
+    for name, colour in SETUPS:
+        b.append(f'<circle cx="{x}" cy="{y}" r="6" fill="{colour}"/><text x="{x+12}" y="{y+4}" class="s">{name}</text>')
+        x += 12 + len(name) * 7.6 + 26
+    x += 10 * bool(extra)   # a little apart from the setups
+    for mark, name in extra:
+        b.append(mark.format(x=x, y=y) + f'<text x="{x+12}" y="{y+4}" class="s">{name}</text>')
+
+# 7. First update time by library size, three small multiples on one log scale of hours; worked out from measured rates
+def first_updates():
+    panels = [("Performer gallery", "performers", [100, 1000, 10000], ["7.1", "11.2", "74"], lambda n, r: n * 45 / r / 3600, "frames/s"),
+              ("Search index", "pictures", [10_000, 100_000, 1_000_000], ["1.9", "3.0", "90"], lambda n, r: n / r / 3600, "pictures/s"),
+              ("Text reading", "items", [100, 1000, 10000], ["2.0", "1.96", "1.51"], lambda n, r: n * r / 3600, "s per item")]
+    W, L, T, PH, gap = 760, 64, 30, 200, 34
+    pw = (W - L - 20 - 2 * gap) / 3
+    PT = T + 66
     ticks_y = [(1 / 60, "1 min"), (10 / 60, "10 min"), (1, "1 h"), (10, "10 h"), (100, "100 h")]
-    lo, hi = math.log10(1 / 60), math.log10(200)
-    for key, unit, xt, hours, ri in [("performers", "performers", [100, 1000, 10000], lambda n, r: n * 45 / r / 3600, 2),
-                                     ("search", "pictures", [10_000, 100_000, 1_000_000], lambda n, r: n / r / 3600, 3)]:
-        b = []
-        for i, (name, col, _, _) in enumerate(setups):
-            b.append(f'<line x1="{20+i*150}" y1="{T+16}" x2="{40+i*150}" y2="{T+16}" stroke="{col}" stroke-width="3"/><text x="{46+i*150}" y="{T+20}" class="s">{name}</text>')
+    lo, hi = math.log10(0.8 / 60), math.log10(200)
+    Y = lambda h: PT + PH * (hi - math.log10(h)) / (hi - lo)
+    b = []
+    legend(b, T + 18)
+    for h, lab in ticks_y:
+        b.append(f'<text x="{L-8}" y="{Y(h)+4}" class="m s" text-anchor="end">{lab}</text>')
+    fmt = lambda h: f"{h*60:.0f} min" if h < 1 else f"{h:.1f} h"
+    said = []
+    for p, (title, unit, xt, shown, hours, rate_unit) in enumerate(panels):
+        rates = [float(r) for r in shown]   # shown as written: 3.0, not 3
+        px = L + p * (pw + gap)
         x0, x1 = math.log10(xt[0]), math.log10(xt[-1])
-        X = lambda n: L + (W - L - 30) * (math.log10(n) - x0) / (x1 - x0)
-        Y = lambda h: T + 44 + PH * (hi - math.log10(h)) / (hi - lo)
-        for h, lab in ticks_y:
-            b.append(f'<line x1="{L}" y1="{Y(h)}" x2="{W-30}" y2="{Y(h)}" stroke="{GRID}"/><text x="{L-8}" y="{Y(h)+4}" class="m s" text-anchor="end">{lab}</text>')
+        X = lambda n: px + 10 + (pw - 20) * (math.log10(n) - x0) / (x1 - x0)
+        b.append(f'<text x="{px}" y="{PT-14}" class="b s">{title}</text>')
+        for h, _ in ticks_y:
+            b.append(f'<line x1="{px}" y1="{Y(h)}" x2="{px+pw}" y2="{Y(h)}" stroke="{GRID}"/>')
         for n in xt:
-            b.append(f'<text x="{X(n)}" y="{T+44+PH+18}" class="m s" text-anchor="middle">{n:,}</text>')
-        b.append(f'<text x="{W-30}" y="{T+44+PH+36}" class="m s" text-anchor="end">{unit}, log scale · worked out from the measured rates</text>')
-        said = []
-        for name, col, fps, pps in setups:
-            r = fps if ri == 2 else pps
-            b.append(f'<line x1="{X(xt[0])}" y1="{Y(hours(xt[0], r))}" x2="{X(xt[-1])}" y2="{Y(hours(xt[-1], r))}" stroke="{col}" stroke-width="2"/>')
-            h = hours(xt[1], r)
-            lab = f"{h*60:.0f} min" if h < 1 else f"{h:.1f} h"
-            said.append(f"{lab} on {name}")
-            four = name.startswith("4")
-            b.append(f'<circle cx="{X(xt[1])}" cy="{Y(h)}" r="5" fill="{col}" stroke="{BG}" stroke-width="2"/><text x="{X(xt[1])+(-10 if four else 10)}" y="{Y(h)+(-8 if four else 18)}" class="s" text-anchor="{"end" if four else "start"}">{lab}</text>')
-        what = "Performer gallery" if key == "performers" else "Search index"
-        svg(f"first-update-{key}.svg", W, T + 44 + PH + 46, f"{what}, how long the first update takes, worked out from the measured rates: {xt[1]:,} {unit} take {', '.join(said)}.", b)
+            lab = "1M" if n == 1_000_000 else f"{n:,}"
+            b.append(f'<text x="{X(n)}" y="{PT+PH+18}" class="m s" text-anchor="middle">{lab}</text>')
+        b.append(f'<text x="{px+pw/2}" y="{PT+PH+38}" class="m s" text-anchor="middle">{unit}</text>')
+        b.append(f'<text x="{px+pw/2}" y="{PT+PH+56}" class="m s" text-anchor="middle">{" · ".join(shown)} {rate_unit}</text>')
+        vals = []
+        for (name, colour), r in zip(SETUPS, rates):
+            b.append(f'<line x1="{X(xt[0])}" y1="{Y(hours(xt[0], r))}" x2="{X(xt[-1])}" y2="{Y(hours(xt[-1], r))}" stroke="{colour}" stroke-width="2"/>')
+            vals.append(hours(xt[1], r))
+        for i, ((name, colour), h) in enumerate(zip(SETUPS, vals)):
+            b.append(f'<circle cx="{X(xt[1])}" cy="{Y(h)}" r="5" fill="{colour}" stroke="{BG}" stroke-width="2"/>')
+        if title == "Text reading":   # the CPU lines nearly meet: one label for both, the GPU below
+            labels = [(0, f"{fmt(vals[0])} on CPU", True), (2, fmt(vals[2]), False)]
+            said.append(f"{xt[1]:,} {unit} take {fmt(vals[0])} on 4 CPU cores, {fmt(vals[1])} on 8 CPU cores, {fmt(vals[2])} on GPU ({', '.join(shown)} {rate_unit})")
+        else:
+            labels = [(0, fmt(vals[0]), True), (1, fmt(vals[1]), False), (2, fmt(vals[2]), False)]
+            said.append(f"{xt[1]:,} {unit} take " + ", ".join(f"{fmt(h)} on {n}" for (n, _), h in zip(SETUPS, vals)) + f" ({', '.join(shown)} {rate_unit})")
+        for i, text, above in labels:
+            b.append(f'<text x="{X(xt[1])+(-10 if above else 10)}" y="{Y(vals[i])+(-8 if above else 18)}" class="s" text-anchor="{"end" if above else "start"}">{text}</text>')
+    H = PT + PH + 96
+    b.append(f'<text x="{W-20}" y="{H-10}" class="m s" text-anchor="end">worked out from the measured rates · log scales</text>')
+    svg("performance-first-updates.svg", W, H, "How long the first update takes on 4 CPU cores, 8 CPU cores and a GPU, worked out from the measured rates: " + "; ".join(f"{t}, {s}" for (t, *_), s in zip(panels, said)) + ".", b)
+
+# Seconds per call on each setup, files in RAM; calls that don't use the ML server take the same on any setup
+def calls():
+    rows = [("Performer suggestions", 1.44, 1.21, 0.73), ("Search by text", 0.34, 0.32, 0.29),
+            ("Similar items", None, None, 0.28), ("For you", None, None, 0.60),
+            ("Studio of one item", None, None, 0.28), ("Text of one item", None, None, 0.14)]   # s: 4 CPU cores, 8 CPU cores, GPU
+    W, L, R, T, rh = 760, 210, 170, 86, 40
+    top = max(max(v for v in r[1:] if v is not None) for r in rows)
+    xmax = math.ceil(top / 0.5 + 0.2) * 0.5
+    pw = W - L - R
+    X = lambda v: L + pw * v / xmax
+    H = T + len(rows) * rh + 34
+    ring = '<circle cx="{x}" cy="{y}" r="5" fill="' + BG + '" stroke="' + MUTED + '" stroke-width="2"/>'
+    b = []
+    legend(b, 56, [(ring, "no ML server")])
+    v = 0.0
+    while v <= xmax + 1e-9:
+        b.append(f'<line x1="{X(v)}" y1="{T-12}" x2="{X(v)}" y2="{T+len(rows)*rh-14}" stroke="{GRID}"/><text x="{X(v)}" y="{T+len(rows)*rh+4}" class="m s" text-anchor="middle">{v:g} s</text>')
+        v += 0.5
+    sec = lambda v: f"{v:.2f} s" if v < 1 else f"{v:g} s"
+    said = []
+    for i, (name, *vals) in enumerate(rows):
+        y = T + i * rh
+        b.append(f'<text x="{L-14}" y="{y+5}" text-anchor="end">{name}</text>')
+        if vals[0] is None:
+            g = vals[2]
+            b.append(ring.format(x=X(g), y=y))
+            b.append(f'<text x="{X(g)+14}" y="{y+5}" class="s"><tspan class="b">{sec(g)}</tspan><tspan class="m" dx="5">no ML server: same on CPU</tspan></text>')
+            said.append(f"{name} {sec(g)} on any setup (no ML server)")
+            continue
+        b.append(f'<line x1="{X(min(vals))}" y1="{y}" x2="{X(max(vals))}" y2="{y}" stroke="{DIM}" stroke-width="3"/>')
+        for (_, colour), v in zip(SETUPS, vals):
+            b.append(f'<circle cx="{X(v)}" cy="{y}" r="6" fill="{colour}" stroke="{BG}" stroke-width="2"/>')
+        b.append(f'<text x="{X(max(vals))+14}" y="{y+5}" class="s">{sec(vals[0])} · {sec(vals[1])} · <tspan class="b">{sec(vals[2])}</tspan></text>')
+        said.append(f"{name} " + ", ".join(f"{sec(v)} on {n}" for (n, _), v in zip(SETUPS, vals)))
+    b.append(f'<text x="{W-20}" y="{H-8}" class="m s" text-anchor="end">seconds per call, files in RAM · lower is better</text>')
+    svg("performance-calls.svg", W, H, "Seconds per call with the files in RAM, on 4 CPU cores, 8 CPU cores and a GPU: " + "; ".join(said) + "; lower is better.", b)
 
 # 8. The ML server's memory over time with the default 5-minute timeout (Immich ML on an AMD GPU, measured)
 def idle_memory():
@@ -251,4 +288,4 @@ def text_sources():
     b.append(f'<text x="{W-20}" y="{bottom+44}" class="m s" text-anchor="end">60 scenes, 46 studios · a sister studio counts as wrong · recommended in bold</text>')
     svg("accuracy-text-sources.svg", W, bottom + 56, "Text reading, the studio of 60 scenes from the text read: High 38 right, 6 wrong, 16 none named (recommended); Low (previews) 32 right, 6 wrong, 22 none named.", b)
 
-model(); tags(); performance(); first_update(); idle_memory(); choices(); levels(); text_sources(); slow_disks()
+model(); tags(); idle_memory(); choices(); levels(); text_sources(); slow_disks(); first_updates(); calls()

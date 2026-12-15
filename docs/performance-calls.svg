@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 30 760 330" width="760" height="330" role="img" aria-label="Seconds per call with the files in RAM, on 4 CPU cores, 8 CPU cores and a GPU: Performer suggestions 1.44 s on 4 CPU cores, 1.21 s on 8 CPU cores, 0.73 s on GPU; Search by text 0.34 s on 4 CPU cores, 0.32 s on 8 CPU cores, 0.29 s on GPU; Similar items 0.28 s on any setup (no ML server); For you 0.60 s on any setup (no ML server); Studio of one item 0.28 s on any setup (no ML server); Text of one item 0.14 s on any setup (no ML server); lower is better.">
+<style>text{font-family:Sora,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;fill:#ECE8F7;font-size:14px} .m{fill:#A39CBD} .s{font-size:13px} .b{font-weight:700} .t{font-size:15px;font-weight:700}</style>
+<rect y="30" width="760" height="330" rx="10" fill="#110F1A"/>
+<circle cx="26" cy="56" r="6" fill="#00a888"/><text x="38" y="60" class="s">4 CPU cores</text>
+<circle cx="147.6" cy="56" r="6" fill="#e76624"/><text x="159.6" y="60" class="s">8 CPU cores</text>
+<circle cx="269.2" cy="56" r="6" fill="#9887ef"/><text x="281.2" y="60" class="s">GPU</text>
+<circle cx="340.0" cy="56" r="5" fill="#110F1A" stroke="#A39CBD" stroke-width="2"/><text x="352.0" y="60" class="s">no ML server</text>
+<line x1="210.0" y1="74" x2="210.0" y2="312" stroke="#322C4A"/><text x="210.0" y="330" class="m s" text-anchor="middle">0 s</text>
+<line x1="305.0" y1="74" x2="305.0" y2="312" stroke="#322C4A"/><text x="305.0" y="330" class="m s" text-anchor="middle">0.5 s</text>
+<line x1="400.0" y1="74" x2="400.0" y2="312" stroke="#322C4A"/><text x="400.0" y="330" class="m s" text-anchor="middle">1 s</text>
+<line x1="495.0" y1="74" x2="495.0" y2="312" stroke="#322C4A"/><text x="495.0" y="330" class="m s" text-anchor="middle">1.5 s</text>
+<line x1="590.0" y1="74" x2="590.0" y2="312" stroke="#322C4A"/><text x="590.0" y="330" class="m s" text-anchor="middle">2 s</text>
+<text x="196" y="91" text-anchor="end">Performer suggestions</text>
+<line x1="348.7" y1="86" x2="483.59999999999997" y2="86" stroke="#4A4363" stroke-width="3"/>
+<circle cx="483.59999999999997" cy="86" r="6" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<circle cx="439.9" cy="86" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="348.7" cy="86" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="497.59999999999997" y="91" class="s">1.44 s · 1.21 s · <tspan class="b">0.73 s</tspan></text>
+<text x="196" y="131" text-anchor="end">Search by text</text>
+<line x1="265.1" y1="126" x2="274.6" y2="126" stroke="#4A4363" stroke-width="3"/>
+<circle cx="274.6" cy="126" r="6" fill="#00a888" stroke="#110F1A" stroke-width="2"/>
+<circle cx="270.8" cy="126" r="6" fill="#e76624" stroke="#110F1A" stroke-width="2"/>
+<circle cx="265.1" cy="126" r="6" fill="#9887ef" stroke="#110F1A" stroke-width="2"/>
+<text x="288.6" y="131" class="s">0.34 s · 0.32 s · <tspan class="b">0.29 s</tspan></text>
+<text x="196" y="171" text-anchor="end">Similar items</text>
+<circle cx="263.2" cy="166" r="5" fill="#110F1A" stroke="#A39CBD" stroke-width="2"/>
+<text x="277.2" y="171" class="s"><tspan class="b">0.28 s</tspan><tspan class="m" dx="5">no ML server: same on CPU</tspan></text>
+<text x="196" y="211" text-anchor="end">For you</text>
+<circle cx="324.0" cy="206" r="5" fill="#110F1A" stroke="#A39CBD" stroke-width="2"/>
+<text x="338.0" y="211" class="s"><tspan class="b">0.60 s</tspan><tspan class="m" dx="5">no ML server: same on CPU</tspan></text>
+<text x="196" y="251" text-anchor="end">Studio of one item</text>
+<circle cx="263.2" cy="246" r="5" fill="#110F1A" stroke="#A39CBD" stroke-width="2"/>
+<text x="277.2" y="251" class="s"><tspan class="b">0.28 s</tspan><tspan class="m" dx="5">no ML server: same on CPU</tspan></text>
+<text x="196" y="291" text-anchor="end">Text of one item</text>
+<circle cx="236.6" cy="286" r="5" fill="#110F1A" stroke="#A39CBD" stroke-width="2"/>
+<text x="250.6" y="291" class="s"><tspan class="b">0.14 s</tspan><tspan class="m" dx="5">no ML server: same on CPU</tspan></text>
+<text x="740" y="352" class="m s" text-anchor="end">seconds per call, files in RAM · lower is better</text>
+</svg>
