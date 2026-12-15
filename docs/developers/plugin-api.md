@@ -266,7 +266,7 @@ With **Text reading** off: `{ off: true }`. It fails when the ML server isn't re
 
 ## duplicates
 
-Videos in the library more than once: clips (videos Stash lists as images), scenes and markers ([Duplicates](../features/duplicate-clips.md)).
+Videos in the library more than once: clips (StashNet's word for videos Stash lists as images; their type is `image`), scenes and markers ([Duplicates](../features/duplicate-clips.md)).
 
 === "Clips"
 
