@@ -1361,10 +1361,11 @@
         }, restoring?.backup === backup.backup
           ? h(TaskButton, { label: "Restore", job: restoring.job, run: () => restoreTask(backup.backup), done })
           : h(Button, { size: "sm", variant: "danger", disabled: !!jobs[RESTORE_TASK] || !!restoring, onClick: () => setConfirming(backup) }, "Restore"))),
+        // none to restore: the button greyed out, why beside it (a disabled button shows no tooltip)
         found && !list.length && h(Row, {
-          state: "info", name: "Restore", docs: "features/backup/#restore",
+          state: "info", name: "Restore", docs: "features/backup/#restore", value: "No backups found",
           sub: `To restore a backup from another Stash, copy its file into ${found.folder}, then open this page again.`,
-        }),
+        }, h("span", { title: "No backups found" }, h(Button, { size: "sm", variant: "danger", disabled: true }, "Restore"))),
         restoredRow(found?.restored)),
       confirming && h(ConfirmRestore, {
         backup: confirming, onCancel: () => setConfirming(null),
