@@ -47,7 +47,7 @@ On your **new** Stash:
 1. Add your library and let **Scan** finish. To bring performers and markers across too, import your old Stash's metadata first (**Settings → Tasks → Export** on the old one, **Import** on the new one).
 2. Install StashNet.
 3. Copy the backup into the backup folder (see [Move the file](#move-the-file)).
-4. On **Settings → Tools → StashNet**, open **Backups** and click **Restore** next to the backup, then confirm. Without a backup in the folder, Restore is greyed out with **No backups found**.
+4. On **Settings → Tools → StashNet**, open **Backups** and click **Restore** next to the backup, then confirm. Without a backup in the folder, Restore is greyed out.
 5. When it's done, run the updates, or let Auto-update do it. They read only what's new.
 
 **Last restore** then shows how much of the backup this Stash has, such as "1,200 of 1,250 scenes". If fewer than half of the scenes and images matched, let Scan finish and restore again from the same backup.
