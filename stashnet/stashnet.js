@@ -1342,7 +1342,8 @@
     const [restoring, setRestoring] = React.useState(null);
     const toast = useToast();
     const load = () => ask({ mode: "backups" }).then(setFound, () => setFound({ backups: [] }));
-    React.useEffect(() => { void load(); }, []);
+    // listed again whenever a backup ends, here or from StashNet tasks
+    React.useEffect(() => { if (!jobs[BACKUP_TASK]) void load(); }, [jobs[BACKUP_TASK]]);
     const done = () => Promise.all([load(), reload()]);
     const list = found?.backups || [];
     const summary = list.length ? `Last backup ${when(list[0].created)}` : found ? "No backups yet" : "Checking…";
@@ -1454,12 +1455,13 @@
     return h(Row, { state: n >= total ? "ok" : "info", name, docs, busy, value: `${number(n)} / ${number(total)}` });
   }
 
-  // StashNet's own tasks, the same as in Settings → Tasks → Plugin Tasks, for the features that are on
+  // StashNet's own tasks, the same as in Settings → Tasks → Plugin Tasks: the updates of the features that are on,
+  // and Back up, which needs none
   function taskButtons({ facesOn, searchOn, textOn }, jobs, reload) {
-    const button = (on, task) => on && h(TaskButton, { label: task, job: jobs[task], run: () => runTask(task), done: reload });
-    return (facesOn || searchOn || textOn) &&
-      h(Row, { bare: true, name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
-        button(facesOn, "Update performer gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"));
+    const button = (on, task, label = task) => on && h(TaskButton, { label, job: jobs[task], run: () => runTask(task), done: reload });
+    return h(Row, { bare: true, name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+      button(facesOn, "Update performer gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"),
+      button(true, BACKUP_TASK, "Back up"));
   }
 
   function FacesSection({ page, data, save }) {

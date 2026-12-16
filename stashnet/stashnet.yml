@@ -16,19 +16,19 @@ ui:
       - https://api.github.com  # What's new: the release's Highlights
 tasks:
   - name: Update performer gallery
-    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Performers: learns what your performers look like for performer suggestions and updates the performer indexes you added. Only what's new is read again."
+    description: "Needs setup in Settings → Tools → StashNet."
     defaultArgs:
       mode: update_faces
   - name: Update search index
-    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Visual search: learns what each scene, marker and image looks like. The first run can take hours; after that only what's new is read."
+    description: "Needs setup in Settings → Tools → StashNet."
     defaultArgs:
       mode: update_search
   - name: Read text
-    description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. The first run can take hours; after that only what's new is read."
+    description: "Needs setup in Settings → Tools → StashNet."
     defaultArgs:
       mode: update_text
   - name: Back up StashNet
-    description: "Writes StashNet's indexes, learned performers, likes and settings into one file in Stash's backup folder, to restore into another Stash from Settings → Tools → StashNet. The file holds file paths and performer names: keep it private."
+    description: "Restore in Settings → Tools → StashNet."
     defaultArgs:
       mode: backup
 hooks:

@@ -49,7 +49,8 @@
     const [restoring, setRestoring] = React.useState(null);
     const toast = useToast();
     const load = () => ask({ mode: "backups" }).then(setFound, () => setFound({ backups: [] }));
-    React.useEffect(() => { void load(); }, []);
+    // listed again whenever a backup ends, here or from StashNet tasks
+    React.useEffect(() => { if (!jobs[BACKUP_TASK]) void load(); }, [jobs[BACKUP_TASK]]);
     const done = () => Promise.all([load(), reload()]);
     const list = found?.backups || [];
     const summary = list.length ? `Last backup ${when(list[0].created)}` : found ? "No backups yet" : "Checking…";

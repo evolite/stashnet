@@ -6,7 +6,7 @@ A new Stash gives your files new ids, even when they are the same files. Restori
 
 ## Back up
 
-On **Tools → StashNet**, under **Backup**, click **Back up**. It's also a task: **Settings → Tasks → Plugin Tasks → Back up StashNet**. Back up while your old Stash still runs and has your library: the backup reads each item's files from it.
+On **Tools → StashNet**, click **Back up**, under **StashNet tasks** with the updates. It's also under **Settings → Tasks → Plugin Tasks → Back up StashNet**. Back up while your old Stash still runs and has your library: the backup reads each item's files from it.
 
 The backup is one zip file in Stash's backup folder (**Settings → System → Backup directory**), or in `stashnet-backups` next to Stash's config when none is set. It holds:
 
