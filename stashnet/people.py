@@ -9,13 +9,15 @@ Each person appears once. Joins:
   3. Your performer without faces or a Stash ID link: the one entry of a source with their name or alias.
 
 Index, in <data>/index/ (written files first, manifest last):
-  people.jsonl   one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
+  people-<n>.jsonl  one line per person: {local_id, name, disambiguation, image_url, gender, ids: {site: stash_id},
                  endpoints: {site: graphql url}, faces}
   centroids-<n>.f16  each person's unit-length average face over all their faces, same order, little-endian
                  float16 (.f32: float32, from an older build); a new name for each build (manifest "centroids"),
                  since Windows can't replace a file that a reader has mapped
-  people.lines.i8  little-endian int64 per person, plus one: where each line of people.jsonl starts, so a match reads only its
-                 people's lines (people.jsonl is ~18 MB for 59k people); an index without it is read whole
+  people-<n>.lines.i8  little-endian int64 per person, plus one: where each line of the people file starts, so a match reads only its
+                 people's lines (~18 MB for 59k people); an index without it is read whole. Both get new names each
+                 build (manifest "people_file", "people_lines"), like the centroids; people.jsonl and
+                 people.lines.i8 in an index from before
   local.json     {row: local performer id}, for excluding performers already on a post without parsing people.jsonl
   manifest.json  {format, model, dim, people, built_at, centroids, sources: {source: faces}, built_from:
                  {gallery: its updated_at, sites: {site: updated_at}}, stamp?}
@@ -41,6 +43,12 @@ import filelock
 
 FORMAT = 2
 LINES = "people.lines.i8"
+
+
+def people_files(manifest):
+    """(people file, its lines file) of a build: new names each build (manifest "people_file", "people_lines"), as
+    Windows can't replace a file a reader has open; people.jsonl and people.lines.i8 in an index from before."""
+    return manifest.get("people_file", "people.jsonl"), manifest.get("people_lines", LINES)
 
 
 MANIFEST = "manifest.json"
@@ -99,8 +107,8 @@ def _index_entries(db_dir, key_of):
     without a usable face, so not in it, count by their aliases alone: one with a site's entry of the same key on
     another site is one person ({name: the alias, ids, endpoints}). A key two people share is left out. {} before a
     build."""
-    path = os.path.join(db_dir, "index", "people.jsonl")
-    model = read_json(os.path.join(db_dir, "index", MANIFEST), {}).get("model")
+    manifest = read_json(os.path.join(db_dir, "index", MANIFEST), {})
+    path, model = os.path.join(db_dir, "index", people_files(manifest)[0]), manifest.get("model")
     if not model or not os.path.exists(path):
         return {}
     aliases, endpoints = {}, {}
@@ -147,8 +155,9 @@ NAMES_DB = "names.db"  # in index/: _index_entries() kept for lookups (name_look
 def _names_sources(db_dir):
     """[(path, mtime_ns, size)] of the files _index_entries() reads, or [] before a build."""
     index = os.path.join(db_dir, "index")
-    model = read_json(os.path.join(index, MANIFEST), {}).get("model")
-    paths = [os.path.join(index, "people.jsonl"), os.path.join(index, MANIFEST)]
+    manifest = read_json(os.path.join(index, MANIFEST), {})
+    model = manifest.get("model")
+    paths = [os.path.join(index, people_files(manifest)[0]), os.path.join(index, MANIFEST)]
     if not model or not os.path.exists(paths[0]):
         return []
     paths += sorted(os.path.join(folder, "aliases.json") for folder, _ in site_dirs(db_dir, model))
@@ -416,8 +425,10 @@ def build(np, db_dir, model, threshold, local_performers, totals=None, stamp=Non
     people, vectors, local_rows = make_people(np, nodes, groups, totals)
     dim = int(vectors[0].shape[0]) if vectors else 0
     matrix = np.asarray(vectors, np.float32).reshape(len(vectors), dim)
+    build = time.time_ns()  # names this build's files
     manifest = {"format": FORMAT, "model": model, "dim": dim, "people": len(people), "built_at": time.time(),
-                "centroids": f"centroids-{time.time_ns()}.f16", "local": len(local_rows), "sources": sources,
+                "centroids": f"centroids-{build}.f16", "people_file": f"people-{build}.jsonl",
+                "people_lines": f"people-{build}.lines.i8", "local": len(local_rows), "sources": sources,
                 "built_from": built_from(db_dir, model),
                 **({"stamp": stamp} if stamp else {})}
     write_index(os.path.join(db_dir, "index"), matrix, people, local_rows, manifest)
@@ -554,8 +565,8 @@ def write_index(out, matrix, people, local_rows, manifest):
     os.makedirs(out, exist_ok=True)
     lines = [(json.dumps(p) + "\n").encode() for p in people]
     for name, write in ((manifest["centroids"], lambda f: matrix.astype(centroid_type(manifest["centroids"])).tofile(f)),
-                        ("people.jsonl", lambda f: f.write(b"".join(lines))),
-                        (LINES, lambda f: f.write(struct.pack(f"<{len(lines) + 1}q", *itertools.accumulate((len(x) for x in lines), initial=0)))),
+                        (manifest["people_file"], lambda f: f.write(b"".join(lines))),
+                        (manifest["people_lines"], lambda f: f.write(struct.pack(f"<{len(lines) + 1}q", *itertools.accumulate((len(x) for x in lines), initial=0)))),
                         ("local.json", lambda f: f.write(json.dumps({str(k): v for k, v in local_rows.items()}).encode())),
                         (MANIFEST, lambda f: f.write(json.dumps(manifest).encode()))):
         tmp = os.path.join(out, f".{name}.part")
@@ -563,7 +574,8 @@ def write_index(out, matrix, people, local_rows, manifest):
             write(f)
         os.replace(tmp, os.path.join(out, name))
     for name in os.listdir(out):
-        if re.fullmatch(r"centroids(-\d+)?\.f(16|32)", name) and name != manifest["centroids"]:
+        if (re.fullmatch(r"centroids(-\d+)?\.f(16|32)|people(-\d+)?\.(jsonl|lines\.i8)", name)
+                and name not in (manifest["centroids"], manifest["people_file"], manifest["people_lines"])):
             try:
                 os.remove(os.path.join(out, name))
             except OSError:
@@ -612,31 +624,14 @@ def index_state(db_dir, model, gallery_mtime=None):
     return manifest, manifest.get("built_from") != now
 
 
-def open_shared(path):
-    """`path` opened to read so that a build may replace it meanwhile, on Windows too (FILE_SHARE_DELETE, which
-    Python's open() leaves out): the reader keeps the file it opened, as on Linux."""
-    if os.name != "nt":
-        return open(path, "rb")
-    import ctypes, msvcrt
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel.CreateFileW.restype = ctypes.c_void_p
-    kernel.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
-                                   ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
-    # GENERIC_READ; share read, write and delete; OPEN_EXISTING; FILE_ATTRIBUTE_NORMAL
-    handle = kernel.CreateFileW(path, 0x80000000, 7, None, 3, 0x80, None)
-    if handle in (None, ctypes.c_void_p(-1).value):
-        raise ctypes.WinError(ctypes.get_last_error())
-    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
-
-
 class PeopleLines:
     """people.jsonl's lines by row: read one at a time through people.lines.i8, or all at once for an index built
     without it. The file stays open, so a build replacing it meanwhile doesn't mix two builds' lines."""
 
-    def __init__(self, out, n):
-        self.n, self.file = n, open_shared(os.path.join(out, "people.jsonl"))
+    def __init__(self, out, n, people_file, lines_file):
+        self.n, self.file = n, open(os.path.join(out, people_file), "rb")
         try:
-            with open(os.path.join(out, LINES), "rb") as f:
+            with open(os.path.join(out, lines_file), "rb") as f:
                 data = f.read()
             self.starts = struct.unpack(f"<{n + 1}q", data) if len(data) == (n + 1) * 8 else None
         except OSError:
@@ -662,7 +657,7 @@ class Index:
         n, dim = manifest["people"], manifest["dim"]
         name = manifest.get("centroids", "centroids.f32")
         self.centroids = np.memmap(os.path.join(out, name), centroid_type(name), "r", shape=(n, dim))
-        self.lines = PeopleLines(out, n)
+        self.lines = PeopleLines(out, n, *people_files(manifest))
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
 
     def score(self, frames, weights=None):
