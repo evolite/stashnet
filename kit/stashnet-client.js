@@ -2,6 +2,7 @@
 // Copied into each plugin by kit/sync.py (--client), between its stashnet-client markers; edit it here only. Needs
 // nothing from the page: a plugin gives stashNetClient its own way of running a GraphQL mutation.
 
+  const STASHNET_PATH = "/plugins/stashnet";  // StashNet's page, for a link to it
   const STASHNET_DOCS = "https://evolite.github.io/stashnet/";
   const STASHNET_ASK = 'mutation StashNetAsk($args: Map) { runPluginOperation(plugin_id: "stashnet", args: $args) }';
 

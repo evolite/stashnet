@@ -528,6 +528,7 @@
   const { InputGroup } = BS;
 
   // stashnet-client: start (kit/stashnet-client.js of the StashNet repo, copied by kit/sync.py: edit it there, not here)
+  const STASHNET_PATH = "/plugins/stashnet";  // StashNet's page, for a link to it
   const STASHNET_DOCS = "https://evolite.github.io/stashnet/";
   const STASHNET_ASK = 'mutation StashNetAsk($args: Map) { runPluginOperation(plugin_id: "stashnet", args: $args) }';
 
