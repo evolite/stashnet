@@ -10,12 +10,6 @@ StashNet's search index, read text, learned performers and what For you has lear
 
 The first updates after that read only what the old Stash didn't have.
 
-!!! note "Your media isn't copied"
-    A backup holds only StashNet's own data about your library, not your videos, images or Stash's database. The new Stash needs your media and its own scan; to move Stash itself, use Stash's own backup and export.
-
-!!! note "Your media isn't copied"
-    A backup holds only StashNet's own data about your library, not your videos, images or Stash's database. The new Stash needs your media and its own scan; to move Stash itself, use Stash's own backup and export.
-
 ## Back up
 
 On your **old** Stash, while it still runs with your library:
@@ -30,14 +24,16 @@ The backup is one zip file, `stashnet-backup-<version>-<date>.zip`, in Stash's b
 
 ### What's in it
 
-| In the backup | Not in it (StashNet makes or downloads it again) |
-|---|---|
-| Search index and read text | Performer indexes you added: only the list, they download again |
-| Performer gallery, faces from your folder included | Look-alikes, duplicate groups, caches |
-| What For you has learned you like | |
-| StashNet's settings | |
+Only StashNet's own data about your library. Your media and Stash itself stay where they are.
 
-Neither your media nor the ML server is needed: each file's fingerprint comes from Stash's database.
+| In the backup | Not in it |
+|---|---|
+| Search index and read text | Your videos and images |
+| Performer gallery, faces from your folder included | Stash's database: scenes, performers, tags, markers (use Stash's own backup and export) |
+| What For you has learned you like | Performer indexes you added: only the list, they download again |
+| StashNet's settings | Look-alikes, duplicate groups, caches: StashNet makes them again |
+
+Neither your media nor the ML server is needed to back up: each file's fingerprint comes from Stash's database.
 
 ## Move the file
 
