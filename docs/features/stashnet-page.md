@@ -42,7 +42,7 @@ See [Configuration](../getting-started/configuration.md#features).
 | **StashNet** | Shows **Fix** when a newer StashNet is out in the plugin source you installed it from. In **Settings → Plugins**, click **Check for updates**, then update it. Not shown when Stash can't read the source. |
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
-| **Auto-update** | Updates the features that are on after every change, and once a day. |
+| **Auto-update** | **Off**, **On** (after every change, and once a day) or **Relaxed** (a few big rounds a day). See [Auto-update](performers.md#auto-update). |
 | **Workers** | **−** and **+**: items read at once during updates. **Auto** is half the CPU cores Stash can use. |
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.
@@ -54,11 +54,10 @@ See [Configuration](../getting-started/configuration.md#features).
 | **Indexes** | The performer indexes StashNet matches against: your library, the indexes you added, and folders unzipped into `<stash config>/stashnet/external/`. Paste the web address of an index `.zip` or a [catalog](../developers/index-format.md#catalog) and press **Add**. A catalog lists its indexes to **Add**, with version and date, and keeps them up to date. For a local `.zip`, the box says which folder to unzip it into. **Remove** deletes an index added by link or from a catalog (or a catalog with its indexes), after you confirm. |
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
 | **Scene previews**, **Clip previews** | With Performers **Low** or **Medium**, the performer update reads these instead of your video files. **Generate missing**, and **Turn on** for new files. Clip previews show only when you have clips. |
-| **Performers with a picture** | Give performers a profile picture. |
-| **Scenes with performers** | Add performers to scenes. |
 | **Performer gallery** | **Update performers**. With **Indexes only**, it reads nothing and only keeps the performer indexes up to date. |
 | **Match threshold** | Under **Suggestions**: **More names** or **Surer names**. See [Choosing a match threshold](../getting-started/configuration.md#choosing-a-match-threshold). |
 | **Suggest genders** | Under **Suggestions**: the genders suggested. People whose gender isn't known are always suggested. |
+| **Faces learned**, **Performers with a picture**, **Scenes / Images with a performer tagged**, **Performers not learned yet** | Under **Info**: how many faces the gallery learned and from where. Give performers a profile picture and tag them in scenes and images to learn more. |
 
 ## Visual search
 
@@ -77,7 +76,8 @@ See [Configuration](../getting-started/configuration.md#features).
 
 | Row | What to do |
 |---|---|
-| **Text read** | How many scenes and images are read, and how many the next run reads: **Read text**. After a change between [**Low** and **High**](text-reading.md#previews-or-files), it says how many are read again. |
+| **Read text** | How many the next run reads: **Read text**. After a change between [**Low** and **High**](text-reading.md#previews-or-files), it says how many are read again. |
+| **Scenes / Images with text read** | Under **Info**: how many are read. |
 
 A button says **Queued** until the job is done. Its progress is under **Tasks** at the top.
 

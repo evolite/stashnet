@@ -27,11 +27,11 @@
     return missing(check) ? "info" : "ok";
   }
 
-  function countRow(page, id, name, none, about) {
+  function countRow(page, id, name, none) {
     const check = page.checks[id];
     if (!check) return page.pending.has(id) && h(Row, { busy: true, state: "info", name, value: "Checking…" });
     return h(Row, {
-      state: countState(check), name, sub: (!check.total && none) || about, busy: page.pending.has(id),
+      state: countState(check), name, sub: !check.total && none, busy: page.pending.has(id),
       value: `${number(check.ok)} / ${number(check.total)}`,
     });
   }
@@ -113,8 +113,6 @@
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
         readsPreviews && checks.clip_previews?.total > 0 &&
           generatedRow(page, "clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
-        countRow(page, "performer_pictures", "Performers with a picture", "No performers yet"),
-        !learnsNothing && countRow(page, "scenes_with_performers", "Scenes with performers"),
         updateRow(page, { id: "faces_pending", name: "Performer gallery", task: "Update performer gallery",
           error: data.faces.task_error, label: "Update performers",
           value: learnsNothing ? "Performer indexes only" : `${number(data.faces.performers)} performers`,
@@ -122,10 +120,11 @@
       h(Suggestions, { data, save }),
       h(FoldCard, { title: "Info", checking: page.checking },
         !learnsNothing && facesLearnedRow(data.faces),
+        countRow(page, "performer_pictures", "Performers with a picture", "No performers yet"),
+        !learnsNothing && countRow(page, "scenes_with_performers", "Scenes with a performer tagged"),
+        checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with a performer tagged"),
         checks.performer_faces && missing(checks.performer_faces) > 0 &&
-          h(ItemList, { state: "info", name: "Performers not learned yet", check: checks.performer_faces }),
-        checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with a performer tagged",
-          null, "Stash images: faces are learned from them as from scenes")),
+          h(ItemList, { state: "info", name: "Performers not learned yet", check: checks.performer_faces })),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#performer-gallery-is-empty" },
         problemsRow(page, "faces_failed", "Items the performer gallery couldn't read")));
   }
