@@ -10,6 +10,9 @@ StashNet's search index, read text, learned performers and For you likes can tak
 
 The first updates after that read only what the old Stash didn't have.
 
+!!! note "Your media isn't copied"
+    A backup holds only StashNet's own data about your library, not your videos, images or Stash's database. The new Stash needs your media and its own scan; to move Stash itself, use Stash's own backup and export.
+
 ## Back up
 
 On your **old** Stash, while it still runs with your library:
