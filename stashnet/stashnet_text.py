@@ -276,16 +276,35 @@ def near_keys(joined, keys):
     return best
 
 
+def near_stacked(texts, keys):
+    """{id: the longest of its keys of FUZZY_KEY or more one edit away from a stacked() pair}: a stacked logo with a
+    letter misread ('BROS', 'BANC' -> 'bancbros' for bangbros)."""
+    heads, tails = keys.halves()
+    best = {}
+    for pair in stacked(texts):
+        for key in sorted(set(heads.get(pair[:HALF], ())) | set(tails.get(pair[-HALF:], ()))):
+            if one_edit(pair, key):
+                for sid in keys[key]:
+                    if len(key) > len(best.get(sid, "")):
+                        best[sid] = key
+    return best
+
+
 def watermarks(texts, keys, sizes=None):
     """Studios named in text, as names_in(); when none is written exactly, those one OCR error away
-    (EVILANVGEL, TEACHERFUOTEENS), keys of FUZZY_KEY or more only. Measured on 911 items with a studio: 35 more
-    right, none more wrong. One written as a site ('studio.com') comes before those written as a word."""
+    (EVILANVGEL, TEACHERFUOTEENS, or a stacked logo: near_stacked()), keys of FUZZY_KEY or more only. Measured on 911
+    items with a studio: 35 more right, none more wrong. One written as a site ('studio.com') comes before those written
+    as a word."""
     found = names_in(texts, keys, sizes)
     if not found:
         joined = normalise(" ".join(named_lines(texts)))
         keys = keys if isinstance(keys, Keys) else Keys(keys)
         sizes = sizes or {}
-        found = sorted(near_keys(joined, keys).items(),
+        near = near_keys(joined, keys)
+        for sid, key in near_stacked(texts, keys).items():
+            if len(key) > len(near.get(sid, "")):
+                near[sid] = key
+        found = sorted(near.items(),
                        key=lambda pair: (-len(pair[1]), -sizes.get(pair[0], 0), _id_order(pair[0])))
     sites = sites_in(texts)
     return sorted(found, key=lambda pair: not _as_site(pair[1], sites))

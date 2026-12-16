@@ -50,7 +50,7 @@ Matched when you ask, so a new studio or alias needs no new read.
 | Counters | A label and a number on screen is never a watermark | `SWALLOWED: 72` names no studio Swallowed |
 | Website first | A studio written as a site wins over one written as a plain word, yours or one you don't have yet | `PREMIUMBUKKAKE.COM` beats a bare `Swallowed` |
 | Website at the root only | A studio that links a page on a network's site isn't named by the network's watermark | `network.com/series/x` names the network, not that series |
-| One letter off | A studio name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly | `Brightwaves` for Brightwave |
+| One letter off | A studio name of 8 or more letters also counts with one letter misread, missing or extra, when no studio is written exactly, also in a logo stacked on two lines | `Brightwaves` for Brightwave |
 | Studios you don't have | A watermark of a studio from the list StashNet ships (about 15,000): only by a name of 8 or more letters or its website, never by a handle | `new_studio`, ready to add |
 | Your studio first | One of yours wins unless the listed one's name holds it | Studio X Raw over your Studio X |
 | Performer | Their name, alias or the end of a link on their page | `ann_rose` from `instagram.com/ann_rose` |
