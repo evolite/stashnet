@@ -1127,26 +1127,20 @@
   }
 
   // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
-  // drawn like a choice, under an "Also" line: it's added to the choice above, not one of them
+  // Stash's switch in a box, under an "Also" line: it's added to the choice above, not one of them
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
-    const [busy, setBusy] = React.useState(false);
-    async function flip() {
-      setBusy(true);
-      try { await save({ [toggle.setting]: !on }); } finally { setBusy(false); }
-    }
     return h("div", { className: "stashnet-feature-toggle" },
       h("div", { className: "stashnet-also small text-muted" }, "Also", h(Help, { docs: toggle.docs, about: toggle.name })),
-      h("button", {
-        type: "button", role: "checkbox", "aria-checked": on, disabled: busy,
-        className: `stashnet-choice${on ? " stashnet-active" : ""}`, onClick: flip,
-      },
-        h("span", { className: "stashnet-dot", "aria-hidden": true }),
+      // the same box as Index and Your taste beside it: what it does, then Stash's switch
+      h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
         h("span", null,
           h("span", { className: "stashnet-choice-name" }, toggle.name,
             toggle.tag && h(BS.Badge, { variant: "info", className: "ml-2" }, toggle.tag)),
-          h("span", { className: "small text-muted d-block" }, toggle.sub(on)))));
+          h("span", { className: "small text-muted d-block" }, toggle.sub(on))),
+        h(Switch, { id: `stashnet-${toggle.setting}`, label: toggle.name, on, onChange: (next) => save({ [toggle.setting]: next }) })));
   }
+
 
   function Features({ data, counts, save }) {
     const chosen = data.features || {};
