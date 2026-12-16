@@ -1361,6 +1361,10 @@
         }, restoring?.backup === backup.backup
           ? h(TaskButton, { label: "Restore", job: restoring.job, run: () => restoreTask(backup.backup), done })
           : h(Button, { size: "sm", variant: "danger", disabled: !!jobs[RESTORE_TASK] || !!restoring, onClick: () => setConfirming(backup) }, "Restore"))),
+        found && !list.length && h(Row, {
+          state: "info", name: "Restore", docs: "features/backup/#restore",
+          sub: `To restore a backup from another Stash, copy its file into ${found.folder}, then open this page again.`,
+        }),
         restoredRow(found?.restored)),
       confirming && h(ConfirmRestore, {
         backup: confirming, onCancel: () => setConfirming(null),
@@ -1520,9 +1524,9 @@
   function TextSection({ page, data }) {
     const ocr = data.search.ocr;
     return h(Section, { title: "Text reading", docs: "features/text-reading/" },
-      h(FoldCard, { title: "Steps", checking: page.checking },
-        updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
-          label: "Read text" })),
+      // one step only: a card that's always open, so its button isn't folded away
+      h(Card, null, updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
+        label: "Read text" })),
       h(FoldCard, { title: "Info", checking: page.checking, summary: textSummary(page, ocr) },
         textReadRow(page, "Scenes with text read", "scene"),
         textReadRow(page, "Images with text read", "image")),

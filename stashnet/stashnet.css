@@ -14,7 +14,8 @@
 .stashnet-section > h5 { margin-bottom: 0; }
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin: 0 0 0.5rem; }  /* all margins: themes give .card side ones */
 .stashnet-card > * + * { border-top: 1px solid var(--sn-line); }
-.stashnet-row { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
+/* the state column is the badge's width (.stashnet-state), so a row's name lines up with its fold's name */
+.stashnet-row { display: grid; grid-template-columns: 1.4375rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
   padding: 0.5rem 0; overflow-wrap: anywhere; }
 .stashnet-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
 .stashnet-below { grid-column: 2 / -1; }

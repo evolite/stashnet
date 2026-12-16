@@ -147,9 +147,9 @@
   function TextSection({ page, data }) {
     const ocr = data.search.ocr;
     return h(Section, { title: "Text reading", docs: "features/text-reading/" },
-      h(FoldCard, { title: "Steps", checking: page.checking },
-        updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
-          label: "Read text" })),
+      // one step only: a card that's always open, so its button isn't folded away
+      h(Card, null, updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
+        label: "Read text" })),
       h(FoldCard, { title: "Info", checking: page.checking, summary: textSummary(page, ocr) },
         textReadRow(page, "Scenes with text read", "scene"),
         textReadRow(page, "Images with text read", "image")),

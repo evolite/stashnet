@@ -68,6 +68,10 @@
         }, restoring?.backup === backup.backup
           ? h(TaskButton, { label: "Restore", job: restoring.job, run: () => restoreTask(backup.backup), done })
           : h(Button, { size: "sm", variant: "danger", disabled: !!jobs[RESTORE_TASK] || !!restoring, onClick: () => setConfirming(backup) }, "Restore"))),
+        found && !list.length && h(Row, {
+          state: "info", name: "Restore", docs: "features/backup/#restore",
+          sub: `To restore a backup from another Stash, copy its file into ${found.folder}, then open this page again.`,
+        }),
         restoredRow(found?.restored)),
       confirming && h(ConfirmRestore, {
         backup: confirming, onCancel: () => setConfirming(null),
