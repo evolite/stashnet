@@ -95,7 +95,7 @@
   // and Back up, which needs none
   function taskButtons({ facesOn, searchOn, textOn }, jobs, reload) {
     const button = (on, task, label = task) => on && h(TaskButton, { label, job: jobs[task], run: () => runTask(task), done: reload });
-    return h(Row, { bare: true, name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
+    return h(Row, { name: "StashNet tasks", sub: "The same tasks as in Settings → Tasks → Plugin Tasks." },
       button(facesOn, "Update performer gallery"), button(searchOn, "Update search index"), button(textOn, "Read text"),
       button(true, BACKUP_TASK, "Back up"));
   }
@@ -287,6 +287,6 @@
       // the plugin itself didn't answer: usually Stash can't run python3
       body = h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: error }));
     }
-    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") }, h(Title, { text: "StashNet", docs: `${DOCS}features/stashnet-page/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version , repo: "evolite/stashnet" }), body);
+    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") }, h(Title, { text: "StashNet", docs: `${DOCS}features/stashnet-page/`, to: PLAYGROUND, toLabel: "Playground", version: data?.version, repo: "evolite/stashnet" }), body);
   }
 

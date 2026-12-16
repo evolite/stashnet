@@ -66,7 +66,7 @@
           sub: `StashNet ${backup.version} · ${Math.max(1, Math.round(backup.size / 1e6))} MB · ${backup.backup}`,
           value: countsText(backup.counts),
         }, restoring?.backup === backup.backup
-          ? h(TaskButton, { label: "Restore", job: restoring.job, run: () => restoreTask(backup.backup), done })
+          ? h(TaskButton, { label: "Restore", variant: "danger", job: restoring.job, run: () => restoreTask(backup.backup), done })
           : h(Button, { size: "sm", variant: "danger", disabled: !!jobs[RESTORE_TASK] || !!restoring, onClick: () => setConfirming(backup) }, "Restore"))),
         // none to restore: the button greyed out, why on its wrapper (a disabled button shows no tooltip)
         found && !list.length && h(Row, {

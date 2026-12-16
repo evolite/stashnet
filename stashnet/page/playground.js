@@ -216,10 +216,8 @@
     return h("div", null,
       h("p", null, guess ? h("strong", null, guess.name) : "No guess",
         guess && ` · from ${guessSource(guess)}${guess.sure ? " · sure" : ""}`),
-      entry.new_studio && h("p", null, "Its watermark is ", h("a", {
-        href: entry.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${entry.new_studio.stash_id}`),
-        target: "_blank", rel: "noopener noreferrer",
-      }, entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
+      entry.new_studio && h("p", null, "Its watermark is ",
+        outside(entry.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${entry.new_studio.stash_id}`), entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
       entry.studio && h("p", { className: "small text-muted" },
         `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
       entry.watermark?.length > 1 && h("p", { className: "small text-muted" },
@@ -300,7 +298,7 @@
     const copy = () => Promise.resolve().then(() => navigator.clipboard.writeText(text))
       .then(() => setLabel("Copied"), () => setLabel("Select the code to copy")); // no clipboard over plain http
     return h(React.Fragment, null,
-      h("button", { type: "button", className: "btn btn-sm btn-secondary mb-2", onClick: copy }, label),
+      h(Button, { size: "sm", variant: "secondary", className: "mb-2", onClick: copy }, label),
       h("pre", { className: "stashnet-code" }, text));
   }
 
@@ -372,7 +370,7 @@
 
   function runOutput(run, tab) {
     if (run?.busy) return h("p", { className: "text-muted" }, "Running…");
-    if (run?.error) return h("div", { className: "alert alert-danger" }, run.error);
+    if (run?.error) return h(Card, null, h(Row, { state: "warn", name: "The call failed", sub: run.error }));
     if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found, mode: run.call.mode });
     if (run?.result && tab === "JSON") {
       return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
@@ -382,17 +380,15 @@
   }
 
   function searchInput(text, within, submit, typed, toggle) {
-    const box = (type) => h("input", {
-      type: "checkbox", checked: within.includes(type), onChange: () => toggle(type),
-    });
     return h(React.Fragment, null,
       h("form", { onSubmit: (event) => { event.preventDefault(); submit(); } },
         h("input", {
           className: "form-control form-control-sm", value: text, "aria-label": "Search words",
           onChange: (event) => typed(event.target.value),
         })),
-      h("div", { className: "stashnet-within" },
-        SEARCHED.map(([type, label]) => h("label", { key: type }, box(type), ` ${label}`))));
+      // Stash's switches, as on the StashNet page
+      h("div", { className: "stashnet-within" }, h(Segments, { label: "Search in", multi: true,
+        options: SEARCHED.map(([value, name]) => ({ value, name })), isOn: (type) => within.includes(type), onPick: toggle })));
   }
 
   function pickedItem(item, clearable, clear) {
@@ -402,7 +398,7 @@
     return h("div", { className: "stashnet-picked" },
       h("div", { className: "stashnet-thumb" }, item.picture && h("img", { src: item.picture, alt: "" })),
       title,
-      clearable && h("button", { type: "button", className: "btn btn-sm btn-secondary", onClick: clear }, "Clear"));
+      clearable && h(Button, { size: "sm", variant: "secondary", onClick: clear }, "Clear"));
   }
 
   function Playground() {
@@ -486,22 +482,20 @@
     }
 
     return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") },
-      h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet", version: state?.version }), top,
-      h("div", { className: "stashnet-tests" }, Object.keys(TESTS).map((each) => h("button", {
-        key: each, type: "button", disabled: unusable,
-        className: `btn ${name === each ? "btn-primary" : "btn-secondary"}`,
-        "aria-pressed": name === each, onClick: () => { if (name !== each) { reset(); setName(each); } },
-      }, each))),
+      h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet",
+        version: state?.version, repo: "evolite/stashnet" }), top,
+      // the same small button groups as the StashNet page's choices
+      h("div", { className: "stashnet-tests" }, h(Segments, { label: "Test",
+        options: Object.keys(TESTS).map((each) => ({ value: each, name: each, disabled: unusable })),
+        isOn: (each) => name === each, onPick: (each) => { if (name !== each) { reset(); setName(each); } } })),
       h("div", { className: "stashnet-panels" },
         h("section", { className: "card" },
           h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
-          h("button", { type: "button", className: "btn btn-secondary mt-3", disabled: blocked, onClick: test }, "Run")),
+          h(Button, { size: "sm", variant: "secondary", className: "mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },
-            ["Preview", "JSON", "Code"].map((each) => h("button", {
-              key: each, type: "button", "aria-pressed": tab === each,
-              className: `btn btn-sm ${tab === each ? "btn-primary" : "btn-secondary"}`, onClick: () => setTab(each),
-            }, each)),
+            h(Segments, { label: "Show", options: ["Preview", "JSON", "Code"].map((each) => ({ value: each, name: each })),
+              isOn: (each) => tab === each, onPick: setTab }),
             h("span", { className: "small text-muted ml-auto" },
               run?.seconds !== undefined && `${run.seconds.toFixed(1)} s`,
               h(Help, { docs: `developers/plugin-api/#${mode}`, about: `the ${mode} mode in the Plugin API` }))),

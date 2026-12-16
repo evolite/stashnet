@@ -14,14 +14,14 @@
 .stashnet-section > h5 { margin-bottom: 0; }
 .stashnet-card { display: block; padding: 0.25rem 0.9rem; margin: 0 0 0.5rem; }  /* all margins: themes give .card side ones */
 .stashnet-card > * + * { border-top: 1px solid var(--sn-line); }
-/* the state column is the badge's width (.stashnet-state), so a row's name lines up with its fold's name */
+/* the state column is the badge's width (.stashnet-state), so a row's name lines up with its fold's name; the badge is
+   centred on the row's text, its sub line included */
 .stashnet-row { display: grid; grid-template-columns: 1.4375rem minmax(0, 1fr) auto auto; gap: 0.6rem; align-items: center;
   padding: 0.5rem 0; overflow-wrap: anywhere; }
-.stashnet-row-bare { grid-template-columns: minmax(0, 1fr) auto auto; }
+.stashnet-row > :first-child { display: flex; align-items: center; justify-content: center; }
 .stashnet-below { grid-column: 2 / -1; }
-.stashnet-row-bare .stashnet-below { grid-column: 1 / -1; }
 .stashnet-value { text-align: right; font-variant-numeric: tabular-nums; }
-.stashnet-actions { display: flex; gap: 0.5rem; }
+.stashnet-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .stashnet-actions .btn, .stashnet-segments .btn { white-space: nowrap; }
 /* OK and Info as Stash's icons, in the badge's place; a check being made takes the same box */
 .stashnet-state { display: inline-flex; flex: 0 0 auto; justify-content: center; align-items: center; width: 1.25em;
@@ -53,6 +53,7 @@
 .stashnet-list summary::-webkit-details-marker { display: none; }
 .stashnet-tests, .stashnet-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
 .stashnet-tests { margin-top: 0.75rem; }
+.stashnet-tests .stashnet-segments, .stashnet-within .stashnet-switches { justify-content: flex-start; }
 .stashnet-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 .stashnet-panels > .card { display: block; padding: 0.9rem; margin: 0; }
 .stashnet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
@@ -64,8 +65,7 @@
 .stashnet-score i { display: block; height: 100%; background: currentColor; }
 .stashnet-query { text-align: center; font-size: 1.1rem; padding: 1.5rem 0; }
 .stashnet-field { display: flex; gap: 0.4rem; }
-.stashnet-within { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.6rem; }
-.stashnet-within label { margin: 0; }
+.stashnet-within { margin-top: 0.6rem; }
 .stashnet-field select { width: auto; }
 .stashnet-match { display: flex; gap: 0.5rem; align-items: center; width: 100%; padding: 0.3rem 0; background: none;
   border: 0; color: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; border-radius: var(--sn-radius); }
