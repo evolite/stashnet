@@ -1,11 +1,3 @@
-  const INDEX_PROBLEMS = {
-    index_unreachable: "Couldn't download it. Check the link.",
-    not_an_index: "That file isn't a performer index or a catalog.",
-    wrong_model: "That index was made with another model, so StashNet can't use it.",
-    catalog_unreachable: "That catalog can't be reached right now. Try again later.",
-    index_damaged: "The download was damaged (its checksum doesn't match). Try again later.",
-    site_taken: "Another performer index already uses that site.",
-  };
   const day = (seconds) => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: "medium" });
   // "Version 2 · Dec 12, 2026": what an index's publisher says about it
   const versionLine = (db) => [db.version && `Version ${db.version}`, db.updated_at && day(db.updated_at)]
@@ -27,24 +19,14 @@
 
   function ConfirmRemove({ db, onCancel, onConfirm }) {
     const [title, text] = removeMessage(db);
-    const { Modal, Button } = api.libraries?.Bootstrap || {};
-    React.useEffect(() => {
-      if (Modal) return;
-      if (window.confirm(`${title}\n\n${text}`)) onConfirm(); else onCancel();
-    }, []);
-    if (!Modal) return null;
-    return h(Modal, { show: true, onHide: onCancel },
-      h(Modal.Header, { closeButton: true }, h(Modal.Title, null, title)),
-      h(Modal.Body, null, text),
-      h(Modal.Footer, null,
-        h(Button, { variant: "secondary", onClick: onCancel }, "Cancel"),
-        h(Button, { variant: "danger", onClick: onConfirm }, "Remove")));
+    return h(Confirm, { title, text, action: "Remove", onCancel, onConfirm });
   }
 
-  // a site's indexes in order: female ("stashdb.org"), male ("-male"), other ("-other")
   const minutesText = (minutes) => (minutes >= 60 ? `${minutes / 60} h` : `${minutes} min`);
   // the Workers setting as the Settings summary shows it: the number, or Auto with what it comes to
-  const workersText = (settings, data) => Number(settings.workers) || `Auto (${Math.max(1, Math.floor(data.cpus / 2))})`;
+  const workersText = (settings, data) => Number(settings.workers) || `Auto (${autoWorkers(data)})`;
+  // Workers' Auto: half the CPU cores Stash can use
+  const autoWorkers = (data) => Math.max(1, Math.floor(data.cpus / 2));
 
   function Indexes({ data, reload }) {
     const [url, setUrl] = React.useState("");
@@ -63,7 +45,7 @@
       try {
         const result = await ask(args);
         if (result.problem) {
-          failed(toast, INDEX_PROBLEMS[result.problem] || result.problem);
+          failed(toast, stashNetProblem(result.problem).text);
         } else {
           done(result);
           await Promise.all([reload(), loadSources()]);

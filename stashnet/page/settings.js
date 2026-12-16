@@ -1,4 +1,3 @@
-  // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
   // what the ML server row says: whether it answers and its models load
   function mlStatus(data, models) {
     if (data.faces.problem === "ml_unreachable") return "Not reachable";
@@ -6,6 +5,7 @@
     return models ? "Models load" : "Reachable";
   }
 
+  // The ML server address: Test asks the plugin whether an ML server answers there, Save keeps it.
   function MlServer({ data, models, save: saveSetting }) {
     const [url, setUrl] = React.useState(data.ml_url);
     const toast = useToast();
@@ -17,7 +17,7 @@
       setBusy("test");
       const result = await ask({ mode: "check_ml", url }).catch((e) => ({ problem: e.message }));
       setBusy(null);
-      if (result.problem === "not_a_url") failed(toast, "That isn't an address: it starts with http:// or https://");
+      if (result.problem === "not_a_url") failed(toast, stashNetProblem(result.problem).text);
       else if (result.problem) failed(toast, result.problem);
       else if (result.reachable) toast.success("An ML server answers there.");
       else failed(toast, "Nothing answers there.");
@@ -54,7 +54,7 @@
   // Items read at once during updates: Auto is half the cores Stash can use.
   function Workers({ data, settings, save }) {
     const saved = Number(settings.workers) || 0;
-    const auto = Math.max(1, Math.floor(data.cpus / 2));
+    const auto = autoWorkers(data);
     const set = (count) => save({ workers: count <= 0 ? "" : String(count) });
     return h(Row, {
       state: "info", name: "Workers", docs: "getting-started/configuration/#settings",

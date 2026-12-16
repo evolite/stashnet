@@ -14,21 +14,12 @@
       { p: PLUGIN, d: RESTORE_TASK, a: { mode: "restore", backup } }).then((data) => data.runPluginTask);
 
   function ConfirmRestore({ backup, onCancel, onConfirm }) {
-    const title = "Restore StashNet from this backup?";
-    const text = `StashNet's data on this Stash is replaced by the backup from ${when(backup.created)}, matched to this Stash's `
-      + "scenes, images and performers, and its settings are restored (not the ML server or Workers). "
-      + "What StashNet has now is kept beside it, in a stashnet.before-restore folder.";
-    React.useEffect(() => {
-      if (Modal) return;
-      if (window.confirm(`${title}\n\n${text}`)) onConfirm(); else onCancel();
-    }, []);
-    if (!Modal) return null;
-    return h(Modal, { show: true, onHide: onCancel },
-      h(Modal.Header, { closeButton: true }, h(Modal.Title, null, title)),
-      h(Modal.Body, null, text),
-      h(Modal.Footer, null,
-        h(Button, { variant: "secondary", onClick: onCancel }, "Cancel"),
-        h(Button, { variant: "danger", onClick: onConfirm }, "Restore")));
+    return h(Confirm, {
+      title: "Restore StashNet from this backup?", action: "Restore", onCancel, onConfirm,
+      text: `StashNet's data on this Stash is replaced by the backup from ${when(backup.created)}, matched to this Stash's `
+        + "scenes, images and performers, and its settings are restored (not the ML server or Workers). "
+        + "What StashNet has now is kept beside it, in a stashnet.before-restore folder.",
+    });
   }
 
   // the last restore: how much of the backup this Stash has
@@ -63,7 +54,7 @@
         }, h(TaskButton, { label: "Back up", job: jobs[BACKUP_TASK], run: () => runTask(BACKUP_TASK), done })),
         list.slice(0, 5).map((backup) => h(Row, {
           key: backup.backup, state: "info", name: when(backup.created),
-          sub: `StashNet ${backup.version} · ${Math.max(1, Math.round(backup.size / 1e6))} MB · ${backup.backup}`,
+          sub: `StashNet ${backup.version} · ${megabytes(backup.size)} · ${backup.backup}`,
           value: countsText(backup.counts),
         }, restoring?.backup === backup.backup
           ? h(TaskButton, { label: "Restore", variant: "danger", job: restoring.job, run: () => restoreTask(backup.backup), done })
@@ -79,7 +70,7 @@
         onConfirm: () => {
           const backup = confirming.backup;
           setConfirming(null);
-          restoreTask(backup).then((job) => setRestoring({ backup, job }), (e) => toast.error(e.message));
+          restoreTask(backup).then((job) => setRestoring({ backup, job }), (e) => failed(toast, e));
         },
       }));
   }

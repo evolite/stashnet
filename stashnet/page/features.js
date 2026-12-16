@@ -163,11 +163,6 @@
     client?.cache.gc();
   }
 
-  // One feature: its choices while it's not chosen or opened, else one line that opens it again.
-  // beside each choice, two bars that flow down the list (a waterfall): how good it is and how long its first update
-  // takes (against the slowest choice, for this library). Each bar starts where the choice above ended; the step a
-  // choice adds is in colour when it's chosen, what it builds on is faint.
-  // what a choice reads: nothing, only what Stash generated (previews, sprites, thumbnails), or your video files
   // what a choice reads, said the same way for every feature: nothing, only what Stash generated, or your files
   const SOURCES = {
     none: { text: "Reads: no files", title: "Nothing is read from your library." },
@@ -177,6 +172,9 @@
     files: { text: "Reads: your video and image files", title: "Frames are decoded from your video and image files: on a NAS, over the network." },
   };
   const TYPICAL = { performers: 1000, scenes: 1000, markers: 3000, images: 10000 };
+  // Beside each choice, two bars that flow down the list (a waterfall): how good it is and how long its first update
+  // takes (against the slowest choice, for this library). Each bar starts where the choice above ended; the step a
+  // choice adds is in colour when it's chosen, what it builds on is faint.
   function lanes(feature, counts) {
     const rows = feature.options.filter((o) => o.work || o.good);
     if (!rows.length) return null;
@@ -275,8 +273,8 @@
             h("span", { className: "stashnet-dot", "aria-hidden": true }),
             h("span", null,
               h("span", { className: "stashnet-choice-name" }, choice.name,
-                choice.recommended && h("span", { className: "badge badge-success ml-2" }, "Recommended"),
-                choice.tag && h("span", { className: "badge badge-info ml-2" }, choice.tag)),
+                choice.recommended && h(BS.Badge, { variant: "success", className: "ml-2" }, "Recommended"),
+                choice.tag && h(BS.Badge, { variant: "info", className: "ml-2" }, choice.tag)),
               h("span", { className: "small text-muted d-block" },
                 choiceReads(choice)),
               choice.source && h("span", { className: `small d-block stashnet-source stashnet-source-${choice.source}`,
@@ -298,8 +296,6 @@
       searchOff && feature.searchOffNote && h("div", { className: "small text-muted" }, feature.searchOffNote));
   }
 
-  // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
-  // drawn like a choice, under an "Also" line: it's added to the choice above, not one of them
   // a feature's own limit, under its choices (Text reading: Longest scene or clip): a box like a choice's, with
   // its values as one button group
   function FeatureLimit({ limit, data, save }) {
@@ -350,14 +346,12 @@
       h("div", { className: "stashnet-choice stashnet-active stashnet-limit" },
         h("span", { className: "small text-muted" }, forget.sub),
         h(Button, { size: "sm", variant: "danger", onClick: () => setAsking(true) }, forget.button)),
-      asking && h(Modal, { show: true, onHide: () => setAsking(false) },
-        h(Modal.Header, { closeButton: true }, h(Modal.Title, null, forget.title)),
-        h(Modal.Body, null, forget.text),
-        h(Modal.Footer, null,
-          h(Button, { variant: "secondary", onClick: () => setAsking(false) }, "Cancel"),
-          h(Button, { variant: "danger", onClick: clear }, "Forget"))));
+      asking && h(Confirm, { title: forget.title, text: forget.text, action: "Forget",
+        onCancel: () => setAsking(false), onConfirm: clear }));
   }
 
+  // a feature's own on/off setting, under its choices (Visual search: Learn your tags)
+  // drawn like a choice, under an "Also" line: it's added to the choice above, not one of them
   function FeatureToggle({ toggle, data, save }) {
     const on = toggle.on(data);
     const [busy, setBusy] = React.useState(false);
@@ -374,7 +368,7 @@
         h("span", { className: "stashnet-dot", "aria-hidden": true }),
         h("span", null,
           h("span", { className: "stashnet-choice-name" }, toggle.name,
-            toggle.tag && h("span", { className: "badge badge-info ml-2" }, toggle.tag)),
+            toggle.tag && h(BS.Badge, { variant: "info", className: "ml-2" }, toggle.tag)),
           h("span", { className: "small text-muted d-block" }, toggle.sub(on)))));
   }
 
@@ -390,8 +384,7 @@
     const panel = FEATURES.find((f) => f.id === open);
     return h("div", { className: "stashnet-features" },
       h("div", { className: "stashnet-features-head" },
-        h("h5", { className: "mb-0" }, done ? "Features" : "What should StashNet do?",
-          h(Help, { docs: "features/stashnet-page/#features", about: "Features" })),
+        h(Heading, { text: done ? "Features" : "What should StashNet do?", docs: "features/stashnet-page/#features", className: "mb-0" }),
         h("span", { className: "small text-muted" },
           "Each feature reads your library and loads its model only when it's on.")),
       h("div", { className: "stashnet-features-grid" },

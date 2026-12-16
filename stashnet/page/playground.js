@@ -1,11 +1,13 @@
   // The playground: one button per capability to choose it, and Run. Until you choose an input, the page picks one.
   const PLAYGROUND = `${PATH}-playground`; // not under PATH: Stash would show both pages
+  const ALL = "all clips"; // duplicates of everything rather than of one item
+  const DEFAULT_TEXT = "outdoors"; // what Search looks for until you type
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
-    Duplicates: { mode: "duplicates", types: ["scene", "image", "all clips"], docs: "features/duplicate-clips/" },
+    Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
@@ -60,8 +62,6 @@
     return data[query][list].map((item) => named(type, item));
   }
 
-  const ALL = "all clips"; // duplicates of everything rather than of one item
-
   // what a test starts with: the newest item of a type. A clip is an image that's a video, which duplicates needs
   async function newest(type) {
     const [query, list] = FIND[type === "clip" ? "image" : type];
@@ -97,11 +97,11 @@
 
   const SEARCHED = [["scene", "Scenes"], ["image", "Images"], ["marker", "Markers"]];
 
-  // the call a button makes with what was picked; `input` is what it runs on
+  // the call a button makes with what was picked; `picked` is what it runs on
   async function prepare(mode, picked, text, types) {
     if (mode === "search") {
       return { call: {
-        mode, text: text.trim() || "outdoors", ...(types.length < SEARCHED.length && { types }), limit: 12,
+        mode, text: text.trim() || DEFAULT_TEXT, ...(types.length < SEARCHED.length && { types }), limit: 12,
       } };
     }
     if (mode === "for_you") return { call: { mode, limit: 12 } };
@@ -166,17 +166,17 @@
     const name = found?.title || `${type[0].toUpperCase()}${type.slice(1)} ${id}`;
     const picture = h("div", { className: "stashnet-thumb" },
       found?.picture && h("img", { src: found.picture, alt: "", loading: "lazy" }),
-      at !== undefined && h("span", { className: "badge badge-secondary" }, clock(at)));
+      at !== undefined && h(BS.Badge, { variant: "secondary" }, clock(at)));
+    const shown = h(React.Fragment, null, picture, h("div", { className: "stashnet-name" }, name));
     return h("div", null,
-      found?.to
-        ? h(Link, { to: found.to }, picture, h("div", { className: "stashnet-name" }, name))
-        : h(React.Fragment, null, picture, h("div", { className: "stashnet-name" }, name)),
-      score !== undefined && h("div", { className: "stashnet-score" },
-        h("i", { style: { width: `${Math.min(1, Math.max(0, score / of)) * 100}%` } })),
+      found?.to ? h(Link, { to: found.to }, shown) : shown,
+      // the kit's thin bar, as the task queue's
+      score !== undefined && h(ProgressBar, { now: Math.min(1, Math.max(0, score / of)) * 100, className: "stashnet-progress" }),
       h("div", { className: "small text-muted" }, score !== undefined ? score.toFixed(2) : note));
   }
 
-  const nothing = (text) => h("p", { className: "text-muted" }, text);
+  const nothing = (text) => h(Row, { state: "info", name: text });
+  const studioUrl = (studio) => studio.endpoint.replace(/\/graphql\/?$/, `/studios/${studio.stash_id}`);
   const tileOf = (ref, found, extra) => h(Tile, { key: `${ref.type}${ref.id}`, ...ref, found: found[`${ref.type}:${ref.id}`], ...extra });
 
   const outside = (url, text, title) => h("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: title || url }, text);
@@ -217,7 +217,7 @@
       h("p", null, guess ? h("strong", null, guess.name) : "No guess",
         guess && ` · from ${guessSource(guess)}${guess.sure ? " · sure" : ""}`),
       entry.new_studio && h("p", null, "Its watermark is ",
-        outside(entry.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${entry.new_studio.stash_id}`), entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
+        outside(studioUrl(entry.new_studio), entry.new_studio.name), entry.new_studio.parent ? ` (${entry.new_studio.parent})` : "", ", not in your Stash yet"),
       entry.studio && h("p", { className: "small text-muted" },
         `In Stash: ${entry.studio.name}${entry.studio.host ? " (a host, not a studio)" : ""}`),
       entry.watermark?.length > 1 && h("p", { className: "small text-muted" },
@@ -232,8 +232,7 @@
     if (!items.length) return nothing("No recurring text left unmatched");
     return items.map((line) => h("div", { key: line.key },
       h("p", null, h("strong", null, line.text), ` · in ${line.count} items`,
-        line.new_studio && h(React.Fragment, null, " · the studio ", outside(
-          line.new_studio.endpoint.replace(/\/graphql\/?$/, `/studios/${line.new_studio.stash_id}`), line.new_studio.name),
+        line.new_studio && h(React.Fragment, null, " · the studio ", outside(studioUrl(line.new_studio), line.new_studio.name),
         ", not in your Stash yet")),
       h("div", { className: "stashnet-grid" }, line.examples.slice(0, 4).map((ref) => tileOf(ref, found)))));
   }
@@ -274,7 +273,7 @@
   }
 
   function Preview({ result, found, mode }) {
-    if (result.problem) return h("div", { className: "alert alert-warning" }, explain(result.problem));
+    if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
     if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);
@@ -331,12 +330,12 @@
     const choose = (item) => { setText(""); setMatches([]); onPick(item); };
     return h("div", { className: "stashnet-picker" },
       h("div", { className: "stashnet-field" },
-        types.length > 1 && h("select", {
-          className: "form-control form-control-sm", value: type, "aria-label": "Type",
+        types.length > 1 && h(Form.Control, {
+          as: "select", size: "sm", value: type, "aria-label": "Type",
           onChange: (event) => { setText(""); onType(event.target.value); },
         }, types.map((name) => h("option", { key: name, value: name }, name))),
-        type !== ALL && h("input", {
-          className: "form-control form-control-sm", value: text, "aria-label": "Search or paste a link",
+        type !== ALL && h(Form.Control, {
+          size: "sm", value: text, "aria-label": "Search or paste a link",
           placeholder: "Search or paste a link", onChange: (event) => setText(event.target.value),
         })),
       matches.map((item) => h("button", {
@@ -358,32 +357,32 @@
     return h(Card, null,
       issues.length
         ? issues.map(([name, sub]) => h(Row, { key: name, state: "warn", name, sub, docs: "reference/troubleshooting/" },
-          h(Link, { to: PATH, className: "btn btn-sm btn-secondary" }, "Open StashNet")))
+          h(Button, { as: Link, to: PATH, size: "sm", variant: "secondary" }, "Open StashNet")))
         : h(Row, { state: "ok", name: "Health", value: "No issues" }));
   }
 
   function playgroundTop(state) {
-    if (!state) return h("p", { className: "text-muted" }, "Checking StashNet…");
+    if (!state) return h(Card, null, h(Row, { busy: true, name: "Checking StashNet…" }));
     if (state.failed) return h(Card, null, h(Row, { state: "warn", name: "StashNet can't run", sub: state.failed }));
     return h(Health, { data: state });
   }
 
   function runOutput(run, tab) {
-    if (run?.busy) return h("p", { className: "text-muted" }, "Running…");
+    if (run?.busy) return h(Row, { busy: true, name: "Running…" });
     if (run?.error) return h(Card, null, h(Row, { state: "warn", name: "The call failed", sub: run.error }));
     if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found, mode: run.call.mode });
     if (run?.result && tab === "JSON") {
       return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
     }
     if (run?.result && tab === "Code") return h(Code, { key: run.call.mode, text: snippet(run.call) });
-    return h("p", { className: "text-muted" }, "Press Run to test it");
+    return nothing("Press Run to test it");
   }
 
   function searchInput(text, within, submit, typed, toggle) {
     return h(React.Fragment, null,
       h("form", { onSubmit: (event) => { event.preventDefault(); submit(); } },
-        h("input", {
-          className: "form-control form-control-sm", value: text, "aria-label": "Search words",
+        h(Form.Control, {
+          size: "sm", value: text, "aria-label": "Search words",
           onChange: (event) => typed(event.target.value),
         })),
       // Stash's switches, as on the StashNet page
@@ -407,7 +406,7 @@
     const [picked, setPicked] = React.useState({}); // per test
     const [kinds, setKinds] = React.useState({}); // the type chosen, per test
     const [starts, setStarts] = React.useState({}); // per type, what to test until something is chosen
-    const [text, setText] = React.useState("outdoors");
+    const [text, setText] = React.useState(DEFAULT_TEXT);
     const [within, setWithin] = React.useState(SEARCHED.map(([type]) => type)); // what Search looks in
     const [run, setRun] = React.useState(null);
     const [tab, setTab] = React.useState("Preview");
@@ -463,8 +462,8 @@
 
     const output = runOutput(run, tab);
 
-    const missing = mode === "search" && !within.length;
-    const blocked = unusable || missing || loading || Boolean(run?.busy);
+    const noWithin = mode === "search" && !within.length;
+    const blocked = unusable || noWithin || loading || Boolean(run?.busy);
 
     let input = h("div", { className: "stashnet-query" }, mode === "unmatched" ? "The text read in your library" : "Your ratings");
     if (mode === "search") {

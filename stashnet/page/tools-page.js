@@ -53,22 +53,21 @@
   // a StashNet update: how much is left to read, how the last run went, and its button
   function updateRow(page, { id, name, task, error, label, value, empty, waiting }) {
     const pending = page.checks[id] ? missing(page.checks[id]) : 0;
-    const failed = !page.jobs[task] && error;
+    const lastFailed = !page.jobs[task] && error;
     let state = "ok";
     if (waiting) state = "info";
-    else if (failed) state = "warn";
+    else if (lastFailed) state = "warn";
     else if (pending || empty) state = "run";
     let sub = pending > 0 && `${number(pending)} to read`;
     const busy = page.pending.has(id);
-    if (!page.checks[id] && busy && !failed) { state = "info"; sub = "Checking…"; }
+    if (!page.checks[id] && busy && !lastFailed) { state = "info"; sub = "Checking…"; }
     if (waiting) sub = waiting;
-    else if (failed) sub = `Last run failed: ${failed}`;
-    return h(Row, { state, name, value, sub, busy: busy && !waiting && !failed }, h(TaskButton, {
+    else if (lastFailed) sub = `Last run failed: ${lastFailed}`;
+    return h(Row, { state, name, value, sub, busy: busy && !waiting && !lastFailed }, h(TaskButton, {
       label, job: page.jobs[task], run: () => runTask(task), done: page.reload, disabled: !!waiting,
     }));
   }
 
-  // what the index holds against what it would hold when full: OK when full, info while an update has more to do
   // Text reading's line: "Scenes 788 / 790 · Images 5,616 / 13,226", or how many are read before the checks answer
   function textSummary(page, ocr) {
     const counts = page.checks.text_pending?.counts;
@@ -84,6 +83,7 @@
       value: `${number(count.read)} / ${number(count.total)}` });
   }
 
+  // what the index holds against what it would hold when full: OK when full, info while an update has more to do
   function indexedRow(page, name, n, kind, docs) {
     const total = page.checks.search_pending?.counts?.[kind];
     const busy = page.pending.has("search_pending");
@@ -133,7 +133,7 @@
     const search = data.search;
     return h(Section, { title: "Visual search", docs: "features/content-indexing/" },
       // the same boxes as Performers: Indexes (just your library's for now; shared ones may follow), Steps, Info
-      h(Fold, { name: "Indexes", state: search.scene || search.marker || search.image ? "ok" : "run", summary: "Your library" },
+      h(FoldCard, { title: "Indexes", summary: "Your library" },
         h(Row, { state: search.scene || search.marker || search.image ? "ok" : "run", name: "Your library",
           value: `${number((search.scene || 0) + (search.marker || 0) + (search.image || 0))} items` })),
       h(FoldCard, { title: "Steps", checking: page.checking },

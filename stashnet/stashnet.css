@@ -61,8 +61,6 @@
 .stashnet-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .stashnet-thumb .badge { position: absolute; right: 0.3rem; bottom: 0.3rem; }
 .stashnet-name { margin-top: 0.3rem; overflow-wrap: anywhere; }
-.stashnet-score { height: 4px; margin-top: 0.3rem; background: var(--sn-line); }
-.stashnet-score i { display: block; height: 100%; background: currentColor; }
 .stashnet-query { text-align: center; font-size: 1.1rem; padding: 1.5rem 0; }
 .stashnet-field { display: flex; gap: 0.4rem; }
 .stashnet-within { margin-top: 0.6rem; }
