@@ -81,6 +81,10 @@ See [Configuration](../getting-started/configuration.md#features).
 
 A button says **Queued** until the job is done. Its progress is under **Tasks** at the top.
 
+## Backup
+
+**Back up** writes StashNet's data and settings into one file, and **Restore** brings one into this Stash, matched to its scenes, images and performers. The last restore says how much of the backup this Stash has. See [Moving to a new Stash](backup.md).
+
 ## Items to fix
 
 At the bottom of each column, with a **List** button and the reason under each item.
