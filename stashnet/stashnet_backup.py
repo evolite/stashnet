@@ -302,16 +302,18 @@ def rekey(stash, staging, ids, new, matches, profiles):
 
 
 def report_of(ids, matches, profiles, backup_name):
-    totals = {}
+    totals, pictured = {}, set()  # pictured: performers that had a profile picture
     for line in ids:
         totals[kind_of(line)] = totals.get(kind_of(line), 0) + 1
+        if kind_of(line) == "performer" and line.get("picture"):
+            pictured.add(line["id"])
     matched = {"performer": len(matches["performers"])}
     for item in matches["items"]:
         matched[item.split(":", 1)[0]] = matched.get(item.split(":", 1)[0], 0) + 1
     media = sum(totals.get(k, 0) for k in ("scene", "image"))
     share = sum(matched.get(k, 0) for k in ("scene", "image")) / media if media else 1.0
     return {"backup": backup_name, "at": time.time(), "totals": totals, "matched": matched,
-            "pictures_to_read": matched["performer"] - len(profiles), "enough": share >= MATCHED_ENOUGH}
+            "pictures_to_read": len(set(matches["performers"]) & pictured) - len(profiles), "enough": share >= MATCHED_ENOUGH}
 
 
 def aside(root):
