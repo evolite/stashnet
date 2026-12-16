@@ -636,6 +636,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     problem,      // why performer suggestions don't work, or null
     performers,   // performers with a learned picture
     learned,      // learned pictures
+    faces_from,   // { pictures, scenes, images, folder }: where the learned pictures come from
     people,       // everyone identify can match, performer indexes included
     external,     // [{ site, name, performers, source, version, updated_at }]: source is
                   // 'catalog', 'link' or 'folder'; version is the catalog's, updated_at the index's (Unix time)

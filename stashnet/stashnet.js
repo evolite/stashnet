@@ -1405,13 +1405,22 @@
     return missing(check) ? "info" : "ok";
   }
 
-  function countRow(page, id, name, none) {
+  function countRow(page, id, name, none, about) {
     const check = page.checks[id];
     if (!check) return page.pending.has(id) && h(Row, { busy: true, state: "info", name, value: "Checking…" });
     return h(Row, {
-      state: countState(check), name, sub: !check.total && none, busy: page.pending.has(id),
+      state: countState(check), name, sub: (!check.total && none) || about, busy: page.pending.has(id),
       value: `${number(check.ok)} / ${number(check.total)}`,
     });
+  }
+
+  // the performer gallery's faces, and where they come from
+  function facesLearnedRow(faces) {
+    const from = faces.faces_from;
+    const parts = from && [["profile pictures", from.pictures], ["scenes", from.scenes], ["images", from.images],
+      ["your faces folder", from.folder]].filter(([, n]) => n).map(([what, n]) => `${what} ${number(n)}`);
+    return h(Row, { state: "info", name: "Faces learned", value: number(faces.learned),
+      sub: parts?.length ? `From ${parts.join(" · ")}` : null });
   }
 
   function problemsRow(page, id, name) {
@@ -1490,9 +1499,11 @@
           empty: !data.faces.performers && !learnsNothing })),
       h(Suggestions, { data, save }),
       h(FoldCard, { title: "Info", checking: page.checking },
+        !learnsNothing && facesLearnedRow(data.faces),
         checks.performer_faces && missing(checks.performer_faces) > 0 &&
           h(ItemList, { state: "info", name: "Performers not learned yet", check: checks.performer_faces }),
-        checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with performers")),
+        checks.images_with_performers?.total > 0 && countRow(page, "images_with_performers", "Images with a performer tagged",
+          null, "Stash images: faces are learned from them as from scenes")),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#performer-gallery-is-empty" },
         problemsRow(page, "faces_failed", "Items the performer gallery couldn't read")));
   }

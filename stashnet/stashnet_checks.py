@@ -1,6 +1,7 @@
 """The health checks: what each feature has done and what's left, for the StashNet page (health with checks).
 """
 
+import collections
 import os
 
 import learned
@@ -530,7 +531,11 @@ def health(conn, args=None):
         last = last_update_at(state)
         waiting = state.get("again") and (state.get("edited_at") or 0)  # relaxed: when the last waiting edit came in
         errors = state.get("errors") or {}
+    # where the learned faces come from: profile pictures, scenes, images, your faces folder
+    sources = collections.Counter(str(row.get("key") or "").split(":", 1)[0] for row in with_face)
     faces.update(problem=problem, performers=performers, learned=len(with_face),
+                 faces_from={"pictures": sources["local"], "scenes": sources["scene"], "images": sources["image"],
+                             "folder": sources["folder"]},
                  people=index.manifest["people"] if index else performers,
                  external=[stashnet_sources.external_entry(gallery.root, db) for db in people.summary(gallery.root, core.MODEL)],
                  built_at=gallery.updated_at or None,
