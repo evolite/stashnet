@@ -612,12 +612,29 @@ def index_state(db_dir, model, gallery_mtime=None):
     return manifest, manifest.get("built_from") != now
 
 
+def open_shared(path):
+    """`path` opened to read so that a build may replace it meanwhile, on Windows too (FILE_SHARE_DELETE, which
+    Python's open() leaves out): the reader keeps the file it opened, as on Linux."""
+    if os.name != "nt":
+        return open(path, "rb")
+    import ctypes, msvcrt
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    kernel.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p,
+                                   ctypes.c_uint32, ctypes.c_uint32, ctypes.c_void_p]
+    # GENERIC_READ; share read, write and delete; OPEN_EXISTING; FILE_ATTRIBUTE_NORMAL
+    handle = kernel.CreateFileW(path, 0x80000000, 7, None, 3, 0x80, None)
+    if handle in (None, ctypes.c_void_p(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY), "rb")
+
+
 class PeopleLines:
     """people.jsonl's lines by row: read one at a time through people.lines.i8, or all at once for an index built
     without it. The file stays open, so a build replacing it meanwhile doesn't mix two builds' lines."""
 
     def __init__(self, out, n):
-        self.n, self.file = n, open(os.path.join(out, "people.jsonl"), "rb")
+        self.n, self.file = n, open_shared(os.path.join(out, "people.jsonl"))
         try:
             with open(os.path.join(out, LINES), "rb") as f:
                 data = f.read()
