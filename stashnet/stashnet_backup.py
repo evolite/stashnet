@@ -1,14 +1,22 @@
 """Back up and restore: StashNet's data in one zip, and a restore into another Stash that re-keys every store from the
 old Stash's ids to the new one's, so the updates after it read only what is new.
 
-A backup holds the data folder's stores (search index, text, performer gallery, taste, drop folder) and what each of
-the old Stash's items and performers was (ids.jsonl): a scene's or image's files with their fingerprints, a marker's
-scene, span and tag, a performer's Stash IDs, name and a hash of their picture. The restore asks the new Stash the
-same, matches them (match()), rewrites the stores in a staging folder and swaps it in: a restore that stops before
-the swap leaves the data as it was. What the new Stash doesn't have is dropped from the search index and the text;
-faces and likes are kept (stashnet_gallery dormant ids, search.gone_item).
+A backup, stashnet-backup-<version>-<time>.zip:
+
+  backup.json     what it is: StashNet's version and models, when it was made, the settings (not this machine's), how
+                  many of each kind of item the library had, and what each store holds
+  library.jsonl   one line per item of the old Stash: a scene's or image's files with their fingerprints, a marker's
+                  scene, span and tag, a performer's Stash IDs, name and a hash of their picture
+  stashnet/...    the data folder's stores, laid out as on disk: search index and text, performer gallery, taste,
+                  drop folder, and the list of performer indexes added (they are downloaded again)
+
+The restore lists this Stash's library the same way, matches the two (match()), rewrites the stores in a staging
+folder and swaps it in: a restore that stops before the swap leaves the data as it was. What the new Stash doesn't
+have is dropped from the search index and the text; faces and likes are kept (stashnet_gallery dormant ids,
+search.gone_item).
 """
 
+import collections
 import contextlib
 import hashlib
 import json
@@ -28,24 +36,34 @@ import stashnet_gallery
 import stashnet_duplicates
 import stashnet_reading
 
+# the backup file
 FORMAT = 1
-META, IDS = "backup.json", "ids.jsonl"
 PREFIX = "stashnet-backup-"
-STORES = ("search", "gallery", "taste", "faces")  # the data folder's folders a backup holds
-# Left out: worked out again (lookalikes, duplicates), tried again (retry, failed), copied apart (text.db), locks
+SUMMARY, LIBRARY, DATA = "backup.json", "library.jsonl", "stashnet/"  # DATA: the data folder's files in the zip
+REPORT = "restore.json"  # in the data folder: the last restore's report, for the page
+# what of the data folder a backup holds
+STORES = ("search", "gallery", "taste", "faces")
+EXTERNAL = "external"
+INDEX_LISTS = ("databases.json", "indexes.json", "indexed.json")  # in EXTERNAL: the performer indexes added
+# left out: worked out again (lookalikes, duplicates), tried again (retry, failed), copied apart (text.db), locks
 LEFT_OUT = {"lookalikes", "duplicates.json", "retry.json", "failed.json", "text-retry.json", "text-failed.json",
             "update.lock", "text.lock", textdb.DB, textdb.DB + "-wal", textdb.DB + "-shm"}
-INDEX_LISTS = ("databases.json", "indexes.json", "indexed.json")  # external/: the performer indexes added; downloaded again
 MACHINE_SETTINGS = ("mlUrl", "workers")  # belong to the machine, so a restore keeps this Stash's
+
+# listing the library
 FINGERPRINTS = ("oshash", "md5")  # never phash: different files can share one
+FILE_FIELDS = "path size mod_time fingerprints { type value }"
+LIBRARY_FIELDS = {"scene": f"files {{ {FILE_FIELDS} }}",
+                  "image": f"visual_files {{ ... on ImageFile {{ {FILE_FIELDS} }} ... on VideoFile {{ {FILE_FIELDS} }} }}",
+                  "marker": "seconds end_seconds scene { id } primary_tag { name }"}
+
+# restoring
 MARKER_SLACK = 0.05  # seconds a marker's start and end may differ by
 MATCHED_ENOUGH = 0.5  # fewer of the backup's scenes and images matched: the page says to scan, then restore again
-FILE_FIELDS = "path size mod_time fingerprints { type value }"
-ID_FIELDS = {"scene": f"files {{ {FILE_FIELDS} }}",
-             "image": f"visual_files {{ ... on ImageFile {{ {FILE_FIELDS} }} ... on VideoFile {{ {FILE_FIELDS} }} }}",
-             "marker": "seconds end_seconds scene { id } primary_tag { name }"}
-UPDATE_TASKS = (core.FACE_TASK, core.SEARCH_TASK, core.TEXT_TASK)
+SWAP_TRIES = 10  # seconds a restore waits for other StashNet calls to let go of the data folder (Windows)
 
+
+# --- shared ------------------------------------------------------------------------------------------------------
 
 def folder_of(stash, conn):
     """Where backups go: Stash's backup folder, else <stash config>/stashnet-backups."""
@@ -61,18 +79,19 @@ def plugin_settings(stash):
             or {}).get(core.PLUGIN_ID) or {}
 
 
-def version_tuple(version):
-    return tuple(int(part) for part in str(version).split(".") if part.isdigit())
-
-
 def refuse_while_updating(conn, doing):
-    running = [d.removeprefix("Running plugin task: ") for d, status in core.stash_jobs(conn) or [] if status == "RUNNING"]
-    busy = [task for task in UPDATE_TASKS if task in running]
-    if busy:
-        raise RuntimeError(f"{busy[0]} is running: {doing} once it has ended")
+    if any(status == "RUNNING" and core.is_ours(description) for description, status in core.stash_jobs(conn) or []):
+        raise RuntimeError(f"a StashNet update is running: {doing} once it has ended")
 
 
-def file_id(f):
+def kind_of(entry):
+    """"scene", "image", "marker" or "performer": what a library entry is."""
+    return entry["key"].split(":", 1)[0]
+
+
+# --- the library: what each item is, in a way another Stash can recognise ----------------------------------------
+
+def file_entry(f):
     return {"file": f"{f['path']}#{f.get('size')}#{f.get('mod_time')}",
             "fp": {p["type"]: p["value"] for p in f.get("fingerprints") or [] if p["type"] in FINGERPRINTS}}
 
@@ -87,14 +106,14 @@ def picture_hash(stash, performer):
         return None
 
 
-def library_ids(stash):
-    """What each scene, image, marker and performer of `stash` is, one dict each (see the module's docstring)."""
+def library(stash):
+    """One entry per scene, image, marker and performer of `stash` (see the module's docstring)."""
     for kind in ("scene", "image"):
-        for rows in core.prefetched(stash.pages(kind, ID_FIELDS[kind])):
+        for rows in core.prefetched(stash.pages(kind, LIBRARY_FIELDS[kind])):
             for row in rows:
                 files = row.get("files") or row.get("visual_files") or []
-                yield {"key": f"{kind}:{row['id']}", "files": [file_id(f) for f in files if f and f.get("path")]}
-    for rows in core.prefetched(stash.pages("marker", ID_FIELDS["marker"])):
+                yield {"key": f"{kind}:{row['id']}", "files": [file_entry(f) for f in files if f and f.get("path")]}
+    for rows in core.prefetched(stash.pages("marker", LIBRARY_FIELDS["marker"])):
         for m in rows:
             yield {"key": f"marker:{m['id']}", "scene": f"scene:{(m.get('scene') or {}).get('id')}",
                    "seconds": float(m.get("seconds") or 0), "end": m.get("end_seconds"),
@@ -105,70 +124,12 @@ def library_ids(stash):
                "image_path": p.get("image_path"), "picture": picture_hash(stash, p)}
 
 
-def kind_of(line):
-    return line["key"].split(":", 1)[0]
+# --- backing up ---------------------------------------------------------------------------------------------------
 
-
-def match(old, new):
-    """{"items": {old item: new item}, "files": {old file: new file}, "performers": {old id: new id}} from the
-    library_ids of the backup's Stash (`old`) and this one (`new`). A scene or image matches on any fingerprint of
-    any of its files, the new one's primary file first; a new item is taken once. A marker matches on its scene, span
-    and tag; a performer on a Stash ID, else a unique name."""
-    by_fingerprint = {}
-    for line in new:
-        for n, f in enumerate(line.get("files") or []):
-            for kind, value in f["fp"].items():
-                by_fingerprint.setdefault((kind_of(line), kind, value), []).append((n, line["key"], f["file"]))
-    items, files, taken = {}, {}, set()
-    for line in old:
-        if "files" not in line:
-            continue
-        found = None
-        for f in line["files"]:
-            hits = sorted(hit for kind, value in f["fp"].items() for hit in by_fingerprint.get((kind_of(line), kind, value), []))
-            found = next((key for _, key, _ in hits if key not in taken), None)
-            if found:
-                break
-        if not found:
-            continue
-        items[line["key"]] = found
-        taken.add(found)
-        for f in line["files"]:
-            for kind, value in f["fp"].items():
-                hit = next((nf for _, key, nf in by_fingerprint.get((kind_of(line), kind, value), []) if key == found), None)
-                if hit:
-                    files[f["file"]] = hit
-                    break
-    markers = {}
-    for line in new:
-        if kind_of(line) == "marker":
-            markers.setdefault((line["scene"], line["tag"]), []).append(line)
-    for line in old:
-        if kind_of(line) != "marker" or line["scene"] not in items:
-            continue
-        for candidate in markers.get((items[line["scene"]], line["tag"]), []):
-            same_end = (line["end"] is None) == (candidate["end"] is None) and (
-                line["end"] is None or abs(float(line["end"]) - float(candidate["end"])) <= MARKER_SLACK)
-            if candidate["key"] not in taken and abs(line["seconds"] - candidate["seconds"]) <= MARKER_SLACK and same_end:
-                items[line["key"]] = candidate["key"]
-                taken.add(candidate["key"])
-                break
-    find = stashnet_gallery.performer_finder([line for line in new if kind_of(line) == "performer"])
-    performers, claimed = {}, set()
-    for line in old:
-        if kind_of(line) == "performer":
-            found = find(line)
-            if found is not None and found not in claimed:
-                performers[line["id"]] = found
-                claimed.add(found)
-    return {"items": items, "files": files, "performers": performers}
-
-
-def kept_files(root):
-    """(path in the zip, file) of the data folder's stores, without what LEFT_OUT names and left-overs."""
+def data_files(root):
+    """(path in the data folder, file) of what a backup holds: the stores without LEFT_OUT, and the index lists."""
     for store in STORES:
-        base = os.path.join(root, store)
-        for folder, dirs, names in os.walk(base):
+        for folder, dirs, names in os.walk(os.path.join(root, store)):
             dirs[:] = [d for d in dirs if d not in LEFT_OUT]
             for name in names:
                 if name in LEFT_OUT or ".bak" in name or name.endswith((core.PART, ".lock", ".part.npz")):
@@ -176,9 +137,47 @@ def kept_files(root):
                 path = os.path.join(folder, name)
                 yield os.path.relpath(path, root).replace(os.sep, "/"), path
     for name in INDEX_LISTS:
-        path = os.path.join(root, "external", name)
+        path = os.path.join(root, EXTERNAL, name)
         if os.path.exists(path):
-            yield f"external/{name}", path
+            yield f"{EXTERNAL}/{name}", path
+
+
+def list_library(stash, path):
+    """Writes the library to `path`, one entry a line; returns how many of each kind."""
+    counts = collections.Counter()
+    with open(path, "w", encoding="utf-8") as f:
+        for n, entry in enumerate(library(stash)):
+            counts[kind_of(entry)] += 1
+            f.write(json.dumps(entry) + "\n")
+            if n % 2000 == 0:
+                core.log("p", 0.4 * min(n / max(sum(counts.values()), 1), 1))
+    return dict(counts)
+
+
+def copy_text_db(root, folder):
+    """A consistent copy of the text store in `folder` (SQLite's backup), or None without one."""
+    db = os.path.join(root, "search", textdb.DB)
+    if not os.path.exists(db):
+        return None
+    copy = os.path.join(folder, textdb.DB)
+    with contextlib.closing(sqlite3.connect(db)) as src, contextlib.closing(sqlite3.connect(copy)) as dst:
+        src.backup(dst)
+    return copy
+
+
+def summary(stash, counts, files):
+    """backup.json: what the backup is, for restoring it and for anyone opening the zip."""
+    contents = collections.defaultdict(lambda: {"files": 0, "bytes": 0})
+    for arcname, path in files:
+        store = contents[arcname.split("/", 1)[0]]
+        store["files"] += 1
+        store["bytes"] += os.path.getsize(path)
+    now = time.time()
+    return {"format": FORMAT, "version": core.VERSION, "created": now,
+            "created_at": time.strftime("%Y-%m-%d %H:%M:%S %z", time.localtime(now)),
+            "search_format": search.FORMAT, "clip_model": core.CLIP_MODEL, "face_model": core.MODEL, "rules": core.RULES,
+            "settings": {k: v for k, v in plugin_settings(stash).items() if k not in MACHINE_SETTINGS},
+            "counts": counts, "contents": dict(sorted(contents.items()))}
 
 
 def backup(conn):
@@ -189,28 +188,18 @@ def backup(conn):
     os.makedirs(folder, exist_ok=True)
     name = f"{PREFIX}{core.VERSION}-{time.strftime('%Y%m%d-%H%M%S')}.zip"
     path = os.path.join(folder, name)
-    settings = {k: v for k, v in plugin_settings(stash).items() if k not in MACHINE_SETTINGS}
-    counts = {}
-    with search.update_lock(root), stashnet_reading.text_lock(os.path.join(root, "search")):
+    with tempfile.TemporaryDirectory() as tmp, \
+            search.update_lock(root), stashnet_reading.text_lock(os.path.join(root, "search")):
+        counts = list_library(stash, os.path.join(tmp, LIBRARY))
+        files = list(data_files(root))
+        text_db = copy_text_db(root, tmp)
+        if text_db:
+            files.append((f"search/{textdb.DB}", text_db))
         with zipfile.ZipFile(path + core.PART, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as z:
-            with z.open(IDS, "w", force_zip64=True) as f:
-                for n, line in enumerate(library_ids(stash)):
-                    counts[kind_of(line)] = counts.get(kind_of(line), 0) + 1
-                    f.write((json.dumps(line) + "\n").encode())
-                    if n % 2000 == 0:
-                        core.log("p", 0.4 * min(n / max(sum(counts.values()), 1), 1))
-            for arcname, file in kept_files(root):
-                z.write(file, arcname)
-            text_db = os.path.join(root, "search", textdb.DB)
-            if os.path.exists(text_db):
-                with tempfile.TemporaryDirectory() as tmp:
-                    copy = os.path.join(tmp, textdb.DB)
-                    with contextlib.closing(sqlite3.connect(text_db)) as src, contextlib.closing(sqlite3.connect(copy)) as dst:
-                        src.backup(dst)
-                    z.write(copy, f"search/{textdb.DB}")
-            z.writestr(META, json.dumps({"format": FORMAT, "version": core.VERSION, "search_format": search.FORMAT,
-                                         "clip_model": core.CLIP_MODEL, "face_model": core.MODEL, "rules": core.RULES,
-                                         "created": time.time(), "settings": settings, "counts": counts}))
+            z.writestr(SUMMARY, json.dumps(summary(stash, counts, files), indent=2))
+            z.write(os.path.join(tmp, LIBRARY), LIBRARY)
+            for arcname, file in files:
+                z.write(file, DATA + arcname)
     os.replace(path + core.PART, path)
     core.log("i", f"StashNet backed up to {path} ({os.path.getsize(path) / 1e6:.0f} MB)")
     return {"backup": name, "folder": folder, "size": os.path.getsize(path), "counts": counts}
@@ -227,39 +216,128 @@ def backups(conn):
             if name.startswith(PREFIX) and name.endswith(".zip"):
                 with contextlib.suppress(OSError, ValueError, KeyError, zipfile.BadZipFile):
                     with zipfile.ZipFile(os.path.join(folder, name)) as z:
-                        meta = json.loads(z.read(META))
+                        about = json.loads(z.read(SUMMARY))
                     found.append({"backup": name, "size": os.path.getsize(os.path.join(folder, name)),
-                                  "created": meta.get("created"), "version": meta.get("version"),
-                                  "counts": meta.get("counts") or {}})
+                                  "created": about.get("created"), "version": about.get("version"),
+                                  "counts": about.get("counts") or {}})
     found.sort(key=lambda b: -(b["created"] or 0))
     report = None
     with contextlib.suppress(OSError, ValueError):
-        with open(os.path.join(core.data_dir(conn), "restore.json")) as f:
+        with open(os.path.join(core.data_dir(conn), REPORT)) as f:
             report = json.load(f)
     return {"folder": folder, "backups": found, "restored": report}
 
 
+# --- matching the backup's library to this Stash's ----------------------------------------------------------------
+
+def match_media(old, new):
+    """({old item: new item}, {old file: new file}) of scenes and images: a match on any fingerprint of any of its
+    files, the new one's primary file first; a new item is taken once (copies: the first)."""
+    by_fingerprint = collections.defaultdict(list)
+    for entry in new:
+        for n, f in enumerate(entry.get("files") or []):
+            for fp in f["fp"].items():
+                by_fingerprint[(kind_of(entry), *fp)].append((n, entry["key"], f["file"]))
+    items, files, taken = {}, {}, set()
+    for entry in old:
+        if "files" not in entry:
+            continue
+        kind = kind_of(entry)
+        hits = lambda f: sorted(hit for fp in f["fp"].items() for hit in by_fingerprint[(kind, *fp)])
+        found = next((key for f in entry["files"] for _, key, _ in hits(f) if key not in taken), None)
+        if not found:
+            continue
+        items[entry["key"]] = found
+        taken.add(found)
+        for f in entry["files"]:
+            same = next((new_file for _, key, new_file in hits(f) if key == found), None)
+            if same:
+                files[f["file"]] = same
+    return items, files
+
+
+def match_markers(old, new, items):
+    """{old marker: new marker}: one on the matched scene with the same tag, start and end (within MARKER_SLACK)."""
+    near = lambda a, b: (a is None) == (b is None) and (a is None or abs(float(a) - float(b)) <= MARKER_SLACK)
+    candidates = collections.defaultdict(list)
+    for entry in new:
+        if kind_of(entry) == "marker":
+            candidates[(entry["scene"], entry["tag"])].append(entry)
+    markers, taken = {}, set()
+    for entry in old:
+        if kind_of(entry) != "marker" or entry["scene"] not in items:
+            continue
+        found = next((c["key"] for c in candidates[(items[entry["scene"]], entry["tag"])]
+                      if c["key"] not in taken and near(entry["seconds"], c["seconds"]) and near(entry["end"], c["end"])),
+                     None)
+        if found:
+            markers[entry["key"]] = found
+            taken.add(found)
+    return markers
+
+
+def match_performers(old, new):
+    """{old performer id: new performer id}: a Stash ID, else a name only one performer has (performer_finder)."""
+    find = stashnet_gallery.performer_finder([entry for entry in new if kind_of(entry) == "performer"])
+    performers, taken = {}, set()
+    for entry in old:
+        if kind_of(entry) == "performer":
+            found = find(entry)
+            if found is not None and found not in taken:
+                performers[entry["id"]] = found
+                taken.add(found)
+    return performers
+
+
+def match(old, new):
+    """{"items": {old item: new item}, "files": {old file: new file}, "performers": {old id: new id}} from the
+    backup's library (`old`) and this Stash's (`new`)."""
+    items, files = match_media(old, new)
+    items.update(match_markers(old, new, items))
+    return {"items": items, "files": files, "performers": match_performers(old, new)}
+
+
+# --- restoring ----------------------------------------------------------------------------------------------------
+
+def version_tuple(version):
+    return tuple(int(part) for part in str(version).split(".") if part.isdigit())
+
+
+def find_backup(conn, stash, args):
+    """The backup file to restore: `backup` from the backup folder, the newest without it."""
+    folder = folder_of(stash, conn)
+    name = os.path.basename(str(args.get("backup") or ""))
+    if not name:
+        found = backups(conn)["backups"]
+        if not found:
+            raise RuntimeError(f"there's no StashNet backup in {folder}")
+        name = found[0]["backup"]
+    path = os.path.join(folder, name)
+    if not os.path.isfile(path):
+        raise RuntimeError(f"{name} isn't in {folder}")
+    return path
+
+
 def unpack(path, target):
-    """Unpacks the backup at `path` into `target`; returns (backup.json, ids)."""
+    """Unpacks the backup at `path`: its data into the data folder `target`. Returns (backup.json, library)."""
     with zipfile.ZipFile(path) as z:
         try:
-            meta = json.loads(z.read(META))
+            about = json.loads(z.read(SUMMARY))
         except KeyError:
             raise ValueError("this file isn't a StashNet backup") from None
-        if meta.get("format") != FORMAT or version_tuple(meta.get("version")) > version_tuple(core.VERSION):
-            raise ValueError(f"this backup is from StashNet {meta.get('version')}: update StashNet first, then restore it")
+        if about.get("format") != FORMAT or version_tuple(about.get("version")) > version_tuple(core.VERSION):
+            raise ValueError(f"this backup is from StashNet {about.get('version')}: update StashNet first, then restore it")
         for member in z.infolist():
-            name = os.path.normpath(member.filename)
-            if member.is_dir() or name in (META, IDS):
-                continue
-            if name.startswith(("..", os.sep)) or os.path.isabs(name) or name.split(os.sep)[0] not in (*STORES, "external"):
+            name = os.path.normpath(member.filename.removeprefix(DATA))
+            if member.is_dir() or not member.filename.startswith(DATA) or name.startswith(("..", os.sep)) \
+                    or os.path.isabs(name) or name.split(os.sep)[0] not in (*STORES, EXTERNAL):
                 continue
             os.makedirs(os.path.dirname(os.path.join(target, name)), exist_ok=True)
             with z.open(member) as src, open(os.path.join(target, name), "wb") as dst:
                 shutil.copyfileobj(src, dst)
-        with z.open(IDS) as f:
-            ids = [json.loads(line) for line in f if line.strip()]
-    return meta, ids
+        with z.open(LIBRARY) as f:
+            old = [json.loads(line) for line in f if line.strip()]
+    return about, old
 
 
 def restore_settings(stash, saved):
@@ -270,49 +348,46 @@ def restore_settings(stash, saved):
                 {"p": core.PLUGIN_ID, "s": merged})
 
 
-def same_pictures(stash, old, new, performers):
+def same_pictures(old, new, performers):
     """{old performer id: new profile picture url} of the matched performers whose picture is the same."""
-    hashes = {line["id"]: line.get("picture") for line in old if kind_of(line) == "performer"}
-    by_id = {line["id"]: line for line in new if kind_of(line) == "performer"}
+    hashes = {entry["id"]: entry.get("picture") for entry in old if kind_of(entry) == "performer"}
+    by_id = {entry["id"]: entry for entry in new if kind_of(entry) == "performer"}
     return {pid: by_id[new_id]["image_path"] for pid, new_id in performers.items()
             if hashes.get(pid) and by_id[new_id].get("picture") == hashes[pid]}
 
 
-def rekey(stash, staging, ids, new, matches, profiles):
+def rekey(stash, staging, old, matches, profiles):
     """Rewrites the unpacked stores in `staging` (a data folder) for this Stash."""
     items = matches["items"]
     index = search.Index(core.np, staging, core.CLIP_MODEL)
     if index.segments:
         sources = {item: src for kind in search.TYPES for _, page in stash.search_source_pages(kind)
                    for item, (src, _) in page}
-        index.remap({old: (n, sources[n]) for old, n in items.items() if n in sources})
+        index.remap({was: (now, sources[now]) for was, now in items.items() if now in sources})
     folder = os.path.join(staging, "search")
     if os.path.exists(os.path.join(folder, textdb.DB)):
         sources = {code: source[0] for kind in core.TEXT_TYPES for _, page in stash.text_source_pages(kind)
                    for code, source in page}
         with textdb.TextStore(folder) as store:
-            store.remap({old: (n, sources[n]) for old, n in items.items() if n in sources})
+            store.remap({was: (now, sources[now]) for was, now in items.items() if now in sources})
     stashnet_duplicates.remap_caches(folder, matches["files"], items)
     stashnet_taste.remap(os.path.join(staging, stashnet_taste.TASTE_DIR), items)
     gallery = stashnet_gallery.Gallery({"Dir": os.path.dirname(staging)})
     if gallery.rows:
-        dormant = {line["id"]: stashnet_gallery.dormant_id(line) for line in ids
-                   if kind_of(line) == "performer" and line["id"] not in matches["performers"]}
+        dormant = {entry["id"]: stashnet_gallery.dormant_id(entry) for entry in old
+                   if kind_of(entry) == "performer" and entry["id"] not in matches["performers"]}
         stashnet_gallery.remap(gallery, items, matches["performers"], dormant, profiles)
 
 
-def report_of(ids, matches, profiles, backup_name):
-    totals, pictured = {}, set()  # pictured: performers that had a profile picture
-    for line in ids:
-        totals[kind_of(line)] = totals.get(kind_of(line), 0) + 1
-        if kind_of(line) == "performer" and line.get("picture"):
-            pictured.add(line["id"])
-    matched = {"performer": len(matches["performers"])}
-    for item in matches["items"]:
-        matched[item.split(":", 1)[0]] = matched.get(item.split(":", 1)[0], 0) + 1
-    media = sum(totals.get(k, 0) for k in ("scene", "image"))
-    share = sum(matched.get(k, 0) for k in ("scene", "image")) / media if media else 1.0
-    return {"backup": backup_name, "at": time.time(), "totals": totals, "matched": matched,
+def report_of(old, matches, profiles, backup_name):
+    """What the page shows of a restore: how many of each kind the backup had and this Stash matched."""
+    totals = collections.Counter(kind_of(entry) for entry in old)
+    matched = collections.Counter(item.split(":", 1)[0] for item in matches["items"])
+    matched["performer"] = len(matches["performers"])
+    pictured = {entry["id"] for entry in old if kind_of(entry) == "performer" and entry.get("picture")}
+    media = totals["scene"] + totals["image"]
+    share = (matched["scene"] + matched["image"]) / media if media else 1.0
+    return {"backup": backup_name, "at": time.time(), "totals": dict(totals), "matched": dict(matched),
             "pictures_to_read": len(set(matches["performers"]) & pictured) - len(profiles), "enough": share >= MATCHED_ENOUGH}
 
 
@@ -324,9 +399,6 @@ def aside(root):
         n += 1
         path = f"{base}-{n}"
     return path
-
-
-SWAP_TRIES = 10  # seconds a restore waits for other StashNet calls to let go of the data folder (Windows)
 
 
 def swap(root, staging):
@@ -353,33 +425,24 @@ def restore(conn, args, reconfigure):
     folder and swaps it in; StashNet's data before it is kept beside it as stashnet.before-restore-<time>."""
     refuse_while_updating(conn, "restore")
     stash, root = core.Stash(conn), core.data_dir(conn)
-    folder = folder_of(stash, conn)
-    name = os.path.basename(str(args.get("backup") or ""))
-    if not name:
-        found = backups(conn)["backups"]
-        if not found:
-            raise RuntimeError(f"there's no StashNet backup in {folder}")
-        name = found[0]["backup"]
-    path = os.path.join(folder, name)
-    if not os.path.isfile(path):
-        raise RuntimeError(f"{name} isn't in {folder}")
+    path = find_backup(conn, stash, args)
     parent = root + ".restoring"
     shutil.rmtree(parent, ignore_errors=True)  # a restore that stopped before its swap
     staging = os.path.join(parent, core.DATA_DIR)
     os.makedirs(staging)
     try:
-        core.log("i", f"restoring StashNet from {name}")
-        meta, ids = unpack(path, staging)
-        restore_settings(stash, meta.get("settings") or {})
+        core.log("i", f"restoring StashNet from {os.path.basename(path)}")
+        about, old = unpack(path, staging)
+        restore_settings(stash, about.get("settings") or {})
         reconfigure(staging)  # the restored settings, with the features as the backup's stores have them
         core.log("p", 0.3)
-        new = list(library_ids(stash))
-        matches = match(ids, new)
-        profiles = same_pictures(stash, ids, new, matches["performers"])
+        new = list(library(stash))
+        matches = match(old, new)
+        profiles = same_pictures(old, new, matches["performers"])
         core.log("p", 0.6)
-        rekey(stash, staging, ids, new, matches, profiles)
-        report = report_of(ids, matches, profiles, name)
-        with open(os.path.join(staging, "restore.json"), "w") as f:
+        rekey(stash, staging, old, matches, profiles)
+        report = report_of(old, matches, profiles, os.path.basename(path))
+        with open(os.path.join(staging, REPORT), "w") as f:
             json.dump(report, f)
         # an update writing now ends first; the locks are let go before the swap, as their files are in the folder
         # it moves (Windows can't move a folder with a file open in it)
