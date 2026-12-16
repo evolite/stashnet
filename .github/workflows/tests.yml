@@ -53,6 +53,7 @@ jobs:
           python tests/test_overlays.py
           python tests/test_profile.py
           python tests/test_index.py
+          python tests/test_backup.py
           python kit/sync.py --js stashnet/page/core.js --css stashnet/stashnet.css --prefix stashnet --var sn --client stashnet/page/core.js --check
           python kit/build_page.py stashnet/stashnet.js --check
           python kit/file_limits.py
