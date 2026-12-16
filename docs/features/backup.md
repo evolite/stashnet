@@ -1,54 +1,69 @@
 # Moving to a new Stash
 
-A big library holds a lot of StashNet's work: the search index, text read from your scenes and images, the performers it learned and what For you knows you like. **Backup** takes all of it to another Stash, so you don't start again.
+StashNet's search index, read text, learned performers and For you likes can take days to build on a big library. A backup takes them to another Stash, so you don't build them again.
 
-A new Stash gives your files new ids, even when they are the same files. Restoring matches each of StashNet's items to the new Stash's by its files, so the first updates after it read only what's new.
+**In short:**
+
+1. **[Back up](#back-up)** on your old Stash.
+2. **Copy the file** into the new Stash's backup folder.
+3. **[Restore](#restore)** on the new Stash.
+
+The first updates after that read only what the old Stash didn't have.
 
 ## Back up
 
-On **Tools → StashNet**, click **Back up**, under **StashNet tasks** with the updates. It's also under **Settings → Tasks → Plugin Tasks → Back up StashNet**. Back up while your old Stash still runs and has your library: the backup reads each item's files from it.
+On your **old** Stash, while it still runs with your library:
 
-The backup is one zip file in Stash's backup folder (**Settings → System → Backup directory**), or in `stashnet-backups` next to Stash's config when none is set. It holds:
+1. Let **Scan** and any StashNet update finish. A backup doesn't start while an update runs.
+2. On **Settings → Tools → StashNet**, click **Back up**. It's in the **StashNet tasks** row at the top, and in the **Backup** section. You can also run it from **Settings → Tasks → Plugin Tasks → Back up StashNet**.
 
-- the search index and the text read,
-- the performer gallery, faces you added from a folder included,
-- your likes for For you,
-- StashNet's settings,
-- which performer indexes you added (not the indexes themselves: they download again).
-
-Work StashNet does again by itself isn't in it: look-alike lists, duplicate groups and caches.
-
-### Before you back up
-
-- **Where the file goes.** The page shows the folder as Stash sees it. When Stash runs in Docker or Podman, that is a path inside the container, such as `/root/.stash/stashnet-backups`: find the folder it's mapped to on the host, as that's where you'll pick the file up. A backup folder set in Stash that isn't mapped to a volume keeps the backup inside the container, and it's lost when the container is made again.
-- **No download button.** The backup is written on the machine Stash runs on, not the one your browser is on. To move it, you need to reach that folder: a network share, SSH, or the folder on the host.
-- **Free space.** A backup is about as big as StashNet's data folder (`stashnet` next to Stash's config), as the search index barely compresses. Restoring needs about twice that on the new machine: the restored data, and what StashNet had before, kept beside it.
-- **Let updates finish.** A backup isn't made while Update performer gallery, Update search index or Read text runs. Let Scan finish too, so everything in your library is in it.
-- **Not needed:** the ML server, and your media drives. Each file's fingerprint comes from Stash's database.
+The backup is one zip file, `stashnet-backup-<version>-<date>.zip`, in Stash's backup folder. That's the folder set in **Settings → System → Backup directory path**; without one, it's `stashnet-backups` next to Stash's config. The **Backup** section shows the path.
 
 !!! warning "Keep it private"
     A backup holds your file paths, performer names and the faces StashNet learned. Treat it like your Stash database.
 
+### What's in it
+
+| In the backup | Not in it (StashNet makes or downloads it again) |
+|---|---|
+| Search index and read text | Performer indexes you added: only the list, they download again |
+| Performer gallery, faces from your folder included | Look-alikes, duplicate groups, caches |
+| Likes for For you | |
+| StashNet's settings | |
+
+Neither your media nor the ML server is needed: each file's fingerprint comes from Stash's database.
+
+## Move the file
+
+The backup is written on the machine Stash runs on, not the one your browser is on, and there's no download button. Copy it to the new Stash's backup folder with whatever reaches both: a network share, SSH, or the folder itself.
+
+- **Docker or Podman:** the path the page shows is inside the container (such as `/root/.stash/stashnet-backups`). Use the host folder it's mapped to. A backup folder that isn't on a mapped volume is lost when the container is recreated.
+- **Size:** about as big as StashNet's data folder (`stashnet` next to Stash's config). Restoring needs about twice that free: the restored data, and what StashNet had before.
+
 ## Restore
 
-1. Set up the new Stash with your library and let **Scan** finish. Importing your old Stash's metadata first (Settings → Tasks → Import) also brings back performers and markers, so their faces and markers match too.
-2. Install StashNet and copy the backup into the new Stash's backup folder (on the host, the folder mapped to it), or `stashnet-backups` next to its config.
-3. On **Tools → StashNet**, under **Backup**, click **Restore** next to the backup.
+On your **new** Stash:
 
-Restoring replaces StashNet's data on this Stash. What StashNet had before is kept beside it, in a `stashnet.before-restore` folder, until you delete it. Your settings come back too, except the ML server address and Workers, which belong to this machine.
+1. Add your library and let **Scan** finish. To bring performers and markers across too, import your old Stash's metadata first (**Settings → Tasks → Export** on the old one, **Import** on the new one).
+2. Install StashNet.
+3. Copy the backup into the backup folder (see [Move the file](#move-the-file)).
+4. On **Settings → Tools → StashNet**, open **Backups** and click **Restore** next to the backup, then confirm. Without a backup in the folder, Restore is greyed out with **No backups found**.
+5. When it's done, run the updates, or let Auto-update do it. They read only what's new.
 
-When it's done, **Last restore** shows how much of the backup this Stash has, such as "1,200 of 1,250 scenes". Then run the updates as usual: they read only what's new.
+**Last restore** then shows how much of the backup this Stash has, such as "1,200 of 1,250 scenes". If fewer than half of the scenes and images matched, let Scan finish and restore again from the same backup.
+
+Restoring replaces StashNet's data on this Stash. What it had before is kept in a `stashnet.before-restore-<date>` folder next to Stash's config; delete it once everything works. Your settings come back too, except the ML server address and Workers, which stay as this machine has them.
 
 ### What comes back
 
-| | When the new Stash has it | When it doesn't |
+| | The new Stash has it | The new Stash doesn't |
 |---|---|---|
-| Scenes, images, markers in the search index and text | kept | left out |
-| A performer's faces | kept, even from scenes that are gone | kept aside, and back when that performer is added |
-| Likes for For you | kept | kept, as for items you deleted |
+| A scene, image or marker in search and text | kept | left out |
+| A performer's faces | kept, even from scenes that are gone | kept aside, back once that performer is added |
+| Likes for For you | kept | kept |
 
-Scenes and images are matched by their files' fingerprints, so a library on another drive or folder still matches. Both Stashes need the same fingerprints for videos: oshash, which Stash makes by default, or MD5 when you turned it on (**Settings → System → Calculate MD5 checksums**). Markers match by their scene, start, end and tag. Performers match by their StashDB (or other stash-box) id, else by a name only one performer has. A performer whose picture changed is read again.
+### How items are matched
 
-If fewer than half of the backup's scenes and images are in this Stash, the page says so: let Scan finish, then restore again from the same backup.
-
-Once the new Stash works, delete the `stashnet.before-restore` folder next to Stash's config to free its space.
+- **Scenes and images:** by their files' fingerprints, so a library in another folder or on another drive still matches. Both Stashes must use the same fingerprint for videos: oshash (Stash's default), or MD5 if you turned on **Settings → System → Calculate MD5 checksums**.
+- **Markers:** by their scene, start, end and tag.
+- **Performers:** by their StashDB (or other stash-box) ID, else by a name only one performer has. A performer whose picture changed is read again.

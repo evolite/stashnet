@@ -83,7 +83,11 @@ A button says **Queued** until the job is done. Its progress is under **Tasks** 
 
 ## Backup
 
-**Back up** writes StashNet's data and settings into one file, and **Restore** brings one into this Stash, matched to its scenes, images and performers. The last restore says how much of the backup this Stash has. See [Moving to a new Stash](backup.md).
+- **Back up** writes StashNet's data and settings into one file in Stash's backup folder.
+- **Restore** brings a backup from another Stash into this one, matched to its scenes, images and performers. It's greyed out until a backup is in the folder.
+- **Last restore** says how much of the backup this Stash has.
+
+See [Moving to a new Stash](backup.md).
 
 ## Items to fix
 
