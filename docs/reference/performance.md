@@ -98,6 +98,7 @@ For developers: create an empty file `profile.on` in `<stash config>/stashnet/`,
 - **What's in a line:** the mode and its arguments, the seconds the call took, the seconds its process ran (Python starting and imports too), its peak memory (`peak_mb`), and the 15 slowest functions, counted with what they called (`total`) and on their own (`own`).
 - **Cost:** calls run a little slower while it's on. Delete `profile.on` when done.
 - **Size:** past 20 MB the log moves to `profile.jsonl.1`.
+- **Reading it:** from a copy of the repo, `python3 tools/profile_calls.py on`, `off` and `status` turn it on and off, and `report` sums the log up: each mode's calls and seconds (median, 95th percentile, slowest), its process's seconds and peak memory, and the functions that took longest across those calls, with time spent waiting (on Stash, the ML server, a lock) marked. `--mode`, `--since` and `--last` choose the calls; `--dir` is the data folder when it isn't found.
 
 ## How it got faster
 
