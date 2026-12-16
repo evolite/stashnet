@@ -37,11 +37,18 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Install numpy and pyflakes
-        run: pip install "numpy>=2,<3" pyflakes
+      - name: Install numpy, pyflakes and PyYAML
+        run: pip install "numpy>=2,<3" pyflakes pyyaml
 
       - name: Test
+        # every check runs, so one run shows all that fail
         run: |
+          failed=()
+          while read -r check; do
+            echo "::group::$check"
+            $check < /dev/null || failed+=("$check")
+            echo "::endgroup::"
+          done <<'CHECKS'
           python tests/test_filelock.py
           python tests/test_plugin.py
           python tests/test_people.py
@@ -63,3 +70,6 @@ jobs:
           python tests/test_page.py
           python tests/test_rules.py
           python tests/test_streaming.py
+          CHECKS
+          for check in "${failed[@]}"; do echo "::error::failed: $check"; done
+          [ ${#failed[@]} -eq 0 ]
