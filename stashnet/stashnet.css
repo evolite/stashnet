@@ -2,7 +2,7 @@
    every rule uses only those, never a raw colour. */
 /* stash-tool-kit: start (kit/tool-kit.css of the StashNet repo, copied by kit/sync.py: edit it there, not here) */
 :root {
-  --sn-accent: currentColor; --sn-muted: currentColor; --sn-card: transparent; --sn-line: rgba(128, 128, 128, 0.3);
+  --sn-accent: currentColor; --sn-accent-text: #fff; --sn-muted: currentColor; --sn-card: transparent; --sn-line: rgba(128, 128, 128, 0.3);
   --sn-radius: 0.25rem; --sn-success: #0f9960; --sn-warning: #d9822b; --sn-danger: #db3737;
   --sn-hover: rgba(128, 128, 128, 0.08); --sn-active: rgba(128, 128, 128, 0.12);
 }

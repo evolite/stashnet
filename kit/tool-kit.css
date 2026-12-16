@@ -4,7 +4,7 @@
    text classes into --kit-* variables, since themes style those rather than Bootstrap's variables. Their fallbacks
    are here, in one place, for anything drawn before readTheme or outside the page; no rule uses a raw colour. */
 :root {
-  --kit-accent: currentColor; --kit-muted: currentColor; --kit-card: transparent; --kit-line: rgba(128, 128, 128, 0.3);
+  --kit-accent: currentColor; --kit-accent-text: #fff; --kit-muted: currentColor; --kit-card: transparent; --kit-line: rgba(128, 128, 128, 0.3);
   --kit-radius: 0.25rem; --kit-success: #0f9960; --kit-warning: #d9822b; --kit-danger: #db3737;
   --kit-hover: rgba(128, 128, 128, 0.08); --kit-active: rgba(128, 128, 128, 0.12);
 }
