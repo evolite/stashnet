@@ -1472,7 +1472,7 @@
         !learnsNothing && generatedRow(page, "scene_covers", "Scene covers", { covers: true }, "scanGenerateCovers"),
         readsPreviews && generatedRow(page, "scene_previews", "Scene previews", { previews: true }, "scanGeneratePreviews"),
         readsPreviews && checks.clip_previews?.total > 0 &&
-          generatedRow(page, "clip_previews", "Clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
+          generatedRow(page, "clip_previews", "Image clip previews", { clipPreviews: true }, "scanGenerateClipPreviews"),
         updateRow(page, { id: "faces_pending", name: "Performer gallery", task: "Update performer gallery",
           error: data.faces.task_error, label: "Update performers",
           value: learnsNothing ? "Performer indexes only" : `${number(data.faces.performers)} performers`,

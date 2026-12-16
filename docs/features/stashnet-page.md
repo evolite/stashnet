@@ -53,7 +53,7 @@ See [Configuration](../getting-started/configuration.md#features).
 |---|---|
 | **Indexes** | The performer indexes StashNet matches against: your library, the indexes you added, and folders unzipped into `<stash config>/stashnet/external/`. Paste the web address of an index `.zip` or a [catalog](../developers/index-format.md#catalog) and press **Add**. A catalog lists its indexes to **Add**, with version and date, and keeps them up to date. For a local `.zip`, the box says which folder to unzip it into. **Remove** deletes an index added by link or from a catalog (or a catalog with its indexes), after you confirm. |
 | **Scene covers** | **Generate missing**, and **Turn on** for new scenes. |
-| **Scene previews**, **Clip previews** | With Performers **Low** or **Medium**, the performer update reads these instead of your video files. **Generate missing**, and **Turn on** for new files. Clip previews show only when you have clips. |
+| **Scene previews**, **Image clip previews** | With Performers **Low** or **Medium**, the performer update reads these instead of your video files. **Generate missing**, and **Turn on** for new files. Image clip previews show only when you have clips (video files under Images). |
 | **Performer gallery** | **Update performers**. With **Indexes only**, it reads nothing and only keeps the performer indexes up to date. |
 | **Match threshold** | Under **Suggestions**: **More names** or **Surer names**. See [Choosing a match threshold](../getting-started/configuration.md#choosing-a-match-threshold). |
 | **Suggest genders** | Under **Suggestions**: the genders suggested. People whose gender isn't known are always suggested. |
