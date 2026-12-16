@@ -1,6 +1,6 @@
 # Moving to a new Stash
 
-StashNet's search index, read text, learned performers and For you likes can take days to build on a big library. A backup takes them to another Stash, so you don't build them again.
+StashNet's search index, read text, learned performers and what For you has learned you like can take days to build on a big library. A backup takes them to another Stash, so you don't build them again.
 
 **In short:**
 
@@ -9,6 +9,9 @@ StashNet's search index, read text, learned performers and For you likes can tak
 3. **[Restore](#restore)** on the new Stash.
 
 The first updates after that read only what the old Stash didn't have.
+
+!!! note "Your media isn't copied"
+    A backup holds only StashNet's own data about your library, not your videos, images or Stash's database. The new Stash needs your media and its own scan; to move Stash itself, use Stash's own backup and export.
 
 !!! note "Your media isn't copied"
     A backup holds only StashNet's own data about your library, not your videos, images or Stash's database. The new Stash needs your media and its own scan; to move Stash itself, use Stash's own backup and export.
@@ -31,7 +34,7 @@ The backup is one zip file, `stashnet-backup-<version>-<date>.zip`, in Stash's b
 |---|---|
 | Search index and read text | Performer indexes you added: only the list, they download again |
 | Performer gallery, faces from your folder included | Look-alikes, duplicate groups, caches |
-| Likes for For you | |
+| What For you has learned you like | |
 | StashNet's settings | |
 
 Neither your media nor the ML server is needed: each file's fingerprint comes from Stash's database.
@@ -63,7 +66,7 @@ Restoring replaces StashNet's data on this Stash. What it had before is kept in 
 |---|---|---|
 | A scene, image or marker in search and text | kept | left out |
 | A performer's faces | kept, even from scenes that are gone | kept aside, back once that performer is added |
-| Likes for For you | kept | kept |
+| What For you has learned you like | kept | kept |
 
 ### How items are matched
 
