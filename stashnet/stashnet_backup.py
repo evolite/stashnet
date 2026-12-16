@@ -324,6 +324,27 @@ def aside(root):
     return path
 
 
+SWAP_TRIES = 10  # seconds a restore waits for other StashNet calls to let go of the data folder (Windows)
+
+
+def swap(root, staging):
+    """Puts `staging` in the data folder's place, the data from before beside it (aside()). On Windows a call that
+    has a file open in the data folder (a search, an identify) holds the move up: tried for SWAP_TRIES seconds, then
+    the data is left as it was."""
+    before = aside(root) if os.path.exists(root) else None
+    for _ in range(SWAP_TRIES):
+        try:
+            if before and os.path.exists(root):
+                os.replace(root, before)
+            os.replace(staging, root)
+            return
+        except PermissionError:
+            time.sleep(1)
+    if before and not os.path.exists(root):
+        os.replace(before, root)
+    raise RuntimeError("another StashNet call is using its data, so it couldn't be replaced: try Restore again")
+
+
 def restore(conn, args, reconfigure):
     """Task "Restore StashNet": `backup` (a file in the backup folder; the newest without it). Restores the settings
     (keeping this machine's MACHINE_SETTINGS; then reconfigure(data folder)), re-keys the stores for this Stash in a staging
@@ -358,10 +379,11 @@ def restore(conn, args, reconfigure):
         report = report_of(ids, matches, profiles, name)
         with open(os.path.join(staging, "restore.json"), "w") as f:
             json.dump(report, f)
+        # an update writing now ends first; the locks are let go before the swap, as their files are in the folder
+        # it moves (Windows can't move a folder with a file open in it)
         with search.update_lock(root), stashnet_reading.text_lock(os.path.join(root, "search")):
-            if os.path.exists(root):
-                os.replace(root, aside(root))
-            os.replace(staging, root)
+            pass
+        swap(root, staging)
     finally:
         shutil.rmtree(parent, ignore_errors=True)
     with contextlib.suppress(Exception):  # the next update builds it if this fails
