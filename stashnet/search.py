@@ -41,6 +41,9 @@ FORMAT = 2
 TYPES = ("marker", "image", "scene")
 KIND = {t: n for n, t in enumerate(TYPES)}
 ID_BITS = 40
+# Items a restored backup knows but this Stash doesn't have keep their old id plus GONE_ID: still a valid key, never
+# one of this Stash's items (stashnet_backup)
+GONE_ID = 1 << 39
 CHUNK = 1 << 16  # rows scored at a time across all scan threads (200 MB as float32), so memory stays flat
 THREADS = 1  # scan threads, set from the Workers setting; more than MAX_THREADS only waits on memory
 MAX_THREADS = 4
@@ -90,6 +93,13 @@ def item_code(item):
     """The code of an item key ("scene:12" or "scene:12@31.5")."""
     kind, item_id, _ = parse_key(item)
     return code_of(kind, item_id)
+
+
+def gone_item(item):
+    """The key a restored backup's `item` keeps when this Stash doesn't have it: its old id plus GONE_ID, so it counts
+    as a deleted item and never stands for another."""
+    kind, _, item_id = item.partition(":")
+    return f"{kind}:{int(item_id) + GONE_ID}" if item_id.isdigit() else item
 
 
 def src_hash(src):
@@ -646,6 +656,37 @@ class Index:
             grouped.setdefault(item, (r[1], []))[1].append((r[0], r[2], r[3] if len(r) > 3 else None))
         self.segments = []
         self.update([(item, src, frames) for item, (src, frames) in grouped.items()])
+
+    def remap(self, mapping):
+        """Re-keys the index for another Stash: `mapping` {old item key: (new item key, new src)}; the items not in it
+        are dropped. Vectors are copied as they are, a chunk at a time, into one segment; the new src is stored so
+        the next update sees the item unchanged."""
+        np = self.np
+        wanted = {item_code(old): new for old, new in mapping.items()}
+
+        def parts():
+            for seg in self.segments:
+                for g0, g1 in seg.chunks():
+                    new = [wanted.get(int(code)) if alive else None
+                           for code, alive in zip(seg.gcodes[g0:g1], seg.alive[g0:g1])]
+                    kept = np.array([n is not None for n in new], bool)
+                    if not kept.any():
+                        continue
+                    a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+                    lengths = seg.ends[g0:g1] - seg.starts[g0:g1]
+                    rows = np.repeat(kept, lengths)
+                    lines = []
+                    for line, n in zip(seg.raw_lines(g0, g1), new):
+                        if n is not None:
+                            lines.append({**json.loads(line), "key": n[0], "src": n[1]})
+                    codes = np.repeat(np.array([item_code(n[0]) for n in new if n is not None], np.int64), lengths[kept])
+                    yield codes, seg.at[a:b][rows], np.asarray(seg.vectors[a:b])[rows], lines
+
+        os.makedirs(self.dir, exist_ok=True)
+        merged = self._write(self._name(), parts()) if self.segments else None
+        self.segments = [merged] if merged is not None and merged.rows else []
+        self._write_manifest()
+        self._live = None
 
     def _name(self):
         self.next += 1

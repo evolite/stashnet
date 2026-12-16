@@ -41,6 +41,7 @@ nav:
       - Text Reading (OCR): features/text-reading.md
       - Similar and For You: features/similar.md
       - Duplicates: features/duplicate-clips.md
+      - Moving to a new Stash: features/backup.md
   - Developers:
       - Plugin API: developers/plugin-api.md
       - Problems and errors: developers/plugin-api-troubleshooting.md

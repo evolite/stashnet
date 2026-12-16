@@ -194,6 +194,39 @@ def still_hashes(stash, folder, items, keys):
     return out
 
 
+def remap_caches(folder, files, items):
+    """Re-keys the caches in the search index's `folder` for another Stash: frames.json by file (`files` {old
+    "path#size#mod_time": new}) and STILL_HASHES by image (`items` {old item: new item}) and file. What isn't in
+    them is dropped, and read again when needed."""
+    def file_key(key):
+        kind, sep, rest = key.partition(":") if key.startswith(("scene:", "marker:")) else ("", "", key)
+        span = ""
+        if kind == "marker":
+            rest, _, span = rest.rpartition("#")
+            span = "#" + span
+        new = files.get(rest)
+        return None if new is None else f"{kind}{sep}{new}{span}"
+
+    path = os.path.join(folder, "frames.json")
+    frames = people.read_json(path, None)
+    if frames is not None:
+        out = {}
+        for key, value in frames.items():
+            parts = [file_key(part) for part in key.split("\n")]
+            if all(parts):
+                out["\n".join(parts)] = value
+        stashnet_sources.write_json_file(path, out)
+    path = os.path.join(folder, STILL_HASHES)
+    stills = people.read_json(path, None)
+    if stills is not None:
+        out = {}
+        for key, value in stills.items():
+            new = files.get("#".join(value[0].rsplit("|", 2))) if isinstance(value, list) and len(value) == 2 else None
+            if key in items and new:
+                out[items[key]] = ["|".join(new.rsplit("#", 2)), value[1]]
+        stashnet_sources.write_json_file(path, out)
+
+
 def picture_hash(stash, item):
     """The difference hash of a still's thumbnail (Stash's, else the file itself), None if ffmpeg reads nothing."""
     args = ["ffmpeg", "-v", "quiet", "-threads", "1"]

@@ -16,6 +16,7 @@ import os
 import time
 
 import filelock
+import search
 import stashnet_core as core
 
 TASTE_DIR = "taste"
@@ -163,6 +164,30 @@ def save_looks(conn, model, looks):
              vectors=np.array([v for _, (_, _, v, _) in kept], np.float32).reshape(len(kept), dim),
              sources=np.array([src for _, (_, _, _, src) in kept], dtype=str))
     os.replace(part, path)
+
+
+def remap(folder, items):
+    """Re-keys the taste store in `folder` for another Stash: `items` {old item: new item}. Looks of items not in
+    it are kept as deleted items (search.gone_item); waiting reactions to them are dropped."""
+    np = core.np
+    path = os.path.join(folder, LOOKS_FILE)
+    if os.path.exists(path):
+        with np.load(path, allow_pickle=False) as data:
+            arrays = {name: data[name] for name in data.files}
+        arrays["items"] = np.array([items.get(str(item)) or search.gone_item(str(item)) for item in arrays["items"]], dtype=str)
+        np.savez(path + ".part.npz", **arrays)
+        os.replace(path + ".part.npz", path)
+    path = os.path.join(folder, EVENTS_FILE)
+    if os.path.exists(path):
+        events = []
+        with open(path) as f:
+            for line in f:
+                with contextlib.suppress(ValueError):
+                    event = json.loads(line)
+                    if str(event.get("item")) in items:
+                        events.append({**event, "item": items[str(event["item"])]})
+        with open(path, "w") as f:
+            f.writelines(json.dumps(e) + "\n" for e in events)
 
 
 def resolve(conn, index):

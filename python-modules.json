@@ -21,6 +21,7 @@
     "stashnet_indexing",
     "stashnet_reading",
     "stashnet_checks",
+    "stashnet_backup",
     "stashnet_learning",
     "stashnet_identify",
     "stashnet_overlays",

@@ -79,6 +79,7 @@ import stashnet_duplicates  # noqa: E402
 import stashnet_indexing  # noqa: E402
 import stashnet_reading  # noqa: E402
 import stashnet_checks  # noqa: E402
+import stashnet_backup  # noqa: E402
 import stashnet_learning  # noqa: E402
 import stashnet_identify  # noqa: E402
 import stashnet_taste  # noqa: E402
@@ -255,6 +256,14 @@ def check_ml(args):
 BLAS_THREADS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")
 
 
+def reconfigure(conn):
+    """For a restore: reads the plugin settings again and takes the features as the data folder given has them."""
+    def again(root):
+        configure(core.Stash(conn))
+        apply_features(root)
+    return again
+
+
 def apply_features(root):
     """Text is read only while Text reading is on (Visual search needn't be). The search index is read at the
     chosen level."""
@@ -371,10 +380,14 @@ def answer(conn, args):
                     "sources": lambda: stashnet_sources.list_sources(conn),
                     "add_index": lambda: stashnet_sources.add_index(conn, args),
                     "remove_index": lambda: stashnet_sources.remove_index(conn, args),
-                    "check_ml": lambda: check_ml(args)}
+                    "check_ml": lambda: check_ml(args),
+                    "backup": lambda: run_task(conn, mode, stashnet_backup.backup),
+                    "backups": lambda: stashnet_backup.backups(conn),
+                    "restore": lambda: run_task(conn, mode, lambda c: stashnet_backup.restore(c, args, reconfigure(conn)))}
         if mode not in handlers:
             raise ValueError(f"unknown mode {mode}")
-        if core.np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml", "overlays"):
+        if core.np is None and mode not in ("health", "sources", "add_index", "remove_index", "check_ml", "overlays",
+                                            "backup", "backups"):
             print(json.dumps({"output": without_numpy(mode, args)}))
             return
         setup = not args.get("auto") and not_set_up(core.data_dir(conn), mode)

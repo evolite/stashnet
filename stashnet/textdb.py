@@ -118,6 +118,18 @@ class TextStore:
                 part = codes[at:at + CHUNK]
                 self.db.execute(f"DELETE FROM items WHERE code IN ({','.join('?' * len(part))})", part)
 
+    def remap(self, mapping):
+        """Re-keys every item for another Stash: `mapping` {old code: (new code, new src)}; items not in it are
+        dropped. The codes pass through a "~" prefix, so an old code that is another item's new one never clashes."""
+        with self.db:
+            self.db.execute("CREATE TEMP TABLE remap (old TEXT PRIMARY KEY, new TEXT, src TEXT)")
+            self.db.executemany("INSERT INTO remap VALUES (?, ?, ?)", ((old, new, src) for old, (new, src) in mapping.items()))
+            self.db.execute("DELETE FROM items WHERE code NOT IN (SELECT old FROM remap)")
+            self.db.execute("UPDATE items SET src = (SELECT src FROM remap WHERE old = items.code), "
+                            "code = '~' || (SELECT new FROM remap WHERE old = items.code), seen = 0")
+            self.db.execute("UPDATE items SET code = substr(code, 2)")
+            self.db.execute("DROP TABLE remap")
+
     def mark_seen(self, codes, run):
         """A full Read text listed `codes` in its run `run`."""
         codes = list(codes)

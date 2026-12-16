@@ -27,6 +27,10 @@ tasks:
     description: "Set up StashNet first in Settings → Tools → StashNet: a task won't run before its feature is chosen there. Text reading: reads the watermarks, website addresses and handles in each scene and image, for studio suggestions. The first run can take hours; after that only what's new is read."
     defaultArgs:
       mode: update_text
+  - name: Back up StashNet
+    description: "Writes StashNet's indexes, learned performers, likes and settings into one file in Stash's backup folder, to restore into another Stash from Settings → Tools → StashNet. The file holds file paths and performer names: keep it private."
+    defaultArgs:
+      mode: backup
 hooks:
   - name: Auto-update
     description: "Runs the updates of the features that are on, after edits, deletes and scans and once a day, when Auto-update is on in Settings → Tools → StashNet."

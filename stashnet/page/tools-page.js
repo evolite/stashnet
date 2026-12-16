@@ -199,7 +199,8 @@
       !noNumpy && h(React.Fragment, null,
         on.facesOn && h(FacesSection, { page, data, save }),
         on.searchOn && h(SearchSection, { page, data }),
-        on.textOn && h(TextSection, { page, data })));
+        on.textOn && h(TextSection, { page, data })),
+      h(BackupSection, { jobs, reload }));
   }
 
   // one group of the Tools page's checks, filled in when it answers; `current()`: whether the page still wants it

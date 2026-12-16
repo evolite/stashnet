@@ -34,7 +34,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -819,3 +819,70 @@ await ask({ mode: 'remove_index', catalog: 'https://example.com/index.json' });
 - `source: 'folder'`: `problem: 'not_removable'`; StashNet leaves it alone.
 
 **Response:** `{ problem }`.
+
+---
+
+## backup
+
+Runs *Back up StashNet*. Prefer starting the task. See [Moving to a new Stash](../features/backup.md).
+
+```js
+await ask({ mode: 'backup' });
+```
+
+No arguments. Refused while an update runs; try again once it has ended.
+
+**Response**
+
+```js
+{
+  backup,   // the file's name, in folder
+  folder,   // Stash's backup folder, as Stash sees it
+  size,     // bytes
+  counts,   // { scene, image, marker, performer }: items in the backup
+}
+```
+
+---
+
+## backups
+
+The backups in Stash's backup folder, newest first, and the last restore. Works without numpy.
+
+```js
+await ask({ mode: 'backups' });
+```
+
+**Response**
+
+```js
+{
+  folder,
+  backups: [{ backup, size, created, version, counts }],  // created: Unix time
+  restored,  // the last restore's report (see restore), or null
+}
+```
+
+---
+
+## restore
+
+Restores a backup into this Stash: StashNet's data is replaced, re-keyed to this Stash's items. Start it as a task (`runPluginTask` with `args_map: { mode: 'restore', backup }`), as it can take minutes.
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `backup` | no | a file name from `backups`; the newest when left out |
+
+A backup from a newer StashNet is refused; update StashNet first.
+
+**Response**
+
+```js
+{
+  backup, at,          // the file and when it was restored (Unix time)
+  totals, matched,     // { scene, image, marker, performer }: in the backup, and found in this Stash
+  pictures_to_read,    // performers whose picture changed, read again by the next update
+  enough,              // false when under half of the scenes and images matched: restore again after Scan
+}
+```
+

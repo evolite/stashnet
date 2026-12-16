@@ -428,9 +428,10 @@ def update_gallery(conn, auto=False):
         return update_without_learning(gallery, performers)
     names = {p["id"]: p["name"] for p in performers}
     profile_rows, failed, changed = refresh_profiles(stash, gallery, performers)
-    mined = {pid: keys for pid, keys in gallery.mined.items() if pid in names and pid not in changed}
-    kept_rows = [(row, emb) for row, emb in gallery.embeddings()
-                 if row.get("source") == "mined" and row["id"] in mined]
+    learned, all_mined, revived = stashnet_gallery.revive(list(gallery.embeddings()), gallery.mined, performers)
+    mined = {pid: keys for pid, keys in all_mined.items() if pid in names and (pid not in changed or pid in revived)}
+    kept_rows = [(row, emb) for row, emb in learned if row.get("source") == "mined" and row["id"] in mined]
+    dormant = [(row, emb) for row, emb in learned if stashnet_gallery.is_dormant(row["id"])]
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
     errors, stamp, started = {}, face_stamp(mode), time.time()
@@ -442,8 +443,8 @@ def update_gallery(conn, auto=False):
     new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading, items)
                              if core.LEARN_FROM_SCENES else ([], 0))
     core.write_errors(os.path.join(gallery.root, "gallery", core.RETRY_FILE), errors)
-    rows = profile_rows + kept_rows + new_rows
-    gallery.save(rows, mined)
+    rows = profile_rows + kept_rows + new_rows + dormant
+    gallery.save(rows, {**mined, **{pid: keys for pid, keys in all_mined.items() if stashnet_gallery.is_dormant(pid)}})
     reading.remove()  # the gallery has it all now
     built = stashnet_gallery.build_index(gallery, performers, reuse=True)
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
@@ -461,7 +462,9 @@ def update_without_learning(gallery, performers):
     """Performers: databases, or not chosen yet. Nothing of your library is read: faces learned before are kept as they are, and the
     people database is built again from them and the performer indexes."""
     faces = iter(gallery.vectors)
-    gallery.save([(row, next(faces) if row["face"] else None) for row in gallery.rows], gallery.mined)
+    rows, mined, _ = stashnet_gallery.revive([(row, next(faces) if row["face"] else None) for row in gallery.rows],
+                                             gallery.mined, performers)
+    gallery.save(rows, mined)
     built = stashnet_gallery.build_index(gallery, performers, reuse=True)
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours); "
              "faces aren't learned from your library (Performers: performer indexes only, or not chosen yet)")

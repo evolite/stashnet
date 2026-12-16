@@ -520,7 +520,8 @@ def health(conn, args=None):
         return result
     gallery = stashnet_gallery.Gallery(conn)
     with_face = [row for row in gallery.rows if row["face"]]
-    performers = len({row["id"] for row in with_face if not stashnet_gallery.is_folder_person(row["id"])})
+    performers = len({row["id"] for row in with_face
+                      if not stashnet_gallery.is_folder_person(row["id"]) and not stashnet_gallery.is_dormant(row["id"])})
     index = people_index(conn, gallery)
     problem = faces_problem(index, performers)
     if not problem:

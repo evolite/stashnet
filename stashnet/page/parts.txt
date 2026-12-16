@@ -10,6 +10,8 @@ indexes.js
 features.js
 # settings: ML server, Workers, match threshold and suggested genders
 settings.js
+# Backup: backing up and restoring StashNet's data
+backup.js
 # the Tools page: its rows and sections from the checks, and loading them
 tools-page.js
 # the Playground: trying each Plugin API mode on an item

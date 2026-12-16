@@ -12,6 +12,7 @@ import time
 
 import filelock
 import people
+import search
 import stashnet_text as text
 
 import stashnet_core as core
@@ -83,6 +84,102 @@ def folder_photos(path):
 
 def is_folder_person(pid):
     return str(pid).startswith(FOLDER_PREFIX)
+
+
+# A performer a restored backup knew that this Stash doesn't have keeps their faces under a dormant id: their first
+# Stash ID ("dormant:<endpoint>|<stash id>"), else their name ("dormant:name|<name>|<disambiguation>"). The people
+# database leaves them out; revive() gives them to the performer once one with that Stash ID or unique name is added.
+DORMANT_PREFIX = "dormant:"
+
+
+def is_dormant(pid):
+    return str(pid).startswith(DORMANT_PREFIX)
+
+
+def dormant_id(performer):
+    ids = sorted((s["endpoint"], s["stash_id"]) for s in performer.get("stash_ids") or [])
+    if ids:
+        return f"{DORMANT_PREFIX}{ids[0][0]}|{ids[0][1]}"
+    return f"{DORMANT_PREFIX}name|{performer['name']}|{performer.get('disambiguation') or ''}"
+
+
+def dormant_performer(pid):
+    """The {name, disambiguation, stash_ids} a dormant id stands for."""
+    rest = str(pid)[len(DORMANT_PREFIX):]
+    if rest.startswith("name|"):
+        _, name, disambiguation = rest.split("|", 2)
+        return {"name": name, "disambiguation": disambiguation, "stash_ids": []}
+    endpoint, stash_id = rest.rsplit("|", 1)
+    return {"name": None, "disambiguation": "", "stash_ids": [{"endpoint": endpoint, "stash_id": stash_id}]}
+
+
+def performer_finder(performers):
+    """find({name, disambiguation, stash_ids}) -> the id of the one of `performers` with one of those Stash IDs,
+    else the only one with that name and disambiguation; None when there's none (or the name isn't unique)."""
+    by_stash_id = {(s["endpoint"], s["stash_id"]): p["id"] for p in performers for s in p.get("stash_ids") or []}
+    named = {}
+    for p in performers:
+        named.setdefault((p["name"], p.get("disambiguation") or ""), []).append(p["id"])
+
+    def find(performer):
+        for s in performer.get("stash_ids") or []:
+            if (s["endpoint"], s["stash_id"]) in by_stash_id:
+                return by_stash_id[(s["endpoint"], s["stash_id"])]
+        same = named.get((performer.get("name"), performer.get("disambiguation") or "")) or []
+        return same[0] if len(same) == 1 else None
+    return find
+
+
+def revive(rows, mined, performers):
+    """Gives dormant faces to their performer once Stash has them (performer_finder). rows: [(row, embedding)].
+    Returns (rows, mined, the ids of the performers who got faces back)."""
+    find = performer_finder(performers)
+    names = {p["id"]: p["name"] for p in performers}
+    moved = {}
+    for pid in {row["id"] for row, _ in rows if is_dormant(row["id"])} | {pid for pid in mined if is_dormant(pid)}:
+        found = find(dormant_performer(pid))
+        if found is not None:
+            moved[pid] = found
+    if not moved:
+        return rows, mined, set()
+    rows = [({**row, "id": moved[row["id"]], "name": names[moved[row["id"]]]} if row["id"] in moved else row, emb)
+            for row, emb in rows]
+    mined = dict(mined)
+    for old, new in moved.items():
+        mined[new] = list(dict.fromkeys([*mined.get(new, []), *mined.pop(old, [])]))
+    return rows, mined, set(moved.values())
+
+
+def remap(gallery, items, performers, dormant, profiles):
+    """Re-keys `gallery` for another Stash and saves it: `items` {old item: new item}, `performers` {old id: new id},
+    `dormant` {old id: dormant id} of the performers this Stash doesn't have, `profiles` {old id: new profile
+    picture url} of the pictures that are the same. A face from an item this Stash doesn't have stays, keyed by
+    search.gone_item; a profile picture that changed keeps its old url, so the next update reads it again."""
+    def person(pid):
+        return performers.get(pid) or dormant.get(pid) or pid
+
+    rows, faces = [], iter(gallery.vectors)
+    for row in gallery.rows:
+        emb = next(faces) if row["face"] else None
+        old, row = str(row["id"]), dict(row)
+        row["id"] = pid = person(old)
+        if is_dormant(pid):
+            if emb is None:
+                continue
+            if row["source"] in ("profile", "folder"):
+                row.update(key=f"{pid}#{row['key']}", url="", source="mined")
+        if row["source"] == "profile":
+            row.update(key=f"local:{pid}", url=profiles.get(old, row["url"]))
+        elif row["source"] == "mined" and row["url"]:
+            item = items.get(row["url"]) or search.gone_item(row["url"])
+            picture = row["key"].rsplit("#", 1)[-1].split(":", 1)[0]
+            row.update(key=f"{item}#{picture}:{pid}", url=item)
+        rows.append((row, emb))
+    mined = {}
+    for pid, keys in gallery.mined.items():
+        if pid in performers or pid in dormant or is_folder_person(pid):
+            mined[person(pid)] = [items[key] for key in keys if key in items]
+    gallery.save(rows, mined)
 
 
 class Gallery:
