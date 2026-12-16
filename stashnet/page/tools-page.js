@@ -147,14 +147,23 @@
   function TextSection({ page, data }) {
     const ocr = data.search.ocr;
     return h(Section, { title: "Text reading", docs: "features/text-reading/" },
-      h(FoldCard, { title: "Steps", checking: page.checking, summary: textSummary(page, ocr) },
-        textReadRow(page, "Scenes with text read", "scene"),
-        textReadRow(page, "Images with text read", "image"),
+      h(FoldCard, { title: "Steps", checking: page.checking },
         updateRow(page, { id: "text_pending", name: "Read text", task: "Read text", error: ocr?.task_error,
           label: "Read text" })),
+      h(FoldCard, { title: "Info", checking: page.checking, summary: textSummary(page, ocr) },
+        textReadRow(page, "Scenes with text read", "scene"),
+        textReadRow(page, "Images with text read", "image")),
       h(Card, { title: "Items to fix", docs: "reference/troubleshooting/#text-search-finds-nothing" },
         problemsRow(page, "text_failed", "Items whose text couldn't be read")));
   }
+
+  // Auto-update's modes: [setting, button, what it does]
+  const AUTO_MODES = [
+    ["off", "Off", "The updates run only when you start them."],
+    ["on", "On", "Updates the features that are on a minute after you add, edit or delete something, and once a day."],
+    ["relaxed", "Relaxed", "Updates in a few big rounds a day: once nothing has changed for 30 minutes, at most every 6 hours, and once a day."],
+  ];
+  const autoMode = (data) => data.faces.auto_update.mode || (data.faces.auto_update.on ? "on" : "off");
 
   // whether a newer StashNet is released (StashNet asks GitHub itself); no row when it can't tell. A Row
   // element itself, not a component, as the fold reads its rows' state.
@@ -185,7 +194,7 @@
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
         title: "Settings", summary: [newer && `StashNet ${newer.id} available`, mlStatus(data, checks.ml_models),
           noNumpy && "numpy not installed",
-          `Auto-update ${data.faces.auto_update.on ? "on" : "off"}`,
+          `Auto-update ${autoMode(data)}`,
           `${workersText(settings, data)} workers`].filter(Boolean).join(" · ") },
         stashNetRow(checks.stashnet_update),
         h(MlServer, { data, models: checks.ml_models, save }),
@@ -193,9 +202,9 @@
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
         h(Row, {
           state: "info", name: "Auto-update", docs: "features/performers/#auto-update",
-          sub: "Updates the features that are on after you add, edit or delete something, and once a day.",
-        }, h(Switch, { id: "stashnet-auto-update", label: "Auto-update", on: data.faces.auto_update.on,
-          onChange: (value) => save({ autoUpdate: value }) })),
+          sub: AUTO_MODES.find(([mode]) => mode === autoMode(data))[2],
+        }, h(Segments, { label: "Auto-update", options: AUTO_MODES.map(([value, name]) => ({ value, name })),
+          isOn: (mode) => mode === autoMode(data), onPick: (mode) => save({ autoUpdate: mode }) })),
         h(Workers, { data, settings, save }))),
       !noNumpy && h(React.Fragment, null,
         on.facesOn && h(FacesSection, { page, data, save }),

@@ -147,7 +147,7 @@
     if ("suggestGenders" in changes) next.suggest_genders = changes.suggestGenders ? changes.suggestGenders.split(",") : [];
     if ("learnTags" in changes) next.search = { ...next.search, learn_tags: changes.learnTags };
     if ("searchTypes" in changes) next.search = { ...next.search, types: changes.searchTypes.split(",") };
-    if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate };
+    if ("autoUpdate" in changes) next.faces.auto_update = { ...next.faces.auto_update, on: changes.autoUpdate !== "off", mode: changes.autoUpdate };
     if ("mlUrl" in changes) next.ml_url = changes.mlUrl;
     if ("textMaxMinutes" in changes) next.text_max_minutes = changes.textMaxMinutes;
     return next;

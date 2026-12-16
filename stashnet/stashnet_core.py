@@ -197,6 +197,12 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
     env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
+# Auto-update's modes (the autoUpdate setting): off, on (after each edit) or relaxed (in a few big rounds a day: once no
+# edit has come in for RELAXED_QUIET, at most every RELAXED_GAP)
+AUTO_MODES = ("off", "on", "relaxed")
+AUTO_RELAXED = False
+RELAXED_QUIET = 30 * 60
+RELAXED_GAP = 6 * 3600
 # Learn your tags (the learnTags setting, on unless turned off): Update search index learns a query per tag
 # (learned.py, ~7 s for 16,000 tagged items, nothing when nothing changed); off, searches read tag names as words.
 LEARN_TAGS = os.environ.get("FACE_LEARN_TAGS", "").lower() not in ("0", "false", "no", "off")
@@ -808,10 +814,23 @@ def queue_updates(conn, state, now):
     return bool(queued)
 
 
+def auto_mode():
+    """"off", "on" or "relaxed": Auto-update as set."""
+    if not AUTO_UPDATE:
+        return "off"
+    return "relaxed" if AUTO_RELAXED else "on"
+
+
+def relaxed_due(state, now):
+    """Relaxed: edits are waiting and the last round auto-update queued ended RELAXED_GAP ago."""
+    return bool(state.get("again")) and now - max(state.get("ended_at") or 0, (state.get("round") or {}).get("at") or 0) >= RELAXED_GAP
+
+
 def start_update(conn, edited):
     """An edit (edited) or a health call: queues the updates when auto-update is on. An edit while they wait or run
     queues them once more when they end, so a bulk edit runs them twice at most; with no edit, they run once a day.
-    Returns whether it queued them."""
+    Relaxed, an edit is only noted until RELAXED_GAP has passed since the last round; the next edit or health call
+    then queues them. Returns whether it queued them."""
     if not AUTO_UPDATE:
         return False
     now = time.time()
@@ -822,7 +841,12 @@ def start_update(conn, edited):
             if edited:
                 state["again"] = True
             return False
-        if not edited and not update_due(state, now):
+        if AUTO_RELAXED:
+            if edited:
+                state["again"] = True
+            if not relaxed_due(state, now) and not update_due(state, now):
+                return False
+        elif not edited and not update_due(state, now):
             return False
         return queue_updates(conn, state, now)
 

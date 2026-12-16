@@ -509,7 +509,7 @@ def library_counts(stash):
 
 def health(conn, args=None):
     faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
-             "learning": core.learning(core.data_dir(conn)), "auto_update": {"on": core.AUTO_UPDATE, "next_at": None}, "task_error": None}
+             "learning": core.learning(core.data_dir(conn)), "auto_update": {"on": core.AUTO_UPDATE, "mode": core.auto_mode(), "next_at": None}, "task_error": None}
     searching = {"problem": "needs_numpy", "model": core.CLIP_MODEL, "pictures": 0, "built_at": None,
                  **dict.fromkeys(search.TYPES, 0), "types": list(core.SEARCH_TYPES), "ocr": {"on": bool(core.READ_TEXT), "read": 0, "problem": None, "task_error": None},
                  "task_error": None}
@@ -528,14 +528,17 @@ def health(conn, args=None):
         core.start_update_if_due(conn)  # health is asked whenever StashGifs opens
     with core.auto_state(conn) as state:
         last = last_update_at(state)
+        waiting = state.get("again") and (state.get("edited_at") or 0)  # relaxed: when the last waiting edit came in
         errors = state.get("errors") or {}
     faces.update(problem=problem, performers=performers, learned=len(with_face),
                  people=index.manifest["people"] if index else performers,
                  external=[stashnet_sources.external_entry(gallery.root, db) for db in people.summary(gallery.root, core.MODEL)],
                  built_at=gallery.updated_at or None,
                  task_error=errors.get("update_faces"))
-    if core.AUTO_UPDATE:  # at the latest: any edit runs it sooner
+    if core.AUTO_UPDATE:  # at the latest: any edit runs it sooner (relaxed: edits waiting run once their gap passes)
         faces["auto_update"]["next_at"] = last + core.AUTO_DAILY
+        if core.AUTO_RELAXED and waiting:
+            faces["auto_update"]["next_at"] = min(last + core.AUTO_DAILY, max(waiting + core.RELAXED_QUIET, last + core.RELAXED_GAP))
     fill_search_health(conn, gallery, searching, problem, errors)
     if core.learning(gallery.root) == "off":
         faces["problem"] = "faces_off"

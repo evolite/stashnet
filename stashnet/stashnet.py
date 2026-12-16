@@ -103,10 +103,15 @@ AUTO_MAX_WAIT = 3600  # edits that never stop: it runs anyway after this long
 
 
 def auto_update_setting(settings, current):
-    if settings.get("autoUpdate") is not None:
-        return settings["autoUpdate"] is True or str(settings["autoUpdate"]).lower() == "true"
+    """Auto-update's mode (core.AUTO_MODES); true and false from before are on and off."""
+    value = settings.get("autoUpdate")
+    if value is not None:
+        text = str(value).lower()
+        if text in core.AUTO_MODES:
+            return text
+        return "on" if value is True or text == "true" else "off"
     if settings.get("autoUpdateHours"):  # the earlier "every N hours" setting: any hours turn it on
-        return float(settings["autoUpdateHours"]) > 0
+        return "on" if float(settings["autoUpdateHours"]) > 0 else "off"
     return current
 
 
@@ -145,7 +150,8 @@ def configure(stash):
     if setting_text(settings, "workers"):
         core.WORKERS = core.worker_count(settings["workers"])
         search.THREADS = core.WORKERS
-    core.AUTO_UPDATE = auto_update_setting(settings, core.AUTO_UPDATE)
+    mode = auto_update_setting(settings, core.auto_mode())
+    core.AUTO_UPDATE, core.AUTO_RELAXED = mode != "off", mode == "relaxed"
     if settings.get("learnTags") is not None:
         core.LEARN_TAGS = settings["learnTags"] is not False and str(settings["learnTags"]).lower() != "false"
     core.FACE_LEARNING = face_learning_setting(settings, core.FACE_LEARNING)
@@ -184,12 +190,14 @@ def settle(conn, mode):
             return not core.queue_task(conn, core.TASKS[mode])
         with core.auto_state(conn) as state:
             now = time.time()
-            wait = max(AUTO_QUIET - (now - (state.get("edited_at") or 0)), AUTO_GAP - (now - (state.get("ended_at") or 0)))
+            # relaxed: queued only once its gap had passed (core.start_update), it waits for a longer quiet
+            quiet, gap = (core.RELAXED_QUIET, 0) if core.AUTO_RELAXED else (AUTO_QUIET, AUTO_GAP)
+            wait = max(quiet - (now - (state.get("edited_at") or 0)), gap - (now - (state.get("ended_at") or 0)))
         if wait <= 0 or time.time() - started >= AUTO_MAX_WAIT:
             return True
         if not told:  # Stash shows the job at 0% meanwhile: the log says why
-            core.log("i", f"auto-update: {core.TASKS[mode]} starts once no edit has come in for {AUTO_QUIET} s, "
-                          f"{AUTO_GAP // 60} min after the last auto-update")
+            core.log("i", f"auto-update: {core.TASKS[mode]} starts once no edit has come in for {quiet // 60} min"
+                          + (f", {gap // 60} min after the last auto-update" if gap else ""))
             told = True
         time.sleep(min(AUTO_POLL, wait))
 
@@ -209,7 +217,7 @@ def update_ended(conn, task):
         state["round"] = round_
         if not round_["left"]:
             state["ended_at"] = now
-        if not round_["left"] and state.get("again") and core.AUTO_UPDATE:
+        if not round_["left"] and state.get("again") and core.AUTO_UPDATE and not core.AUTO_RELAXED:  # relaxed: later
             core.queue_updates(conn, state, now)
 
 

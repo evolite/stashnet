@@ -65,6 +65,14 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 **Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add, edit or delete a performer, scene, image or marker, so new items are found within minutes and deleted ones stop being suggested.
 
+Pick one of three modes in **General → Settings** on the StashNet page:
+
+- **Off**: the updates run only when you start them.
+- **On**: right after each change, as described below.
+- **Relaxed**: in a few big rounds a day. An edit is noted; the updates run once nothing has changed for 30 minutes, at most every 6 hours, and once a day. New items take longer to show up, but StashNet reads media less often: useful when the ML server shares a machine or a GPU with other work.
+
+With **On**:
+
 - Each runs only once you've run it yourself the first time, as a first run can take hours.
 - It asks Stash only for what changed since the last update (and, for the gallery, every item of a performer whose profile picture changed), and forgets what you deleted, so an edit costs seconds on any library. Once a day, and whenever you run an update yourself, it checks the whole library, which also finds sprites Stash made since.
 - **Read text** waits for **Update search index** to end.
