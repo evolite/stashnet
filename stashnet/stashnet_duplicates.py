@@ -281,12 +281,7 @@ def duplicates_of(conn, item, against):
     key = f"{kind}:{item_id}"
     if key not in items:
         if kind == "image" and "image" in against:  # a still image: its copies among the stills
-            for group in still_duplicates(conn, [key]):
-                members = [group["keep"], *group["copies"]]
-                # mirrored as seen from this picture: flipped against the keep, or the keep flipped against it
-                mine = next((bool(m.get("mirrored")) for m in members if (m["type"], m["id"]) == ("image", item_id)), False)
-                out["copies"] = [{"type": m["type"], "id": m["id"], **({"mirrored": True} if bool(m.get("mirrored")) != mine else {})}
-                                 for m in members if (m["type"], m["id"]) != ("image", item_id)]
+            out["copies"] = still_copies(conn, key, item_id)
             if out["copies"] or key in still_items(stash):
                 return out
         return {**out, "problem": "not_video"}
@@ -297,17 +292,8 @@ def duplicates_of(conn, item, against):
     mirrored = mirror_flags(conn, items) if found else None
     for short, long, at in found:
         file_duplicate(out, items, key, short, long, at, mirrored(short, long))
-    # what it is a cut of through a marker: the marker's scene, from the marker's start on (marker_scenes)
     if items[key]["type"] != "marker":
-        listed = {(r["type"], r["id"]) for r in out["cut_of"] + out["copies"]}
-        for marker, scene, offset in marker_scenes(items, found):
-            ref = _ref(items, scene)
-            if (ref["type"], ref["id"]) in listed or scene == key or items[key]["duration"] >= items[scene]["duration"]:
-                continue
-            # the pair says where the shorter one starts in the longer: the clip in the marker, or the marker in it
-            at = next(offset + a if short == key else offset - a for short, long, a in found if marker in (short, long))
-            out["cut_of"].append({**ref, "at": round(at, 1)})
-            listed.add((ref["type"], ref["id"]))
+        add_marker_cuts(out, items, key, found)
     for refs in list(out.values())[1:]:
         refs.sort(key=lambda r: _order(r["type"], r["id"]))
     return out
@@ -691,6 +677,32 @@ def _cache_key_type(part):
     return head if head in ("scene", "marker") else "image"
 
 
+def still_copies(conn, key, item_id):
+    """The copies of the still image `key` among the stills, each marked mirrored as seen from this picture."""
+    copies = []
+    for group in still_duplicates(conn, [key]):
+        members = [group["keep"], *group["copies"]]
+        # mirrored as seen from this picture: flipped against the keep, or the keep flipped against it
+        mine = next((bool(m.get("mirrored")) for m in members if (m["type"], m["id"]) == ("image", item_id)), False)
+        copies = [{"type": m["type"], "id": m["id"], **({"mirrored": True} if bool(m.get("mirrored")) != mine else {})}
+                  for m in members if (m["type"], m["id"]) != ("image", item_id)]
+    return copies
+
+
+def add_marker_cuts(out, items, key, found):
+    """Adds to out["cut_of"] what `key` is a cut of through a marker: the marker's scene, from the marker's start on
+    (marker_scenes)."""
+    listed = {(r["type"], r["id"]) for r in out["cut_of"] + out["copies"]}
+    for marker, scene, offset in marker_scenes(items, found):
+        ref = _ref(items, scene)
+        if (ref["type"], ref["id"]) in listed or scene == key or items[key]["duration"] >= items[scene]["duration"]:
+            continue
+        # the pair says where the shorter one starts in the longer: the clip in the marker, or the marker in it
+        at = next(offset + a if short == key else offset - a for short, long, a in found if marker in (short, long))
+        out["cut_of"].append({**ref, "at": round(at, 1)})
+        listed.add((ref["type"], ref["id"]))
+
+
 def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     """[(shorter, longer, seconds into the longer where it starts)] of the look-alike pairs that are the same clip.
     Each item's opening is read once (cut_start()); only pairs whose openings match have their middles read
@@ -706,14 +718,7 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     live = set(keys.values())
 
     def save():
-        alive = {k: v for k, v in cache.items()
-                 if all(part in live or _cache_key_type(part) not in types for part in k.split("\n"))}
-        with open(cache_path + ".tmp", "w") as f:
-            json.dump(alive, f)
-        os.replace(cache_path + ".tmp", cache_path)
-        if len(alive) < len(cache):  # the next combination sees what it would read from the file
-            for gone in cache.keys() - alive.keys():
-                del cache[gone]
+        save_frame_cache(cache_path, cache, live, types)
     core.log("i", f"duplicates: {len(pairs)} look-alike pairs, {len(todo)} items to read")
     answer_path = answer_file(saved) if saved else None
     found, starts = checked_pairs(items, pairs, key, cache)
@@ -725,28 +730,12 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
         read_openings(pool, stash, items, todo, key, cache)
         if todo:
             save()
-        openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
-        unlike_path = os.path.join(folder, "lookalikes", f"unlike-{'+'.join(sorted(types))}.npy")
-        digest = {pair: pair_digest(key[pair[0]] + "\n" + key[pair[1]]) for pair in starts}
-        known, unlike = unlike_digests(unlike_path), set()
-        starts = stashnet_cuts.opening_starts(starts, openings, {pair for pair, d in digest.items() if d in known},
-                                              unlike)
-        save_unlike(unlike_path, known, {digest[pair] for pair in unlike}, len(digest))
+        starts = alike_openings(folder, types, starts, key, cache)
         pending = {pool.submit(stashnet_cuts.middle_matches, items[short], items[long], start):
                    (short, long, key[short] + "\n" + key[long], start)
                    for (short, long), start in starts.items() if start is not None}
         core.log("i", f"duplicates: {len(pending)} new pairs open alike, checking further in")
-        failed = False
-        for n, (future, (short, long, pair_key, start)) in enumerate(pending.items()):
-            if n % DUPLICATE_SAVE == DUPLICATE_SAVE - 1:
-                core.log("p", n / len(pending))
-                save()
-            try:
-                cache[pair_key] = {"same": future.result(), "check": stashnet_cuts.DUPLICATE_CHECK, "at": start}
-                found.append((short, long, pair_key))
-            except Exception as e:
-                core.log("w", f"duplicates: {pair_key!r}: {e}")
-                failed = True
+        failed = collect_middles(pending, cache, found, save)
     if todo or pending:  # unchanged otherwise: 8 MB not written again
         save()
         if core._RUN is not None:
@@ -774,6 +763,48 @@ def frame_cache(path):
     if "frames" not in core._RUN:
         core._RUN["frames"] = people.read_json(path, {})
     return core._RUN["frames"]
+
+
+def save_frame_cache(cache_path, cache, live, types):
+    """Writes frames.json without the entries of items that are gone (of `types`; other types kept as they are),
+    and drops those from `cache` too."""
+    alive = {k: v for k, v in cache.items()
+             if all(part in live or _cache_key_type(part) not in types for part in k.split("\n"))}
+    with open(cache_path + ".tmp", "w") as f:
+        json.dump(alive, f)
+    os.replace(cache_path + ".tmp", cache_path)
+    if len(alive) < len(cache):  # the next combination sees what it would read from the file
+        for gone in cache.keys() - alive.keys():
+            del cache[gone]
+
+
+def alike_openings(folder, types, starts, key, cache):
+    """stashnet_cuts.opening_starts of the pairs in `starts`, pairs known to open unlike skipped, and the newly
+    unlike ones remembered."""
+    openings = {c: cache.get(key[c], {"seq": ""}) for pair in starts for c in pair}
+    unlike_path = os.path.join(folder, "lookalikes", f"unlike-{'+'.join(sorted(types))}.npy")
+    digest = {pair: pair_digest(key[pair[0]] + "\n" + key[pair[1]]) for pair in starts}
+    known, unlike = unlike_digests(unlike_path), set()
+    starts = stashnet_cuts.opening_starts(starts, openings, {pair for pair, d in digest.items() if d in known}, unlike)
+    save_unlike(unlike_path, known, {digest[pair] for pair in unlike}, len(digest))
+    return starts
+
+
+def collect_middles(pending, cache, found, save):
+    """Stores the middle checks in `pending` {future: (short, long, pair key, start)} in `cache` and `found`, saving
+    now and then; returns whether one failed."""
+    failed = False
+    for n, (future, (short, long, pair_key, start)) in enumerate(pending.items()):
+        if n % DUPLICATE_SAVE == DUPLICATE_SAVE - 1:
+            core.log("p", n / len(pending))
+            save()
+        try:
+            cache[pair_key] = {"same": future.result(), "check": stashnet_cuts.DUPLICATE_CHECK, "at": start}
+            found.append((short, long, pair_key))
+        except Exception as e:
+            core.log("w", f"duplicates: {pair_key!r}: {e}")
+            failed = True
+    return failed
 
 
 def same_inputs(items, pairs, key, cache):

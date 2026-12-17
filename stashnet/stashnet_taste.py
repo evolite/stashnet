@@ -192,6 +192,24 @@ def remap(folder, items):
             f.writelines(json.dumps(e) + "\n" for e in events)
 
 
+def apply_event(looks, index, event):
+    """Applies one noted reaction to `looks`; False when it waits for its item to be indexed."""
+    item, signal = str(event.get("item") or ""), event.get("signal")
+    if signal == "clear":
+        looks.pop(item, None)
+        return True
+    if signal not in SIGNALS:
+        return True
+    kind, _, item_id = item.partition(":")
+    vector = index.vector_of(kind, item_id)
+    if vector is None:
+        return (event.get("at") or 0) < time.time() - PENDING_DAYS * 86400
+    weight = float(event.get("weight") or (WATCHED_WEIGHT if signal == "like" else 1.0))
+    looks[item] = (weight if signal == "like" else -weight, float(event.get("at") or time.time()),
+                   core.np.asarray(vector, core.np.float32), str(event.get("source") or SOURCE_VIEWER))
+    return True
+
+
 def resolve(conn, index):
     """Turns the noted reactions into looks from the open search index. A reaction to an item the index doesn't have
     yet waits PENDING_DAYS for it."""
@@ -206,21 +224,8 @@ def resolve(conn, index):
                 events.append(json.loads(line))
         if not events:
             return
-        looks, waiting = load_looks(conn, index.model), []
-        for event in events:
-            item, signal = str(event.get("item") or ""), event.get("signal")
-            if signal == "clear":
-                looks.pop(item, None)
-                continue
-            kind, _, item_id = item.partition(":")
-            vector = index.vector_of(kind, item_id) if signal in SIGNALS else None
-            if vector is not None:
-                weight = float(event.get("weight") or (WATCHED_WEIGHT if signal == "like" else 1.0))
-                weight = weight if signal == "like" else -weight
-                looks[item] = (weight, float(event.get("at") or time.time()), core.np.asarray(vector, core.np.float32),
-                               str(event.get("source") or SOURCE_VIEWER))
-            elif signal in SIGNALS and (event.get("at") or 0) >= time.time() - PENDING_DAYS * 86400:
-                waiting.append(event)
+        looks = load_looks(conn, index.model)
+        waiting = [event for event in events if not apply_event(looks, index, event)]
         save_looks(conn, index.model, looks)
         f.seek(0)
         f.truncate()

@@ -164,11 +164,10 @@ def liked_items(stash):
         f"lovedScenes: findScenes({every}, scene_filter: {loved}) {scene} "
         f"ratedImages: findImages({every}, image_filter: {rated}) {image} "
         f"lovedImages: findImages({every}, image_filter: {loved}) {image} }}")
-    rows = {}
-    for field, kind, key in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
-                             ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
-        for row in (data.get(field) or {}).get(key) or []:
-            rows[(kind, str(row["id"]))] = row
+    rows = {(kind, str(row["id"])): row
+            for field, kind, key in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
+                                     ("ratedImages", "image", "images"), ("lovedImages", "image", "images"))
+            for row in (data.get(field) or {}).get(key) or []}
     scale = stashnet_taste.rating_scale([row.get("rating100") for row in rows.values()])
     out, markers, disliked = {}, set(), []
     for (kind, item_id), row in rows.items():

@@ -570,21 +570,26 @@ def item_looks(index, codes, studios_of, host_ids, cam=None, k=text.NEIGHBOURS, 
         found, vectors = index.item_vectors(kind)
         position = {f"{t}:{i}": n for n, (t, i) in enumerate(found)}
         rows = [position[c] for c in wanted if c in position]
-        keep = min(k, len(found) - 1)
-        nearest = []
-        for start in range(0, len(rows) if keep > 0 else 0, chunk):
-            part = rows[start:start + chunk]
-            scores = vectors[part] @ vectors.T
-            scores[core.np.arange(len(part)), part] = -core.np.inf
-            nearest += zip(part, core.np.argpartition(-scores, keep - 1, axis=1)[:, :keep].tolist())
+        nearest = nearest_rows(vectors, rows, min(k, len(found) - 1), chunk)
         name = lambda n: f"{found[n][0]}:{found[n][1]}"  # noqa: E731
         labels = studios_of({name(n) for _, near in nearest for n in near}) if nearest else {}
-        for row, near in nearest:
-            code = name(row)
-            guess = text.look([labels.get(name(n)) for n in near], host_ids, platforms if code in cam_codes else ())
-            if guess:
-                looks[code] = guess
+        guesses = ((name(row), [labels.get(name(n)) for n in near]) for row, near in nearest)
+        guesses = ((code, text.look(near, host_ids, platforms if code in cam_codes else ())) for code, near in guesses)
+        looks.update((code, guess) for code, guess in guesses if guess)
     return looks
+
+
+def nearest_rows(vectors, rows, keep, chunk):
+    """[(row, [the `keep` rows of `vectors` most like it, itself left out])] for each of `rows`, `chunk` at a time."""
+    nearest = []
+    if keep <= 0:
+        return nearest
+    for start in range(0, len(rows), chunk):
+        part = rows[start:start + chunk]
+        scores = vectors[part] @ vectors.T
+        scores[core.np.arange(len(part)), part] = -core.np.inf
+        nearest += zip(part, core.np.argpartition(-scores, keep - 1, axis=1)[:, :keep].tolist())
+    return nearest
 
 
 def studio_family(sid, studios):
@@ -616,6 +621,18 @@ def handle_entries(stash, root, handles, everyone=None):
     (text.index_key), the person of the performer indexes with that name or alias: the Stash performer they were
     joined to, or `new_performer` (name, disambiguation, image_url, stash_ids) when Stash hasn't got them yet.
     `everyone` is stashnet_performers.everyone(), when the caller has it."""
+    people_found, by_handle = handle_performers(stash, root, handles, everyone)
+    names = {str(p["id"]): p["name"] for p in people_found}
+    asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
+             if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
+    by_index = stashnet_gallery.names(root) if asked else {}
+    out = {c: [handle_entry(h, by_handle, by_index, names) for h in found] for c, found in handles.items()}
+    return out, people_found
+
+
+def handle_performers(stash, root, handles, everyone):
+    """(Stash's performers to compare `handles` with, their text.HandleTable): only the ones a handle is in when
+    there are few handles and each is written as Stash has it, else everyone (`everyone`, or read and kept)."""
     people_found = []
     written = {h["handle"] for hs in handles.values() for h in hs}
     if written and everyone is None and len(written) <= FEW_HANDLES:
@@ -628,26 +645,19 @@ def handle_entries(stash, root, handles, everyone=None):
         everyone = stashnet_performers.everyone(stash, root)
         stashnet_performers.keep(everyone, root)
     if everyone is not None:
-        people_found, by_handle = everyone.performers, everyone.handles
-    else:
-        by_handle = text.HandleTable(text.performer_handles(people_found))
-    names = {str(p["id"]): p["name"] for p in people_found}
-    asked = {text.index_key(h["handle"]) for hs in handles.values() for h in hs
-             if text.find_handle(text.normalise(h["handle"]), by_handle) is None} - {None}
-    by_index = stashnet_gallery.names(root) if asked else {}
-    out = {}
-    for c, found in handles.items():
-        out[c] = []
-        for h in found:
-            pid, person = text.find_handle(text.normalise(h["handle"]), by_handle), None
-            key = text.index_key(h["handle"])
-            if pid is None and key and by_index:
-                person = text.find_handle(key, by_index)
-                pid = person and person.get("local_id")
-            out[c].append({**h, "url": text.profile_url(h["host"], h["handle"]),
-                           "performer": performer_entry(pid, names),
-                           "new_performer": None if pid or not person else new_performer(person)})
-    return out, people_found
+        return everyone.performers, everyone.handles
+    return people_found, text.HandleTable(text.performer_handles(people_found))
+
+
+def handle_entry(h, by_handle, by_index, names):
+    """One handle of handle_entries with its performer, or the indexed person when Stash hasn't got them."""
+    pid, person = text.find_handle(text.normalise(h["handle"]), by_handle), None
+    key = text.index_key(h["handle"])
+    if pid is None and key and by_index:
+        person = text.find_handle(key, by_index)
+        pid = person and person.get("local_id")
+    return {**h, "url": text.profile_url(h["host"], h["handle"]), "performer": performer_entry(pid, names),
+            "new_performer": None if pid or not person else new_performer(person)}
 
 
 def new_performer(person):

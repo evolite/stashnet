@@ -163,6 +163,25 @@ def ml_problem(error, model):
     return f"{model}_model" if error.code in (422, 500) else "ml_unreachable"
 
 
+def read_identify_frames(stash, args, item):
+    """(identify_frames' answer, None), or (None, the ML server's problem)."""
+    try:
+        read = identify_frames(stash, args, item)
+    except urllib.error.HTTPError as e:
+        return None, ml_problem(e, "faces")
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        read = None
+    return (read, None) if read is not None else (None, "ml_unreachable")
+
+
+def handle_of(match, on_screen):
+    """The handle on screen of a suggested performer: by their local id, else by one of their stash ids."""
+    if match["local"] and on_screen.get(("local", match["id"])):
+        return on_screen[("local", match["id"])]
+    return next((on_screen[(x["endpoint"], x["stash_id"])] for x in match["stash_ids"]
+                 if (x["endpoint"], x["stash_id"]) in on_screen), None)
+
+
 def identify(conn, args):
     """Suggests who each face on screen is. With an item (`{type: scene|image, id, start, end, at}`) that is a
     video, frames around the moment are added: each face on screen is followed through them (the most alike face
@@ -183,14 +202,9 @@ def identify(conn, args):
     index = stashnet_gallery.load_index(stash, gallery)
     if index is None:
         return answer("gallery_empty")
-    try:
-        read = identify_frames(stash, args, item)
-    except urllib.error.HTTPError as e:
-        return answer(ml_problem(e, "faces"))
-    except (urllib.error.URLError, TimeoutError, ConnectionError):
-        read = None
-    if read is None:
-        return answer("ml_unreachable")
+    read, problem = read_identify_frames(stash, args, item)
+    if problem:
+        return answer(problem)
     current, frames, weights, images = read
     if frames is None:
         return answer("unreadable")
@@ -203,9 +217,7 @@ def identify(conn, args):
              for box, track in tracks]
     on_screen = handles_on_screen(conn, stash, item)
     for match in (m for face in faces for m in face["matches"]):
-        match["handle"] = (on_screen.get(("local", match["id"])) if match["local"] else None) or next(
-            (on_screen[(x["endpoint"], x["stash_id"])] for x in match["stash_ids"]
-             if (x["endpoint"], x["stash_id"]) in on_screen), None)
+        match["handle"] = handle_of(match, on_screen)
     picture = None if current else face_picture(frames, images)
     if picture:
         faces[0]["picture"] = picture
