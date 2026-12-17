@@ -80,10 +80,10 @@ This makes the biggest difference: over the internet each picture takes longer t
 
 | Pictures at once | Search index | Faces | Text |
 |---|---|---|---|
-| 4 (StashNet's default) | 28/s | 16/s | 16/s |
+| 4 | 28/s | 16/s | 16/s |
 | 16 | 122/s | 73/s | 55/s |
 
-For the rented server only:
+By default StashNet sends 4 at once for the search index and text, and as many as **Workers** for faces (half your CPU cores). For the rented server only, raise both:
 
 1. Set the [environment variable](configuration.md) `SEARCH_ML_REQUESTS` to `16` for Stash, and restart it.
 2. On the StashNet page, under **General**, raise **Workers** to 16, or as far as it goes: it stops at your number of CPU cores, and no more pictures than that are sent at once.
