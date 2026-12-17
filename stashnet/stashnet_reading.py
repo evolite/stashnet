@@ -269,8 +269,8 @@ def studio_read(conn, args, asked, root, read):
     report.new, report.listed = new, listed
     report.cam = {c for c in chosen if text.is_cam(read_words(read, c))}
     report.platforms = text.platform_ids(studios.values())
-    report.seen = item_looks(index, chosen, stash.item_studios if code else lambda codes: stored, host_ids,
-                             (report.cam, report.platforms)) if indexed else {}
+    studios_of = stash.item_studios if code else lambda codes: stored
+    report.seen = item_looks(index, chosen, studios_of, host_ids, (report.cam, report.platforms)) if indexed else {}
     report.read_handles(chosen, handle_hosts, root)
     out = [entry for entry in map(report.entry, chosen)
            if entry["guess"] is not None or entry["new_studio"] or code or which != "missing"]

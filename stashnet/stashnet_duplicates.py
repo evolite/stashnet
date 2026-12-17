@@ -280,14 +280,25 @@ def duplicates_of(conn, item, against):
     items = duplicate_items(stash, types)
     key = f"{kind}:{item_id}"
     if key not in items:
-        if kind == "image" and "image" in against:  # a still image: its copies among the stills
-            out["copies"] = still_copies(conn, key, item_id)
-            if out["copies"] or key in still_items(stash):
-                return out
-        return {**out, "problem": "not_video"}
+        return still_answer(conn, stash, out, key, against)
     index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
     if not index.item_vectors(kind, [(kind, item_id)])[0]:
         return {**out, "problem": "not_indexed" if len(index) else "index_empty"}
+    return video_duplicates(conn, stash, index, items, key, against, types, out)
+
+
+def still_answer(conn, stash, out, key, against):
+    """duplicates_of for an item that isn't a video: a still image's copies among the stills."""
+    kind, _, item_id = key.partition(":")
+    if kind == "image" and "image" in against:
+        out["copies"] = still_copies(conn, key, item_id)
+        if out["copies"] or key in still_items(stash):
+            return out
+    return {**out, "problem": "not_video"}
+
+
+def video_duplicates(conn, stash, index, items, key, against, types, out):
+    """duplicates_of for an indexed video `key`: its copies, cuts and markers among `against`, filled into `out`."""
     found = same_items(stash, index, items, {key}, {k for k, v in items.items() if v["type"] in against}, types)
     mirrored = mirror_flags(conn, items) if found else None
     for short, long, at in found:
