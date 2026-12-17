@@ -207,7 +207,7 @@ await ask({ mode: 'lookalikes', image: base64 });                               
 - **`score`** orders them, 0 to 1, by what you asked for. `face` is how alike two average faces are: different people rarely pass 0.4.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
 - **`why`** names what they share, for you to word: `apart` is theirs minus this person's, in cm for `height`, years of birth for `age` (positive is younger) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
-- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from the profile picture ([how well](../features/performers.md#lookalikes)).
+- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#lookalikes)).
 - **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
 - It asks the ML server only for a scene, an image or a picture.
 

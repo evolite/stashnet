@@ -451,7 +451,7 @@ def update_gallery(conn, auto=False):
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
     if core.search_feature(gallery.root):  # its model describes the pictures
         try:
-            stashnet_body.refresh(stash, gallery.root, performers)
+            stashnet_body.refresh(stash, gallery.root, performers, gallery)
         except Exception as e:  # lookalikes do without it: the faces learned stand
             core.log("w", f"body: not updated: {e}")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})

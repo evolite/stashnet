@@ -1,6 +1,7 @@
-"""Breast size and body of your performers: read from the measurements in Stash, and breast size guessed from the
-profile picture of those without any. The search model describes each picture, whole and from the shoulders down; what
-in that says breast size is learned from your performers whose measurements Stash has.
+"""Breast size and body of your performers: read from the measurements in Stash, and breast size guessed for those
+without any from their profile picture and the images StashNet recognised them in. The search model describes each
+picture, whole and from the shoulders down; what in that says breast size is learned from the profile pictures of your
+performers whose measurements Stash has, and from a training set when there is one (TRAIN).
 
 On 776 measured performers, guessing ones it hadn't seen: rank correlation 0.60 with the listed size, off by 1.1 cups.
 Enough for small, medium or large, not for a cup. The rest of a body can't be told this way: rank correlation 0.2 for
@@ -39,6 +40,14 @@ NOT_READ = {"MALE", "TRANSGENDER_MALE"}
 SHOWS = ("a photo of a woman's breasts", "a woman's chest and cleavage", "topless woman")
 HIDES = ("a photo of a face", "a photo of legs and feet", "an empty room", "a woman wearing a coat")
 SHOWN = 0.25
+# A performer's size is guessed from her profile picture and up to IMAGES images StashNet recognised her face in (the
+# gallery's), each weighted by how plainly it shows (exp(SHOWING_WEIGHT × showing)). Learning stays with the profile
+# pictures: more pictures per woman don't teach it better. Guessing from 4 to 5 posed pictures of a woman follows her
+# listed size far better than from one (rank correlation 0.78 against 0.68, 271 measured women); from library
+# images, which are mostly stills, less so (0.66 against 0.60, 141 measured performers)
+IMAGES = 5
+SAME_FACE = 0.5  # the face in an image that is hers: at least this alike to the one the gallery learned
+SHOWING_WEIGHT = 4.0
 # a training set: women with measurements from elsewhere (<data>/body/train/: manifest.json {model, rules, count},
 # sizes.json [breast size per picture], vectors.f16 as describe() gives them), learned from beside your own
 TRAIN = "train"
@@ -143,8 +152,9 @@ def trust(vectors, sizes, extra=None):
 
 
 class Body:
-    """<data>/body/: what the search model saw in each profile picture (rows.jsonl {id, url, seen}, vectors.f16 of
-    the seen ones in that order), the weights learned from them (size.f32) and each performer's guess (sizes.json).
+    """<data>/body/: what the search model saw in each profile picture and in up to IMAGES images of each performer
+    (rows.jsonl {id: picture key, url, seen}, vectors.f16 of the seen ones in that order), the weights learned from the
+    profile pictures (size.f32) and each performer's guess from all of hers (sizes.json).
     All of it can be deleted: the next update reads the pictures again."""
 
     def __init__(self, root):
@@ -162,7 +172,7 @@ class Body:
         os.replace(self.path(name) + core.PART, self.path(name))
 
     def pictures(self):
-        """{performer id: (picture url, vector or None)}"""
+        """{picture key: (picture url, vector or None)}: a performer id for her profile picture, "<id>@image:<id>" for an image"""
         if not self.manifest:
             return {}
         try:
@@ -213,28 +223,60 @@ class Body:
             return None
 
 
-def refresh(stash, root, performers):
+def gallery_images(gallery, read):
+    """{"<performer id>@image:<id>": her face there} for up to IMAGES of each of `read`'s images in the gallery."""
+    ids, found = {str(p["id"]) for p in read}, {}
+    for row, emb in gallery.embeddings() if gallery else ():
+        pid, url = str(row["id"]), row.get("url") or ""
+        if pid in ids and row.get("source") == "mined" and url.startswith("image:"):
+            key = f"{pid}@{url}"
+            if key not in found and sum(1 for k in found if k.startswith(pid + "@")) < IMAGES:
+                found[key] = emb
+    return found
+
+
+def owner(key):
+    """The performer a picture key belongs to: her id, or "<id>@image:<id>" for one of her images."""
+    return key.split("@", 1)[0]
+
+
+def refresh(stash, root, performers, gallery=None):
     """Reads the profile pictures that are new or changed, and learns breast size again when they or the measurements
     changed. Part of Update performer gallery, with Visual search on (its model describes the pictures)."""
     body = Body(root)
     known = body.pictures()
     read = [p for p in performers if p.get("gender") not in NOT_READ]
     wanted = {str(pid): url for _, pid, _, url in stashnet_gallery.local_profile_pictures(read)}
-    pictures = {pid: known[pid] for pid, url in wanted.items() if pid in known and known[pid][0] == url}
+    faces = gallery_images(gallery, read)
+    wanted.update({key: key.split("@", 1)[1] for key in faces})
+    pictures = {key: known[key] for key, url in wanted.items() if key in known and known[key][0] == url}
     kept = len(pictures)
-    failed = read_pictures(stash, body, pictures, {pid: url for pid, url in wanted.items() if pid not in pictures})
+    failed = read_pictures(stash, body, pictures, {key: url for key, url in wanted.items() if key not in pictures}, faces)
     if kept != len(known) or len(pictures) != kept:
         body.save(pictures)
     learn_sizes(stash, body, pictures)
     return {"pictures": len(pictures), "failed": failed}
 
 
-def read_pictures(stash, body, pictures, wanted):
-    """Adds the `wanted` {performer id: picture url} to `pictures`, saving as it goes. Returns how many failed; those
-    are tried again next time, a picture that can't be read isn't until it changes."""
+def image_vector(stash, url, face):
+    """describe() of one of her images (`url` "image:<id>"), by the face in it most alike to `face`; None when none is."""
+    found = stash.query(f"{{ findImage(id: {url.split(':', 1)[1]}) {{ paths {{ thumbnail }} }} }}")["findImage"]
+    if not found or not found["paths"].get("thumbnail"):
+        return None
+    image = stashnet_frames.as_picture(stash.get(found["paths"]["thumbnail"]))
+    faces = stashnet_ml.ml_faces(image, MIN_FACE_SCORE)
+    box, emb = max(faces, key=lambda f: float(core.np.dot(f[1], face)), default=(None, None))
+    return describe(image, box) if box is not None and float(core.np.dot(emb, face)) >= SAME_FACE else None
+
+
+def read_pictures(stash, body, pictures, wanted, faces=None):
+    """Adds the `wanted` {picture key: url} to `pictures`, saving as it goes; an image's key has her face in `faces`.
+    Returns how many failed; those are tried again next time, a picture that can't be read isn't until it changes."""
     def read(entry):
         pid, url = entry
         try:
+            if "@" in pid:
+                return pid, url, image_vector(stash, url, faces[pid]), None
             return pid, url, picture_vector(stash.get(url)), None
         except stashnet_frames.Unreadable:
             return pid, url, None, None
@@ -261,8 +303,8 @@ def learn_sizes(stash, body, pictures):
     np = core.np
     listed = {str(p["id"]): measured(p["measurements"])[0] for p in stash.query(
         "{ findPerformers(filter: {per_page: -1}) { performers { id measurements } } }")["findPerformers"]["performers"]}
-    seen = {pid: vector for pid, (_, vector) in pictures.items() if vector is not None}
-    teach = [pid for pid in seen if listed.get(pid) is not None]
+    seen = {key: vector for key, (_, vector) in pictures.items() if vector is not None}
+    teach = [pid for pid in seen if "@" not in pid and listed.get(pid) is not None]
     extra = body.training_set()
     stamp = hashlib.blake2b(json.dumps([[[pid, pictures[pid][0], listed.get(pid)] for pid in sorted(seen)],
                                         extra and extra[2]]).encode(), digest_size=16).hexdigest()
@@ -282,16 +324,21 @@ def learn_sizes(stash, body, pictures):
         weights = learn(*everyone)
         shows, hides = words(SHOWS), words(HIDES)
         shown = float(np.quantile(showing(everyone[0], shows, hides), SHOWN))
-        ids = list(seen)
-        all_seen = np.asarray([seen[pid] for pid in ids], np.float32).reshape(len(ids), -1)
-        plain = showing(all_seen, shows, hides) >= shown if ids else np.zeros(0, bool)
-        guesses = guess(weights, all_seen) if ids else []
+        keys = list(seen)
+        all_seen = np.asarray([seen[key] for key in keys], np.float32).reshape(len(keys), -1)
+        shows_how = showing(all_seen, shows, hides) if keys else np.zeros(0, np.float32)
+        guesses = guess(weights, all_seen) if keys else np.zeros(0, np.float32)
+        by_performer = {}
+        for key, size, how in zip(keys, guesses, shows_how):
+            if how >= shown:
+                by_performer.setdefault(owner(key), []).append((float(size), float(np.exp(SHOWING_WEIGHT * how))))
+        guessed = {pid: round(sum(s * w for s, w in got) / sum(w for _, w in got), 2) for pid, got in by_performer.items()}
         body.write("size.f32", weights.astype("<f4").tobytes())
-        body.write("sizes.json", json.dumps({pid: round(float(size), 2) for pid, size, ok in zip(ids, guesses, plain) if ok}).encode())
+        body.write("sizes.json", json.dumps(guessed).encode())
         learned = {"shows": shows.round(5).tolist(), "hides": hides.round(5).tolist(), "shown": round(shown, 5)}
         source = f"{len(teach)} measured performers" + (f" and a training set of {len(extra[1])}" if extra else "")
         core.log("i", f"body: breast size learned from {source}, off by {error:.2f} cups on average (match {match:.2f}"
-                 f"{'' if match >= MIN_MATCH else ', too little to use'}); {int(plain.sum())} of {len(ids)} pictures show enough to guess")
+                 f"{'' if match >= MIN_MATCH else ', too little to use'}); {len(guessed)} of {len({owner(k) for k in keys})} performers have a picture that shows enough to guess")
     body.manifest = {**{k: v for k, v in body.manifest.items() if k not in ("shows", "hides", "shown")}, **learned,
                      "stamp": stamp, "measured": len(teach), "trained": len(extra[1]) if extra else 0,
                      "match": round(match, 3), "error": None if error is None else round(error, 3)}

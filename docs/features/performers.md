@@ -115,7 +115,7 @@ Finds who looks most like one of your performers, or like the person in a scene,
 - **Then similarity:** the face ranks who is left; body, hair, eyes and fake or natural move them up or down.
 - **Face:** each person's average face, as a whole. It can't look for the same nose or eyes.
 - **Body** compares bust, waist and hips, from **Measurements** such as `32D-24-35`, `36-24-35` or in cm. A performer without measurements isn't compared by body.
-- **Breast size** comes from the measurements too. For a performer without any, it's guessed from their profile picture, learned from your performers who have them (100 or more): enough to tell small from large, not a B from a C. A guess may be 1 cup further off, and answers mark it. **Update performer gallery** reads the pictures, with **Visual search** on.
+- **Breast size** comes from the measurements too. For a performer without any, it's guessed from their profile picture and up to 5 images StashNet recognised their face in, learned from your performers who have them (100 or more): enough to tell small from large, not a B from a C. A picture that shows more counts for more; one that hardly shows the chest isn't used, and with none that does there's no guess. A guess may be 1 cup further off, and answers mark it. **Update performer gallery** reads the pictures, with **Visual search** on.
 - **A picture of someone who isn't in your Stash** is compared by face and breast size only.
 - Two performers whose faces score about 0.5 or more may be one person added twice.
 
