@@ -121,8 +121,9 @@ def sprite_tiles(sprite, cues):
     cols, rows = max(c[2] for c in cues) // w + 1, max(c[3] for c in cues) // h + 1
     at = {(c[2], c[3]): round((c[0] + c[1]) / 2, 1) for c in cues}
     with tempfile.TemporaryDirectory() as tmp:
-        out = core.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"untile={cols}x{rows}", "-q:v", "2",
-                              os.path.join(tmp, "%03d.jpg")], input=sprite, capture_output=True, timeout=60)
+        # 4:4:4 first: untile can't cut 4:2:0 into tiles of an odd height (Stash's 1440x810 sprite of 9x6 tiles)
+        out = core.run(["ffmpeg", "-v", "error", "-i", "-", "-vf", f"format=yuvj444p,untile={cols}x{rows}",
+                        *MJPEG, "-q:v", "2", os.path.join(tmp, "%03d.jpg")], input=sprite, capture_output=True, timeout=60)
         if out.returncode != 0:
             raise RuntimeError(out.stderr.decode(errors="replace").strip()[:200] or "ffmpeg couldn't cut the sprite")
         tiles = []
@@ -247,7 +248,7 @@ def extract_frames(path, times, start, end, keyframes=True, scale=SEARCH_SCALE):
         cmd = ["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-threads", "1",
                *(["-skip_frame", "nokey"] if keyframes else []), "-ss", str(start), "-to", str(end), "-i", local,
                "-vf", f"select='{pick}',showinfo,{scale}", "-fps_mode", "passthrough", "-f", "image2pipe",
-               "-c:v", "mjpeg", "-q:v", "3", "-"]
+               *JPEG, "-"]
         out = core.run(cmd, capture_output=True, timeout=120)
     log_text = out.stderr.decode(errors="replace")
     if out.returncode != 0:
@@ -300,7 +301,7 @@ def as_picture(data):
             f.write(data)
             f.flush()
             out = core.run(["ffmpeg", "-v", "error", "-i", f.name, *ONE_FRAME, "-f", "image2pipe",
-                                  "-c:v", "mjpeg", "-q:v", "2", "-"], capture_output=True, timeout=60)
+                                  *MJPEG, "-q:v", "2", "-"], capture_output=True, timeout=60)
         if out.returncode == 0 and out.stdout:
             return out.stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -313,7 +314,9 @@ def as_picture(data):
     raise Unreadable(f"not a picture ffmpeg can read (starts with {data[:12]!r})")
 
 
-JPEG = ("-c:v", "mjpeg", "-q:v", "3")
+# older ffmpeg (Stash's own, 6.x/7.x) refuses a JPEG of a limited-range 4:2:2 or 10-bit video without -strict
+MJPEG = ("-c:v", "mjpeg", "-strict", "unofficial")
+JPEG = (*MJPEG, "-q:v", "3")
 PPM = ("-c:v", "ppm", "-pix_fmt", "rgb24")  # raw RGB with a short header, to average frames (text_frames)
 
 
