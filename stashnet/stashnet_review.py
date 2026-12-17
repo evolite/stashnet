@@ -22,8 +22,6 @@ import active
 import search
 
 import stashnet_core as core
-import stashnet_frames
-import stashnet_identify
 import stashnet_search
 
 REVIEW_DIR = "review"
@@ -276,7 +274,6 @@ def review_next(conn, args):
     if head is None:
         return empty_next(queue, "no_examples", tag["name"])
     answered = {(e["type"], e["id"], at_key(e.get("at"))) for e in tag_labels(labels, tag["name"])}
-    answered_codes = np.array([search.code_of(t, i) for t, i, _ in answered], np.int64)
     tagged = tagged_codes(items)
     pool = []
     for codes, at, vectors in scan(index, types):
