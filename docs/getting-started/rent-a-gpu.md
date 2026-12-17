@@ -22,7 +22,7 @@ No graphics card and a big library? Rent a GPU for the first update only, then g
 These steps use [Runpod](https://www.runpod.io) as the example. Any provider works that runs a container on an NVIDIA GPU and lets you reach it with SSH.
 
 1. Add your **public key** to your Runpod account ([how](https://docs.runpod.io/get-started/credentials#ssh-public-keys)), before you start the server.
-2. Deploy a pod with one GPU. The cheapest with 16 GB of memory or more is plenty.
+2. Deploy a pod with one GPU. The cheapest NVIDIA card with 16 GB of memory or more is plenty; if it's sold out, take the next one.
 3. Set it up with:
 
     | Setting | Value |
@@ -68,18 +68,31 @@ The command prints nothing and keeps running: leave it open. <http://localhost:3
 
 ## 3. Run the updates
 
-1. On the StashNet page, under **General**, note your current **ML server address**. Set the new one, press **Test**, then **Save**. The first answer can take a few minutes, as the server downloads the models.
+1. On the StashNet page, under **General**, note your current **ML server address**. Set the new one, press **Test**, then **Save**. The first answer takes longer, as the server downloads the models.
 2. Run **Update performer gallery**, **Update search index** and **Read text**, for the features you use.
 3. Look at the progress after a few minutes. If it's hardly faster than your CPU, remove the server and stop paying: your upload speed, or your own computer preparing the pictures, is the limit.
 
 If the connection drops, run the `ssh` command again and start the update again: it carries on where it stopped.
 
-??? tip "Send more pictures at once"
-    StashNet sends 4 pictures at a time, which suits a server at home. Over the internet each takes longer to arrive, so more at once can be faster: set the [environment variable](configuration.md) `SEARCH_ML_REQUESTS` to `16` for Stash, and restart it. Take it out again afterwards.
+### Send more pictures at once
+
+This makes the biggest difference: over the internet each picture takes longer to arrive, and the GPU waits for it. Measured on an RTX PRO 4000 over a home connection, with the pictures ready to send:
+
+| Pictures at once | Search index | Faces | Text |
+|---|---|---|---|
+| 4 (StashNet's default) | 28/s | 16/s | 16/s |
+| 16 | 122/s | 73/s | 55/s |
+
+For the rented server only:
+
+1. Set the [environment variable](configuration.md) `SEARCH_ML_REQUESTS` to `16` for Stash, and restart it.
+2. On the StashNet page, under **General**, raise **Workers** to 16, or as far as it goes: it stops at your number of CPU cores, and no more pictures than that are sent at once.
+
+Your computer also prepares the pictures, so updates run slower than the table. Put both settings back afterwards: this many workers can take every core from Stash.
 
 ## 4. Switch back
 
-1. Set **ML server address** back to your own server, press **Test**, then **Save**.
+1. Set **ML server address** back to your own server, press **Test**, then **Save**. Put back **Workers** and `SEARCH_ML_REQUESTS` too, if you changed them.
 2. **Terminate** the pod at your provider, and check that it's gone from the list. A pod that's only stopped can still cost money.
 3. Close the `ssh` command.
 
