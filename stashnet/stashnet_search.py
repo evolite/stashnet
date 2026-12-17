@@ -1,5 +1,5 @@
 """Visual search: items found by a text, items that look like an item, what looks like the items you like, and what
-looks least like them (the search, similar, for_you and not_for_you modes).
+looks least like them (the search, similar and for_you modes).
 """
 
 import base64
@@ -232,7 +232,7 @@ def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE, looks=()):
 
 
 def reactions(conn, index, args):
-    """What you like and dislike, for for_you and not_for_you, after noting the reactions sent along (`react`):
+    """What you like and dislike, for for_you either way, after noting the reactions sent along (`react`):
     {stash, liked, markers, low, judged: as liked_items gives them, kept, gone: the taste store's liked and disliked
     looks of items Stash's ratings, O's and hearts say nothing about now ([(item, weight, vector)] each)}."""
     if args.get("react"):
@@ -255,14 +255,21 @@ def disliked_looks(index, low, gone):
 
 
 def for_you(conn, args):
-    """{types?, limit?, offset?, seed?} -> like search: what looks most like something you like. Each picture scores its
-    similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
-    often), so the order changes from call to call; the same `seed` gives the same order. Liked items and the
-    markers of liked scenes are left out: you know those already."""
+    """{types?, limit?, offset?, seed?, reverse?, react?} -> like search: what looks most like something you like
+    (most_for_you), or with reverse true what you'd miss least (least_for_you)."""
+    reverse = args.get("reverse", False)
+    if not isinstance(reverse, bool):  # never the wrong way round: one of them is reviewed for deletion
+        raise ValueError("reverse takes true or false")
     index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "results": [], "total": 0}
-    yours = reactions(conn, index, args)
+    return (least_for_you if reverse else most_for_you)(index, reactions(conn, index, args), args)
+
+
+def most_for_you(index, yours, args):
+    """Each picture scores its similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a
+    better liked one more often), so the order changes from call to call; the same `seed` gives the same order.
+    Liked items and the markers of liked scenes are left out: you know those already."""
     liked, looks = yours["liked"], [(vector, weight) for _, weight, vector in yours["kept"]]
     disliked = disliked_looks(index, yours["low"], yours["gone"])
     sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")), looks=looks)
@@ -296,8 +303,8 @@ def for_you_score(sample, disliked):
     return score
 
 
-NOT_FOR_YOU_TYPES = ("image", "scene")  # what deleting frees space for; a marker only when asked for
-NOT_FOR_YOU_LOOKS = 2000  # liked and disliked looks compared with, each: the best liked, the most disliked
+REVERSE_TYPES = ("image", "scene")  # what deleting frees space for; a marker only when asked for
+REVERSE_LOOKS = 2000  # liked and disliked looks compared with, each: the best liked, the most disliked
 # How much likeness to a disliked look counts against likeness to a liked one. With a quarter of a library's ratings
 # held back, 5.7% of its dislikes came in the first 1% (1.6% at 0, 6.7% at 1) and none of its likes did; at 1 dislikes
 # and likes were told apart less well (0.85 against 0.91).
@@ -314,23 +321,19 @@ def marker_scenes(stash, markers):
             if str(m["id"]) in markers and m.get("scene")}
 
 
-def not_for_you(conn, args):
-    """{types? (images and scenes), limit?, offset?} -> like search, with `why` on each result: what you'd miss least,
-    to review for deletion; StashNet deletes nothing. First what you rated low (why rated, score 1), then what looks
+def least_for_you(index, yours, args):
+    """for_you in reverse, images and scenes unless `types` says, with `why` on each result: what you'd miss least, to
+    review for deletion; StashNet deletes nothing. First what you rated low (why rated, score 1), then what looks
     least like anything you like and, next to that, most like what you dislike (why look). Every liked item is
     compared, not a sample, so the order stays the same until a reaction or the index changes, and a scene counts by
     its most liked-looking frame. Left out: what you like, its scene and markers, and what you rated in between."""
-    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
-    if not len(index):
-        return {"problem": "index_empty", "results": [], "total": 0}
-    yours = reactions(conn, index, args)
     found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in yours["liked"]])
     weight = {(kind, item_id): w for kind, item_id, w in yours["liked"]}
     liked = [(weight[item], vectors[n]) for n, item in enumerate(found)] + [(w, vector) for _, w, vector in yours["kept"]]
     if not liked:
         return {"problem": "nothing_liked", "results": [], "total": 0}
     disliked = [(w, vector) for _, w, vector in disliked_looks(index, yours["low"], yours["gone"])]
-    types = search_types({"types": args.get("types") or NOT_FOR_YOU_TYPES})
+    types = search_types({"types": args.get("types") or REVERSE_TYPES})
     offset, limit = stashnet_reading.page_arg(args, 500)
     keep = kept_items(yours)
     rated = rated_low(index, yours, types, keep)
@@ -338,7 +341,7 @@ def not_for_you(conn, args):
     exclude = keep | {tuple(item.split(":", 1)) for item, _, _ in yours["gone"]} | set(rated)
     if len(results) < limit:
         skip = max(0, offset - len(rated))
-        ranked = index.rank_by(not_for_you_score(top_looks(liked), top_looks(disliked)), types,
+        ranked = index.rank_by(reverse_score(top_looks(liked), top_looks(disliked)), types,
                                skip + limit - len(results), exclude, every=True)
         results += [{**r, "why": "look"} for r in ranked[skip:]]
     return {"problem": None, "results": results, "total": len(rated) + index.count(types, exclude)}
@@ -364,12 +367,12 @@ def kept_items(yours):
 
 
 def top_looks(looks):
-    """The vectors of the NOT_FOR_YOU_LOOKS strongest of [(weight, vector)], as columns; None without any."""
-    strongest = sorted(looks, key=lambda look: -look[0])[:NOT_FOR_YOU_LOOKS]
+    """The vectors of the REVERSE_LOOKS strongest of [(weight, vector)], as columns; None without any."""
+    strongest = sorted(looks, key=lambda look: -look[0])[:REVERSE_LOOKS]
     return core.np.stack([vector for _, vector in strongest]).T if strongest else None
 
 
-def not_for_you_score(liked, disliked):
+def reverse_score(liked, disliked):
     """Each picture's unlikeness to its closest liked look plus DISLIKE_PULL of its likeness to its closest disliked
     one, scaled to stay below 1. Both are unit vectors as columns; disliked may be None."""
     def score(vectors):

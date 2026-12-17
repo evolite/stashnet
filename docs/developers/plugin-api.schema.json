@@ -3,7 +3,7 @@
   "$id": "https://evolite.github.io/stashnet/developers/plugin-api.schema.json",
   "title": "StashNet plugin API",
   "description": "Arguments and answers of each StashNet mode, called through Stash's runPluginOperation (see Plugin API). Each mode has <Mode>Args and <Mode>Answer under $defs. Answers can gain fields without a new api; a breaking change raises api.",
-  "x-stashnet-api": 3,
+  "x-stashnet-api": 4,
   "x-modes": {
     "identify": {
       "args": "#/$defs/IdentifyArgs",
@@ -20,10 +20,6 @@
     "for_you": {
       "args": "#/$defs/ForYouArgs",
       "answer": "#/$defs/ForYouAnswer"
-    },
-    "not_for_you": {
-      "args": "#/$defs/NotForYouArgs",
-      "answer": "#/$defs/NotForYouAnswer"
     },
     "duplicates": {
       "args": "#/$defs/DuplicatesArgs",
@@ -114,9 +110,6 @@
     },
     {
       "$ref": "#/$defs/ForYouArgs"
-    },
-    {
-      "$ref": "#/$defs/NotForYouArgs"
     },
     {
       "$ref": "#/$defs/DuplicatesArgs"
@@ -736,6 +729,10 @@
         "seed": {
           "type": "integer",
           "description": "The same one gives the same order again; page with the same one."
+        },
+        "reverse": {
+          "type": "boolean",
+          "description": "What the user would miss least instead, images and scenes by default, always in the same order (api 4)."
         }
       },
       "required": [
@@ -751,7 +748,7 @@
         "results": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Result"
+            "$ref": "#/$defs/ForYouResult"
           }
         },
         "total": {
@@ -764,50 +761,7 @@
         "total"
       ]
     },
-    "NotForYouArgs": {
-      "type": "object",
-      "properties": {
-        "mode": {
-          "const": "not_for_you"
-        },
-        "types": {
-          "$ref": "#/$defs/SearchTypes",
-          "description": "Any of marker, image and scene, or one of them. Default image and scene."
-        },
-        "limit": {
-          "$ref": "#/$defs/Limit"
-        },
-        "offset": {
-          "$ref": "#/$defs/Offset"
-        }
-      },
-      "required": [
-        "mode"
-      ]
-    },
-    "NotForYouAnswer": {
-      "type": "object",
-      "properties": {
-        "problem": {
-          "$ref": "#/$defs/Problem"
-        },
-        "results": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/NotForYouResult"
-          }
-        },
-        "total": {
-          "$ref": "#/$defs/Total"
-        }
-      },
-      "required": [
-        "problem",
-        "results",
-        "total"
-      ]
-    },
-    "NotForYouResult": {
+    "ForYouResult": {
       "type": "object",
       "properties": {
         "type": {
@@ -818,25 +772,24 @@
         },
         "score": {
           "type": "number",
-          "description": "Higher is less for you; 1 for what you rated low."
+          "description": "Best first. With reverse, higher is less for you, and 1 is what you rated low."
         },
         "at": {
           "type": "number",
-          "description": "The second of the frame that is least for you."
+          "description": "The second of the best-matching frame; with reverse, of the one least for you."
         },
         "why": {
           "enum": [
             "rated",
             "look"
           ],
-          "description": "rated: rated low, or disliked in a viewer. look: how it looks."
+          "description": "Only with reverse. rated: rated low, or disliked in a viewer. look: how it looks."
         }
       },
       "required": [
         "type",
         "id",
-        "score",
-        "why"
+        "score"
       ]
     },
     "DuplicatesArgs": {

@@ -1664,7 +1664,7 @@
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
-    "Not for you": { mode: "not_for_you", docs: "features/similar/#not-for-you" },
+    "For you, reversed": { mode: "for_you", reverse: true, docs: "features/similar/#reversed" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
     Unmatched: { mode: "unmatched", docs: "developers/plugin-api/#unmatched" },
@@ -1754,13 +1754,13 @@
   const SEARCHED = [["scene", "Scenes"], ["image", "Images"], ["marker", "Markers"]];
 
   // the call a button makes with what was picked; `picked` is what it runs on
-  async function prepare(mode, picked, text, types) {
+  async function prepare({ mode, reverse }, picked, text, types) {
     if (mode === "search") {
       return { call: {
         mode, text: text.trim() || DEFAULT_TEXT, ...(types.length < SEARCHED.length && { types }), limit: 12,
       } };
     }
-    if (mode === "for_you" || mode === "not_for_you") return { call: { mode, limit: 12 } };
+    if (mode === "for_you") return { call: { mode, ...(reverse && { reverse }), limit: 12 } };
     if (mode === "unmatched") return { call: { mode, limit: 10 } };
     if (picked === ALL) return { call: { mode } };
     if (!picked) throw new Error("Choose an item to test with");
@@ -2076,7 +2076,7 @@
       const show = (result) => { if (latest.current === id) setRun(result); };
       show({ busy: true });
       try {
-        const { call } = await prepare(mode, kind === ALL ? ALL : item, text, within);
+        const { call } = await prepare(TESTS[name], kind === ALL ? ALL : item, text, within);
         const started = performance.now();
         const result = await ask(call);
         const seconds = (performance.now() - started) / 1000;

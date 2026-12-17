@@ -52,13 +52,13 @@ StashNet keeps the look of each favourite and dislike, so it still counts after 
 
 Each call gives a new mix; send a `seed` to repeat one.
 
-## Not for you
+### Reversed
 
-The reverse of For you: the images and scenes you'd miss least, to review when you want to free up space. StashNet only suggests and never deletes anything.
+For you the other way round: the images and scenes you'd miss least, to review when you want to free up space. StashNet only suggests and never deletes anything.
 
-**Needs:** the same as [For you](#for-you). It gets better with a few dozen low ratings.
+It needs the same as For you, and gets better with a few dozen low ratings.
 
-**Try it:** [Playground](../developers/playground.md) → **Not for you**. API: [`not_for_you`](../developers/plugin-api.md#not_for_you).
+**Try it:** [Playground](../developers/playground.md) → **For you, reversed**. API: [`for_you` with `reverse`](../developers/plugin-api.md#in-reverse).
 
 1. **What you rated low comes first:** your bottom tenth of ratings, the lowest twentieth before the rest.
 2. **Then what looks least like anything you like,** and more like what you dislike. All your favourites are compared, not a sample, and a scene counts by the moment that looks most like one of them, so one good moment keeps it down the list.

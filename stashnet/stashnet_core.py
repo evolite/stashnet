@@ -29,10 +29,11 @@ import textdb
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.33.0"
-API = 3  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item's text carries its studio answer)
+API = 4  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item's text carries its studio answer;
+# 4: for_you takes reverse)
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
-CAPABILITIES = ["identify", "search", "similar", "for_you", "not_for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
+CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
                 "overlays", "react", "forget_taste", "backup", "backups", "restore"]
 DATA_DIR = "stashnet"

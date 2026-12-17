@@ -12,7 +12,7 @@ The gallery is built in two phases (task "Update performer gallery", incremental
 
 Modes (args.mode). An item is {type, id, at?} everywhere (arguments also take a Stash link), `limit` caps results, and
 `problem` is null or why there is no answer; a failed call means a bad request or a bug. search, similar, for_you,
-not_for_you, studio and text also take `offset` (results to skip) and answer `total` (all results), for paging.
+studio and text also take `offset` (results to skip) and answer `total` (all results), for paging.
   identify  {image?: base64 jpeg, item?: {type: scene|image, id, start?, end?, at?}, exclude_ids?, genders?,
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
@@ -22,13 +22,13 @@ not_for_you, studio and text also take `offset` (results to skip) and answer `to
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
             is false or Learn your tags (the learnTags setting) is off
   similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
-  for_you   {types?, limit?, seed?, react?} -> like search: what looks most like your rated and O-counted scenes and
+  for_you   {types?, limit?, seed?, react?, reverse?} -> like search: what looks most like your rated and O-counted scenes and
             images and the looks you watched to the end, leaving those out; a random sample of them each call, so the
             order changes; look-alikes of a disliked look (your bottom tenth of ratings) come later, near copies of your bottom twentieth are left out
-  not_for_you  {types? (image and scene), limit?, react?} -> like search, each result with why (rated|look): what to
-            review for deletion: what you rated low, then what looks least like anything you like and more like
-            what you dislike; never what you like or rated in between. StashNet deletes nothing
-  react     {items: [{type, id, signal: like|dislike|clear}]} -> {noted}: reactions for for_you and not_for_you (stashnet_taste);
+            with reverse true: what to review for deletion, images and scenes unless types says, each result with why
+            (rated|look): what you rated low, then what looks least like anything you like and more like what you
+            dislike; never what you like or rated in between, and always in the same order. StashNet deletes nothing
+  react     {items: [{type, id, signal: like|dislike|clear}]} -> {noted}: reactions for for_you (stashnet_taste);
             forget_taste -> {forgotten} forgets them all
   duplicates      {of?, against?: [image|scene|marker]} -> {problem, groups: [{keep, copies, cuts: [{type, id, at}],
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
@@ -292,10 +292,9 @@ def apply_features(root):
     core.SEARCH_LEVEL = core.search_feature(root) or "all"
 
 
-PAGED_MODES = ("search", "similar", "for_you", "not_for_you", "studio", "text", "unmatched")  # take offset and answer a total
+PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched")  # take offset and answer a total
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
-                 "not_for_you": ("search", "search_off"),
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
@@ -331,7 +330,6 @@ def without_numpy(mode, args):
 def empty_answer(mode, args, problem):
     """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
     empty = {"identify": ("faces",), "search": ("results",), "similar": ("results",), "for_you": ("results",),
-             "not_for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",), "unmatched": ("items",)}
     if mode not in empty:  # a task: it fails, and Stash's log says why
@@ -394,7 +392,6 @@ def answer(conn, args):
                     "update_text": lambda: run_task(conn, mode, lambda c: stashnet_reading.build_text(c, bool(args.get("auto")))),
                     "search": lambda: stashnet_search.search_text(conn, args), "similar": lambda: stashnet_search.similar(conn, args),
                     "for_you": lambda: stashnet_search.for_you(conn, args),
-                    "not_for_you": lambda: stashnet_search.not_for_you(conn, args),
                     "duplicates": lambda: stashnet_duplicates.duplicates(conn, args),
                     "find_duplicates": lambda: run_task(conn, mode, lambda c: stashnet_duplicates.find_duplicates(c, args)),
                     "studio": lambda: stashnet_reading.studio(conn, args),

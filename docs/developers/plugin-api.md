@@ -1,12 +1,12 @@
 # Plugin API
 
-**API 3**, StashNet 0.33.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
+**API 4**, StashNet 0.34.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
 - **Items** are `{type, id, at?}`. An `item` argument also takes a Stash link.
 - **Types:** [plugin-api.schema.json](plugin-api.schema.json) (JSON Schema) has each mode's `<Mode>Args` and `<Mode>Answer`, for generated types or checking calls.
-- **`limit`** caps the results. `search`, `similar`, `for_you`, `not_for_you`, `studio` and `text` also take **`offset`** (results to skip) and answer **`total`** (all results), for [paging](#paging).
+- **`limit`** caps the results. `search`, `similar`, `for_you`, `studio` and `text` also take **`offset`** (results to skip) and answer **`total`** (all results), for [paging](#paging).
 
 ## Calling StashNet
 
@@ -25,7 +25,9 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`health` returns `api` (now `3`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+`health` returns `api` (now `4`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+
+`api` 4: [`for_you`](#for_you) takes `reverse`. An older StashNet ignores it and answers with the user's favourites' look-alikes, so check for `4` before you offer anything for deletion.
 
 `api` 3: [`text`](#text) for one `item` also carries its studio answer (`studio`, `guess`, `watermark`, `look`, `new_studio`, and its studio's site in `links`), so one call gives an item's handles, performers and studio. Ask `text` alone where you asked both; `studio` answers as before.
 
@@ -36,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `not_for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -347,6 +349,7 @@ Markers, images and scene moments that look like what the user likes. Each call 
 ```js
 await ask({ mode: 'for_you' });
 await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 });
+await ask({ mode: 'for_you', reverse: true, limit: 50 });   // what the user would miss least
 ```
 
 **Arguments**
@@ -357,6 +360,7 @@ await ask({ mode: 'for_you', types: ['marker', 'image'], limit: 200, seed: 42 })
 | `limit`, `offset` | optional | As in `search`. |
 | `seed` | optional | An integer. The same one gives the same order again; page with the same one. |
 | `react` | optional | Reactions to note first, as in [`react`](#react): a viewer sends what it saw played along with its next `for_you` call. |
+| `reverse` | optional | `true` for [the reverse](#in-reverse). Needs `api` 4. |
 
 **Response**
 
@@ -365,37 +369,18 @@ The same shape as [`search`](#search), best first.
 - Looks watched to the end (from [`react`](#react)) count as liked too. StashNet keeps the look of every liked item, so a deleted one still counts, fading with age.
 - A picture that looks almost the same as a disliked one at full strength (rated in your bottom twentieth) is left out; one that looks a lot like a disliked one (your bottom tenth) comes later.
 
-## not_for_you
+### In reverse
 
-The reverse of [`for_you`](#for_you): images and scenes the user would miss least, to review for deletion ([Not for you](../features/similar.md#not-for-you)). StashNet only suggests; it never deletes.
+With `reverse: true`: what the user would miss least, to review for deletion ([Reversed](../features/similar.md#reversed)). StashNet only suggests; it never deletes. Images and scenes, unless `types` says otherwise.
 
-```js
-await ask({ mode: 'not_for_you' });
-await ask({ mode: 'not_for_you', types: ['scene'], limit: 50, offset: 50 });
-```
-
-**Arguments**
-
-| Argument | Required | Meaning |
-|---|---|---|
-| `types` | optional | As in `search`, but images and scenes by default. |
-| `limit`, `offset` | optional | As in `search`. |
-| `react` | optional | As in [`for_you`](#for_you). |
-
-**Response**
-
-```js
-{ problem, total, results: [{ type, id, score, at?, why }] }
-```
-
-- **`why`** is `rated` for what the user rated low, which comes first with a `score` of 1, and `look` for what looks unlike anything they like. A higher `score` is less for them.
+- **`why`** on each result is `rated` for what the user rated low, which comes first with a `score` of 1, and `look` for what looks unlike anything they like. A higher `score` is less for them.
 - Liked items, the scenes and markers they belong to, and items rated in between are never in it. To let the user keep a suggestion, rate it or send a `like` with [`react`](#react): it's gone from the next call.
-- The order is the same on each call until a reaction or the search index changes, so there's no `seed`. Deleting items moves the next ones up: after deleting, ask from the same `offset` less the number deleted.
+- The order is the same on each call until a reaction or the search index changes, so `seed` does nothing. Deleting items moves the next ones up: after deleting, ask from the same `offset` less the number deleted.
 - A `look` is a guess. Show the item and ask before deleting it.
 
 ## react
 
-Notes reactions to items for [`for_you`](#for_you) and [`not_for_you`](#not_for_you): likes (watched to the end or looped) and dislikes. StashNet keeps each item's look from the search index, so a deleted item still counts. It needs no numpy, so it answers fast ([For You](../features/similar.md#for-you)).
+Notes reactions to items for [`for_you`](#for_you): likes (watched to the end or looped) and dislikes. StashNet keeps each item's look from the search index, so a deleted item still counts. It needs no numpy, so it answers fast ([For You](../features/similar.md#for-you)).
 
 ```js
 await ask({ mode: 'react', items: [{ type: 'image', id: '45', signal: 'like' }] });

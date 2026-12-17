@@ -7,7 +7,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 ## Use it
 
 1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [the StashNet page](../features/stashnet-page.md).
-2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **Not for you**, **Studio**, **Text** or **Unmatched**.
+2. Choose a test: **Identify**, **Search**, **Similar**, **Duplicates**, **For you**, **For you, reversed**, **Studio**, **Text** or **Unmatched**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.
 
@@ -20,7 +20,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 | **Similar** | Your newest scene, image or marker | A scene, image or marker. |
 | **Duplicates** | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |
 | **For you** | Your ratings, O-counts and StashGifs hearts | |
-| **Not for you** | The same: what you'd miss least, to review for deletion | |
+| **For you, reversed** | The same: what you'd miss least, to review for deletion | |
 | **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, the handles and links read, and the text read ([Studios](../features/text-reading.md#studios)). |
 | **Text** | Your newest scene | A scene or image: the text read in it, the studios and performers it names, its handles and links (profiles, subreddits, studio sites), and whether it's a cam recording. Needs **Text reading**. |
 | **Unmatched** | The text read in your library: text in many items that names no studio, performer or site, most items first, with examples. Needs **Text reading**. | |
