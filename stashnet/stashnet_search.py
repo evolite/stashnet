@@ -170,22 +170,21 @@ def liked_items(stash):
             for row in (data.get(field) or {}).get(key) or []}
     scale = stashnet_taste.rating_scale([row.get("rating100") for row in rows.values()])
     out, markers, disliked, between = {}, set(), [], set()
-    for (kind, item_id), row in rows.items():
+    for item, row in rows.items():
         signal, weight = stashnet_taste.judge(row.get("rating100"), scale)
         if signal == "dislike":
-            disliked.append((kind, item_id, weight))
+            disliked.append((*item, weight))
             continue
-        if signal is None and (row.get("rating100") or 0) > 0:
-            between.add((kind, item_id))
-        weight = (weight if signal == "like" else 0) + 0.3 * min(row.get("o_counter") or 0, 5)
+        if signal is None and row.get("rating100"):
+            between.add(item)
+        weight += 0.3 * min(row.get("o_counter") or 0, 5)  # judge gives 0 in between
         if weight > 0:
-            out[(kind, item_id)] = weight
+            out[item] = weight
             markers.update(str(m["id"]) for m in row.get("scene_markers") or [])
-    for kind, item_id in favorite_items(stash):
-        out[(kind, item_id)] = out.get((kind, item_id), 0) + FAVORITE_WEIGHT
-        if kind == "marker":
-            markers.add(item_id)
-    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers, disliked, scale, between
+    for item in favorite_items(stash):
+        out[item] = out.get(item, 0) + FAVORITE_WEIGHT
+    markers.update(item_id for kind, item_id in out if kind == "marker")
+    return [(*item, weight) for item, weight in out.items()], markers, disliked, scale, between
 
 
 def in_stash(stash, items, batch=200):
