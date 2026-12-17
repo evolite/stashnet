@@ -27,11 +27,21 @@ MIN_FACE_SCORE = 0.5  # as for the profile picture's face: the picture is known 
 # the part below the face, in face heights: from its chin down, and to each side of its middle
 TORSO_TOP, TORSO_BOTTOM, TORSO_SIDE = 0.9, 3.8, 1.6
 TORSO_LEAST = 0.8  # less of it than this in the picture says nothing
-MIN_MEASURED = 100  # fewer measured performers than this teach too little
+MIN_MEASURED = 100  # fewer measured performers than this teach too little, without a training set
+MIN_CHECKED = 30  # yours that a training set's guesses are checked against, at least
 MIN_MATCH = 0.3  # how well guesses must follow the listed sizes (rank correlation) to be used
 PULL = 3.0  # ridge: how hard the guess is pulled to the average
 FOLDS = 5
 NOT_READ = {"MALE", "TRANSGENDER_MALE"}
+# How plainly the part below the face shows breasts, as the search model reads these words: a picture that shows them
+# less than SHOWN of the pictures learned from (the lowest quarter) gets no guess. On 776 measured performers, guesses
+# for the rest follow the listed size better: rank correlation 0.64 against 0.59 for all of them
+SHOWS = ("a photo of a woman's breasts", "a woman's chest and cleavage", "topless woman")
+HIDES = ("a photo of a face", "a photo of legs and feet", "an empty room", "a woman wearing a coat")
+SHOWN = 0.25
+# a training set: women with measurements from elsewhere (<data>/body/train/: manifest.json {model, rules, count},
+# sizes.json [breast size per picture], vectors.f16 as describe() gives them), learned from beside your own
+TRAIN = "train"
 
 CUPS = {"AAA": 0.25, "AA": 0.5, "DD": 5, "DDD": 6, "DDDD": 7, "FF": 6.5, "GG": 7.5}  # US, as stash-box lists them
 # "32D-24-35", "D32-24-35", "36-24-35" (the bust itself), "32D", "32D (70D)"; also in cm
@@ -101,17 +111,31 @@ def learn(vectors, sizes):
     return np.append(weights, off - mean @ weights).astype(np.float32)
 
 
+def words(texts):
+    """The search model's vectors of `texts`, one row each."""
+    entries = {"clip": {"textual": {"modelName": core.CLIP_MODEL}}}
+    return core.np.stack([stashnet_ml.as_vector(stashnet_ml.ml_predict(entries, text=text)["clip"]) for text in texts])
+
+
+def showing(vectors, shows, hides):
+    """How plainly each picture's part below the face shows breasts: alike to SHOWS more than to HIDES."""
+    below = core.np.asarray(vectors, core.np.float32)[:, -shows.shape[1]:]
+    return (below @ shows.T).max(axis=1) - (below @ hides.T).max(axis=1)
+
+
 def guess(weights, vectors):
     return vectors @ weights[:-1] + weights[-1]
 
 
-def trust(vectors, sizes):
-    """(match, error): how guesses follow the listed sizes of performers they weren't learned from."""
+def trust(vectors, sizes, extra=None):
+    """(match, error): how guesses follow the listed sizes of performers they weren't learned from. `extra` (vectors,
+    sizes) is always learned from too, never checked."""
     np = core.np
     x, y = np.asarray(vectors, np.float32), np.asarray(sizes, np.float32)
+    more = (np.zeros((0, x.shape[1]), np.float32), np.zeros(0, np.float32)) if extra is None else extra
     fold, guessed = np.random.default_rng(0).permutation(len(y)) % FOLDS, np.zeros(len(y), np.float32)
     for k in range(FOLDS):
-        guessed[fold == k] = guess(learn(x[fold != k], y[fold != k]), x[fold == k])
+        guessed[fold == k] = guess(learn(np.concatenate([x[fold != k], more[0]]), np.concatenate([y[fold != k], more[1]])), x[fold == k])
     if guessed.std() == 0 or y.std() == 0:
         return 0.0, float(np.abs(guessed - y).mean())
     order = [np.argsort(np.argsort(v, kind="stable")) for v in (guessed, y)]
@@ -168,7 +192,25 @@ class Body:
         if self.manifest.get("match", 0) < MIN_MATCH:
             return None
         vector = describe(image, box)
-        return None if vector is None else float(guess(core.np.fromfile(self.path("size.f32"), "<f4"), vector))
+        if vector is None:
+            return None
+        shows, hides = (core.np.asarray(self.manifest[name], core.np.float32) for name in ("shows", "hides"))
+        if showing(vector[None], shows, hides)[0] < self.manifest["shown"]:
+            return None
+        return float(guess(core.np.fromfile(self.path("size.f32"), "<f4"), vector))
+
+    def training_set(self):
+        """(vectors, sizes, its manifest) of the training set in train/, or None without a usable one."""
+        folder = os.path.join(self.dir, TRAIN)
+        manifest = people.read_json(os.path.join(folder, core.MANIFEST), {})
+        if manifest.get("model") != core.CLIP_MODEL or manifest.get("rules") != RULES or not manifest.get("count"):
+            return None
+        try:
+            sizes = core.np.asarray(people.read_json(os.path.join(folder, "sizes.json"), []), core.np.float32)
+            vectors = core.np.fromfile(os.path.join(folder, "vectors.f16"), "<f2").astype(core.np.float32)
+            return vectors.reshape(len(sizes), -1), sizes, manifest
+        except ValueError:
+            return None
 
 
 def refresh(stash, root, performers):
@@ -214,25 +256,43 @@ def read_pictures(stash, body, pictures, wanted):
 
 
 def learn_sizes(stash, body, pictures):
-    """Learns breast size from the performers with measurements, and guesses it for everyone with a picture."""
+    """Learns breast size from the performers with measurements, and a training set when there is one, and guesses it
+    for everyone with a picture that shows enough of them."""
+    np = core.np
     listed = {str(p["id"]): measured(p["measurements"])[0] for p in stash.query(
         "{ findPerformers(filter: {per_page: -1}) { performers { id measurements } } }")["findPerformers"]["performers"]}
     seen = {pid: vector for pid, (_, vector) in pictures.items() if vector is not None}
     teach = [pid for pid in seen if listed.get(pid) is not None]
-    stamp = hashlib.blake2b(json.dumps([[pid, pictures[pid][0], listed.get(pid)] for pid in sorted(seen)]).encode(),
-                            digest_size=16).hexdigest()
+    extra = body.training_set()
+    stamp = hashlib.blake2b(json.dumps([[[pid, pictures[pid][0], listed.get(pid)] for pid in sorted(seen)],
+                                        extra and extra[2]]).encode(), digest_size=16).hexdigest()
     if body.manifest.get("stamp") == stamp:
         return
-    match, error = 0.0, None
-    if len(teach) >= MIN_MEASURED:
-        vectors, sizes = core.np.asarray([seen[pid] for pid in teach], core.np.float32), [listed[pid] for pid in teach]
+    vectors = np.asarray([seen[pid] for pid in teach], np.float32).reshape(len(teach), -1)
+    sizes = np.asarray([listed[pid] for pid in teach], np.float32)
+    match, error, learned = 0.0, None, {}
+    if extra and len(teach) >= MIN_CHECKED:  # checked on yours, which it may differ from
+        match, error = trust(vectors, sizes, extra[:2])
+    elif extra:
+        match, error = trust(*extra[:2])
+    elif len(teach) >= MIN_MEASURED:
         match, error = trust(vectors, sizes)
-        weights = learn(vectors, sizes)
-        guesses = guess(weights, core.np.asarray(list(seen.values()), core.np.float32))
+    if extra or len(teach) >= MIN_MEASURED:
+        everyone = [np.concatenate([vectors, extra[0]]), np.concatenate([sizes, extra[1]])] if extra else [vectors, sizes]
+        weights = learn(*everyone)
+        shows, hides = words(SHOWS), words(HIDES)
+        shown = float(np.quantile(showing(everyone[0], shows, hides), SHOWN))
+        ids = list(seen)
+        all_seen = np.asarray([seen[pid] for pid in ids], np.float32).reshape(len(ids), -1)
+        plain = showing(all_seen, shows, hides) >= shown if ids else np.zeros(0, bool)
+        guesses = guess(weights, all_seen) if ids else []
         body.write("size.f32", weights.astype("<f4").tobytes())
-        body.write("sizes.json", json.dumps({pid: round(float(size), 2) for pid, size in zip(seen, guesses)}).encode())
-        core.log("i", f"body: breast size learned from {len(teach)} measured performers, off by {error:.2f} cups on average "
-                 f"(match {match:.2f}{'' if match >= MIN_MATCH else ', too little to use'})")
-    body.manifest = {**body.manifest, "stamp": stamp, "measured": len(teach), "match": round(match, 3),
-                     "error": None if error is None else round(error, 3)}
+        body.write("sizes.json", json.dumps({pid: round(float(size), 2) for pid, size, ok in zip(ids, guesses, plain) if ok}).encode())
+        learned = {"shows": shows.round(5).tolist(), "hides": hides.round(5).tolist(), "shown": round(shown, 5)}
+        source = f"{len(teach)} measured performers" + (f" and a training set of {len(extra[1])}" if extra else "")
+        core.log("i", f"body: breast size learned from {source}, off by {error:.2f} cups on average (match {match:.2f}"
+                 f"{'' if match >= MIN_MATCH else ', too little to use'}); {int(plain.sum())} of {len(ids)} pictures show enough to guess")
+    body.manifest = {**{k: v for k, v in body.manifest.items() if k not in ("shows", "hides", "shown")}, **learned,
+                     "stamp": stamp, "measured": len(teach), "trained": len(extra[1]) if extra else 0,
+                     "match": round(match, 3), "error": None if error is None else round(error, 3)}
     body.write(core.MANIFEST, json.dumps(body.manifest).encode())
