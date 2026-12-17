@@ -225,12 +225,12 @@ WORKERS = worker_count(os.environ.get("FACE_WORKERS", "0"))
 search.THREADS = WORKERS
 AUTO_UPDATE = os.environ.get("FACE_AUTO_UPDATE", "").lower() in ("1", "true", "yes", "on") or \
     env("FACE_AUTO_UPDATE_HOURS", "0") > 0  # the old hours setting turns it on
-# Auto-update's modes (the autoUpdate setting): off, on (after each edit) or relaxed (in a few big rounds a day: once no
-# edit has come in for RELAXED_QUIET, at most every RELAXED_GAP)
+# Auto-update's modes (the autoUpdate setting): off, on (after each edit) or relaxed (at most once a day: RELAXED_GAP
+# after the last round, once no edit has come in for RELAXED_QUIET, short enough to fit between scans every half hour)
 AUTO_MODES = ("off", "on", "relaxed")
 AUTO_RELAXED = False
-RELAXED_QUIET = 30 * 60
-RELAXED_GAP = 6 * 3600
+RELAXED_QUIET = 10 * 60
+RELAXED_GAP = 24 * 3600
 # Learn your tags (the learnTags setting, on unless turned off): Update search index learns a query per tag
 # (learned.py, ~7 s for 16,000 tagged items, nothing when nothing changed); off, searches read tag names as words.
 LEARN_TAGS = os.environ.get("FACE_LEARN_TAGS", "").lower() not in ("0", "false", "no", "off")

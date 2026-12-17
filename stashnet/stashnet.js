@@ -1534,7 +1534,7 @@
   const AUTO_MODES = [
     ["off", "Off", "The updates run only when you start them."],
     ["on", "On", "Updates the features that are on a minute after you add, edit or delete something, and once a day."],
-    ["relaxed", "Relaxed", "Updates in a few big rounds a day: once nothing has changed for 30 minutes, at most every 6 hours, and once a day."],
+    ["relaxed", "Relaxed", "Updates at most once a day, once nothing has changed for 10 minutes."],
   ];
   const autoMode = (data) => data.faces.auto_update.mode || (data.faces.auto_update.on ? "on" : "off");
 

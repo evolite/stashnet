@@ -43,7 +43,7 @@ See [Configuration](../getting-started/configuration.md#features).
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
 | **FFmpeg**, **FFprobe** | The path Stash reports, which StashNet uses too. When Stash has none, set its path in Stash under **Settings → System**. See [ffmpeg wasn't found](../reference/troubleshooting.md#ffmpeg-wasnt-found). |
-| **Auto-update** | **Off**, **On** (after every change, and once a day) or **Relaxed** (a few big rounds a day). See [Auto-update](performers.md#auto-update). |
+| **Auto-update** | **Off**, **On** (after every change, and once a day) or **Relaxed** (at most once a day). See [Auto-update](performers.md#auto-update). |
 | **Workers** | **−** and **+**: items read at once during updates. **Auto** is half the CPU cores Stash can use. |
 
 **StashNet can't run** means Stash couldn't start the plugin, usually because `python3` is missing.
