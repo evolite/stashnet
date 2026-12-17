@@ -111,10 +111,11 @@ With **On**:
 
 Finds who looks most like one of your performers, or like the person in a scene, an image or a picture: in your library, and by face in your [performer indexes](#your-own-indexes).
 
+- **Hard facts first:** ethnicity, height, age and breast size have to match: the same ethnicity, within 8 cm, 8 years and 2 cups. Anyone else isn't compared, however alike the face. They come from your performers' fields in Stash; someone with a fact missing stays in while at least half are known.
+- **Then similarity:** the face ranks who is left; body, hair, eyes and fake or natural move them up or down.
 - **Face:** each person's average face, as a whole. It can't look for the same nose or eyes.
-- **Ethnicity, height and age** decide who fits; **breast size, body, hair, eyes and fake or natural** move people up or down. They come from your performers' fields in Stash.
 - **Body** compares bust, waist and hips, from **Measurements** such as `32D-24-35`, `36-24-35` or in cm. A performer without measurements isn't compared by body.
-- **Breast size** comes from the measurements too. For a performer without any, it's guessed from their profile picture, learned from your performers who have them (100 or more): enough to tell small from large, not a B from a C. It counts for half, and answers mark it. **Update performer gallery** reads the pictures, with **Visual search** on.
+- **Breast size** comes from the measurements too. For a performer without any, it's guessed from their profile picture, learned from your performers who have them (100 or more): enough to tell small from large, not a B from a C. A guess may be 1 cup further off, and answers mark it. **Update performer gallery** reads the pictures, with **Visual search** on.
 - **A picture of someone who isn't in your Stash** is compared by face and breast size only.
 - Two performers whose faces score about 0.5 or more may be one person added twice.
 

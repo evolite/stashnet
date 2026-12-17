@@ -668,7 +668,7 @@
             "face",
             "profile"
           ],
-          "description": "What decides, default both."
+          "description": "What ranks those whose hard facts match, default both."
         },
         "traits": {
           "type": "array",
@@ -684,7 +684,7 @@
               "fake"
             ]
           },
-          "description": "What of the profile counts, default all."
+          "description": "What counts, hard facts included, default all."
         },
         "genders": {
           "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",

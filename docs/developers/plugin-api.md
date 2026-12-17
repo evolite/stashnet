@@ -173,8 +173,8 @@ await ask({ mode: 'lookalikes', image: base64 });                               
 |---|---|---|
 | `item` | one of these | `{type: 'performer', id}`, or a scene or image, `{type, id, at?, start?, end?}`: the clearest face of its frames. |
 | `image` | one of these | Base64 picture: its largest face. With a scene or image as `item` too, that face is followed through its frames, which is surer. |
-| `by` | optional | `both` (default): a similar face on someone whose ethnicity, height and age fit, or a very similar one on anyone. `face`: the face alone. `profile`: what Stash says alone; for a performer it works with **Performers** off. |
-| `traits` | optional | What of the profile counts: `ethnicity`, `height`, `age`, `bust`, `body`, `hair`, `eyes`, `fake`. Default all. |
+| `by` | optional | What ranks those whose hard facts match: `both` (default), the `face`, or the `profile`, what Stash says; that works for a performer with **Performers** off. |
+| `traits` | optional | What counts, hard facts included: `ethnicity`, `height`, `age`, `bust`, `body`, `hair`, `eyes`, `fake`. Default all. |
 | `genders` | optional | As for [`identify`](#identify); `[]` is everyone. Default: the performer's own gender, else the **Suggest genders** setting. |
 | `limit` | optional | Most `performers`, and most `others`, default 24. |
 | `include` | optional | Performer ids always answered, alike or not (`alike` says which), such as pairs the user picked. |
@@ -202,6 +202,8 @@ await ask({ mode: 'lookalikes', image: base64 });                               
 }
 ```
 
+- **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face, also by `face`. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
+- **`others`** are compared by face alone: an index doesn't hold their facts.
 - **`score`** orders them, 0 to 1, by what you asked for. `face` is how alike two average faces are: different people rarely pass 0.4.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
 - **`why`** names what they share, for you to word: `apart` is theirs minus this person's, in cm for `height`, years of birth for `age` (positive is younger) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.

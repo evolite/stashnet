@@ -3,8 +3,8 @@ one of your performers, the person in a scene or an image, or in a picture a plu
 average in the people index, the rest by the fields in Stash, with breast size guessed from the profile picture where no
 measurements are listed (stashnet_body).
 
-Ethnicity, height and age say who is a candidate; the face then ranks them, and the body shifts them. Tuned on a library
-of 1,445 faces: by face alone 22% of the best 12 have another ethnicity, with these 4%, and 7 in 10 of them stay.
+Hard facts come first: someone of another ethnicity, height, age or breast size is never compared further. Similarity
+(the face, then body, hair and eyes) ranks who is left.
 """
 
 import base64
@@ -19,26 +19,27 @@ import stashnet_identify
 LIMIT = 24
 BY = ("both", "face", "profile")
 
-# How alike two average faces are: 1 pair in 1,000 of one gender passes 0.29, 1 in 100 passes 0.21. With ALIKE at 0.23 a
-# typical performer gets 4 people and 1 in 6 gets nobody; at 0.2 it was 10, weak ones among them
-VERY, ALIKE, SAME_PERSON = 0.3, 0.23, 0.5
-FITS = 0.6  # the least of a face's score the main traits may leave: three unknown ones pass, another ethnicity doesn't
-UNKNOWN = 0.85  # what a main trait that isn't known for both leaves
+# How alike two average faces are: 1 pair in 1,000 of one gender passes 0.29, 1 in 100 passes 0.21
+VERY, ALIKE, SAME_PERSON = 0.3, 0.2, 0.5
+UNKNOWN = 0.85  # what a fact that isn't known for both leaves of the score
 GUESSED = 0.5  # how much a guessed breast size counts, against a listed one
+GUESS_SLACK = 1  # cups more that a guessed one may be apart
 
-# near: as good as the same; far: nothing alike; said: named as a reason up to here. off: what a trait that clearly
-# differs leaves of the face's score. Main traits decide who fits; the others only move people up or down
-Trait = collections.namedtuple("Trait", "near far said off main weight", defaults=(None, None, None, 1.0, False, 1))
+# limit: a hard fact, and how far apart two people may be in it (0: the same). near: as good as the same; far: nothing
+# alike; said: named as a reason up to here. off: what nothing alike leaves of the score. With these limits and ALIKE, on a
+# library of 1,445 faces, a typical performer gets 3 people, 1 in 10 gets more than 10 and 1 in 7 nobody
+Trait = collections.namedtuple("Trait", "limit near far said off weight", defaults=(None, None, None, None, 1.0, 1))
 TRAITS = {
-    "ethnicity": Trait(off=0.4, main=True, weight=3),
-    "height": Trait(4, 20, 5.5, 0.4, True, 3),  # cm
-    "age": Trait(4, 25, 5.5, 0.4, True, 3),  # years
-    "bust": Trait(0.5, 4, 0.5, 0.75, weight=2),  # cups
-    "body": Trait(0.7, 4, 1.0, 0.75, weight=2),  # inches, averaged over bust, waist and hips
+    "ethnicity": Trait(limit=0, weight=3),
+    "height": Trait(8, 4, 20, 5.5, 0.4, 3),  # cm
+    "age": Trait(8, 4, 25, 5.5, 0.4, 3),  # years
+    "bust": Trait(2, 0.5, 4, 0.5, 0.75, 2),  # cups
+    "body": Trait(None, 0.7, 4, 1.0, 0.75, 2),  # inches, averaged over bust, waist and hips
     "hair": Trait(),
     "eyes": Trait(),
     "fake": Trait(),
 }
+FACTS = [name for name, trait in TRAITS.items() if trait.limit is not None]
 SPELLINGS = {"brown": "brunette", "blond": "blonde", "gray": "grey", "augmented": "fake", "enhanced": "fake"}
 SAYS_NOTHING = {"", "various", "other", "unknown", "n/a", "na"}
 FIELDS = "id gender birthdate ethnicity height_cm hair_color eye_color fake_tits measurements"
@@ -71,10 +72,19 @@ def traits_of(performer, guesses):
 NOTHING = {**dict.fromkeys(TRAITS), "guessed": False}
 
 
-def overlap(a, b):
-    """Ethnicities whose faces overlap: as groups, Latin and Caucasian faces hardly differ and mixed can be any, while
-    two others clearly do. Half a fit, so the face still decides."""
-    return "mixed" in (a, b) or {a, b} == {"caucasian", "latin"}
+def matches(mine, theirs, used):
+    """Whether someone may be compared at all: no hard fact of `used` differs, and at least half of those known of `mine`
+    are known of them too."""
+    facts, shared = [name for name in FACTS if name in used and mine[name] is not None], 0
+    for name in facts:
+        a, b = mine[name], theirs[name]
+        if b is None:
+            continue
+        shared += 1
+        slack = GUESS_SLACK if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 0
+        if (a != b) if TRAITS[name].near is None else abs(a - b) > TRAITS[name].limit + slack:
+            return False
+    return shared * 2 >= len(facts)
 
 
 def compare(name, mine, theirs):
@@ -85,7 +95,7 @@ def compare(name, mine, theirs):
     if trait.near is None:
         if a == b:
             return 1.0, {"trait": name, "value": b}
-        return (0.5 if name == "ethnicity" and overlap(a, b) else 0.0), None
+        return 0.0, None
     if name == "body":
         signed = apart = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
     else:
@@ -99,31 +109,28 @@ def compare(name, mine, theirs):
 
 
 def judge(mine, theirs, face, by, used):
-    """{score, face, same, why} of one person, or None when they're no lookalike. By face: a similar one. By profile:
-    every main trait both have fits. Both: a similar face on someone who fits, or a very similar one on anyone,
-    further down the less they fit."""
-    gate, shape, extra, points, most, fits = 1.0, 1.0, 0, 0.0, 0, True
+    """{score, face, same, alike, why} of one person. Alike: the hard facts match (matches) and, except by profile, the
+    face is similar. `by` says what ranks them: the face, the profile, or both."""
+    left, extra, points, most = 1.0, 0, 0.0, 0
     why = [{"trait": "face", "very": face >= VERY}] if by != "profile" and face >= ALIKE else []
-    for name in used if by != "face" else ():
+    for name in used:
         trait, (fit, reason) = TRAITS[name], compare(name, mine, theirs)
         sure = GUESSED if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 1.0
         most += trait.weight
         points += trait.weight * sure * (fit or 0)
-        left = 1 - (1 - trait.off) * (1 - fit) * sure if fit is not None else UNKNOWN if trait.main else 1.0
-        if trait.main:
-            gate, fits = gate * left, fits and reason is not None
-        else:
-            shape *= left
-            extra += trait.near is None and fit == 1
+        if fit is not None:
+            left *= 1 - (1 - trait.off) * (1 - fit) * sure
+        elif trait.limit is not None:
+            left *= UNKNOWN
+        extra += trait.limit is None and trait.near is None and fit == 1
         if reason:
             why.append(reason)
     profile = points / most if most else 0.0
-    same = by != "profile" and face >= SAME_PERSON
-    alike = fits and bool(why) if by == "profile" else face >= ALIKE and (by == "face" or gate >= FITS or face >= VERY)
+    alike = matches(mine, theirs, used) and (bool(why) if by == "profile" else face >= ALIKE)
     likeness = min(1.0, max(0.0, (face - 0.05) / 0.35))
-    score = {"face": face, "profile": profile, "both": min(1.0, 0.85 * likeness * gate * shape + 0.03 * extra + 0.05 * profile)}[by]
+    score = {"face": face, "profile": profile, "both": min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)}[by]
     return {"score": round(max(0.0, float(score)), 3), "face": None if by == "profile" else round(float(face), 3),
-            "same": same, "alike": alike or same, "why": why}
+            "same": by != "profile" and face >= SAME_PERSON, "alike": alike, "why": why}
 
 
 class Someone:
