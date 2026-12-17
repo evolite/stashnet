@@ -187,9 +187,11 @@
     });
   }
 
-  // the programs StashNet reads videos and pictures with, named as in Stash's Settings → System: where Stash, else the
-  // PATH, has them. No rows when an older answer doesn't say.
+  // the programs StashNet reads videos and pictures with, named as in Stash's Settings → System: the paths Stash says
+  // it uses, as StashNet uses the same. No rows when Stash doesn't answer.
   const PROGRAMS = { ffmpeg: "FFmpeg", ffprobe: "FFprobe" };
+  const stashPrograms = () => gql("{ systemStatus { ffmpegPath ffprobePath } }").then(
+    ({ systemStatus }) => ({ ffmpeg: systemStatus.ffmpegPath, ffprobe: systemStatus.ffprobePath }), () => null);
   const missingPrograms = (data) => Object.keys(PROGRAMS).filter((id) => data.programs && !data.programs[id]);
   const programRows = (data) => (data.programs ? Object.keys(PROGRAMS) : []).map((id) => {
     const path = data.programs[id];
@@ -270,10 +272,10 @@
     const reload = React.useCallback(() => {
       const asked = ++latest.current;  // an answer to an older reload, still under way, is dropped
       setPending((current) => new Set([...current, ...checkGroups(lastAnswer()?.features || {}).flat()]));
-      return Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({}))]).then(
-        ([result, running, saved]) => {
+      return Promise.all([health(), runningTasks().catch(() => ({})), pluginSettings().catch(() => ({})), stashPrograms()]).then(
+        ([result, running, saved, programs]) => {
           if (asked !== latest.current) return null;
-          setData((current) => ({ ...result, checks: current?.checks || [] }));
+          setData((current) => ({ ...result, programs, checks: current?.checks || [] }));
           setJobs(running); setSettings(saved); setError(null);
           const groups = checkGroups(result.features || {});
           setPending(new Set(groups.flat()));
@@ -293,7 +295,7 @@
       const asked = ++latest.current;
       setPending((current) => new Set([...current, ...ids]));
       health(ids).then((result) => {
-        if (asked === latest.current) setData((current) => withChecks({ ...result, checks: current.checks }, result, ids));
+        if (asked === latest.current) setData((current) => withChecks({ ...result, programs: current.programs, checks: current.checks }, result, ids));
       }, () => {}).finally(() => { if (asked === latest.current) setPending((current) => without(current, ids)); });
     }, []);
 

@@ -649,7 +649,6 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
     text,         // 'previews', 'files' or false; independent of search
   },
   workers, cpus,  // items read at once during updates, and the CPU cores Stash can use
-  programs,       // { ffmpeg, ffprobe }: the path of each, or null when neither Stash nor the PATH has it
   match_threshold, suggest_genders,  // as set; suggest_genders [] is everyone
   text_max_minutes,  // Longest scene or clip, in minutes; 0 reads all
   faces: {

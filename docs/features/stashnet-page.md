@@ -42,7 +42,7 @@ See [Configuration](../getting-started/configuration.md#features).
 | **StashNet** | Shows **Fix** when a newer StashNet is out in the plugin source you installed it from. In **Settings → Plugins**, click **Check for updates**, then update it. Not shown when Stash can't read the source. |
 | **ML server address** | Immich ML or stashnet-ml. **Test** checks an address, **Save** keeps it. The row says whether the models of the features that are on load; otherwise see [Troubleshooting](../reference/troubleshooting.md#the-ml-server-isnt-reachable). |
 | **numpy** | Installed on first run. See [numpy couldn't be installed](../reference/troubleshooting.md#numpy-couldnt-be-installed). |
-| **FFmpeg**, **FFprobe** | The path of the one in use: Stash's, or else the one on the PATH. When one isn't found, set its path in Stash under **Settings → System**. See [ffmpeg wasn't found](../reference/troubleshooting.md#ffmpeg-wasnt-found). |
+| **FFmpeg**, **FFprobe** | The path Stash reports, which StashNet uses too. When Stash has none, set its path in Stash under **Settings → System**. See [ffmpeg wasn't found](../reference/troubleshooting.md#ffmpeg-wasnt-found). |
 | **Auto-update** | **Off**, **On** (after every change, and once a day) or **Relaxed** (a few big rounds a day). See [Auto-update](performers.md#auto-update). |
 | **Workers** | **−** and **+**: items read at once during updates. **Auto** is half the CPU cores Stash can use. |
 

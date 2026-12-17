@@ -562,8 +562,7 @@ def blank_health(conn):
                  **dict.fromkeys(search.TYPES, 0), "types": list(core.SEARCH_TYPES), "ocr": {"on": bool(core.READ_TEXT), "read": 0, "problem": None, "task_error": None},
                  "task_error": None}
     result = {"api": core.API, "version": core.VERSION, "capabilities": core.CAPABILITIES, "ml_url": core.ML_URL, "faces": faces,
-              "search": searching, "features": core.features(core.data_dir(conn)), "workers": core.WORKERS, "text_max_minutes": core.TEXT_MAX_MINUTES, "cpus": core.available_cpus(),
-              "programs": {name: core.program(name) for name in ("ffmpeg", "ffprobe")}, "match_threshold": core.MATCH_THRESHOLD,
+              "search": searching, "features": core.features(core.data_dir(conn)), "workers": core.WORKERS, "text_max_minutes": core.TEXT_MAX_MINUTES, "cpus": core.available_cpus(), "match_threshold": core.MATCH_THRESHOLD,
               "suggest_genders": sorted(core.SUGGEST_GENDERS)}
     return result
 
