@@ -10,6 +10,7 @@ How long things take on a GPU and on CPU alone. Measured with Immich ML on a Ryz
 - **Low** (one scene per performer): ~12 min for 1,000 performers on 4 CPU cores.
 - Scenes with a [scrubber sprite](../getting-started/requirements.md#your-stash-library) need no video decoding.
 - An interrupted update carries on where it stopped.
+- No GPU? You can [rent one for the first update](../getting-started/rent-a-gpu.md).
 - More **Workers** make CPU updates ~40% faster, but take more of the machine.
 - NAS CPUs manage about half: use **Low** for both Performers and Visual search.
 

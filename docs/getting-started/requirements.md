@@ -32,6 +32,7 @@ What StashNet needs, for a library of ~800 scenes, 12,800 images and 2,800 marke
 
 - Speeds up the first update: minutes instead of hours or a day ([First updates](../reference/performance.md#first-updates)).
 - On a NAS or slow CPU, choose Performers **Low** ([Speed or accuracy](../features/performers.md#speed-or-accuracy)).
+- No GPU and a big library: [rent one for the first update](rent-a-gpu.md).
 - **Linux:** NVIDIA (driver 545 or newer), AMD (ROCm) or Intel (OpenVINO).
 - **Windows:** NVIDIA with Immich ML in Docker; AMD and Intel with stashnet-ml (DirectML).
 - **Mac:** the Apple GPU and Neural Engine with stashnet-ml; Immich ML in Docker uses the CPU.

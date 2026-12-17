@@ -561,7 +561,7 @@ Open **Settings → Tools → StashNet** ([localhost:9999/plugins/stashnet](http
 2. **ML server address** under **General**: `http://immich-ml:3003` (the default) when Stash and Immich ML share a container network, otherwise `http://localhost:3003`. Press **Test**, then **Save**.
 3. **Press each Fix or Run,** top to bottom: it generates the pictures Stash hasn't made yet ([which ones](requirements.md#your-stash-library)), then builds the performer gallery and the search index. You're done when no row you need shows either.
 
-The first update takes minutes on a GPU and hours on a CPU; later ones read only what's new, and **Auto-update** keeps them current. Then try each feature in the [Playground](../developers/playground.md).
+The first update takes minutes on a GPU and hours on a CPU; later ones read only what's new, and **Auto-update** keeps them current. With a big library and no GPU, you can [rent one for the first update](rent-a-gpu.md). Then try each feature in the [Playground](../developers/playground.md).
 
 ---
 
