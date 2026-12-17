@@ -485,6 +485,10 @@ With none of `item`, `query` and `names`, every item read is returned.
                       // a performer index person has it as name or alias; add them from that stash-box
       links,          // [{ kind: 'profile' | 'community' | 'studio', url, name }]: where the text points, each
                       // once: handles' profile pages, subreddits (r/name) and the sites of the studios it names
+      studio, guess, watermark, look, new_studio,
+                      // with item only: the item's studio answer, as in studio (null when studio can't answer);
+                      // its studio's site is added to links. So one call gives an item's handles, performers and
+                      // studio. Without item these are left out, so a whole-library call stays quick.
     },
   ],
   total,              // every item there is, for paging

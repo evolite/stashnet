@@ -421,8 +421,10 @@ def text_mode(conn, args):
     """{item?, query?, names?, types?, hosts?, limit?, offset?} -> {problem, read, items: [{type, id, text, found,
     cam, handles, links}], total}:
     the text read in scenes and images (Text reading), one item's, those whose text contains `query`
-    (case, spaces and punctuation ignored), and with `names` the studios and performers each names. Only the
-    stored text is used, so it answers in about a second for a whole library."""
+    (case, spaces and punctuation ignored), and with `names` the studios and performers each names. One `item` also
+    carries studio()'s answer for it (studio, guess, watermark, look, new_studio, and its links), so its handles,
+    performers and studio come from one call. Only the stored text is used, so it answers in about a second for a
+    whole library."""
     item, query = item_arg(args, "text"), query_arg(args)
     names = list_arg(args, "names", TEXT_NAMES, [], "names takes studio and performer")
     types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "text's types are scene and image")
@@ -500,7 +502,22 @@ def text_read(conn, args, asked, read, root):
                  for f in found if f["kind"] == "studio"]
         out.append({"type": kind, "id": item_id, "text": text.longest_first(texts), "found": found, "cam": text.is_cam(texts),
                     "handles": handles[c], "links": text.links(handles[c], texts, sites)})
+    if code and out:
+        with_studio(out[0], studio_read(conn, args, (item, "all", STUDIO_TYPES, 0, None), root, read))
     return {"problem": None, "read": len(read), "items": page(out, offset, limit), "total": len(out)}
+
+
+STUDIO_KEYS = ("studio", "guess", "watermark", "look", "new_studio")
+
+
+def with_studio(entry, answer):
+    """Adds studio()'s answer for the same item to a text() entry: its studio keys (None when studio() has a
+    problem), and its links that the entry doesn't have yet."""
+    found = (answer.get("items") or [None])[0] if not answer.get("problem") else None
+    for key in STUDIO_KEYS:
+        entry[key] = found.get(key) if found else None
+    have = {link["url"] for link in entry["links"]}
+    entry["links"] += [link for link in (found or {}).get("links") or [] if link["url"] not in have]
 
 
 def query_arg(args):
