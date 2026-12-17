@@ -70,6 +70,7 @@ jobs:
           python tests/test_page.py
           python tests/test_rules.py
           python tests/test_streaming.py
+          python tests/test_schema.py
           CHECKS
           for check in "${failed[@]}"; do echo "::error::failed: $check"; done
           [ ${#failed[@]} -eq 0 ]

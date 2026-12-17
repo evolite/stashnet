@@ -76,6 +76,26 @@
     "overlays": {
       "args": "#/$defs/OverlaysArgs",
       "answer": "#/$defs/OverlaysAnswer"
+    },
+    "react": {
+      "args": "#/$defs/ReactArgs",
+      "answer": "#/$defs/ReactAnswer"
+    },
+    "forget_taste": {
+      "args": "#/$defs/ForgetTasteArgs",
+      "answer": "#/$defs/ForgetTasteAnswer"
+    },
+    "backup": {
+      "args": "#/$defs/BackupArgs",
+      "answer": "#/$defs/BackupAnswer"
+    },
+    "backups": {
+      "args": "#/$defs/BackupsArgs",
+      "answer": "#/$defs/BackupsAnswer"
+    },
+    "restore": {
+      "args": "#/$defs/RestoreArgs",
+      "answer": "#/$defs/RestoreAnswer"
     }
   },
   "oneOf": [
@@ -129,6 +149,21 @@
     },
     {
       "$ref": "#/$defs/OverlaysArgs"
+    },
+    {
+      "$ref": "#/$defs/ReactArgs"
+    },
+    {
+      "$ref": "#/$defs/ForgetTasteArgs"
+    },
+    {
+      "$ref": "#/$defs/BackupArgs"
+    },
+    {
+      "$ref": "#/$defs/BackupsArgs"
+    },
+    {
+      "$ref": "#/$defs/RestoreArgs"
     }
   ],
   "$defs": {
@@ -1587,11 +1622,20 @@
                     "number",
                     "null"
                   ]
+                },
+                "mode": {
+                  "enum": [
+                    "off",
+                    "on",
+                    "relaxed"
+                  ],
+                  "description": "The autoUpdate setting; relaxed waits for a quiet spell (see Auto-update)."
                 }
               },
               "required": [
-                "on",
-                "next_at"
+                "mode",
+                "next_at",
+                "on"
               ]
             },
             "task_error": {
@@ -1599,6 +1643,34 @@
                 "string",
                 "null"
               ]
+            },
+            "faces_from": {
+              "type": "object",
+              "properties": {
+                "pictures": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scenes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "images": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "folder": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "pictures",
+                "scenes",
+                "images",
+                "folder"
+              ],
+              "description": "How many learned faces come from profile pictures, scenes, images and the faces folder."
             }
           },
           "required": [
@@ -2523,6 +2595,244 @@
         "every",
         "frames",
         "items"
+      ]
+    },
+    "Counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "description": "How many of each kind: scene, image, marker, performer."
+    },
+    "ReactArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "react"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/ItemType"
+              },
+              "id": {
+                "type": "string"
+              },
+              "signal": {
+                "enum": [
+                  "like",
+                  "dislike",
+                  "clear"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "signal"
+            ]
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "items"
+      ]
+    },
+    "ReactAnswer": {
+      "type": "object",
+      "properties": {
+        "noted": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many reactions were kept."
+        }
+      },
+      "required": [
+        "noted"
+      ]
+    },
+    "ForgetTasteArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "forget_taste"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "ForgetTasteAnswer": {
+      "type": "object",
+      "properties": {
+        "forgotten": {
+          "const": true
+        }
+      },
+      "required": [
+        "forgotten"
+      ]
+    },
+    "BackupArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "backup"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "BackupAnswer": {
+      "type": "object",
+      "properties": {
+        "backup": {
+          "type": "string",
+          "description": "The file's name, in folder."
+        },
+        "folder": {
+          "type": "string",
+          "description": "Stash's backup folder, as Stash sees it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        }
+      },
+      "required": [
+        "backup",
+        "folder",
+        "size",
+        "counts"
+      ]
+    },
+    "RestoreArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "restore"
+        },
+        "backup": {
+          "type": "string",
+          "description": "A file name from backups; the newest when left out."
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "RestoreAnswer": {
+      "type": "object",
+      "properties": {
+        "backup": {
+          "type": "string"
+        },
+        "at": {
+          "type": "number",
+          "description": "When it was restored (Unix time)."
+        },
+        "totals": {
+          "$ref": "#/$defs/Counts"
+        },
+        "matched": {
+          "$ref": "#/$defs/Counts"
+        },
+        "pictures_to_read": {
+          "type": "integer"
+        },
+        "enough": {
+          "type": "boolean",
+          "description": "False when under half of the scenes and images matched: restore again after Scan."
+        }
+      },
+      "required": [
+        "backup",
+        "at",
+        "totals",
+        "matched",
+        "pictures_to_read",
+        "enough"
+      ]
+    },
+    "BackupsArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "backups"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "BackupsAnswer": {
+      "type": "object",
+      "properties": {
+        "folder": {
+          "type": "string"
+        },
+        "backups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "backup": {
+                "type": "string"
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "created": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Unix time."
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "counts": {
+                "$ref": "#/$defs/Counts"
+              }
+            },
+            "required": [
+              "backup",
+              "size",
+              "created",
+              "version",
+              "counts"
+            ]
+          }
+        },
+        "restored": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RestoreAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The last restore's report, or null."
+        }
+      },
+      "required": [
+        "folder",
+        "backups",
+        "restored"
       ]
     }
   }
