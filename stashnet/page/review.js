@@ -30,8 +30,11 @@
       h(Row, { state: status.ready ? "ok" : "info", name: `Answers for ${status.tag}`,
         sub: status.ready ? null : `A few more answers and StashNet follows them (${answered} of ${REVIEW_MIN})`,
         value: `${number(status.yes)} yes · ${number(status.no)} no · ${number(status.skip)} skipped` }),
-      status.agree !== null && h(Row, { state: "info", name: "StashNet got your last answers right",
-        sub: "Of the frames it had a guess for. It should rise as you answer.", value: percent(status.agree) }));
+      status.unsure !== null && h(Row, { state: "info", name: "Frames StashNet is unsure about",
+        sub: status.unsure_start !== null && status.unsure_start !== status.unsure ? `Was ${percent(status.unsure_start)} before your answers. It tends to fall as you answer, but never to 0: some frames are hard for anyone.` : "It tends to fall as you answer, but never to 0: some frames are hard for anyone.",
+        value: percent(status.unsure) }),
+      status.precision !== null && h(Row, { state: "info", name: "Frames it picked that you said show the tag",
+        sub: "Of the last answers on frames it thought showed the tag (best seen on the Missing list). It tends to rise.", value: percent(status.precision) }));
   }
 
   function useReview(tag, queue) {

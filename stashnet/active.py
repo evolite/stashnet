@@ -20,7 +20,8 @@ ALIKE = 0.92  # two frames of a batch looking this alike (cosine) are one frame 
 MARKER_ENOUGH = 20  # with this many marker frames, those of tagged scenes are left out: most of a scene doesn't show its tags
 MIN_ANSWERS = 6  # a head with fewer answers than this (of either kind) is still the weakly-supervised one
 MIN_STEPS = 2500  # a small set of frames is gone through until the head has had this many steps
-AGREE_WINDOW = 50  # how many of the last answers the agreement is counted over
+AGREE_WINDOW = 50  # how many of the last answers the precision is counted over
+UNSURE = 1.386  # a frame whose score is this near 0 (a probability of 0.2 to 0.8) is one the head is unsure about
 
 
 def fit(np, X, y, strength, seed=0):
@@ -81,14 +82,14 @@ def diverse(np, vectors, groups, order, count, alike=ALIKE):
     return chosen
 
 
-def agreement(answers):
-    """The share of the last AGREE_WINDOW answers the head had right, or None before any: answers is [(score, yes)],
-    oldest first, with the head's probability when it was shown. A head that has learned what you mean keeps
-    this high on frames it hadn't seen."""
+def precision(answers):
+    """The share of the frames the head thought showed the tag (probability 0.5 or more when they were shown) that
+    you said do, over the last AGREE_WINDOW answers; None with fewer than 3 such answers. answers is [(score, yes)],
+    oldest first. It is what the Missing list's answers say about the head; the Unsure list shows frames it is 50/50
+    about on purpose, so they say nothing about how well it does."""
     last = [(s, yes) for s, yes in answers if s is not None][-AGREE_WINDOW:]
-    if not last:
-        return None
-    return round(sum((s >= 0.5) == bool(yes) for s, yes in last) / len(last), 3)
+    said = [yes for s, yes in last if s >= 0.5]
+    return round(sum(bool(y) for y in said) / len(said), 3) if len(said) >= 3 else None
 
 
 def training(np, rows):

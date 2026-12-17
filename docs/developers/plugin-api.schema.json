@@ -3187,13 +3187,6 @@
         "skip": {
           "type": "integer"
         },
-        "agree": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "description": "The share of the last 50 answers the head had right when it showed the frame; null before any."
-        },
         "trained_at": {
           "type": [
             "integer",
@@ -3204,6 +3197,27 @@
         "ready": {
           "type": "boolean",
           "description": "Whether there are enough answers for the head to follow them."
+        },
+        "precision": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Of the last 50 answers on frames StashNet thought showed the tag, the share you said did; null with fewer than 3."
+        },
+        "unsure": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The share of frames StashNet is unsure about (0.2 to 0.8) when it last asked; tends to fall as it learns. null before the first ask."
+        },
+        "unsure_start": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The same, the first time it asked."
         }
       },
       "required": [
@@ -3211,9 +3225,11 @@
         "yes",
         "no",
         "skip",
-        "agree",
         "trained_at",
-        "ready"
+        "ready",
+        "precision",
+        "unsure",
+        "unsure_start"
       ]
     },
     "ReviewNextArgs": {

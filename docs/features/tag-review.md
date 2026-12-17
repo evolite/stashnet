@@ -22,7 +22,7 @@ The three lists choose which frames come:
 | **Missing** | Frames that look like the tag, on items that don't have it. | Find tags you forgot. |
 | **Wrong** | Items that have the tag but don't look like it. | Find tags that were put on by mistake. |
 
-One frame comes per scene, and no two that look alike. The page shows how often StashNet got your last answers right: it should rise as you answer.
+One frame comes per scene, and no two that look alike. The page shows two numbers. **Frames StashNet is unsure about** is the share of your library it can't decide on for this tag; it tends to fall as you answer, but never to 0, since some frames are hard to call. **Frames it picked that you said show the tag** is how often a frame it thought showed the tag really did (best seen on the Missing list); it tends to rise. The Unsure list asks about frames StashNet is 50/50 on, so how often it is right there says nothing about how well it does.
 
 ## How it works
 

@@ -280,15 +280,18 @@ def review_next(conn, args):
         return empty_next(queue, "no_examples", tag["name"])
     answered = {(e["type"], e["id"], at_key(e.get("at"))) for e in tag_labels(labels, tag["name"])}
     tagged = tagged_codes(items)
-    pool = []
+    pool, frames, unsure = [], 0, 0
     for codes, at, vectors in scan(index, types):
         logit = active.logits(np, vectors, head)
+        frames += len(logit)
+        unsure += int((np.abs(logit) < active.UNSURE).sum())
         prio = active.priority(np, logit, np.isin(codes, tagged), queue)
         for row in active.best(np, prio, POOL):
             kind, item_id = search.item_of(int(codes[row]))
             if (kind, str(item_id), at_key(None if np.isnan(at[row]) else at[row])) not in answered:
                 pool.append((float(prio[row]), int(codes[row]), float(at[row]), vectors[row], float(logit[row])))
         pool = sorted(pool, key=lambda p: -p[0])[:POOL]
+    save_stats(root, tag["name"], unsure, frames)
     chosen = []
     if pool:
         vectors = np.stack([p[3] for p in pool])
@@ -377,16 +380,41 @@ def review_answer(conn, args):
             "recorded": len(entries), "status": status_of(root, tag["name"], labels)}
 
 
+def stats_path(root, name):
+    return os.path.join(root, slug(name) + ".stats.json")
+
+
+def read_stats(root, name):
+    try:
+        with open(stats_path(root, name)) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_stats(root, name, unsure, frames):
+    """Notes the share of the library's frames the head is unsure about, and the first one noted (`start`): the
+    thing that falls as the head learns what you mean."""
+    if not frames:
+        return
+    share = round(unsure / frames, 4)
+    before = read_stats(root, name)
+    with open(stats_path(root, name), "w") as f:
+        json.dump({"start": before.get("start", share), "unsure": share, "frames": frames}, f)
+
+
 def status_of(root, name, labels):
     mine = sorted(tag_labels(labels, name), key=lambda e: e["t"])
     head = load_head(root, name)
     shown = [(e["p"], e["a"] == YES) for e in mine if e["a"] in (YES, NO) and "p" in e]
-    return {"tag": name, **counts(mine), "agree": active.agreement(shown),
+    stats = read_stats(root, name)
+    return {"tag": name, **counts(mine), "precision": active.precision(shown),
+            "unsure": stats.get("unsure"), "unsure_start": stats.get("start"),
             "trained_at": head[2]["trained_at"] if head else None, "ready": len([e for e in mine if e["a"] != SKIP]) >= active.MIN_ANSWERS}
 
 
 def review_status(conn, args):
-    """{tag?} -> {problem, status} of one tag, or {tags: [{tag, yes, no, skip, agree, trained_at}], suggest: [the
+    """{tag?} -> {problem, status} of one tag, or {tags: [{tag, yes, no, skip, precision, unsure, trained_at}], suggest: [the
     tags that have content (MIN_ITEMS or more items) and no answers yet, most used first]}."""
     root, labels = folder(conn), read_labels(folder(conn))
     if args.get("tag"):
