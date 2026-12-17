@@ -3316,7 +3316,7 @@
           "items": {
             "type": "string"
           },
-          "description": "The most used tags the search index has learned that have no answers yet."
+          "description": "The tags with content (10 or more scenes, markers or images) that have no answers yet, most used first."
         }
       },
       "required": [

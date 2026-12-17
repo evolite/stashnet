@@ -437,7 +437,7 @@ await ask({ mode: 'review_status' });   // every tag with answers, and tags to s
 
 **`review_answer` arguments**: `tag`, and `answers`: `[{ type, id, at?, answer, score? }]`, with `answer` one of `yes`, `no`, `skip` (never asked again) and `clear` (takes an answer back); send the `score` `review_next` gave, so `status.agree` can say how often the head was right. `train: false` notes them without learning again, for a client sending many in a row; `train: true` with no `answers` only learns again. Response: `{ problem, recorded, status }`. A frame whose item the index no longer has isn't recorded.
 
-**`review_status` arguments**: `tag` (optional). With a tag, `{ problem, status }`: `{ tag, yes, no, skip, agree, trained_at, ready }`. Without, `{ problem, tags, suggest }`: `tags` are the tags with answers, `suggest` the most used tags StashNet has learned that have none.
+**`review_status` arguments**: `tag` (optional). With a tag, `{ problem, status }`: `{ tag, yes, no, skip, agree, trained_at, ready }`. Without, `{ problem, tags, suggest }`: `tags` are the tags with answers, `suggest` the tags with content that have none, most used first. Only a tag with at least 10 scenes, markers and images in the search index can be reviewed (`too_few`).
 
 Answers are kept in StashNet's data folder, apart from Stash and the search index, so they stay when an item is deleted or the index is built again.
 

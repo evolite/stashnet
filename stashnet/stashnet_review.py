@@ -19,7 +19,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import active
-import learned
 import search
 
 import stashnet_core as core
@@ -33,6 +32,7 @@ BATCH = 12  # frames asked about at once
 TRAIN_FRAMES = 30000  # frames of tagged and of untagged items a head is trained on, besides markers and answers
 POOL = 400  # candidates kept per ask, before no two alike are picked
 TYPES = ("scene", "marker")
+MIN_ITEMS = 10  # a tag is reviewed only with this many scenes, markers and images in the search index: less is nothing to learn from
 YES, NO, SKIP = 1, 0, -1
 ANSWERS = {"yes": YES, "no": NO, "skip": SKIP, "clear": None}
 
@@ -124,6 +124,19 @@ def tag_items(stash, tag_id):
         data = stash.query("{ " + ask % (crit, core.EVERY) + " }")
         out[kind] = {str(r["id"]) for r in data[root][rows]}
     return out
+
+
+def tags_with_content(stash):
+    """[(tag name, items)] of the tags on at least MIN_ITEMS scenes, markers and images in Stash, most used first: the
+    tags worth reviewing (review_next checks them against the search index)."""
+    tags = stash.query("{ findTags(filter: {per_page: -1}) { tags { name scene_count image_count scene_marker_count } } }")["findTags"]["tags"]
+    used = [(t["name"], sum(t.get(k) or 0 for k in ("scene_count", "image_count", "scene_marker_count"))) for t in tags]
+    return sorted((t for t in used if t[1] >= MIN_ITEMS), key=lambda t: (-t[1], t[0]))
+
+
+def too_few(index, items):
+    """Whether fewer than MIN_ITEMS of the tag's items are in the search index."""
+    return int(core.np.isin(tagged_codes(items), index.codes()).sum()) < MIN_ITEMS
 
 
 def tagged_codes(items):
@@ -256,6 +269,8 @@ def review_next(conn, args):
     if tag is None:
         return empty_next(queue, "unknown_tag")
     root, items = folder(conn), tag_items(stash, tag["id"])
+    if too_few(index, items):
+        return empty_next(queue, "too_few", tag["name"])
     labels = read_labels(root)
     head = head_for(root, index, tag["name"], items, labels)
     if head is None:
@@ -337,6 +352,9 @@ def review_answer(conn, args):
     if tag is None:
         return {"problem": "unknown_tag", "recorded": 0, "status": None}
     root, entries = folder(conn), []
+    items = tag_items(stash, tag["id"])
+    if too_few(index, items):
+        return {"problem": "too_few", "recorded": 0, "status": None}
     for a in args.get("answers") or []:
         if a.get("answer") not in ANSWERS:
             raise ValueError(f"answer takes {', '.join(ANSWERS)}, not {a.get('answer')!r}")
@@ -352,7 +370,7 @@ def review_answer(conn, args):
     labels = read_labels(root)
     trained = None
     if (entries or args.get("train") is True) and args.get("train", True) is not False and len(index):
-        trained = train_head(root, index, tag["name"], tag_items(stash, tag["id"]), labels)
+        trained = train_head(root, index, tag["name"], items, labels)
     return {"problem": None if trained or not (entries or args.get("train") is True) or args.get("train") is False else "no_examples",
             "recorded": len(entries), "status": status_of(root, tag["name"], labels)}
 
@@ -366,12 +384,11 @@ def status_of(root, name, labels):
 
 
 def review_status(conn, args):
-    """{tag?} -> {problem, status} of one tag, or {tags: [{tag, yes, no, skip, agree, trained_at}], suggest: [tag
-    names to start with: the most used tags the search index has learned]}."""
+    """{tag?} -> {problem, status} of one tag, or {tags: [{tag, yes, no, skip, agree, trained_at}], suggest: [the
+    tags that have content (MIN_ITEMS or more items) and no answers yet, most used first]}."""
     root, labels = folder(conn), read_labels(folder(conn))
     if args.get("tag"):
         return {"problem": None, "status": status_of(root, str(args["tag"]).strip(), labels)}
     names = sorted({e["tag"] for e in labels.values()})
-    tags = learned.Learned(core.np, os.path.join(core.data_dir(conn), "search"), core.CLIP_MODEL).tags
     return {"problem": None, "tags": [status_of(root, n, labels) for n in names],
-            "suggest": [t["name"] for t in sorted(tags, key=lambda t: -t["items"])[:20] if t["name"] not in names]}
+            "suggest": [name for name, _ in tags_with_content(core.Stash(conn)) if name not in names]}

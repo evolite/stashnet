@@ -22,6 +22,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
 | `faces_off` | `identify`, `lookalikes` | **Performers** is off. Empty answer. |
 | `unknown_tag` | `review_next`, `review_answer` | No tag by that name or alias in Stash. |
+| `too_few` | `review_next`, `review_answer` | Fewer than 10 scenes, markers and images with the tag are in the search index. Review a tag with more content, or run *Update search index* if you just tagged them. |
 | `no_examples` | `review_next`, `review_answer` | No indexed scene, marker or image carries the tag, so there is nothing to learn from. Tag some items (or add markers) first. |
 | `search_off` | `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `duplicates` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |

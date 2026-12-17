@@ -8,7 +8,7 @@ StashNet asks you about frames of one tag, and learns what you mean by it from y
 
 ## Using it
 
-1. Type a tag's name (the ones you use most are suggested) and press **Review**.
+1. Pick a tag from the list (the ones with the most content come first) and press **Review**. Only tags with at least 10 scenes, markers and images in the search index are offered: with less there is nothing to learn from.
 2. A frame shows. Press **Y** if the tag is in it, **N** if not, **S** to skip a frame you can't judge (it won't come back), **Z** to take the last answer back.
 3. StashNet learns from your answers a few at a time and asks for more frames when the ones it has run low. Leave whenever you like: answers are kept.
 

@@ -562,6 +562,7 @@
     index_empty: ["StashNet has indexed nothing yet. Run Update search index on the StashNet page.", "features/similar/"],
     nothing_liked: ["Nothing rated, O-counted or hearted is in StashNet's search index yet.", "features/similar/#for-you"],
     unknown_tag: ["Stash has no tag by that name or alias. Check the spelling.", "features/tag-review/"],
+    too_few: ["Fewer than 10 scenes, markers and images with this tag are in StashNet's search index: too little to learn from. Pick a tag with more, or run Update search index on the StashNet page.", "features/tag-review/"],
     no_examples: ["Nothing with this tag is in StashNet's search index, so there is nothing to learn from. Tag some scenes or add markers, then run Update search index on the StashNet page.", "features/tag-review/"],
     unreadable: ["No picture can be read from this item: its file is gone or broken.", null],
     not_indexed: ["This was added since StashNet's last index update. Run Update search index on the StashNet page.", "features/similar/"],
@@ -2315,12 +2316,14 @@
 
   function ReviewTag({ tag, onTag, suggest }) {
     const [text, setText] = React.useState(tag);
-    const submit = (event) => { event.preventDefault(); onTag(text.trim()); };
+    const known = suggest.find((name) => name.toLowerCase() === text.trim().toLowerCase());
+    const submit = (event) => { event.preventDefault(); if (known) onTag(known); };
     return h("form", { className: "stashnet-review-tag", onSubmit: submit },
       h(Form.Control, { size: "sm", value: text, list: "stashnet-review-tags", "aria-label": "Tag to review",
-        placeholder: "A tag's name", onChange: (event) => setText(event.target.value) }),
+        placeholder: "A tag with content", onChange: (event) => setText(event.target.value) }),
       h("datalist", { id: "stashnet-review-tags" }, suggest.map((name) => h("option", { key: name, value: name }))),
-      h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !text.trim() }, "Review"));
+      h("span", { title: known || !text.trim() ? undefined : "Only tags with 10 or more scenes, markers and images in the search index can be reviewed" },
+        h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !known }, "Review")));
   }
 
   function ReviewPage() {

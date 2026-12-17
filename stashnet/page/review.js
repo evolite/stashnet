@@ -115,12 +115,14 @@
 
   function ReviewTag({ tag, onTag, suggest }) {
     const [text, setText] = React.useState(tag);
-    const submit = (event) => { event.preventDefault(); onTag(text.trim()); };
+    const known = suggest.find((name) => name.toLowerCase() === text.trim().toLowerCase());
+    const submit = (event) => { event.preventDefault(); if (known) onTag(known); };
     return h("form", { className: "stashnet-review-tag", onSubmit: submit },
       h(Form.Control, { size: "sm", value: text, list: "stashnet-review-tags", "aria-label": "Tag to review",
-        placeholder: "A tag's name", onChange: (event) => setText(event.target.value) }),
+        placeholder: "A tag with content", onChange: (event) => setText(event.target.value) }),
       h("datalist", { id: "stashnet-review-tags" }, suggest.map((name) => h("option", { key: name, value: name }))),
-      h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !text.trim() }, "Review"));
+      h("span", { title: known || !text.trim() ? undefined : "Only tags with 10 or more scenes, markers and images in the search index can be reviewed" },
+        h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !known }, "Review")));
   }
 
   function ReviewPage() {
