@@ -5,6 +5,7 @@
     "stashnet_text",
     "textdb",
     "learned",
+    "active",
     "search",
     "stashnet_index",
     "people",
@@ -27,6 +28,7 @@
     "stashnet_lookalikes",
     "stashnet_overlays",
     "stashnet_search",
+    "stashnet_review",
     "stashnet_profile",
     "stashnet"
   ],

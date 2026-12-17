@@ -28,9 +28,11 @@ VECTORS, META = "learned.npy", "learned.json"
 PART = ".part"  # a file being written, renamed into place when done
 
 
-def train(np, X, Y, seed=0):
+def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
     """(query vectors [tags, dim], biases [tags]) from unit vectors X [items, dim] and 0/1 labels Y [items, tags]:
-    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike."""
+    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike. `strength`
+    ([items, tags], default all 1) says how far each label is trusted: a row's weight is multiplied by it.
+    `epochs` is how many times every item is gone through (a small set needs more than a library's tens of thousands)."""
     X = np.asarray(X, np.float32)
     Y = np.asarray(Y, np.float32)
     mu = X.mean(0)
@@ -40,10 +42,12 @@ def train(np, X, Y, seed=0):
     rng = np.random.default_rng(seed)
     W = np.zeros((Z.shape[1], Y.shape[1]), np.float32)
     b = np.zeros(Y.shape[1], np.float32)
-    share = Y.mean(0)
+    share = Y.mean(0) if strength is None else (Y * strength).sum(0) / np.asarray(strength, np.float32).sum(0)
     weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
+    if strength is not None:
+        weight = weight * np.asarray(strength, np.float32)  # the classes are balanced as weighted, not as counted
     m_w, v_w, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
-    for _ in range(EPOCHS):  # Adam
+    for _ in range(epochs):  # Adam
         for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
             t += 1
             grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)

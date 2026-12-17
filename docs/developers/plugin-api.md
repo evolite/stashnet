@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `lookalikes`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `lookalikes`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -411,6 +411,35 @@ With `reverse: true`: what the user would miss least, to review for deletion ([R
 - Liked items, the scenes and markers they belong to, and items rated in between are never in it. To let the user keep a suggestion, rate it or send a `like` with [`react`](#react): it's gone from the next call.
 - The order is the same on each call until a reaction or the search index changes, so `seed` does nothing. Deleting items moves the next ones up: after deleting, ask from the same `offset` less the number deleted.
 - A `look` is a guess. Show the item and ask before deleting it.
+
+## review_next
+
+Frames to ask the user about for one tag, and `review_answer` and `review_status` to note the answers and see where a tag stands ([Tag review](../features/tag-review.md)). StashNet learns a head for the tag from the user's markers and answers, so each answer makes the next frames better. Needs Visual search.
+
+```js
+const { items } = await ask({ mode: 'review_next', tag: 'Beach' });
+await ask({ mode: 'review_answer', tag: 'Beach',
+  answers: items.map(i => ({ type: i.type, id: i.id, at: i.at, score: i.score, answer: 'yes' })) });
+await ask({ mode: 'review_status' });   // every tag with answers, and tags to start with
+```
+
+**`review_next` arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `tag` | yes | A tag's name or alias. |
+| `queue` | optional | `uncertain` (default): the frames the head is least sure about. `missing`: frames that look like the tag on items without it. `wrong`: items that have the tag but don't look like it. |
+| `count` | optional | Frames to return, 12 by default, 50 at most. |
+| `types` | optional | `scene` and `marker` by default; `image` too if asked. |
+| `pictures` | optional | `false` leaves out each frame's picture. |
+
+**Response**: `{ problem, tag, queue, items, status }`. Each of `items` is `{ type, id, at, scene, score, has, picture }`: the frame's second `at`, the `scene` it is in (a marker's own scene), how likely the head thinks it shows the tag (`score`), whether the item carries the tag (`has`), and the frame as a `picture` data link (`null` when the file can't be read). One frame per item, and no two that look alike. Frames the user already answered aren't asked again. `status` is as in `review_status`.
+
+**`review_answer` arguments**: `tag`, and `answers`: `[{ type, id, at?, answer, score? }]`, with `answer` one of `yes`, `no`, `skip` (never asked again) and `clear` (takes an answer back); send the `score` `review_next` gave, so `status.agree` can say how often the head was right. `train: false` notes them without learning again, for a client sending many in a row; `train: true` with no `answers` only learns again. Response: `{ problem, recorded, status }`. A frame whose item the index no longer has isn't recorded.
+
+**`review_status` arguments**: `tag` (optional). With a tag, `{ problem, status }`: `{ tag, yes, no, skip, agree, trained_at, ready }`. Without, `{ problem, tags, suggest }`: `tags` are the tags with answers, `suggest` the most used tags StashNet has learned that have none.
+
+Answers are kept in StashNet's data folder, apart from Stash and the search index, so they stay when an item is deleted or the index is built again.
 
 ## react
 

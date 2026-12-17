@@ -16,5 +16,7 @@ backup.js
 tools-page.js
 # the Playground: trying each Plugin API mode on an item
 playground.js
-# the two pages' routes and their Settings → Tools entries
+# Tag review: the page that asks about frames of a tag and learns from the answers
+review.js
+# the pages' routes and their Settings → Tools entries
 register.js

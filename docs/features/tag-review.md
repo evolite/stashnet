@@ -1,0 +1,37 @@
+# Tag review
+
+StashNet asks you about frames of one tag, and learns what you mean by it from your yes and no. Each answer makes the next frames better, and the tag's head can then find the frames you haven't looked at.
+
+**Needs:** the [content index](content-indexing.md), with the tag on some of your scenes or markers.
+
+**Try it:** Settings → Tools → **StashNet Tag review**. API: [`review_next`](../developers/plugin-api.md#review_next).
+
+## Using it
+
+1. Type a tag's name (the ones you use most are suggested) and press **Review**.
+2. A frame shows. Press **Y** if the tag is in it, **N** if not, **S** to skip a frame you can't judge (it won't come back), **Z** to take the last answer back.
+3. StashNet learns from your answers a few at a time and asks for more frames when the ones it has run low. Leave whenever you like: answers are kept.
+
+The three lists choose which frames come:
+
+| List | What it shows | Use it to |
+|---|---|---|
+| **Unsure** | Frames StashNet can't decide about. | Teach it fastest. |
+| **Missing** | Frames that look like the tag, on items that don't have it. | Find tags you forgot. |
+| **Wrong** | Items that have the tag but don't look like it. | Find tags that were put on by mistake. |
+
+One frame comes per scene, and no two that look alike. The page shows how often StashNet got your last answers right: it should rise as you answer.
+
+## How it works
+
+Every indexed frame has a vector from the search model. For a tag, StashNet learns a *head*: a score from 0 to 1 of how much a frame looks like the tag. It learns from labels it trusts to different degrees:
+
+1. **Your answers** count the most.
+2. **Markers** with the tag count next. With 20 or more marker frames, frames of tagged scenes are left out, since most of a scene doesn't show its tags.
+3. **Frames of scenes** with the tag, or without it, count a little: the tag may be somewhere else in the scene, or nobody tagged it yet.
+
+Answers are kept in StashNet's data folder, apart from Stash and the search index, so they stay when an item is deleted or the index is built again.
+
+## What it doesn't do (yet)
+
+It only asks and learns; it doesn't change your tags or markers.

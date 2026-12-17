@@ -121,3 +121,15 @@
 .stashnet-source-generated, .stashnet-source-mixed, .stashnet-source-previewsClips { color: var(--sn-warning); }
 .stashnet-source-files { color: var(--sn-danger); }
 .stashnet-add .input-group { flex: 1; }
+
+/* Tag review */
+.stashnet-review { display: flex; flex-direction: column; gap: 0.75rem; max-width: 56rem; }
+.stashnet-review-tag { display: flex; gap: 0.5rem; }
+.stashnet-review-tag .form-control { max-width: 22rem; }
+.stashnet-review-frame { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border: 1px solid var(--sn-line);
+  border-radius: var(--sn-radius); background: var(--sn-card); }
+.stashnet-review-frame img { width: 100%; max-height: 60vh; object-fit: contain; background: var(--sn-line); border-radius: var(--sn-radius); }
+.stashnet-review-nopicture { display: flex; align-items: center; justify-content: center; min-height: 12rem; background: var(--sn-line);
+  border-radius: var(--sn-radius); }
+.stashnet-review-facts { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.stashnet-review-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }

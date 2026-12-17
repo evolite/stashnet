@@ -25,6 +25,18 @@
       "args": "#/$defs/ForYouArgs",
       "answer": "#/$defs/ForYouAnswer"
     },
+    "review_next": {
+      "args": "#/$defs/ReviewNextArgs",
+      "answer": "#/$defs/ReviewNextAnswer"
+    },
+    "review_answer": {
+      "args": "#/$defs/ReviewAnswerArgs",
+      "answer": "#/$defs/ReviewAnswerAnswer"
+    },
+    "review_status": {
+      "args": "#/$defs/ReviewStatusArgs",
+      "answer": "#/$defs/ReviewStatusAnswer"
+    },
     "duplicates": {
       "args": "#/$defs/DuplicatesArgs",
       "answer": "#/$defs/DuplicatesAnswer"
@@ -3001,6 +3013,314 @@
         "folder",
         "backups",
         "restored"
+      ]
+    },
+    "ReviewStatus": {
+      "type": "object",
+      "description": "Where a tag's review stands.",
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "yes": {
+          "type": "integer"
+        },
+        "no": {
+          "type": "integer"
+        },
+        "skip": {
+          "type": "integer"
+        },
+        "agree": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "The share of the last 50 answers the head had right when it showed the frame; null before any."
+        },
+        "trained_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "When the head was last learned (Unix seconds)."
+        },
+        "ready": {
+          "type": "boolean",
+          "description": "Whether there are enough answers for the head to follow them."
+        }
+      },
+      "required": [
+        "tag",
+        "yes",
+        "no",
+        "skip",
+        "agree",
+        "trained_at",
+        "ready"
+      ]
+    },
+    "ReviewNextArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "review_next"
+        },
+        "tag": {
+          "type": "string",
+          "description": "A tag's name or alias."
+        },
+        "queue": {
+          "enum": [
+            "uncertain",
+            "missing",
+            "wrong"
+          ],
+          "description": "uncertain (default): what the head is least sure about; missing: looks like the tag on items without it; wrong: has the tag but doesn't look like it."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Frames to ask about, 12 by default, 50 at most."
+        },
+        "types": {
+          "anyOf": [
+            {
+              "enum": [
+                "marker",
+                "image",
+                "scene"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "marker",
+                  "image",
+                  "scene"
+                ]
+              }
+            }
+          ],
+          "description": "Default scene and marker."
+        },
+        "pictures": {
+          "type": "boolean",
+          "description": "false leaves out each frame's picture (default true)."
+        }
+      },
+      "required": [
+        "mode",
+        "tag"
+      ]
+    },
+    "ReviewNextAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "tag": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "queue": {
+          "type": "string"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/ItemType"
+              },
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "scene": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The scene the frame is in (a marker's, a scene's own), null for an image."
+              },
+              "score": {
+                "type": "number",
+                "description": "How likely the head thinks the frame shows the tag."
+              },
+              "has": {
+                "type": "boolean",
+                "description": "Whether the item carries the tag in Stash."
+              },
+              "picture": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A data link to the frame's JPEG; null when it can't be read."
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "at",
+              "scene",
+              "score",
+              "has"
+            ]
+          }
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "problem",
+        "tag",
+        "queue",
+        "items",
+        "status"
+      ]
+    },
+    "ReviewAnswerArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "review_answer"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/ItemType"
+              },
+              "id": {
+                "type": "string"
+              },
+              "at": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "answer": {
+                "enum": [
+                  "yes",
+                  "no",
+                  "skip",
+                  "clear"
+                ]
+              },
+              "score": {
+                "type": "number",
+                "description": "The score review_next gave the frame."
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "answer"
+            ]
+          }
+        },
+        "train": {
+          "type": "boolean",
+          "description": "false notes the answers without learning again (default true: learns again when there are answers); true learns again even without any."
+        }
+      },
+      "required": [
+        "mode",
+        "tag",
+        "answers"
+      ]
+    },
+    "ReviewAnswerAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "recorded": {
+          "type": "integer"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReviewStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "problem",
+        "recorded",
+        "status"
+      ]
+    },
+    "ReviewStatusArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "review_status"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "ReviewStatusAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "status": {
+          "$ref": "#/$defs/ReviewStatus"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReviewStatus"
+          }
+        },
+        "suggest": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The most used tags the search index has learned that have no answers yet."
+        }
+      },
+      "required": [
+        "problem"
       ]
     }
   }

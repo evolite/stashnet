@@ -15,13 +15,15 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
 | `gallery_empty` | `health`, `identify`, `lookalikes` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
 | `not_learned` | `lookalikes` | This performer's face isn't known yet. Give them a clear profile picture or add them to scenes, then run *Update performer gallery*. |
-| `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
+| `index_empty` | `health`, `search`, `similar`, `for_you`, `review_next`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
 | `faces_off` | `identify`, `lookalikes` | **Performers** is off. Empty answer. |
-| `search_off` | `search`, `similar`, `for_you`, `duplicates` | **Visual search** is off. Empty answer. |
+| `unknown_tag` | `review_next`, `review_answer` | No tag by that name or alias in Stash. |
+| `no_examples` | `review_next`, `review_answer` | No indexed scene, marker or image carries the tag, so there is nothing to learn from. Tag some items (or add markers) first. |
+| `search_off` | `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `duplicates` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |
 | `too_long` | `text` with `item`; `studio` with `item` and **Visual search** off | The scene or clip is longer than **Longest scene or clip**, so its text isn't read. |

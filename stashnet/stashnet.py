@@ -92,6 +92,7 @@ import stashnet_lookalikes  # noqa: E402
 import stashnet_taste  # noqa: E402
 import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
+import stashnet_review  # noqa: E402
 import stashnet_profile  # noqa: E402
 
 
@@ -301,6 +302,8 @@ PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched")  #
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "lookalikes": ("faces", "faces_off"),
                  "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
+                 "review_next": ("search", "search_off"), "review_answer": ("search", "search_off"),
+                 "review_status": ("search", "search_off"),
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
@@ -337,7 +340,8 @@ def empty_answer(mode, args, problem):
     """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
     empty = {"identify": ("faces",), "lookalikes": ("performers", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
-             "studio": ("items",), "text": ("items",), "unmatched": ("items",)}
+             "studio": ("items",), "text": ("items",), "unmatched": ("items",),
+             "review_next": ("items",), "review_answer": (), "review_status": ()}
     if mode not in empty:  # a task: it fails, and Stash's log says why
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
@@ -399,6 +403,9 @@ def answer(conn, args):
                     "update_text": lambda: run_task(conn, mode, lambda c: stashnet_reading.build_text(c, bool(args.get("auto")))),
                     "search": lambda: stashnet_search.search_text(conn, args), "similar": lambda: stashnet_search.similar(conn, args),
                     "for_you": lambda: stashnet_search.for_you(conn, args),
+                    "review_next": lambda: stashnet_review.review_next(conn, args),
+                    "review_answer": lambda: stashnet_review.review_answer(conn, args),
+                    "review_status": lambda: stashnet_review.review_status(conn, args),
                     "duplicates": lambda: stashnet_duplicates.duplicates(conn, args),
                     "find_duplicates": lambda: run_task(conn, mode, lambda c: stashnet_duplicates.find_duplicates(c, args)),
                     "studio": lambda: stashnet_reading.studio(conn, args),

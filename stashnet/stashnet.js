@@ -561,6 +561,8 @@
     not_learned: ["StashNet doesn't know this performer's face yet. Give them a clear profile picture or add them to scenes, then run Update performer gallery on the StashNet page.", "features/performers/"],
     index_empty: ["StashNet has indexed nothing yet. Run Update search index on the StashNet page.", "features/similar/"],
     nothing_liked: ["Nothing rated, O-counted or hearted is in StashNet's search index yet.", "features/similar/#for-you"],
+    unknown_tag: ["Stash has no tag by that name or alias. Check the spelling.", "features/tag-review/"],
+    no_examples: ["Nothing with this tag is in StashNet's search index, so there is nothing to learn from. Tag some scenes or add markers, then run Update search index on the StashNet page.", "features/tag-review/"],
     unreadable: ["No picture can be read from this item: its file is gone or broken.", null],
     not_indexed: ["This was added since StashNet's last index update. Run Update search index on the StashNet page.", "features/similar/"],
     not_video: ["This is a still image, or a scene without a file.", null],
@@ -588,7 +590,7 @@
     return { text, docs: docs && `${STASHNET_DOCS}${docs}` };
   }
   // stashnet-client: end
-  const { ask } = stashNetClient(gql);
+  const { ask, can } = stashNetClient(gql);
   const health = (checks) => ask(checks ? { mode: "health", checks } : { mode: "health" });
 
   // the jobs of StashNet's own tasks that are queued or running, by task name
@@ -2196,8 +2198,196 @@
           output)));
   }
 
+  // Tag review: StashNet asks about the frames it is least sure of for one tag, and learns from your answers.
+  const REVIEW = `${PATH}-review`; // not under PATH: Stash would show both pages
+  const REVIEW_QUEUES = [
+    ["uncertain", "Unsure", "Frames StashNet can't decide about: your answers teach it the most"],
+    ["missing", "Missing", "Frames that look like the tag on items that don't have it"],
+    ["wrong", "Wrong", "Items that have the tag but don't look like it"],
+  ];
+  const REVIEW_SEND = 6; // answers kept back before they are sent (one call learns from all of them)
+  const REVIEW_MIN = 6; // answers before the head follows them (active.MIN_ANSWERS)
+  const REVIEW_LOW = 3; // frames left when the next ones are asked for
+  const reviewKey = (frame) => `${frame.type}:${frame.id}@${frame.at}`;
+  const percent = (value) => `${Math.round(value * 100)}%`;
+
+  function ReviewFrame({ frame, tag }) {
+    const where = frame.scene && `/scenes/${frame.scene}${frame.at ? `?t=${Math.floor(frame.at)}` : ""}`;
+    return h("div", { className: "stashnet-review-frame" },
+      frame.picture
+        ? h("img", { src: frame.picture, alt: `A frame to judge for ${tag}` })
+        : h("div", { className: "stashnet-review-nopicture text-muted" }, "This frame can't be read: its file is gone or moved."),
+      h("div", { className: "stashnet-review-facts small text-muted" },
+        h("span", null, `StashNet thinks ${percent(frame.score)}`),
+        h("span", null, frame.has ? "Already tagged" : "Not tagged"),
+        where && h(Link, { to: where }, "Open in Stash")));
+  }
+
+  function ReviewStatus({ status }) {
+    if (!status) return null;
+    const answered = status.yes + status.no;
+    return h(Card, null,
+      h(Row, { state: status.ready ? "ok" : "info", name: `Answers for ${status.tag}`,
+        sub: status.ready ? null : `A few more answers and StashNet follows them (${answered} of ${REVIEW_MIN})`,
+        value: `${number(status.yes)} yes · ${number(status.no)} no · ${number(status.skip)} skipped` }),
+      status.agree !== null && h(Row, { state: "info", name: "StashNet got your last answers right",
+        sub: "Of the frames it had a guess for. It should rise as you answer.", value: percent(status.agree) }));
+  }
+
+  function useReview(tag, queue) {
+    const [frames, setFrames] = React.useState([]); // still to answer, first is on screen
+    const [done, setDone] = React.useState([]); // {frame, answer, sent}, newest last
+    const [status, setStatus] = React.useState(null);
+    const [problem, setProblem] = React.useState(null);
+    const [busy, setBusy] = React.useState(false);
+    const live = React.useRef({ tag, queue, round: 0, asking: false });
+    live.current.tag = tag; live.current.queue = queue;
+    const unsent = React.useRef([]); // answers kept back
+
+    const flush = React.useCallback(async (train) => {
+      const answers = unsent.current.splice(0);
+      if (!answers.length && !train) return;
+      const result = await ask({ mode: "review_answer", tag: live.current.tag, train: true,
+        answers: answers.map(({ frame, answer }) => ({ type: frame.type, id: frame.id, at: frame.at, score: frame.score, answer })) });
+      setDone((all) => all.map((each) => (answers.some((sent) => sent.frame === each.frame) ? { ...each, sent: true } : each)));
+      if (result.status) setStatus(result.status);
+    }, []);
+
+    const more = React.useCallback(async () => {
+      const now = live.current;
+      if (now.asking || !now.tag) return;
+      now.asking = true;
+      const round = now.round;
+      setBusy(true);
+      try {
+        await flush(true);
+        const result = await ask({ mode: "review_next", tag: now.tag, queue: now.queue });
+        if (round !== live.current.round) return;
+        setProblem(result.problem);
+        if (result.status) setStatus(result.status);
+        setFrames((have) => {
+          const known = new Set(have.map(reviewKey));
+          return [...have, ...result.items.filter((frame) => !known.has(reviewKey(frame)))];
+        });
+      } catch (error) {
+        if (round === live.current.round) setProblem(`failed: ${error.message}`);
+      } finally {
+        now.asking = false;
+        if (round === live.current.round) setBusy(false);
+      }
+    }, [flush]);
+
+    // a new tag or queue starts over (what was answered is kept by StashNet, so nothing is lost)
+    React.useEffect(() => {
+      live.current.round += 1; live.current.asking = false;
+      void flush(true).catch(() => null);
+      setFrames([]); setDone([]); setProblem(null); setBusy(false);
+      if (tag) { void ask({ mode: "review_status", tag }).then((r) => setStatus(r.status)).catch(() => null); void more(); }
+      else setStatus(null);
+    }, [tag, queue]);
+
+    React.useEffect(() => { // frames left are running low
+      if (frames.length <= REVIEW_LOW && tag && !problem && !busy) void more();
+    }, [frames.length, busy, problem, tag]);
+
+    React.useEffect(() => () => { void flush(true).catch(() => null); }, []); // leaving the page
+
+    const answer = (value) => {
+      const frame = frames[0];
+      if (!frame) return;
+      setFrames((all) => all.slice(1));
+      setDone((all) => [...all, { frame, answer: value, sent: false }]);
+      unsent.current.push({ frame, answer: value });
+      if (unsent.current.length >= REVIEW_SEND) void flush(true).catch(() => null);
+    };
+    const undo = async () => {
+      const last = done[done.length - 1];
+      if (!last) return;
+      setDone((all) => all.slice(0, -1));
+      setFrames((all) => [last.frame, ...all]);
+      const held = unsent.current.findIndex((each) => each.frame === last.frame);
+      if (held >= 0) unsent.current.splice(held, 1);
+      else await ask({ mode: "review_answer", tag, train: true, answers: [{ type: last.frame.type, id: last.frame.id, at: last.frame.at, answer: "clear" }] })
+        .then((r) => r.status && setStatus(r.status)).catch(() => null);
+    };
+    return { frame: frames[0], waiting: frames.length, done, status, problem, busy, answer, undo };
+  }
+
+  function ReviewTag({ tag, onTag, suggest }) {
+    const [text, setText] = React.useState(tag);
+    const submit = (event) => { event.preventDefault(); onTag(text.trim()); };
+    return h("form", { className: "stashnet-review-tag", onSubmit: submit },
+      h(Form.Control, { size: "sm", value: text, list: "stashnet-review-tags", "aria-label": "Tag to review",
+        placeholder: "A tag's name", onChange: (event) => setText(event.target.value) }),
+      h("datalist", { id: "stashnet-review-tags" }, suggest.map((name) => h("option", { key: name, value: name }))),
+      h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !text.trim() }, "Review"));
+  }
+
+  function ReviewPage() {
+    const [state, setState] = React.useState(null); // health
+    const [tag, setTag] = React.useState(() => { try { return window.localStorage.getItem("stashnet-review-tag") || ""; } catch (e) { return ""; } });
+    const [queue, setQueue] = React.useState("uncertain");
+    const [suggest, setSuggest] = React.useState([]);
+    const usable = state && !state.failed && can(state, "review_next");
+    const review = useReview(usable ? tag : "", queue);
+
+    React.useEffect(() => { ask({ mode: "health" }).then(setState, (error) => setState({ failed: error.message })); }, []);
+    React.useEffect(() => {
+      if (!usable) return;
+      void ask({ mode: "review_status" }).then((r) => setSuggest([...(r.tags || []).map((t) => t.tag), ...(r.suggest || [])])).catch(() => null);
+    }, [usable]);
+
+    const choose = (name) => {
+      try { window.localStorage.setItem("stashnet-review-tag", name); } catch (e) { /* private mode: not kept */ }
+      setTag(name);
+    };
+    const { answer, undo } = review;
+    React.useEffect(() => { // shortcuts, shown in the buttons' tooltips
+      const trap = api.libraries?.Mousetrap;
+      if (!trap || !usable) return undefined;
+      const keys = { y: () => answer("yes"), n: () => answer("no"), s: () => answer("skip"), z: () => undo() };
+      Object.entries(keys).forEach(([key, run]) => trap.bind(key, () => { run(); return false; }));
+      return () => Object.keys(keys).forEach((key) => trap.unbind(key));
+    });
+
+    const blocked = !review.frame;
+    let body = null;
+    if (!usable && state) {
+      body = h(Card, null, h(Row, { state: "warn", name: "Tag review needs a newer StashNet",
+        sub: "Update StashNet in Settings → Plugins, then come back." }));
+    } else if (review.problem && !review.frame) {
+      const shown = review.problem.startsWith("failed:") ? { text: "StashNet couldn't answer. Its page says why." } : stashNetProblem(review.problem);
+      body = h(Card, null, h(Row, { state: "warn", name: shown.text, docs: "features/tag-review/" }));
+    } else if (tag && review.frame) {
+      body = h(ReviewFrame, { frame: review.frame, tag });
+    } else if (tag && review.busy) {
+      body = h(Card, null, h(Row, { busy: true, name: "Finding frames to ask about…" }));
+    } else if (tag) {
+      body = h(Card, null, h(Row, { state: "ok", name: `Nothing left to ask about for ${tag}`, sub: "Try another list, or another tag." }));
+    } else {
+      body = h(Card, null, h(Row, { state: "info", name: "Pick a tag", sub: "StashNet shows frames and you say whether the tag is there. It learns what you mean by it." }));
+    }
+
+    const button = (label, key, value, disabled = blocked) => h(Button, { size: "sm", variant: "secondary", disabled,
+      title: `${label} (${key.toUpperCase()})`, onClick: () => (value === "undo" ? undo() : answer(value)) }, label);
+    return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") },
+      h(Title, { text: "StashNet Tag review", docs: `${DOCS}features/tag-review/`, to: PATH, toLabel: "← StashNet",
+        version: state?.version, repo: "evolite/stashnet" }),
+      playgroundTop(state),
+      usable && h("div", { className: "stashnet-review" },
+        h(ReviewTag, { key: tag, tag, onTag: choose, suggest }),
+        h("div", { className: "stashnet-review-queues" }, h(Segments, { label: "Frames to ask about",
+          options: REVIEW_QUEUES.map(([value, name, title]) => ({ value, name, title })),
+          isOn: (value) => queue === value, onPick: setQueue })),
+        body,
+        tag && h("div", { className: "stashnet-review-buttons" },
+          button("Yes, it shows this", "y", "yes"), button("No", "n", "no"), button("Skip", "s", "skip"),
+          button("Undo", "z", "undo", !review.done.length)),
+        h(ReviewStatus, { status: review.status })));
+  }
   api.register.route(PLAYGROUND, Playground);
+  api.register.route(REVIEW, ReviewPage);
   api.register.route(PATH, StashNetPage);
 
-  addToolsEntries([[PATH, "StashNet"], [PLAYGROUND, "StashNet Playground"]]);
+  addToolsEntries([[PATH, "StashNet"], [PLAYGROUND, "StashNet Playground"], [REVIEW, "StashNet Tag review"]]);
 })();
