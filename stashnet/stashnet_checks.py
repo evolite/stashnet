@@ -509,14 +509,8 @@ def library_counts(stash):
 
 
 def health(conn, args=None):
-    faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
-             "learning": core.learning(core.data_dir(conn)), "auto_update": {"on": core.AUTO_UPDATE, "mode": core.auto_mode(), "next_at": None}, "task_error": None}
-    searching = {"problem": "needs_numpy", "model": core.CLIP_MODEL, "pictures": 0, "built_at": None,
-                 **dict.fromkeys(search.TYPES, 0), "types": list(core.SEARCH_TYPES), "ocr": {"on": bool(core.READ_TEXT), "read": 0, "problem": None, "task_error": None},
-                 "task_error": None}
-    result = {"api": core.API, "version": core.VERSION, "capabilities": core.CAPABILITIES, "ml_url": core.ML_URL, "faces": faces,
-              "search": searching, "features": core.features(core.data_dir(conn)), "workers": core.WORKERS, "text_max_minutes": core.TEXT_MAX_MINUTES, "cpus": core.available_cpus(), "match_threshold": core.MATCH_THRESHOLD,
-              "suggest_genders": sorted(core.SUGGEST_GENDERS)}
+    result = blank_health(conn)
+    faces, searching = result["faces"], result["search"]
     if core.np is None:
         return result
     gallery = stashnet_gallery.Gallery(conn)
@@ -540,16 +534,36 @@ def health(conn, args=None):
                  external=[stashnet_sources.external_entry(gallery.root, db) for db in people.summary(gallery.root, core.MODEL)],
                  built_at=gallery.updated_at or None,
                  task_error=errors.get("update_faces"))
-    if core.AUTO_UPDATE:  # at the latest: any edit runs it sooner (relaxed: edits waiting run once their gap passes)
-        faces["auto_update"]["next_at"] = last + core.AUTO_DAILY
-        if core.AUTO_RELAXED and waiting:
-            faces["auto_update"]["next_at"] = min(last + core.AUTO_DAILY, max(waiting + core.RELAXED_QUIET, last + core.RELAXED_GAP))
+    faces["auto_update"]["next_at"] = next_auto_update(last, waiting)
     fill_search_health(conn, gallery, searching, problem, errors)
     if core.learning(gallery.root) == "off":
         faces["problem"] = "faces_off"
-    if (args or {}).get("checks"):  # reads the whole library: only for callers that ask
-        checks = (args or {}).get("checks")
+    checks = (args or {}).get("checks")
+    if checks:  # reads the whole library: only for callers that ask
         add_health_checks(result, conn, gallery, set(checks) if isinstance(checks, list) else None)
+    return result
+
+
+def next_auto_update(last, waiting):
+    """When auto-update runs at the latest: any edit runs it sooner (relaxed: edits waiting run once their gap
+    passes); None when it's off."""
+    if not core.AUTO_UPDATE:
+        return None
+    if core.AUTO_RELAXED and waiting:
+        return min(last + core.AUTO_DAILY, max(waiting + core.RELAXED_QUIET, last + core.RELAXED_GAP))
+    return last + core.AUTO_DAILY
+
+
+def blank_health(conn):
+    """The health answer before anything is counted."""
+    faces = {"problem": "needs_numpy", "performers": 0, "learned": 0, "people": 0, "external": [], "built_at": None,
+             "learning": core.learning(core.data_dir(conn)), "auto_update": {"on": core.AUTO_UPDATE, "mode": core.auto_mode(), "next_at": None}, "task_error": None}
+    searching = {"problem": "needs_numpy", "model": core.CLIP_MODEL, "pictures": 0, "built_at": None,
+                 **dict.fromkeys(search.TYPES, 0), "types": list(core.SEARCH_TYPES), "ocr": {"on": bool(core.READ_TEXT), "read": 0, "problem": None, "task_error": None},
+                 "task_error": None}
+    result = {"api": core.API, "version": core.VERSION, "capabilities": core.CAPABILITIES, "ml_url": core.ML_URL, "faces": faces,
+              "search": searching, "features": core.features(core.data_dir(conn)), "workers": core.WORKERS, "text_max_minutes": core.TEXT_MAX_MINUTES, "cpus": core.available_cpus(), "match_threshold": core.MATCH_THRESHOLD,
+              "suggest_genders": sorted(core.SUGGEST_GENDERS)}
     return result
 
 

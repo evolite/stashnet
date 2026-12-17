@@ -110,18 +110,24 @@ def library(stash):
     """One entry per scene, image, marker and performer of `stash` (see the module's docstring)."""
     for kind in ("scene", "image"):
         for rows in core.prefetched(stash.pages(kind, LIBRARY_FIELDS[kind])):
-            for row in rows:
-                files = row.get("files") or row.get("visual_files") or []
-                yield {"key": f"{kind}:{row['id']}", "files": [file_entry(f) for f in files if f and f.get("path")]}
+            yield from (media_entry(kind, row) for row in rows)
     for rows in core.prefetched(stash.pages("marker", LIBRARY_FIELDS["marker"])):
-        for m in rows:
-            yield {"key": f"marker:{m['id']}", "scene": f"scene:{(m.get('scene') or {}).get('id')}",
-                   "seconds": float(m.get("seconds") or 0), "end": m.get("end_seconds"),
-                   "tag": (m.get("primary_tag") or {}).get("name")}
+        yield from (marker_entry(m) for m in rows)
     for p in stash.performers():
         yield {"key": f"performer:{p['id']}", "id": p["id"], "name": p["name"],
                "disambiguation": p.get("disambiguation") or "", "stash_ids": p.get("stash_ids") or [],
                "image_path": p.get("image_path"), "picture": picture_hash(stash, p)}
+
+
+def media_entry(kind, row):
+    files = row.get("files") or row.get("visual_files") or []
+    return {"key": f"{kind}:{row['id']}", "files": [file_entry(f) for f in files if f and f.get("path")]}
+
+
+def marker_entry(m):
+    return {"key": f"marker:{m['id']}", "scene": f"scene:{(m.get('scene') or {}).get('id')}",
+            "seconds": float(m.get("seconds") or 0), "end": m.get("end_seconds"),
+            "tag": (m.get("primary_tag") or {}).get("name")}
 
 
 # --- backing up ---------------------------------------------------------------------------------------------------
@@ -232,11 +238,7 @@ def backups(conn):
 def match_media(old, new):
     """({old item: new item}, {old file: new file}) of scenes and images: a match on any fingerprint of any of its
     files, the new one's primary file first; a new item is taken once (copies: the first)."""
-    by_fingerprint = collections.defaultdict(list)
-    for entry in new:
-        for n, f in enumerate(entry.get("files") or []):
-            for fp in f["fp"].items():
-                by_fingerprint[(kind_of(entry), *fp)].append((n, entry["key"], f["file"]))
+    by_fingerprint = fingerprint_index(new)
     items, files, taken = {}, {}, set()
     for entry in old:
         if "files" not in entry:
@@ -248,11 +250,24 @@ def match_media(old, new):
             continue
         items[entry["key"]] = found
         taken.add(found)
-        for f in entry["files"]:
-            same = next((new_file for _, key, new_file in hits(f) if key == found), None)
-            if same:
-                files[f["file"]] = same
+        files.update(same_files(entry["files"], hits, found))
     return items, files
+
+
+def fingerprint_index(entries):
+    """{(kind, fingerprint type, value): [(file's place in its item, item, file)]} of `entries`."""
+    by_fingerprint = collections.defaultdict(list)
+    for entry in entries:
+        for n, f in enumerate(entry.get("files") or []):
+            for fp in f["fp"].items():
+                by_fingerprint[(kind_of(entry), *fp)].append((n, entry["key"], f["file"]))
+    return by_fingerprint
+
+
+def same_files(old_files, hits, found):
+    """{old file: new file} for the files of an item matched to the new item `found`."""
+    pairs = ((f["file"], next((new_file for _, key, new_file in hits(f) if key == found), None)) for f in old_files)
+    return {old: new for old, new in pairs if new}
 
 
 def match_markers(old, new, items):

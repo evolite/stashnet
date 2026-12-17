@@ -661,32 +661,30 @@ class Index:
         """Re-keys the index for another Stash: `mapping` {old item key: (new item key, new src)}; the items not in it
         are dropped. Vectors are copied as they are, a chunk at a time, into one segment; the new src is stored so
         the next update sees the item unchanged."""
-        np = self.np
         wanted = {item_code(old): new for old, new in mapping.items()}
-
-        def parts():
-            for seg in self.segments:
-                for g0, g1 in seg.chunks():
-                    new = [wanted.get(int(code)) if alive else None
-                           for code, alive in zip(seg.gcodes[g0:g1], seg.alive[g0:g1])]
-                    kept = np.array([n is not None for n in new], bool)
-                    if not kept.any():
-                        continue
-                    a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
-                    lengths = seg.ends[g0:g1] - seg.starts[g0:g1]
-                    rows = np.repeat(kept, lengths)
-                    lines = []
-                    for line, n in zip(seg.raw_lines(g0, g1), new):
-                        if n is not None:
-                            lines.append({**json.loads(line), "key": n[0], "src": n[1]})
-                    codes = np.repeat(np.array([item_code(n[0]) for n in new if n is not None], np.int64), lengths[kept])
-                    yield codes, seg.at[a:b][rows], np.asarray(seg.vectors[a:b])[rows], lines
-
+        parts = (part for seg in self.segments for g0, g1 in seg.chunks()
+                 for part in [self._remapped_chunk(seg, g0, g1, wanted)] if part is not None)
         os.makedirs(self.dir, exist_ok=True)
-        merged = self._write(self._name(), parts()) if self.segments else None
+        merged = self._write(self._name(), parts) if self.segments else None
         self.segments = [merged] if merged is not None and merged.rows else []
         self._write_manifest()
         self._live = None
+
+    def _remapped_chunk(self, seg, g0, g1, wanted):
+        """Groups g0 to g1 of `seg` re-keyed by `wanted` {old item code: (new key, new src)} as a part for _write;
+        None when none of them is kept."""
+        np = self.np
+        new = [wanted.get(int(code)) if alive else None for code, alive in zip(seg.gcodes[g0:g1], seg.alive[g0:g1])]
+        kept = np.array([n is not None for n in new], bool)
+        if not kept.any():
+            return None
+        a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+        lengths = seg.ends[g0:g1] - seg.starts[g0:g1]
+        rows = np.repeat(kept, lengths)
+        lines = [{**json.loads(line), "key": n[0], "src": n[1]}
+                 for line, n in zip(seg.raw_lines(g0, g1), new) if n is not None]
+        codes = np.repeat(np.array([item_code(n[0]) for n in new if n is not None], np.int64), lengths[kept])
+        return codes, seg.at[a:b][rows], np.asarray(seg.vectors[a:b])[rows], lines
 
     def _name(self):
         self.next += 1

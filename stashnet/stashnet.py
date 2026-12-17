@@ -183,16 +183,10 @@ def settle(conn, mode):
     started, told = time.time(), False
     while True:
         core.beat(conn)
-        jobs = core.stash_jobs(conn)
-        if jobs and any(status == "READY" and not description.startswith("Running plugin task: ")
-                        for description, status in jobs):
+        if stash_job_waiting(core.stash_jobs(conn)):
             core.log("i", f"auto-update: {core.TASKS[mode]} waits for the Stash jobs queued after it")
             return not core.queue_task(conn, core.TASKS[mode])
-        with core.auto_state(conn) as state:
-            now = time.time()
-            # relaxed: queued only once its gap had passed (core.start_update), it waits for a longer quiet
-            quiet, gap = (core.RELAXED_QUIET, 0) if core.AUTO_RELAXED else (AUTO_QUIET, AUTO_GAP)
-            wait = max(quiet - (now - (state.get("edited_at") or 0)), gap - (now - (state.get("ended_at") or 0)))
+        wait, quiet, gap = quiet_wait(conn)
         if wait <= 0 or time.time() - started >= AUTO_MAX_WAIT:
             return True
         if not told:  # Stash shows the job at 0% meanwhile: the log says why
@@ -200,6 +194,22 @@ def settle(conn, mode):
                           + (f", {gap // 60} min after the last auto-update" if gap else ""))
             told = True
         time.sleep(min(AUTO_POLL, wait))
+
+
+def stash_job_waiting(jobs):
+    """Whether one of Stash's own jobs (not a plugin task) waits in its queue."""
+    return any(status == "READY" and not description.startswith("Running plugin task: ")
+               for description, status in jobs or [])
+
+
+def quiet_wait(conn):
+    """(seconds still to wait, quiet needed, gap needed) before an auto-update may start."""
+    with core.auto_state(conn) as state:
+        now = time.time()
+        # relaxed: queued only once its gap had passed (core.start_update), it waits for a longer quiet
+        quiet, gap = (core.RELAXED_QUIET, 0) if core.AUTO_RELAXED else (AUTO_QUIET, AUTO_GAP)
+        wait = max(quiet - (now - (state.get("edited_at") or 0)), gap - (now - (state.get("ended_at") or 0)))
+    return wait, quiet, gap
 
 
 def update_ended(conn, task):

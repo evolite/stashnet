@@ -161,25 +161,28 @@ def remap(gallery, items, performers, dormant, profiles):
     rows, faces = [], iter(gallery.vectors)
     for row in gallery.rows:
         emb = next(faces) if row["face"] else None
-        old, row = str(row["id"]), dict(row)
-        row["id"] = pid = person(old)
-        if is_dormant(pid):
-            if emb is None:
-                continue
-            if row["source"] in ("profile", "folder"):
-                row.update(key=f"{pid}#{row['key']}", url="", source="mined")
-        if row["source"] == "profile":
-            row.update(key=f"local:{pid}", url=profiles.get(old, row["url"]))
-        elif row["source"] == "mined" and row["url"]:
-            item = items.get(row["url"]) or search.gone_item(row["url"])
-            picture = row["key"].rsplit("#", 1)[-1].split(":", 1)[0]
-            row.update(key=f"{item}#{picture}:{pid}", url=item)
-        rows.append((row, emb))
-    mined = {}
-    for pid, keys in gallery.mined.items():
-        if pid in performers or pid in dormant or is_folder_person(pid):
-            mined[person(pid)] = [items[key] for key in keys if key in items]
+        old = str(row["id"])
+        pid = person(old)
+        if is_dormant(pid) and emb is None:
+            continue
+        rows.append((remapped_row(dict(row, id=pid), old, items, profiles), emb))
+    mined = {person(pid): [items[key] for key in keys if key in items] for pid, keys in gallery.mined.items()
+             if pid in performers or pid in dormant or is_folder_person(pid)}
     gallery.save(rows, mined)
+
+
+def remapped_row(row, old, items, profiles):
+    """A gallery row whose performer is now row["id"] (`old` before), re-keyed for remap."""
+    pid = row["id"]
+    if is_dormant(pid) and row["source"] in ("profile", "folder"):
+        row.update(key=f"{pid}#{row['key']}", url="", source="mined")
+    if row["source"] == "profile":
+        row.update(key=f"local:{pid}", url=profiles.get(old, row["url"]))
+    elif row["source"] == "mined" and row["url"]:
+        item = items.get(row["url"]) or search.gone_item(row["url"])
+        picture = row["key"].rsplit("#", 1)[-1].split(":", 1)[0]
+        row.update(key=f"{item}#{picture}:{pid}", url=item)
+    return row
 
 
 class Gallery:

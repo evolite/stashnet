@@ -837,18 +837,19 @@ def start_update(conn, edited):
     with auto_state(conn) as state:
         if edited:
             state["edited_at"] = now
-        if in_flight(state, now) or (state.get("round") or {}).get("left") and queued_in_stash(conn):
-            if edited:
-                state["again"] = True
-            return False
-        if AUTO_RELAXED:
-            if edited:
-                state["again"] = True
-            if not relaxed_due(state, now) and not update_due(state, now):
-                return False
-        elif not edited and not update_due(state, now):
+        busy = in_flight(state, now) or (state.get("round") or {}).get("left") and queued_in_stash(conn)
+        if edited and (busy or AUTO_RELAXED):
+            state["again"] = True
+        if busy or not wants_update(state, now, edited):
             return False
         return queue_updates(conn, state, now)
+
+
+def wants_update(state, now, edited):
+    """Whether the updates are due now, auto-update's mode and the last edit and round considered."""
+    if AUTO_RELAXED:
+        return relaxed_due(state, now) or update_due(state, now)
+    return edited or update_due(state, now)
 
 
 def stash_jobs(conn):

@@ -405,7 +405,7 @@ class IndexReader:
 
     def name_slow(self):
         """Logs each item that has been read for SEARCH_SLOW_SECONDS, once."""
-        for n, at in list(self.started.items()):  # a copy: workers add to `started` meanwhile
+        for n, at in self.started.copy().items():  # a copy: workers add to `started` meanwhile
             entry = self.todo.get(n)
             if entry and n not in self.named and time.time() - at >= core.SEARCH_SLOW_SECONDS:
                 self.named.add(n)
