@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `lookalikes`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `lookalikes`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -458,6 +458,10 @@ await ask({ mode: 'review_status' });   // every tag with answers, and tags to s
 **`review_status` arguments**: `tag` (optional). With a tag, `{ problem, status }`: `{ tag, yes, no, skip, agree, trained_at, ready }`. Without, `{ problem, tags, suggest }`: `tags` are the tags with answers, `suggest` the tags with content that have none, most used first. Only a tag with at least 10 scenes, markers and images in the search index can be reviewed (`too_few`).
 
 Answers are kept in StashNet's data folder, apart from Stash and the search index, so they stay when an item is deleted or the index is built again.
+
+### review_suggest
+
+Which tags to train: `{ problem, tags: [{ tag, items, found, answers }], measured }`, worst first, at most 40. `found` (0 to 1) is how many of the items StashNet ranks first for the tag really have it, measured on a sample of up to 6,000 indexed items against their tags in Stash; a tag that is missing on many items scores low too, which is also a reason to review it. `items` is how many have the tag, `answers` how many yes and no the user has given it. Only tags the search index has learned (30 or more items) are measured. The answer is kept until the index or the tags change; `refresh: true` measures again. The first call reads the library's tags, which takes seconds; later ones are instant.
 
 ## react
 

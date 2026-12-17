@@ -12,6 +12,8 @@ StashNet asks you about frames of one tag, and learns what you mean by it from y
 2. A frame shows. Press **Y** if the tag is in it, **N** if not, **S** to skip a frame you can't judge (it won't come back), **Z** to take the last answer back.
 3. StashNet learns from your answers a few at a time and asks for more frames when the ones it has run low. Leave whenever you like: answers are kept.
 
+**Which tag?** The card at the top lists the tags StashNet is least sure of, worst first: of the items it ranks first for a tag, how many really have it. A low number means the tag is a good one to train, either because StashNet doesn't recognise it well or because many items that show it were never tagged. It only measures tags StashNet has learned (30 or more items), on a sample of your library.
+
 The three lists choose which frames come:
 
 | List | What it shows | Use it to |

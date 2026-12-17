@@ -113,6 +113,27 @@
     return { frame: frames[0], waiting: frames.length, done, status, problem, busy, answer, undo };
   }
 
+  // the tags StashNet is least sure of, worst first: where to start (measuring them the first time takes a while)
+  function ReviewSuggestions({ onPick, tag }) {
+    const [found, setFound] = React.useState(null);
+    const [all, setAll] = React.useState(false);
+    React.useEffect(() => {
+      void ask({ mode: "review_suggest" }).then(setFound, (error) => setFound({ failed: error.message }));
+    }, []);
+    let rows;
+    if (!found) rows = [h(Row, { key: "wait", busy: true, name: "Measuring how well StashNet knows your tags…", sub: "The first time takes a little while." })];
+    else if (found.failed || found.problem) rows = [h(Row, { key: "no", state: "warn", name: "StashNet couldn't measure your tags",
+      sub: found.failed ? "Its page says why." : stashNetProblem(found.problem).text })];
+    else if (!found.tags.length) rows = [h(Row, { key: "none", state: "info", name: "StashNet hasn't learned any tags yet",
+      sub: "Turn on Learn your tags on the StashNet page and run Update search index." })];
+    else rows = found.tags.slice(0, all ? undefined : 6).map((each) => h(Row, {
+      key: each.tag, state: each.tag === tag ? "ok" : "info", name: each.tag,
+      sub: `${number(each.items)} items${each.answers ? ` · ${number(each.answers)} answered` : ""}`,
+      value: `${percent(each.found)} right` }, h(Button, { size: "sm", variant: "secondary", onClick: () => onPick(each.tag) }, "Review")));
+    return h(Card, { title: "Tags to train: the ones StashNet is least sure of", docs: "features/tag-review/" }, rows,
+      found?.tags?.length > 6 && h(Row, { key: "more" }, h(Button, { size: "sm", variant: "secondary", onClick: () => setAll(!all) }, all ? "Show fewer" : "Show all")));
+  }
+
   function ReviewTag({ tag, onTag, suggest }) {
     const [text, setText] = React.useState(tag);
     const known = suggest.find((name) => name.toLowerCase() === text.trim().toLowerCase());
@@ -177,6 +198,7 @@
         version: state?.version, repo: "evolite/stashnet" }),
       playgroundTop(state),
       usable && h("div", { className: "stashnet-review" },
+        h(ReviewSuggestions, { tag, onPick: choose }),
         h(ReviewTag, { key: tag, tag, onTag: choose, suggest }),
         h("div", { className: "stashnet-review-queues" }, h(Segments, { label: "Frames to ask about",
           options: REVIEW_QUEUES.map(([value, name, title]) => ({ value, name, title })),

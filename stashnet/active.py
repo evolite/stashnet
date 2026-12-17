@@ -102,3 +102,14 @@ def training(np, rows):
         return np.zeros((0, 0), np.float32), np.zeros(0, np.float32), np.zeros(0, np.float32)
     return (np.stack([r[0] for r in rows]).astype(np.float32), np.array([r[1] for r in rows], np.float32),
             np.array([trust[r[2]] for r in rows], np.float32))
+
+
+def r_precision(np, score, y):
+    """Of the R highest scores, where R is how many y are 1, the share that are 1: 0.4 means that of the 100
+    items it ranks first for a tag, 40 really have it. None when y is all 0 or all 1."""
+    y = np.asarray(y, bool)
+    r = int(y.sum())
+    if r == 0 or r == len(y):
+        return None
+    top = np.argpartition(-np.asarray(score), r - 1)[:r]
+    return float(y[top].mean())

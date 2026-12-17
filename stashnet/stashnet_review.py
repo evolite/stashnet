@@ -1,5 +1,5 @@
 """Tag review: StashNet asks about the frames it is least sure of for one tag, learns from your yes and no, and
-asks better ones (the review_next, review_answer and review_status modes; active.py has the learning).
+asks better ones (the review_next, review_answer, review_status and review_suggest modes; active.py has the learning).
 
 Kept apart from Stash and the search index in <data>/review/, so an answer stays valid when an item is deleted or the
 index is built again:
@@ -19,6 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import active
+import learned
 import search
 
 import stashnet_core as core
@@ -31,6 +32,10 @@ TRAIN_FRAMES = 30000  # frames of tagged and of untagged items a head is trained
 POOL = 400  # candidates kept per ask, before no two alike are picked
 TYPES = ("scene", "marker")
 MIN_ITEMS = 10  # a tag is reviewed only with this many scenes, markers and images in the search index: less is nothing to learn from
+SUGGEST = "suggest.json"
+SUGGEST_SAMPLE = 6000  # items the tags are measured on, picked at random from the index
+SUGGEST_LIMIT = 40  # tags listed
+SUGGEST_MIN = 5  # a tag on fewer of the sampled items than this can't be measured
 YES, NO, SKIP = 1, 0, -1
 ANSWERS = {"yes": YES, "no": NO, "skip": SKIP, "clear": None}
 
@@ -389,3 +394,66 @@ def review_status(conn, args):
     names = sorted({e["tag"] for e in labels.values()})
     return {"problem": None, "tags": [status_of(root, n, labels) for n in names],
             "suggest": [name for name, _ in tags_with_content(core.Stash(conn)) if name not in names]}
+
+
+def review_suggest(conn, args):
+    """{refresh?} -> {problem, tags: [{tag, items, found, answers}], measured}: the tags StashNet is least sure of,
+    worst first, to choose what to train. `found` is how many of the 100 items it ranks first for the tag really
+    have it (measured on a sample of your library against your tags, so a missing tag counts against it); `items`
+    how many have the tag; `answers` how many you have answered for it. Only tags the search index has learned
+    (30 or more items) are measured; the answer is kept until the index or your tags change."""
+    np = core.np
+    index = open_index(conn)
+    if not len(index):
+        return {"problem": "index_empty", "tags": [], "measured": 0}
+    heads = learned.Learned(np, index.dir, core.CLIP_MODEL)
+    root = folder(conn)
+    stash = core.Stash(conn)
+    labels = read_labels(root)
+    stamp = json.dumps([index.stamp(), heads.stamp, len(heads)])
+    kept = None
+    try:
+        with open(os.path.join(root, SUGGEST)) as f:
+            kept = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if not (kept and kept.get("stamp") == stamp) or args.get("refresh"):
+        kept = {"stamp": stamp, **measure_tags(stash, index, heads)}
+        part = os.path.join(root, SUGGEST + ".part")
+        with open(part, "w") as f:
+            json.dump(kept, f)
+        os.replace(part, os.path.join(root, SUGGEST))
+    answered = {name: counts(tag_labels(labels, name)) for name in {e["tag"] for e in labels.values()}}
+    tags = [{**t, "answers": answered.get(t["tag"], {}).get("yes", 0) + answered.get(t["tag"], {}).get("no", 0)}
+            for t in kept["tags"]]
+    return {"problem": None, "tags": tags[:SUGGEST_LIMIT], "measured": kept["measured"]}
+
+
+def measure_tags(stash, index, heads):
+    """{tags: [{tag, items, found}] worst first, measured: tags measured}: each learned tag scored on a sample of the
+    indexed items against the tags they have in Stash."""
+    np = core.np
+    entries = {entry[0]: entry for entry in heads.by_text.values()}
+    if not entries:
+        return {"tags": [], "measured": 0}
+    _, pages = stash.item_tag_pages()
+    codes, sample = index.codes(), learned.Sample(SUGGEST_SAMPLE)
+    for items in pages:
+        keys = sorted(items)
+        stored = np.isin(np.array([search.item_code(k) for k in keys], np.int64), codes)
+        for key, indexed in zip(keys, stored):
+            if indexed:
+                sample.add(key, items[key])
+    names = {key: names for key, names in sample.items}
+    found, X = index.item_vectors(items=[tuple(key.split(":", 1)) for key in names])
+    have = [names["%s:%s" % f] for f in found]
+    out = []
+    for name, (_, query, bias) in entries.items():
+        y = np.array([name in n for n in have], bool)
+        if y.sum() < SUGGEST_MIN or len(y) - y.sum() < SUGGEST_MIN:
+            continue
+        right = active.r_precision(np, X @ query + bias, y)
+        items = sample.counts.get(name, int(y.sum()))
+        out.append({"tag": name, "items": items, "found": round(right, 3), "need": (1 - right) * np.log2(items + 1)})
+    out.sort(key=lambda t: -t["need"])
+    return {"tags": [{k: v for k, v in t.items() if k != "need"} for t in out], "measured": len(out)}

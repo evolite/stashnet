@@ -305,7 +305,7 @@ FEATURE_MODES = {"identify": ("faces", "faces_off"), "lookalikes": ("faces", "fa
                  "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "review_next": ("search", "search_off"), "review_answer": ("search", "search_off"),
-                 "review_status": ("search", "search_off"),
+                 "review_status": ("search", "search_off"), "review_suggest": ("search", "search_off"),
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
 
 
@@ -351,7 +351,7 @@ def empty_answer(mode, args, problem):
     empty = {"identify": ("faces",), "lookalikes": ("performers", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",), "unmatched": ("items",),
-             "review_next": ("items",), "review_answer": (), "review_status": ()}
+             "review_next": ("items",), "review_answer": (), "review_status": (), "review_suggest": ("tags",)}
     if mode not in empty:  # a task: it fails, and Stash's log says why
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
@@ -416,6 +416,7 @@ def answer(conn, args):
                     "review_next": lambda: stashnet_review.review_next(conn, args),
                     "review_answer": lambda: stashnet_review.review_answer(conn, args),
                     "review_status": lambda: stashnet_review.review_status(conn, args),
+                    "review_suggest": lambda: stashnet_review.review_suggest(conn, args),
                     "duplicates": lambda: stashnet_duplicates.duplicates(conn, args),
                     "find_duplicates": lambda: run_task(conn, mode, lambda c: stashnet_duplicates.find_duplicates(c, args)),
                     "studio": lambda: stashnet_reading.studio(conn, args),

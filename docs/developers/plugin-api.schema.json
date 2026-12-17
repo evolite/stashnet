@@ -37,6 +37,10 @@
       "args": "#/$defs/ReviewStatusArgs",
       "answer": "#/$defs/ReviewStatusAnswer"
     },
+    "review_suggest": {
+      "args": "#/$defs/ReviewSuggestArgs",
+      "answer": "#/$defs/ReviewSuggestAnswer"
+    },
     "duplicates": {
       "args": "#/$defs/DuplicatesArgs",
       "answer": "#/$defs/DuplicatesAnswer"
@@ -3473,6 +3477,68 @@
       },
       "required": [
         "problem"
+      ]
+    },
+    "ReviewSuggestArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "review_suggest"
+        },
+        "refresh": {
+          "type": "boolean",
+          "description": "Measure again even if nothing changed."
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "ReviewSuggestAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "tag": {
+                "type": "string"
+              },
+              "items": {
+                "type": "integer",
+                "description": "Items with the tag."
+              },
+              "found": {
+                "type": "number",
+                "description": "Of the items StashNet ranks first for the tag (as many as have it), the share that really have it, 0 to 1."
+              },
+              "answers": {
+                "type": "integer",
+                "description": "Yes and no answers given for the tag."
+              }
+            },
+            "required": [
+              "tag",
+              "items",
+              "found",
+              "answers"
+            ]
+          },
+          "description": "The tags StashNet is least sure of, worst first."
+        },
+        "measured": {
+          "type": "integer",
+          "description": "How many tags were measured."
+        }
+      },
+      "required": [
+        "problem",
+        "tags",
+        "measured"
       ]
     }
   }
