@@ -1664,6 +1664,7 @@
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
+    "Not for you": { mode: "not_for_you", docs: "features/similar/#not-for-you" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
     Unmatched: { mode: "unmatched", docs: "developers/plugin-api/#unmatched" },
@@ -1759,7 +1760,7 @@
         mode, text: text.trim() || DEFAULT_TEXT, ...(types.length < SEARCHED.length && { types }), limit: 12,
       } };
     }
-    if (mode === "for_you") return { call: { mode, limit: 12 } };
+    if (mode === "for_you" || mode === "not_for_you") return { call: { mode, limit: 12 } };
     if (mode === "unmatched") return { call: { mode, limit: 10 } };
     if (picked === ALL) return { call: { mode } };
     if (!picked) throw new Error("Choose an item to test with");

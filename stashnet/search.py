@@ -276,6 +276,10 @@ class Segment:
         """Each group's best score (-inf where ok, a mask over the groups, is False)."""
         return self.group_scores(score, ok, self.np.maximum)
 
+    def group_worst(self, score, ok):
+        """Each group's lowest score (-inf where ok is False)."""
+        return self.group_scores(score, ok, self.np.minimum)
+
     def group_mean(self, score, ok):
         """Each group's average score (-inf where ok is False): for a linear score, the score of its average
         frame (not made unit length), at the cost of group_best."""
@@ -283,7 +287,7 @@ class Segment:
         return sums / (self.ends - self.starts)
 
     def group_scores(self, score, ok, ufunc):
-        """ufunc (maximum or add) over each group's scores; -inf where ok is False."""
+        """ufunc (maximum, minimum or add) over each group's scores; -inf where ok is False."""
         np = self.np
         top = np.full(len(self.starts), -np.inf, np.float32)
         threads = max(1, min(THREADS, MAX_THREADS))
@@ -552,8 +556,9 @@ class Index:
             total += int(ok.sum())
         return total
 
-    def rank_by(self, score, types=TYPES, limit=500, exclude=()):
-        """Like rank, with score(float32 vectors) giving a score per vector."""
+    def rank_by(self, score, types=TYPES, limit=500, exclude=(), every=False):
+        """Like rank, with score(float32 vectors) giving a score per vector. With `every`, an item counts with its
+        lowest-scoring frame, so it ranks high only when every frame of it does (`at` is still its best)."""
         np = self.np
         kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
         left_out = np.array([code_of(k, i) for k, i in exclude if k in KIND and str(i).isdigit()], np.int64)
@@ -564,7 +569,7 @@ class Index:
                 ok &= ~np.isin(seg.gcodes, left_out)
             if not ok.any():
                 continue
-            top = seg.group_best(score, ok)
+            top = seg.group_worst(score, ok) if every else seg.group_best(score, ok)
             groups = np.flatnonzero(ok)
             if len(groups) > limit:
                 groups = groups[np.argpartition(-top[groups], limit - 1)[:limit]]

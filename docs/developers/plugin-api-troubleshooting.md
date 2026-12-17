@@ -4,7 +4,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 ## `problem` values
 
-`identify`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
+`identify`, `search`, `similar`, `for_you`, `not_for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
 
 | Value | From | Meaning |
 |---|---|---|
@@ -14,13 +14,13 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `search_model` | `health` with `checks: true`, `search`, `similar` | The ML server can't run the search model. |
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
 | `gallery_empty` | `health`, `identify` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
-| `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
-| `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
+| `index_empty` | `health`, `search`, `similar`, `for_you`, `not_for_you`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
+| `nothing_liked` | `for_you`, `not_for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
 | `faces_off` | `identify` | **Performers** is off. Empty answer. |
-| `search_off` | `search`, `similar`, `for_you`, `duplicates` | **Visual search** is off. Empty answer. |
+| `search_off` | `search`, `similar`, `for_you`, `not_for_you`, `duplicates` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |
 | `too_long` | `text` with `item`; `studio` with `item` and **Visual search** off | The scene or clip is longer than **Longest scene or clip**, so its text isn't read. |

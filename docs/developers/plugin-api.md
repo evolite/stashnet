@@ -6,7 +6,7 @@
 - **One shape per mode,** with or without a `problem`.
 - **Items** are `{type, id, at?}`. An `item` argument also takes a Stash link.
 - **Types:** [plugin-api.schema.json](plugin-api.schema.json) (JSON Schema) has each mode's `<Mode>Args` and `<Mode>Answer`, for generated types or checking calls.
-- **`limit`** caps the results. `search`, `similar`, `for_you`, `studio` and `text` also take **`offset`** (results to skip) and answer **`total`** (all results), for [paging](#paging).
+- **`limit`** caps the results. `search`, `similar`, `for_you`, `not_for_you`, `studio` and `text` also take **`offset`** (results to skip) and answer **`total`** (all results), for [paging](#paging).
 
 ## Calling StashNet
 
@@ -36,7 +36,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `search`, `similar`, `for_you`, `not_for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -365,9 +365,37 @@ The same shape as [`search`](#search), best first.
 - Looks watched to the end (from [`react`](#react)) count as liked too. StashNet keeps the look of every liked item, so a deleted one still counts, fading with age.
 - A picture that looks almost the same as a disliked one at full strength (rated in your bottom twentieth) is left out; one that looks a lot like a disliked one (your bottom tenth) comes later.
 
+## not_for_you
+
+The reverse of [`for_you`](#for_you): images and scenes the user would miss least, to review for deletion ([Not for you](../features/similar.md#not-for-you)). StashNet only suggests; it never deletes.
+
+```js
+await ask({ mode: 'not_for_you' });
+await ask({ mode: 'not_for_you', types: ['scene'], limit: 50, offset: 50 });
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `types` | optional | As in `search`, but images and scenes by default. |
+| `limit`, `offset` | optional | As in `search`. |
+| `react` | optional | As in [`for_you`](#for_you). |
+
+**Response**
+
+```js
+{ problem, total, results: [{ type, id, score, at?, why }] }
+```
+
+- **`why`** is `rated` for what the user rated low, which comes first with a `score` of 1, and `look` for what looks unlike anything they like. A higher `score` is less for them.
+- Liked items, the scenes and markers they belong to, and items rated in between are never in it. To let the user keep a suggestion, rate it or send a `like` with [`react`](#react): it's gone from the next call.
+- The order is the same on each call until a reaction or the search index changes, so there's no `seed`. Deleting items moves the next ones up: after deleting, ask from the same `offset` less the number deleted.
+- A `look` is a guess. Show the item and ask before deleting it.
+
 ## react
 
-Notes reactions to items for [`for_you`](#for_you): likes (watched to the end or looped) and dislikes. StashNet keeps each item's look from the search index, so a deleted item still counts. It needs no numpy, so it answers fast ([For You](../features/similar.md#for-you)).
+Notes reactions to items for [`for_you`](#for_you) and [`not_for_you`](#not_for_you): likes (watched to the end or looped) and dislikes. StashNet keeps each item's look from the search index, so a deleted item still counts. It needs no numpy, so it answers fast ([For You](../features/similar.md#for-you)).
 
 ```js
 await ask({ mode: 'react', items: [{ type: 'image', id: '45', signal: 'like' }] });

@@ -21,6 +21,10 @@
       "args": "#/$defs/ForYouArgs",
       "answer": "#/$defs/ForYouAnswer"
     },
+    "not_for_you": {
+      "args": "#/$defs/NotForYouArgs",
+      "answer": "#/$defs/NotForYouAnswer"
+    },
     "duplicates": {
       "args": "#/$defs/DuplicatesArgs",
       "answer": "#/$defs/DuplicatesAnswer"
@@ -110,6 +114,9 @@
     },
     {
       "$ref": "#/$defs/ForYouArgs"
+    },
+    {
+      "$ref": "#/$defs/NotForYouArgs"
     },
     {
       "$ref": "#/$defs/DuplicatesArgs"
@@ -755,6 +762,81 @@
         "problem",
         "results",
         "total"
+      ]
+    },
+    "NotForYouArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "not_for_you"
+        },
+        "types": {
+          "$ref": "#/$defs/SearchTypes",
+          "description": "Any of marker, image and scene, or one of them. Default image and scene."
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "NotForYouAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/NotForYouResult"
+          }
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        }
+      },
+      "required": [
+        "problem",
+        "results",
+        "total"
+      ]
+    },
+    "NotForYouResult": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/ItemType"
+        },
+        "id": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number",
+          "description": "Higher is less for you; 1 for what you rated low."
+        },
+        "at": {
+          "type": "number",
+          "description": "The second of the frame that is least for you."
+        },
+        "why": {
+          "enum": [
+            "rated",
+            "look"
+          ],
+          "description": "rated: rated low, or disliked in a viewer. look: how it looks."
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "score",
+        "why"
       ]
     },
     "DuplicatesArgs": {

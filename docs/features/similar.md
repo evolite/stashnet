@@ -51,3 +51,17 @@ StashNet keeps the look of each favourite and dislike, so it still counts after 
 **Ratings are judged against how you rate**, not on fixed numbers, so it works for harsh and generous raters and for any rating system. With fewer than 30 ratings, 4 stars (8.0) and up is a favourite and 1 star (2.0) and down a dislike. A rating in between counts for nothing. **Forget my taste** on Tools → StashNet forgets the kept looks; ratings, O's and hearts in Stash count again from the next call.
 
 Each call gives a new mix; send a `seed` to repeat one.
+
+## Not for you
+
+The reverse of For you: the images and scenes you'd miss least, to review when you want to free up space. StashNet only suggests and never deletes anything.
+
+**Needs:** the same as [For you](#for-you). It gets better with a few dozen low ratings.
+
+**Try it:** [Playground](../developers/playground.md) → **Not for you**. API: [`not_for_you`](../developers/plugin-api.md#not_for_you).
+
+1. **What you rated low comes first:** your bottom tenth of ratings, the lowest twentieth before the rest.
+2. **Then what looks least like anything you like,** and more like what you dislike. All your favourites are compared, not a sample, and a scene counts by the moment that looks most like one of them, so one good moment keeps it down the list.
+3. **What you like is never in it:** favourites, the scenes and markers they belong to, and what you watched to the end in StashGifs. Anything you rated in between is left out too, so rating an item is how you keep it.
+
+It's a guess from how things look. Something unusual in your library can show up only because nothing you rated looks like it, so look before you delete.

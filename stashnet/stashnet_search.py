@@ -1,5 +1,5 @@
-"""Visual search: items found by a text, items that look like an item, and what looks like the items you like
-(the search, similar and for_you modes).
+"""Visual search: items found by a text, items that look like an item, what looks like the items you like, and what
+looks least like them (the search, similar, for_you and not_for_you modes).
 """
 
 import base64
@@ -149,11 +149,11 @@ DISLIKE_PUSH = 0.1  # how far down a picture at DISLIKE_SAME would be pushed; li
 
 
 def liked_items(stash):
-    """([(kind, id, weight)], {marker ids}, [(kind, id, strength)], scale) from your ratings, O's and hearts. The scale
+    """([(kind, id, weight)], {marker ids}, [(kind, id, strength)], scale, {(kind, id)}) from your ratings, O's and hearts. The scale
     is stashnet_taste.rating_scale of every rating. Liked: every scene and image rated at its like cut-off or more or
     with an O-count, weighted rating/100 (a liked rating only) + 0.3 per O (up to five), and every scene, image and
     marker with StashGifs' heart (FAVORITE_WEIGHT more), plus the markers of those scenes and the hearted markers.
-    Disliked: rated at its dislike cut-off or less, whatever its O's, with its strength."""
+    Disliked: rated at its dislike cut-off or less, whatever its O's, with its strength. Last, what is rated in between."""
     rated = "{rating100: {value: 0, modifier: GREATER_THAN}}"
     loved = "{o_counter: {value: 0, modifier: GREATER_THAN}}"
     every = "filter: {per_page: -1}"
@@ -169,12 +169,14 @@ def liked_items(stash):
                                      ("ratedImages", "image", "images"), ("lovedImages", "image", "images"))
             for row in (data.get(field) or {}).get(key) or []}
     scale = stashnet_taste.rating_scale([row.get("rating100") for row in rows.values()])
-    out, markers, disliked = {}, set(), []
+    out, markers, disliked, between = {}, set(), [], set()
     for (kind, item_id), row in rows.items():
         signal, weight = stashnet_taste.judge(row.get("rating100"), scale)
         if signal == "dislike":
             disliked.append((kind, item_id, weight))
             continue
+        if signal is None and (row.get("rating100") or 0) > 0:
+            between.add((kind, item_id))
         weight = (weight if signal == "like" else 0) + 0.3 * min(row.get("o_counter") or 0, 5)
         if weight > 0:
             out[(kind, item_id)] = weight
@@ -183,7 +185,7 @@ def liked_items(stash):
         out[(kind, item_id)] = out.get((kind, item_id), 0) + FAVORITE_WEIGHT
         if kind == "marker":
             markers.add(item_id)
-    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers, disliked, scale
+    return [(kind, item_id, weight) for (kind, item_id), weight in out.items()], markers, disliked, scale, between
 
 
 def in_stash(stash, items, batch=200):
@@ -229,6 +231,29 @@ def liked_sample(index, liked, rng, size=FOR_YOU_SAMPLE, looks=()):
     return [vector for vector, _ in found]
 
 
+def reactions(conn, index, args):
+    """What you like and dislike, for for_you and not_for_you, after noting the reactions sent along (`react`):
+    {stash, liked, markers, low, judged: as liked_items gives them, kept, gone: the taste store's liked and disliked
+    looks of items Stash's ratings, O's and hearts say nothing about now ([(item, weight, vector)] each)}."""
+    if args.get("react"):
+        stashnet_taste.react(conn, {"items": args["react"]})
+    stash = core.Stash(conn)
+    liked, markers, low, scale, judged = liked_items(stash)
+    stashnet_taste.save_scale(conn, scale)
+    stashnet_taste.remember(conn, index, liked, low, lambda items: in_stash(stash, items))
+    live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
+    kept, gone = stashnet_taste.taste(conn, index, live | {f"{kind}:{item_id}" for kind, item_id, _ in low})
+    return {"stash": stash, "liked": liked, "markers": markers, "low": low, "judged": judged,
+            "kept": [look for look in kept if look[0] not in live], "gone": gone}
+
+
+def disliked_looks(index, low, gone):
+    """[(item, strength, vector)] of the disliked items in the index and the disliked looks kept."""
+    found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in low])
+    strength = {(kind, item_id): w for kind, item_id, w in low}
+    return gone + [(f"{kind}:{item_id}", strength[(kind, item_id)], vectors[n]) for n, (kind, item_id) in enumerate(found)]
+
+
 def for_you(conn, args):
     """{types?, limit?, offset?, seed?} -> like search: what looks most like something you like. Each picture scores its
     similarity to the closest of a random sample of your liked items (FOR_YOU_SAMPLE, a better liked one more
@@ -237,23 +262,14 @@ def for_you(conn, args):
     index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
     if not len(index):
         return {"problem": "index_empty", "results": [], "total": 0}
-    if args.get("react"):
-        stashnet_taste.react(conn, {"items": args["react"]})
-    stash = core.Stash(conn)
-    liked, liked_markers, low, scale = liked_items(stash)
-    stashnet_taste.save_scale(conn, scale)
-    stashnet_taste.remember(conn, index, liked, low, lambda items: in_stash(stash, items))
-    live = {f"{kind}:{item_id}" for kind, item_id, _ in liked}
-    kept, gone_low = stashnet_taste.taste(conn, index, live | {f"{kind}:{item_id}" for kind, item_id, _ in low})
-    looks = [(vector, weight) for item, weight, vector in kept if item not in live]
-    found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in low])
-    strength = {(kind, item_id): w for kind, item_id, w in low}
-    disliked = gone_low + [(f"{kind}:{item_id}", strength[(kind, item_id)], vectors[n]) for n, (kind, item_id) in enumerate(found)]
+    yours = reactions(conn, index, args)
+    liked, looks = yours["liked"], [(vector, weight) for _, weight, vector in yours["kept"]]
+    disliked = disliked_looks(index, yours["low"], yours["gone"])
     sample = liked_sample(index, liked, core.np.random.default_rng(args.get("seed")), looks=looks)
     if not sample:
         return {"problem": "nothing_liked", "results": [], "total": 0}
     sample = core.np.stack(sample).T
-    exclude = ({(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in liked_markers}
+    exclude = ({(kind, item_id) for kind, item_id, _ in liked} | {("marker", m) for m in yours["markers"]}
                | {tuple(item.split(":", 1)) for item, _, _ in disliked})
     types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
     score = for_you_score(sample, (core.np.stack([vector for _, _, vector in disliked]).T,
@@ -277,4 +293,87 @@ def for_you_score(sample, disliked):
         push = (np.clip((near - DISLIKE_NEAR) / (DISLIKE_SAME - DISLIKE_NEAR), 0.0, 1.0) * strength).max(axis=1) * DISLIKE_PUSH
         same = ((near >= DISLIKE_SAME) & (strength >= 1.0)).any(axis=1)
         return np.where(same, -2.0, best - push)
+    return score
+
+
+NOT_FOR_YOU_TYPES = ("image", "scene")  # what deleting frees space for; a marker only when asked for
+NOT_FOR_YOU_LOOKS = 2000  # liked and disliked looks compared with, each: the best liked, the most disliked
+# How much likeness to a disliked look counts against likeness to a liked one. With a quarter of a library's ratings
+# held back, 5.7% of its dislikes came in the first 1% (1.6% at 0, 6.7% at 1) and none of its likes did; at 1 dislikes
+# and likes were told apart less well (0.85 against 0.91).
+DISLIKE_PULL = 0.5
+
+
+def marker_scenes(stash, markers):
+    """The ids of the scenes the markers (ids) are in. Every marker is read, as Stash fails a list of ids when one
+    of them is gone."""
+    if not markers:
+        return set()
+    data = stash.query("{ findSceneMarkers(filter: {per_page: -1}) { scene_markers { id scene { id } } } }")
+    return {str(m["scene"]["id"]) for m in data["findSceneMarkers"]["scene_markers"]
+            if str(m["id"]) in markers and m.get("scene")}
+
+
+def not_for_you(conn, args):
+    """{types? (images and scenes), limit?, offset?} -> like search, with `why` on each result: what you'd miss least,
+    to review for deletion; StashNet deletes nothing. First what you rated low (why rated, score 1), then what looks
+    least like anything you like and, next to that, most like what you dislike (why look). Every liked item is
+    compared, not a sample, so the order stays the same until a reaction or the index changes, and a scene counts by
+    its most liked-looking frame. Left out: what you like, its scene and markers, and what you rated in between."""
+    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    if not len(index):
+        return {"problem": "index_empty", "results": [], "total": 0}
+    yours = reactions(conn, index, args)
+    found, vectors = index.item_vectors(items=[(kind, item_id) for kind, item_id, _ in yours["liked"]])
+    weight = {(kind, item_id): w for kind, item_id, w in yours["liked"]}
+    liked = [(weight[item], vectors[n]) for n, item in enumerate(found)] + [(w, vector) for _, w, vector in yours["kept"]]
+    if not liked:
+        return {"problem": "nothing_liked", "results": [], "total": 0}
+    disliked = [(w, vector) for _, w, vector in disliked_looks(index, yours["low"], yours["gone"])]
+    types = search_types({"types": args.get("types") or NOT_FOR_YOU_TYPES})
+    offset, limit = stashnet_reading.page_arg(args, 500)
+    keep = kept_items(yours)
+    rated = rated_low(index, yours, types, keep)
+    results = [{"type": kind, "id": item_id, "score": 1.0, "why": "rated"} for kind, item_id in rated[offset:offset + limit]]
+    exclude = keep | {tuple(item.split(":", 1)) for item, _, _ in yours["gone"]} | set(rated)
+    if len(results) < limit:
+        skip = max(0, offset - len(rated))
+        ranked = index.rank_by(not_for_you_score(top_looks(liked), top_looks(disliked)), types,
+                               skip + limit - len(results), exclude, every=True)
+        results += [{**r, "why": "look"} for r in ranked[skip:]]
+    return {"problem": None, "results": results, "total": len(rated) + index.count(types, exclude)}
+
+
+def rated_low(index, yours, types, keep):
+    """[(kind, id)] of the indexed items of `types` you disliked, the most disliked first: rated low, or disliked in
+    a viewer and still in Stash. Items of `keep` ({(kind, id)}) aren't."""
+    gone = [(item, w) for item, w, _ in yours["gone"] if index.has(item) and item.split(":", 1)[0] in ("scene", "image")]
+    there = in_stash(yours["stash"], [item for item, _ in gone])
+    low = {(kind, item_id): w for kind, item_id, w in yours["low"] if index.has(f"{kind}:{item_id}")}
+    low.update({tuple(item.split(":", 1)): w for item, w in gone if item in there})
+    low = {item: w for item, w in low.items() if item[0] in types and item not in keep}
+    return sorted(low, key=lambda item: (-low[item], item[0], int(item[1])))
+
+
+def kept_items(yours):
+    """{(kind, id)} never suggested: liked or rated in between, the markers of liked scenes, the scenes of liked markers."""
+    liked = {(kind, item_id) for kind, item_id, _ in yours["liked"]} | {tuple(item.split(":", 1)) for item, _, _ in yours["kept"]}
+    markers = {item_id for kind, item_id in liked if kind == "marker"}
+    return (liked | yours["judged"] | {("marker", m) for m in yours["markers"]}
+            | {("scene", s) for s in marker_scenes(yours["stash"], markers)})
+
+
+def top_looks(looks):
+    """The vectors of the NOT_FOR_YOU_LOOKS strongest of [(weight, vector)], as columns; None without any."""
+    strongest = sorted(looks, key=lambda look: -look[0])[:NOT_FOR_YOU_LOOKS]
+    return core.np.stack([vector for _, vector in strongest]).T if strongest else None
+
+
+def not_for_you_score(liked, disliked):
+    """Each picture's unlikeness to its closest liked look plus DISLIKE_PULL of its likeness to its closest disliked
+    one, scaled to stay below 1. Both are unit vectors as columns; disliked may be None."""
+    def score(vectors):
+        unlike = 1 - (vectors @ liked).max(axis=1).clip(0)
+        near = 0 if disliked is None else (vectors @ disliked).max(axis=1)
+        return (unlike + DISLIKE_PULL * near) / (1 + DISLIKE_PULL)
     return score
