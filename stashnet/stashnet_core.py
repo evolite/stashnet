@@ -151,9 +151,32 @@ def _dies_with_us():
     return guard if works else ()
 
 
+class NotInstalled(RuntimeError):
+    """ffmpeg or ffprobe is nowhere to be found: no item is to blame, so none is marked as unreadable."""
+
+
+STASH = None  # the Stash that program() asks, set by configure()
+
+
+@functools.cache
+def program(name):
+    """Where `name` (ffmpeg or ffprobe) is: the one Stash itself uses (its settings, its own folder), else the one on
+    the PATH, None without either. Stash started from the macOS Finder has a PATH without Homebrew's folder."""
+    path = None
+    if STASH is not None:
+        try:
+            path = STASH.query("{ systemStatus { ffmpegPath ffprobePath } }")["systemStatus"][f"{name}Path"]
+        except Exception as e:
+            log("w", f"couldn't ask Stash where {name} is, looking on the PATH: {e}")
+    return (shutil.which(path) if path else None) or shutil.which(name)
+
+
 def run(cmd, **kwargs):
     """subprocess.run for ffmpeg and ffprobe: the program stops when StashNet is killed, where the system allows."""
-    return subprocess.run([*_dies_with_us(), *cmd], **kwargs)
+    path = program(cmd[0])
+    if not path:
+        raise NotInstalled(f"{cmd[0]} wasn't found: set the FFmpeg and FFprobe paths in Stash's Settings → System")
+    return subprocess.run([*_dies_with_us(), path, *cmd[1:]], **kwargs)
 
 
 def cpu_limit(cgroup="/sys/fs/cgroup"):

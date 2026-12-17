@@ -63,6 +63,13 @@ Failed items are retried on the next update. Files that can't be read, or that m
 - `too_long`: the scene is longer than **Longest scene or clip** under Text reading, so its text isn't read. Choose a longer value, or **All**, then run **Read text**.
 - [the StashNet page](../features/stashnet-page.md) shows how many items are read (**Text read**) and lists those whose text couldn't be read, with the reason.
 
+## ffmpeg wasn't found
+
+StashNet uses the same ffmpeg and ffprobe as Stash, or else the ones on the PATH. *ffmpeg wasn't found* means neither has them. Stash needs both: with only one of the two, it uses none.
+
+- Set **FFmpeg executable path** and **FFprobe executable path** in Stash under **Settings → System**. With Homebrew on a Mac: `/opt/homebrew/bin/ffmpeg` and `/opt/homebrew/bin/ffprobe` (Apple silicon), or the same names in `/usr/local/bin` (Intel).
+- Or put both files in Stash's config folder and restart Stash.
+
 ## ffmpeg processes pile up in Stash's container
 
 `ps` in Stash's container lists many `ffmpeg <defunct>` processes, and the count only grows until Stash restarts. They use no CPU or memory, but they fill the process table over time.

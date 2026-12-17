@@ -140,6 +140,7 @@ def genders_setting(settings, current):
 
 def configure(stash):
     """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
+    core.STASH = stash
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{core.PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(core.PLUGIN_ID) or {}
