@@ -139,7 +139,8 @@
             busy === "link" ? "Adding…" : "Add"))),
         h(Help, { docs: "developers/index-format/#add-an-index", about: "Adding an index" })),
       h("div", { className: "small text-muted pb-2" },
-        "Local .zip: unzip into <Stash config>/stashnet/external/<name>/ and reload."),
+        "Local .zip: unzip into <Stash config>/stashnet/external/<name>/, then press Reload plugins in ",
+        h(Link, { to: "/settings?tab=plugins" }, "Settings → Plugins"), "."),
       removing && h(ConfirmRemove, {
         db: removing, onCancel: () => setRemoving(null), onConfirm: () => remove(removing),
       }));
