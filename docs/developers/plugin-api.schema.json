@@ -9,6 +9,10 @@
       "args": "#/$defs/IdentifyArgs",
       "answer": "#/$defs/IdentifyAnswer"
     },
+    "lookalikes": {
+      "args": "#/$defs/LookalikesArgs",
+      "answer": "#/$defs/LookalikesAnswer"
+    },
     "search": {
       "args": "#/$defs/SearchArgs",
       "answer": "#/$defs/SearchAnswer"
@@ -101,6 +105,9 @@
   "oneOf": [
     {
       "$ref": "#/$defs/IdentifyArgs"
+    },
+    {
+      "$ref": "#/$defs/LookalikesArgs"
     },
     {
       "$ref": "#/$defs/SearchArgs"
@@ -604,6 +611,132 @@
         "problem",
         "frames",
         "faces"
+      ]
+    },
+    "LookalikesArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "lookalikes"
+        },
+        "item": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "performer"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Most people outside the library (others), default 24."
+        }
+      },
+      "required": [
+        "mode",
+        "item"
+      ]
+    },
+    "LookalikesAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "faces": {
+          "type": "integer",
+          "description": "Pictures this performer is known by."
+        },
+        "performers": {
+          "type": "array",
+          "description": "Every performer in Stash whose face is known, most alike first.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "score"
+            ]
+          }
+        },
+        "others": {
+          "type": "array",
+          "description": "People from the performer indexes who aren't in Stash, most alike first.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number"
+              },
+              "local": {
+                "const": false
+              },
+              "stash_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StashId"
+                }
+              },
+              "image_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "disambiguation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "faces": {
+                "type": "integer",
+                "description": "Pictures this person is known by."
+              },
+              "gender": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "score",
+              "local",
+              "stash_ids",
+              "faces"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "faces",
+        "performers",
+        "others"
       ]
     },
     "SearchArgs": {

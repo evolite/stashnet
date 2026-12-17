@@ -4,7 +4,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 ## `problem` values
 
-`identify`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
+`identify`, `lookalikes`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
 
 | Value | From | Meaning |
 |---|---|---|
@@ -13,13 +13,14 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `faces_model` | `health` with `checks: true`, `identify` | The ML server can't run the face model. |
 | `search_model` | `health` with `checks: true`, `search`, `similar` | The ML server can't run the search model. |
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
-| `gallery_empty` | `health`, `identify` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
+| `gallery_empty` | `health`, `identify`, `lookalikes` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
+| `not_learned` | `lookalikes` | This performer's face isn't known yet. Give them a clear profile picture or add them to scenes, then run *Update performer gallery*. |
 | `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
-| `faces_off` | `identify` | **Performers** is off. Empty answer. |
+| `faces_off` | `identify`, `lookalikes` | **Performers** is off. Empty answer. |
 | `search_off` | `search`, `similar`, `for_you`, `duplicates` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |
@@ -39,6 +40,6 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 A GraphQL error means the request was wrong, or something broke.
 
-- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
+- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; `lookalikes` without a performer; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
 - **Something broke:** `update_faces`, `update_search` and `update_text` fail when Immich ML isn't reachable or numpy can't be installed. `update_text` also fails when the OCR model doesn't run or 20 items in a row fail.
 - `health` keeps the reason as that feature's `task_error` (`search.ocr.task_error` for `update_text`).

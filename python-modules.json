@@ -24,6 +24,7 @@
     "stashnet_backup",
     "stashnet_learning",
     "stashnet_identify",
+    "stashnet_lookalikes",
     "stashnet_overlays",
     "stashnet_search",
     "stashnet_profile",

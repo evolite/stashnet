@@ -107,6 +107,15 @@ With **On**:
 - **Suggest genders** limits the genders, by each performer's gender in Stash.
 - **Match threshold** higher: fewer, surer suggestions ([Configuration](../getting-started/configuration.md#choosing-a-match-threshold)).
 
+## Lookalikes
+
+Finds the performers whose faces look most like one of yours, in your library and in your [performer indexes](#your-own-indexes). It compares each person's average face, so it works as soon as a performer's face is known, and answers without the ML server.
+
+- It judges the face as a whole: it can't look for the same nose or eyes.
+- Two performers who score about 0.5 or more may be one person added twice.
+
+**Try it:** [Playground](../developers/playground.md) → **Lookalikes**. API: [`lookalikes`](../developers/plugin-api.md#lookalikes).
+
 ## Your own indexes
 
 Indexes add people who aren't in your Stash yet. How to add or make one: [Index format](../developers/index-format.md).

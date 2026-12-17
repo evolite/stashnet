@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `lookalikes`, `search`, `similar`, `for_you`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -156,6 +156,40 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
 - One entry per person on screen, biggest first. Without one, the whole clip is one entry with `box: []`, and `picture`: a square base64 JPEG of the clearest face in the frames StashNet read (left out when there's none). Show it where you'd crop the box. With two or more people in those frames, it may not be the one matched.
 - `local: false`: not in Stash yet. `stash_ids`, `name` and `image_url` let you create it.
 - An unknown gender in `genders` is a GraphQL error.
+
+## lookalikes
+
+The performers whose faces look most like one of the user's performers ([Lookalikes](../features/performers.md#lookalikes)). It compares what StashNet has learned already, so it needs no ML server.
+
+```js
+await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, limit: 24 });
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | required | `{type: 'performer', id}`. |
+| `limit` | optional | Most `others` to return, default 24. `performers` always has everyone. |
+
+**Response**
+
+```js
+{
+  problem,            // null, or see Troubleshooting: not_learned when this performer's face isn't known yet
+  faces,              // pictures this performer is known by
+  performers: [       // every performer in the user's Stash whose face is known, most alike first
+    { id, score },
+  ],
+  others: [           // people from the performer indexes who aren't in Stash, most alike first
+    { id, name, score, local: false, stash_ids, image_url, disambiguation, faces, gender },
+  ],
+}
+```
+
+- **One call per performer:** `performers` has everyone, so filter and sort it yourself instead of asking again.
+- **`score`** says how alike two average faces are, not why. Different people rarely pass 0.4; from about 0.5 it may be the same person under two names.
+- `faces` in `others`: with one picture, the score is less sure. `gender` is often null.
 
 ---
 

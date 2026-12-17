@@ -558,6 +558,7 @@
     search_model: ["The ML server can't run the search model.", "getting-started/configuration/"],
     ocr_model: ["The ML server can't run the text reading model. Update it.", "features/text-reading/"],
     gallery_empty: ["StashNet has learned no performers yet. Run Update performer gallery on the StashNet page, or add a performer index.", "features/performers/"],
+    not_learned: ["StashNet doesn't know this performer's face yet. Give them a clear profile picture or add them to scenes, then run Update performer gallery on the StashNet page.", "features/performers/"],
     index_empty: ["StashNet has indexed nothing yet. Run Update search index on the StashNet page.", "features/similar/"],
     nothing_liked: ["Nothing rated, O-counted or hearted is in StashNet's search index yet.", "features/similar/#for-you"],
     unreadable: ["No picture can be read from this item: its file is gone or broken.", null],
@@ -1678,6 +1679,7 @@
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
+    Lookalikes: { mode: "lookalikes", types: ["performer"], docs: "features/performers/#lookalikes" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
@@ -1693,6 +1695,7 @@
     faces_model: "The ML server can't run the performer model",
     search_model: "The ML server can't run the search model",
     gallery_empty: "No performers learned yet: run Update performer gallery, or add a performer index",
+    not_learned: "This performer's face isn't known yet: give them a clear profile picture, then run Update performer gallery",
     index_empty: "Nothing is indexed yet: run Update search index",
     unreadable: "No picture can be read from this item",
     not_indexed: "Added since the last index update: run Update search index",
@@ -1785,6 +1788,7 @@
     if (mode === "duplicates") {
       return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
+    if (mode === "lookalikes") return { call: { mode, item: { type: picked.type, id: picked.id }, limit: 12 } };
     if (picked.type === "performer") {
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
@@ -1830,10 +1834,12 @@
     (result.faces || []).forEach((face) => face.matches.forEach((match) => {
       if (match.local) own.push({ type: "performer", id: match.id });
     }));
+    if (result.others) own.push(...result.performers.slice(0, LOOKALIKES).map(({ id }) => ({ type: "performer", id })));
     if (result.items?.[0]?.examples) result.items.forEach((line) => own.push(...line.examples.slice(0, 4)));
     return own;
   }
 
+  const LOOKALIKES = 12; // of yours shown; the answer has them all
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
   function Tile({ type, id, found, at, note, score, of }) {
@@ -1946,8 +1952,22 @@
     })));
   }
 
+  // lookalikes: yours, then people from the performer indexes
+  function lookalikesPreview({ performers, others }, found) {
+    if (!performers.length && !others.length) return nothing("Nobody to compare with");
+    return h(React.Fragment, null,
+      h("div", { className: "stashnet-grid" },
+        performers.slice(0, LOOKALIKES).map(({ id, score }) => tileOf({ type: "performer", id }, found, { score, of: 1 }))),
+      others.length > 0 && h("p", { className: "small text-muted" }, "Not in your library"),
+      h("div", { className: "stashnet-grid" }, others.map((match) => h(Tile, {
+        key: match.id, type: "performer", id: match.id, score: match.score, of: 1,
+        found: { title: match.name, picture: match.image_url },
+      }))));
+  }
+
   function Preview({ result, found, mode }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
+    if (mode === "lookalikes") return lookalikesPreview(result, found);
     if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);

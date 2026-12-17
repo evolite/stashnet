@@ -673,6 +673,10 @@ class Index:
         self.lines = PeopleLines(out, n, *people_files(manifest))
         self.local = {int(k): v for k, v in read_json(os.path.join(out, "local.json"), {}).items()}
 
+    def person(self, row):
+        """The person at a row: {local_id, name, ids, faces, ...} (make_person)."""
+        return json.loads(self.lines[row])
+
     def score(self, frames, weights=None):
         """Each person's score: their best face per frame, averaged over the frames (weighted if given)."""
         np = self.np
@@ -699,7 +703,7 @@ class Index:
         for row in np.argsort(-scores):
             if len(out) >= top_k or scores[row] < threshold:
                 break
-            person = json.loads(self.lines[row])
+            person = self.person(row)
             if genders and person.get("gender") and person["gender"] not in genders:
                 continue
             out.append((float(scores[row]), person))
