@@ -188,7 +188,7 @@ def performer_keys(performers, hosts):
 # A label and a count ('SWALLOWED: 72', 'Level: 14'): an on-screen counter, never a watermark.
 _COUNTER = re.compile(r"^\s*[A-Za-z][A-Za-z ]{1,24}\s*[:=]\s*\d[\d,.]*\s*$")
 # A name written as a site: 'PREMIUMBUKKAKE.COM', 'www.brazzers.com', 'Vixen . com'.
-_SITE = re.compile(r"([A-Za-z0-9][A-Za-z0-9 \-]*?)\s?[.,]\s?(?:com|net|tv|org|xxx|co|vip|app|me)\b", re.I)
+_SITE = re.compile(r"([a-z0-9][a-z0-9 \-]*?)\s?[.,]\s?(?:com|net|tv|org|xxx|co|vip|app|me)\b", re.I)
 
 
 def named_lines(texts):
@@ -383,7 +383,7 @@ PROFILE_URLS = {"onlyfans": "https://onlyfans.com/{}", "fansly": "https://fansly
                 "camsoda": "https://www.camsoda.com/{}", "bongacams": "https://bongacams.com/{}"}
 _URL_HANDLE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
 # A subreddit: 'r/CamDolls', '/r/CamDolls' (3 to 21 letters, digits or underscores), not inside a word or a path.
-_SUBREDDIT = re.compile(r"(?<![A-Za-z0-9/])/?r/([A-Za-z0-9][A-Za-z0-9_]{2,20})(?![A-Za-z0-9_])")
+_SUBREDDIT = re.compile(r"(?<![A-Za-z0-9/])/?r/([A-Za-z0-9]\w{2,20})(?!\w)", re.ASCII)
 
 
 def profile_url(host, handle):
@@ -512,12 +512,14 @@ def handles(texts, hosts):
     paths_re = "|".join(map(re.escape, HANDLE_PATHS))
     forms = []  # (regex with groups host and handle (host None: given), fixed host, keep(match, text))
     if names:
-        forms.append((re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?%s"
-                                 % (hosts_re, paths_re, _HANDLE), re.I), None, None))
-        forms.append((re.compile(r"(?<![A-Za-z0-9])([A-Za-z0-9]{5,10})%s\s?/\s?(?:(?:%s)\s?/\s?)?@?%s"
-                                 % (_SITE_END, paths_re, _HANDLE), re.I), "misread", None))
-        forms.append((re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I), None,
-                      lambda m, text: _handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip()))
+        forms.extend([
+            (re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?%s"
+                        % (hosts_re, paths_re, _HANDLE), re.I), None, None),
+            (re.compile(r"(?<![A-Za-z0-9])([A-Za-z0-9]{5,10})%s\s?/\s?(?:(?:%s)\s?/\s?)?@?%s"
+                        % (_SITE_END, paths_re, _HANDLE), re.I), "misread", None),
+            (re.compile(r"\b(%s)\s+@?%s(?=[^A-Za-z0-9_.-]|$)" % (hosts_re, _HANDLE), re.I), None,
+             lambda m, text: _handle_like(m.group(2)) or not text[m.end():].split("\n", 1)[0].strip()),
+        ])
     for host, prefix in HANDLE_PREFIXES:
         if host in hosts:
             forms.append((re.compile(r"(?<![A-Za-z0-9_.])()(?:%s)\s?@?%s" % (prefix, _HANDLE), re.I), host, None))

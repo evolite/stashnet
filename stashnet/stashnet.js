@@ -1328,12 +1328,15 @@
     React.useEffect(() => { if (!jobs[BACKUP_TASK]) void load(); }, [jobs[BACKUP_TASK]]);
     const done = () => Promise.all([load(), reload()]);
     const list = found?.backups || [];
-    const summary = list.length ? `Last backup ${when(list[0].created)}` : found ? "No backups yet" : "Checking…";
+    let summary = "Checking…";
+    if (list.length) summary = `Last backup ${when(list[0].created)}`;
+    else if (found) summary = "No backups yet";
+    const where = found ? `, in ${found.folder}` : "";
     return h(Section, { title: "Backup", docs: "features/backup/" },
       h(Fold, { name: "Backups", state: found?.restored && !found.restored.enough ? "warn" : "ok", busy: !found, summary },
         h(Row, {
           state: list.length ? "ok" : "info", name: "Back up", docs: "features/backup/#back-up",
-          sub: `StashNet's indexes, learned performers, likes and settings in one file${found ? `, in ${found.folder}` : ""}. `
+          sub: `StashNet's indexes, learned performers, likes and settings in one file${where}. `
             + "It holds file paths and performer names: keep it private.",
         }, h(TaskButton, { label: "Back up", job: jobs[BACKUP_TASK], run: () => runTask(BACKUP_TASK), done })),
         list.slice(0, 5).map((backup) => h(Row, {

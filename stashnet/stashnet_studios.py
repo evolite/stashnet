@@ -57,7 +57,8 @@ def _stamp(studios, hosts):
         file = (STUDIO_LIST, listed.st_size, listed.st_mtime_ns)
     except OSError:
         file = (STUDIO_LIST, None, None)
-    return hashlib.sha1(json.dumps([studios, sorted(hosts), file], sort_keys=True, default=str).encode()).hexdigest()
+    return hashlib.sha1(json.dumps([studios, sorted(hosts), file], sort_keys=True, default=str).encode(),
+                        usedforsecurity=False).hexdigest()
 
 
 def known(studios, hosts, root):

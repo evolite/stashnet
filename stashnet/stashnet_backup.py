@@ -222,9 +222,8 @@ def backups(conn):
                                   "counts": about.get("counts") or {}})
     found.sort(key=lambda b: -(b["created"] or 0))
     report = None
-    with contextlib.suppress(OSError, ValueError):
-        with open(os.path.join(core.data_dir(conn), REPORT)) as f:
-            report = json.load(f)
+    with contextlib.suppress(OSError, ValueError), open(os.path.join(core.data_dir(conn), REPORT)) as f:
+        report = json.load(f)
     return {"folder": folder, "backups": found, "restored": report}
 
 
@@ -444,9 +443,9 @@ def restore(conn, args, reconfigure):
         report = report_of(old, matches, profiles, os.path.basename(path))
         with open(os.path.join(staging, REPORT), "w") as f:
             json.dump(report, f)
-        # an update writing now ends first; the locks are let go before the swap, as their files are in the folder
-        # it moves (Windows can't move a folder with a file open in it)
         with search.update_lock(root), stashnet_reading.text_lock(os.path.join(root, "search")):
+            # only waits: an update writing now ends first; the locks are let go before the swap, as their files
+            # are in the folder it moves (Windows can't move a folder with a file open in it)
             pass
         swap(root, staging)
     finally:

@@ -41,6 +41,7 @@ import unicodedata
 
 import filelock
 
+ALIASES_FILE = "aliases.json"
 FORMAT = 2
 LINES = "people.lines.i8"
 
@@ -115,7 +116,7 @@ def _index_entries(db_dir, key_of):
     for folder, manifest in site_dirs(db_dir, model):
         site = manifest.get("site")
         endpoints[site] = manifest.get("endpoint")
-        for key, names in read_json(os.path.join(folder, "aliases.json"), {}).items():
+        for key, names in read_json(os.path.join(folder, ALIASES_FILE), {}).items():
             aliases.setdefault((site, key), []).extend(names)
     out, shared, indexed = {}, set(), set()
     with open(path, "rb") as f:
@@ -160,7 +161,7 @@ def _names_sources(db_dir):
     paths = [os.path.join(index, people_files(manifest)[0]), os.path.join(index, MANIFEST)]
     if not model or not os.path.exists(paths[0]):
         return []
-    paths += sorted(os.path.join(folder, "aliases.json") for folder, _ in site_dirs(db_dir, model))
+    paths += sorted(os.path.join(folder, ALIASES_FILE) for folder, _ in site_dirs(db_dir, model))
     return [(p, st.st_mtime_ns, st.st_size) for p in paths if os.path.exists(p) for st in [os.stat(p)]]
 
 
@@ -299,7 +300,7 @@ def load_site(np, path, manifest, sums_dir=None):
     if not rows:
         return []
     sums = site_sums(np, path, manifest, rows, sums_dir)
-    aliases = read_json(os.path.join(path, "aliases.json"), {})
+    aliases = read_json(os.path.join(path, ALIASES_FILE), {})
     site = manifest["site"]
     # A source needn't be a stash-box site: endpoint and stash_id are optional (then "id", or the name, keys a row).
     endpoint = manifest.get("endpoint") or None

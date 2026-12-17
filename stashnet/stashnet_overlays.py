@@ -86,7 +86,7 @@ def tracks(readings, every, duration):
             near = [t for t in found if at - t["last"] <= GAP * every + 1e-6
                     and (overlap(box, t["at"]) >= SAME_PLACE or key == t["key"])]
             if near:
-                t = max(near, key=lambda t: overlap(box, t["at"]))
+                t = max(near, key=lambda t, box=box: overlap(box, t["at"]))
                 t["box"] = [min(t["box"][0], box[0]), min(t["box"][1], box[1]),
                             max(t["box"][2], box[2]), max(t["box"][3], box[3])]
                 t["at"], t["last"], t["seen"] = box, at, t["seen"] + 1

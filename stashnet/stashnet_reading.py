@@ -3,7 +3,6 @@ modes).
 """
 
 import contextlib
-import json
 import os
 import tempfile
 import time

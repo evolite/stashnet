@@ -67,9 +67,8 @@ def save_scale(conn, scale):
 
 
 def load_scale(conn):
-    with contextlib.suppress(OSError, ValueError):
-        with open(os.path.join(taste_dir(conn), SCALE_FILE)) as f:
-            return {k: int(v) for k, v in json.load(f).items() if k in FIXED_SCALE}
+    with contextlib.suppress(OSError, ValueError), open(os.path.join(taste_dir(conn), SCALE_FILE)) as f:
+        return {k: int(v) for k, v in json.load(f).items() if k in FIXED_SCALE}
     return dict(FIXED_SCALE)
 
 
@@ -92,7 +91,9 @@ def reaction(item_type, item_id, signal, at=None, weight=None, source=SOURCE_VIE
         return None
     out = {"item": f"{item_type}:{item_id}", "signal": signal, "at": at or time.time(), "source": source}
     if signal != "clear":
-        out["weight"] = (WATCHED_WEIGHT if signal == "like" else 1.0) if weight is None else weight
+        if weight is None:
+            weight = WATCHED_WEIGHT if signal == "like" else 1.0
+        out["weight"] = weight
     return out
 
 
@@ -175,8 +176,9 @@ def remap(folder, items):
         with np.load(path, allow_pickle=False) as data:
             arrays = {name: data[name] for name in data.files}
         arrays["items"] = np.array([items.get(str(item)) or search.gone_item(str(item)) for item in arrays["items"]], dtype=str)
-        np.savez(path + ".part.npz", **arrays)
-        os.replace(path + ".part.npz", path)
+        part = path + ".part.npz"
+        np.savez(part, **arrays)
+        os.replace(part, path)
     path = os.path.join(folder, EVENTS_FILE)
     if os.path.exists(path):
         events = []

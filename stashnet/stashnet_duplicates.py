@@ -47,6 +47,7 @@ def prepare_duplicates(conn):
     return len(groups)
 
 
+FRAMES_FILE = "frames.json"
 DUPLICATE_LOOK = 0.92  # CLIP likeness above which two clips are compared frame by frame
 DUPLICATE_LENGTH = 0.1  # clips within this much of each other's length count as equally long when picking the keeper
 DUPLICATE_SAVE = 500  # checks further in between saves of frames.json, so a stopped run keeps most of its work
@@ -54,7 +55,7 @@ DUPLICATE_SAVE = 500  # checks further in between saves of frames.json, so a sto
 
 def mirror_flags(conn, items):
     """mirrored(short, long) -> {"mirrored": True} or {}, from the search index's frames.json."""
-    cache = frame_cache(os.path.join(core.run_index(conn).dir, "frames.json"))
+    cache = frame_cache(os.path.join(core.run_index(conn).dir, FRAMES_FILE))
     keys = item_cache_keys(items)
     return lambda short, long: {"mirrored": True} if stashnet_cuts.mirrored_match(cache, keys, short, long) else {}
 
@@ -207,7 +208,7 @@ def remap_caches(folder, files, items):
         new = files.get(rest)
         return None if new is None else f"{kind}{sep}{new}{span}"
 
-    path = os.path.join(folder, "frames.json")
+    path = os.path.join(folder, FRAMES_FILE)
     frames = people.read_json(path, None)
     if frames is not None:
         out = {}
@@ -378,7 +379,7 @@ def run_pair_table(index):
         core._RUN["table"] = PairTable(every, core._RUN["pairs"], item_cache_keys(every))
         core._RUN["frames_changed"] = True
     if core._RUN.pop("frames_changed", False):
-        core._RUN["table"].refresh(frame_cache(os.path.join(index.dir, "frames.json")))
+        core._RUN["table"].refresh(frame_cache(os.path.join(index.dir, FRAMES_FILE)))
     return core._RUN["table"]
 
 
@@ -688,7 +689,7 @@ def same_clip_pairs(stash, folder, items, pairs, types, saved=None):
     other types are kept as they are); an item that can't be read is tried again next run. With `saved` (the
     look-alike pairs' file), the answer is kept next to it with a digest of what it came from, so a run where
     those are as before (all openings read, the same pairs, files and saved verdicts) answers without comparing."""
-    cache_path = os.path.join(folder, "frames.json")
+    cache_path = os.path.join(folder, FRAMES_FILE)
     cache = frame_cache(cache_path)
     keys = item_cache_keys(items)
     key = {c: keys[c] for pair in pairs for c in pair}

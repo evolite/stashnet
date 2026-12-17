@@ -22,7 +22,7 @@ def model():
             ("FaceNet512", 79.7, False), ("ArcFace", 77.2, False)]
     W, L, R, top, bh, gap = 760, 250, 70, 44, 20, 14
     pw = W - L - R
-    b = [f'<text x="20" y="26" class="t">Right performer on top, by model</text>']
+    b = ['<text x="20" y="26" class="t">Right performer on top, by model</text>']
     for v in (0, 25, 50, 75, 100):
         x = L + pw * v / 100
         b.append(f'<line x1="{x}" y1="{top-6}" x2="{x}" y2="{top+5*(bh+gap)-gap+4}" stroke="{GRID}"/>')
@@ -43,7 +43,7 @@ def tags():
     pw = W - L - R
     X = lambda v: L + pw * v / 0.6
     H = T + len(rows) * rh + 34
-    b = [f'<text x="20" y="26" class="t">Search for a tag: its name as words, against what StashNet learned</text>',
+    b = ['<text x="20" y="26" class="t">Search for a tag: its name as words, against what StashNet learned</text>',
          f'<circle cx="26" cy="48" r="6" fill="{S2}"/><text x="38" y="52" class="s">Tag\'s name</text>',
          f'<circle cx="136" cy="48" r="6" fill="{S1}"/><text x="148" y="52" class="s">Learned from your tags</text>']
     for v in (0, .2, .4, .6):
@@ -165,7 +165,7 @@ def idle_memory():
     pw, ph = W - L - R, H - T - B
     X = lambda m: L + pw * m / 22
     Y = lambda g: T + ph * (7 - g) / 7
-    b = [f'<text x="20" y="26" class="t">ML server memory, unloading after 5 idle minutes</text>']
+    b = ['<text x="20" y="26" class="t">ML server memory, unloading after 5 idle minutes</text>']
     for g in (0, 2, 4, 6):
         b.append(f'<line x1="{L}" y1="{Y(g)}" x2="{W-R}" y2="{Y(g)}" stroke="{GRID}"/><text x="{L-10}" y="{Y(g)+4}" class="m s" text-anchor="end">{g} GB</text>')
     for m in (0, 5, 10, 15, 20):
@@ -197,7 +197,7 @@ def slow_disks():
     pw = W - L - R
     X = lambda v: L + pw * v / 3
     H = T + len(rows) * rh + 34
-    b = [f'<text x="20" y="26" class="t">Seconds per call: files in RAM, a slow CPU, files read from disk</text>']
+    b = ['<text x="20" y="26" class="t">Seconds per call: files in RAM, a slow CPU, files read from disk</text>']
     for x, colour, name in ((26, S1, "Files in RAM"), (146, S3, "Slow CPU (40%), files in RAM"), (376, S2, "Files read from a hard disk")):
         b.append(f'<circle cx="{x}" cy="56" r="6" fill="{colour}"/><text x="{x+12}" y="60" class="s">{name}</text>')
     for v in (0, 1, 2, 3):
@@ -219,7 +219,7 @@ def choices():
             ("Medium", 92.9, 4.7, False), ("High", 93.2, 4.7, False)]
     W, L, top, bh, gap = 760, 210, 74, 22, 16
     p1, p2 = (L, 480), (520, 720)  # right from 70 to 100%, wrong from 0 to 20%
-    b = [f'<text x="20" y="26" class="t">Performers choices</text>',
+    b = ['<text x="20" y="26" class="t">Performers choices</text>',
          f'<text x="{p1[0]}" y="{top-18}" class="m s">right performer on top</text>',
          f'<text x="{p2[0]}" y="{top-18}" class="m s">wrong performer on top</text>']
     bottom = top + 4 * (bh + gap) - gap
@@ -244,7 +244,7 @@ def levels():
     rows = [("Low", 95, 9, False), ("Medium", 97, 14, True), ("High", 100, 29, False)]
     W, L, top, bh, gap = 760, 150, 74, 22, 16
     p1, p2 = (L, 400), (480, 680)  # quality from 90 to 100%, minutes from 0 to 30
-    b = [f'<text x="20" y="26" class="t">Visual search levels</text>',
+    b = ['<text x="20" y="26" class="t">Visual search levels</text>',
          f'<text x="{p1[0]}" y="{top-18}" class="m s">search quality, against High</text>',
          f'<text x="{p2[0]}" y="{top-18}" class="m s">first update on a GPU</text>']
     bottom = top + 3 * (bh + gap) - gap
@@ -270,7 +270,7 @@ def text_sources():
     W, L, R, top, bh, gap = 760, 150, 40, 74, 24, 18
     pw = W - L - R
     X = lambda n: L + pw * n / 60
-    b = [f'<text x="20" y="26" class="t">Text reading: previews or files</text>',
+    b = ['<text x="20" y="26" class="t">Text reading: previews or files</text>',
          f'<rect x="{L}" y="{top-28}" width="12" height="12" rx="2" fill="{S1}"/><text x="{L+18}" y="{top-18}" class="s">studio right</text>',
          f'<rect x="{L+130}" y="{top-28}" width="12" height="12" rx="2" fill="{S2}"/><text x="{L+148}" y="{top-18}" class="s">wrong</text>',
          f'<rect x="{L+220}" y="{top-28}" width="12" height="12" rx="2" fill="{DIM}"/><text x="{L+238}" y="{top-18}" class="s">none named</text>']

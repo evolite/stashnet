@@ -160,10 +160,10 @@ def liked_items(stash):
     scene = "{ scenes { id rating100 o_counter scene_markers { id } } }"
     image = "{ images { id rating100 o_counter } }"
     data = stash.query(
-        "{ ratedScenes: findScenes(" + every + ", scene_filter: " + rated + ") " + scene + " "
-        "lovedScenes: findScenes(" + every + ", scene_filter: " + loved + ") " + scene + " "
-        "ratedImages: findImages(" + every + ", image_filter: " + rated + ") " + image + " "
-        "lovedImages: findImages(" + every + ", image_filter: " + loved + ") " + image + " }")
+        f"{{ ratedScenes: findScenes({every}, scene_filter: {rated}) {scene} "
+        f"lovedScenes: findScenes({every}, scene_filter: {loved}) {scene} "
+        f"ratedImages: findImages({every}, image_filter: {rated}) {image} "
+        f"lovedImages: findImages({every}, image_filter: {loved}) {image} }}")
     rows = {}
     for field, kind, key in (("ratedScenes", "scene", "scenes"), ("lovedScenes", "scene", "scenes"),
                              ("ratedImages", "image", "images"), ("lovedImages", "image", "images")):
@@ -209,9 +209,9 @@ def favorite_items(stash):
     tagged = '{tags: {value: ["' + str(found[0]["id"]) + '"], modifier: INCLUDES}}'
     every = "filter: {per_page: -1}"
     data = stash.query(
-        "{ favScenes: findScenes(" + every + ", scene_filter: " + tagged + ") { scenes { id } } "
-        "favImages: findImages(" + every + ", image_filter: " + tagged + ") { images { id } } "
-        "favMarkers: findSceneMarkers(" + every + ", scene_marker_filter: " + tagged + ") { scene_markers { id } } }")
+        f"{{ favScenes: findScenes({every}, scene_filter: {tagged}) {{ scenes {{ id }} }} "
+        f"favImages: findImages({every}, image_filter: {tagged}) {{ images {{ id }} }} "
+        f"favMarkers: findSceneMarkers({every}, scene_marker_filter: {tagged}) {{ scene_markers {{ id }} }} }}")
     return [(kind, str(row["id"])) for field, kind, rows in (("favScenes", "scene", "scenes"), ("favImages", "image", "images"),
                                                              ("favMarkers", "marker", "scene_markers"))
             for row in ((data or {}).get(field) or {}).get(rows) or []]

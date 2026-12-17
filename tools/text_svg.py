@@ -140,20 +140,20 @@ def mark(x, y, size=11):
 for n, (bg, blobs) in enumerate(SCENES):
     x, y = 24 + n * 14, 85 + n * 18
     home.add(frame(x, y, 160, 100, bg, blobs) + f'<rect x="{x}" y="{y}" width="160" height="100" rx="6" fill="none" stroke="{EDGE}"/>' + mark(x + 152, y + 92))
-home.add(f'<text x="24" y="300" class="m">5 frames of a video:</text><text x="24" y="318" class="m">each different, the watermark the same</text>')
+home.add('<text x="24" y="300" class="m">5 frames of a video:</text><text x="24" y="318" class="m">each different, the watermark the same</text>')
 home.add(f'<path d="M250 170H292" fill="none" stroke="{A}" stroke-width="2" marker-end="url(#ma)"/>')
 # averaged: everything blurs, the watermark doesn't
 blurred = "".join(frame(300, 95, 240, 150, bg, blobs, 1.5, 0.35) for bg, blobs in SCENES)
 home.add(f'<g clip-path="url(#big)"><rect x="300" y="95" width="240" height="150" fill="#2b2b33"/><g filter="url(#blur)">{blurred}</g></g>')
 home.add(f'<rect x="300" y="95" width="240" height="150" rx="8" fill="none" stroke="{EDGE}"/>' + mark(530, 234, 15))
 home.add(f'<rect x="390" y="218" width="144" height="22" rx="4" fill="none" stroke="{A}" stroke-width="2"/>')
-home.add(f'<text x="300" y="300" class="m">averaged: the picture blurs,</text><text x="300" y="318" class="m">the watermark stays sharp</text>')
+home.add('<text x="300" y="300" class="m">averaged: the picture blurs,</text><text x="300" y="318" class="m">the watermark stays sharp</text>')
 home.add(f'<path d="M548 170H600" fill="none" stroke="{A}" stroke-width="2" marker-end="url(#ma)"/><text x="574" y="160" text-anchor="middle" class="k" fill="{A}">OCR</text>')
 # the text kept
 for n, chip in enumerate(["NORTHLIGHT.COM", "instagram.com/ann_rose"]):
     y = 135 + n * 44
     home.add(f'<rect x="608" y="{y}" width="{16 + 7.6 * len(chip):.0f}" height="30" rx="6" fill="{BOX}" stroke="{EDGE}"/><text x="616" y="{y+20}" class="c">{chip}</text>')
-home.add(f'<text x="608" y="300" class="m">only the text is kept</text>')
+home.add('<text x="608" y="300" class="m">only the text is kept</text>')
 home.add(f'<path d="M790 170H826" fill="none" stroke="{A}" stroke-width="2" marker-end="url(#ma)"/>')
 # what it's for
 for n, (t, sub) in enumerate([("Find by words", "scenes that show 'northlight.com'"),
