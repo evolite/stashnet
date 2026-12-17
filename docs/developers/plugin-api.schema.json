@@ -3,7 +3,7 @@
   "$id": "https://evolite.github.io/stashnet/developers/plugin-api.schema.json",
   "title": "StashNet plugin API",
   "description": "Arguments and answers of each StashNet mode, called through Stash's runPluginOperation (see Plugin API). Each mode has <Mode>Args and <Mode>Answer under $defs. Answers can gain fields without a new api; a breaking change raises api.",
-  "x-stashnet-api": 2,
+  "x-stashnet-api": 3,
   "x-modes": {
     "identify": {
       "args": "#/$defs/IdentifyArgs",
@@ -1212,6 +1212,128 @@
                   "$ref": "#/$defs/Link"
                 },
                 "description": "Every profile, subreddit and studio site the text points at, each once."
+              },
+              "studio": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "host": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "host"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With item only: as in the studio answer."
+              },
+              "guess": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "how": {
+                        "enum": [
+                          "watermark",
+                          "look"
+                        ]
+                      },
+                      "sure": {
+                        "type": "boolean"
+                      },
+                      "share": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "how",
+                      "sure",
+                      "share"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With item only: as in the studio answer."
+              },
+              "watermark": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "key": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "key"
+                  ]
+                },
+                "description": "With item only: as in the studio answer."
+              },
+              "look": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "share": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "share"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "With item only: as in the studio answer."
+              },
+              "new_studio": {
+                "$ref": "#/$defs/NewStudio",
+                "description": "With item only: as in the studio answer."
               }
             },
             "required": [

@@ -29,7 +29,7 @@ import textdb
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.32.0"
-API = 2  # reported by health; raised when a change breaks callers (2: 0.19 renamed the index modes)
+API = 3  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item's text carries its studio answer)
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",

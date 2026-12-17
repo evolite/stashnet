@@ -1,6 +1,6 @@
 # Plugin API
 
-**API 2**, StashNet 0.19.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
+**API 3**, StashNet 0.33.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
@@ -25,7 +25,9 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`health` returns `api` (raised on breaking changes, now `2`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+`health` returns `api` (now `3`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+
+`api` 3: [`text`](#text) for one `item` also carries its studio answer (`studio`, `guess`, `watermark`, `look`, `new_studio`, and its studio's site in `links`), so one call gives an item's handles, performers and studio. Ask `text` alone where you asked both; `studio` answers as before.
 
 `api` 2 renamed `add_database` and `remove_database` to [`add_index`](#add_index) and [`remove_index`](#remove_index). Catalogs replaced database indexes in their arguments, in [`sources`](#sources) and in `faces.external`. Problem codes were renamed too ([Troubleshooting](plugin-api-troubleshooting.md)). Every other mode answers as with `1`.
 
@@ -624,7 +626,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 
 ```js
 {
-  api,            // 2
+  api,            // 3
   version,
   capabilities,   // see Capabilities
   ml_url,         // where StashNet looks for the ML server
