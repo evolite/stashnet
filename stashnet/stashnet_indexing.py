@@ -86,6 +86,28 @@ def deletions_since(conn, since):
     return sorted({n["item"] for n in kept if n.get("at", 0) >= since})
 
 
+def noted_deletions(conn, after):
+    """The items the hook noted as deleted after `after`, read without tidying the notes: for answers."""
+    path = os.path.join(core.data_dir(conn), DELETED_FILE)
+    if not os.path.exists(path):
+        return []
+    notes = []
+    with open(path) as f:
+        for line in f:
+            with contextlib.suppress(ValueError):
+                notes.append(json.loads(line))
+    return sorted({n["item"] for n in notes if n.get("at", 0) > after and n.get("item")})
+
+
+def open_index(conn):
+    """The search index for an answer: items deleted in Stash since its last update are left out, so they aren't
+    suggested while Auto-update (relaxed) waits. Stash can give a new item a deleted one's id, so only deletions
+    after the update count."""
+    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    index.hide(noted_deletions(conn, index.updated_at))
+    return index
+
+
 def update_mode(conn, task, auto, stamp):
     """("full", None) or ("delta", since) for an update of `task`. It lists the whole library when run by hand, the
     first time, a day after the last full listing, or when what decides the reading (`stamp`) changed; otherwise only

@@ -69,7 +69,7 @@ Pick one of three modes in **General → Settings** on the StashNet page:
 
 - **Off**: the updates run only when you start them.
 - **On**: right after each change, as described below.
-- **Relaxed**: at most once a day. An edit is noted; the updates run a day after the last ones, once nothing has changed for 10 minutes. New items can take a day to show up, but StashNet reads media less often: useful when the ML server shares a machine or a GPU with other work.
+- **Relaxed**: at most once a day. An edit is noted; the updates run a day after the last ones, once nothing has changed for 10 minutes. New items can take a day to show up, but StashNet reads media less often: useful when the ML server shares a machine or a GPU with other work. Deleted scenes, images and markers stop being suggested at once; they leave the index at the next update.
 
 With **On**:
 

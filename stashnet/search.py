@@ -625,6 +625,20 @@ class Index:
                 where.update((picture, (seg, row)) for picture, row in seg.group_pictures(g))
         return Pictures(where)
 
+    def hide(self, items):
+        """Leaves the items in `items` ("kind:id") out of every answer of this open index, without writing anything:
+        for deletions the next update hasn't dropped yet."""
+        np = self.np
+        codes = np.array([item_code(item) for item in items], np.int64)
+        if not len(codes):
+            return
+        for seg in self.segments:
+            hit = seg.alive & np.isin(seg.gcodes, codes)
+            if hit.any():
+                seg.alive = seg.alive & ~hit
+                seg.live_rows = int((seg.ends - seg.starts)[seg.alive].sum())
+        self._live = None
+
     def update(self, items, drop=()):
         """Stores `items` ([(item, src, [(key, vector, pic or None)])], replacing what was stored for them) and
         forgets the items in `drop`. Writes a segment for the new rows; nothing already stored is rewritten except

@@ -13,6 +13,7 @@ import stashnet_frames
 import stashnet_ml
 import stashnet_reading
 import stashnet_identify
+import stashnet_indexing
 import stashnet_taste
 
 
@@ -37,7 +38,7 @@ def search_text(conn, args):
     text = str(args.get("text") or "").strip()
     if not text:
         raise ValueError("search needs a text")
-    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    index = stashnet_indexing.open_index(conn)
     if not len(index):
         return {"problem": "index_empty", "tag": None, "results": [], "total": 0}
     types, (offset, limit) = search_types(args), stashnet_reading.page_arg(args, 500)
@@ -112,7 +113,7 @@ def similar(conn, args):
     kind, item_id = item.get("type"), str(item.get("id") or "")
     if kind not in search.TYPES or not item_id:
         raise ValueError("similar needs an item: {type: marker|image|scene, id}")
-    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    index = stashnet_indexing.open_index(conn)
     if not len(index):
         return {"problem": "index_empty", "results": [], "total": 0}
     at = item.get("at") if isinstance(item.get("at"), (int, float)) else None
@@ -259,7 +260,7 @@ def for_you(conn, args):
     reverse = args.get("reverse", False)
     if not isinstance(reverse, bool):  # never the wrong way round: one of them is reviewed for deletion
         raise ValueError("reverse takes true or false")
-    index = search.Index(core.np, core.data_dir(conn), core.CLIP_MODEL)
+    index = stashnet_indexing.open_index(conn)
     if not len(index):
         return {"problem": "index_empty", "results": [], "total": 0}
     return (least_for_you if reverse else most_for_you)(index, reactions(conn, index, args), args)
