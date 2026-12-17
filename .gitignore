@@ -24,3 +24,6 @@ GEMINI.md
 # a local pip install -e of the libraries
 *.egg-info/
 /build/
+
+# uv is not used (pip install from pyproject.toml); a stray uv run leaves this
+uv.lock
