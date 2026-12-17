@@ -159,37 +159,55 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
 
 ## lookalikes
 
-The performers whose faces look most like one of the user's performers ([Lookalikes](../features/performers.md#lookalikes)). It compares what StashNet has learned already, so it needs no ML server.
+Who looks most like someone ([Lookalikes](../features/performers.md#lookalikes)): one of the user's performers, the person in a scene or an image, or in a picture you send. It compares the face, ethnicity, height, age, breast size and body.
 
 ```js
-await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, limit: 24 });
+await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' } });
+await ask({ mode: 'lookalikes', item: { type: 'scene', id: '123', at: 312 } });   // the person around 5:12
+await ask({ mode: 'lookalikes', image: base64 });                                 // the largest face in a picture
 ```
 
 **Arguments**
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `item` | required | `{type: 'performer', id}`. |
-| `limit` | optional | Most `others` to return, default 24. `performers` always has everyone. |
+| `item` | one of these | `{type: 'performer', id}`, or a scene or image, `{type, id, at?, start?, end?}`: the clearest face of its frames. |
+| `image` | one of these | Base64 picture: its largest face. With a scene or image as `item` too, that face is followed through its frames, which is surer. |
+| `by` | optional | `both` (default): a similar face on someone whose ethnicity, height and age fit, or a very similar one on anyone. `face`: the face alone. `profile`: what Stash says alone; for a performer it works with **Performers** off. |
+| `traits` | optional | What of the profile counts: `ethnicity`, `height`, `age`, `bust`, `body`, `hair`, `eyes`, `fake`. Default all. |
+| `genders` | optional | As for [`identify`](#identify); `[]` is everyone. Default: the performer's own gender, else the **Suggest genders** setting. |
+| `limit` | optional | Most `performers`, and most `others`, default 24. |
+| `include` | optional | Performer ids always answered, alike or not (`alike` says which), such as pairs the user picked. |
 
 **Response**
 
 ```js
 {
-  problem,            // null, or see Troubleshooting: not_learned when this performer's face isn't known yet
-  faces,              // pictures this performer is known by
-  performers: [       // every performer in the user's Stash whose face is known, most alike first
-    { id, score },
+  problem,            // null, or see Troubleshooting: not_learned, no_face
+  performer,          // the performer asked about, or the one the picture surely shows; else null
+  faces,              // pictures this performer is known by, or frames the face was found in
+  box,                // the face looked at in a picture, [x1, y1, x2, y2] in its pixels; null for a performer
+  traits,             // what is known of them, so what can count: ['ethnicity', 'height', ...]
+  performers: [       // in the user's Stash, most alike first; often a handful, sometimes none
+    { id, score, face, same, alike, why: [
+      { trait: 'face', very: true },
+      { trait: 'height', apart: -3 },            // 3 cm shorter
+      { trait: 'bust', apart: 0.5, guessed: true },
+      { trait: 'hair', value: 'brunette' },
+    ] },
   ],
-  others: [           // people from the performer indexes who aren't in Stash, most alike first
-    { id, name, score, local: false, stash_ids, image_url, disambiguation, faces, gender },
+  others: [           // people of the performer indexes who aren't in Stash, with a very similar face
+    { id, name, score, same, local: false, stash_ids, image_url, disambiguation, faces, gender },
   ],
 }
 ```
 
-- **One call per performer:** `performers` has everyone, so filter and sort it yourself instead of asking again.
-- **`score`** says how alike two average faces are, not why. Different people rarely pass 0.4; from about 0.5 it may be the same person under two names.
-- `faces` in `others`: with one picture, the score is less sure. `gender` is often null.
+- **`score`** orders them, 0 to 1, by what you asked for. `face` is how alike two average faces are: different people rarely pass 0.4.
+- **`same`:** possibly the same person (a face of 0.5 or more). These come first.
+- **`why`** names what they share, for you to word: `apart` is theirs minus this person's, in cm for `height`, years of birth for `age` (positive is younger) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
+- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from the profile picture ([how well](../features/performers.md#lookalikes)).
+- **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
+- It asks the ML server only for a scene, an image or a picture.
 
 ---
 

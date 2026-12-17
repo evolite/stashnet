@@ -16,7 +16,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 | Test | Ready-made input | Your own input |
 |---|---|---|
 | **Identify** | Your newest scene, image or performer | A scene, image or performer. For a performer, their profile picture is sent. A handle read on screen shows next to the performer it names. |
-| **Lookalikes** | Your newest performer | A performer: whose face looks most like theirs, in your library and in your performer indexes. |
+| **Lookalikes** | Your newest performer | A performer, scene or image: who looks most like them, in your library and in your performer indexes. |
 | **Search** | `outdoors` | Your own words. Untick **Scenes**, **Images** or **Markers** to leave them out. |
 | **Similar** | Your newest scene, image or marker | A scene, image or marker. |
 | **Duplicates** | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |

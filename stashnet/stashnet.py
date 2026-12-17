@@ -17,9 +17,11 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
-  lookalikes  {item: {type: performer, id}, limit?: of others} -> {problem, faces, performers: [{id, score}], others: [a match
-            as identify's, with faces and gender]}: whose face looks like this performer's, most alike first: all of
-            yours, and the most alike people of your performer indexes who aren't in your Stash. Asks no ML server
+  lookalikes  {item: {type: performer|scene|image, id, at?} or image: base64, by?: both|face|profile, traits?, genders?, limit?,
+            include?: [performer ids always answered]} -> {problem, performer, faces, box, traits, performers: [{id, score,
+            face, same, alike, why: [{trait, ...}]}], others: [a match as identify's, with faces, gender and same]}: who looks
+            most like this person, by face, ethnicity, height, age, breast size and body: of your performers, and of the
+            people of your performer indexes who aren't in your Stash. Asks the ML server only for a picture or an item
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
@@ -64,7 +66,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
-run), gallery_empty, not_learned (lookalikes of a performer without a face known), index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+run), gallery_empty, not_learned (lookalikes of a performer without a face known), no_face (lookalikes of a picture without one), index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
 (catalogs), not_removable (remove_index).
 """
@@ -321,9 +323,17 @@ def not_set_up(root, mode):
     return None
 
 
-def feature_off(root, mode):
+def by_profile(args):
+    """Whether lookalikes compares only what Stash says about a performer, which needs no feature."""
+    item = core.parse_item(args.get("item"))
+    return args.get("by") == "profile" and not args.get("image") and item.get("type") == "performer"
+
+
+def feature_off(root, mode, args=None):
     """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
     feature, problem = FEATURE_MODES.get(mode, (None, None))
+    if mode == "lookalikes" and by_profile(args or {}):
+        return None  # compares what Stash says
     if feature == "faces" and core.learning(root) == "off":
         return problem
     if feature == "search" and core.search_feature(root) is False:
@@ -346,7 +356,7 @@ def empty_answer(mode, args, problem):
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "lookalikes": {"faces": 0}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "lookalikes": {"faces": 0, "performer": None, "box": None, "traits": []}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -430,7 +440,7 @@ def answer(conn, args):
             def refuse(c):
                 raise RuntimeError(setup)
             run_task(conn, mode, refuse)
-        off = feature_off(core.data_dir(conn), mode)
+        off = feature_off(core.data_dir(conn), mode, args)
         if off:
             print(json.dumps({"output": empty_answer(mode, args, off)}))
             return

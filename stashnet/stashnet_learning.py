@@ -15,6 +15,7 @@ import stashnet_core as core
 import stashnet_frames
 import stashnet_ml
 import stashnet_gallery
+import stashnet_body
 import stashnet_sources
 import stashnet_indexing
 
@@ -448,6 +449,11 @@ def update_gallery(conn, auto=False):
     reading.remove()  # the gallery has it all now
     built = stashnet_gallery.build_index(gallery, performers, reuse=True)
     core.log("i", f"people database: {built['people']} people ({built['local']} of them yours)")
+    if core.search_feature(gallery.root):  # its model describes the pictures
+        try:
+            stashnet_body.refresh(stash, gallery.root, performers)
+        except Exception as e:  # lookalikes do without it: the faces learned stand
+            core.log("w", f"body: not updated: {e}")
     performers_with_face = len({r["id"] for r, e in rows if e is not None})
     faces = sum(1 for _, e in rows if e is not None)
     failed += mine_failed

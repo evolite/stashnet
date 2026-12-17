@@ -20,6 +20,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
+| `no_face` | `lookalikes` | No face is clear enough in the picture, scene or image. |
 | `faces_off` | `identify`, `lookalikes` | **Performers** is off. Empty answer. |
 | `unknown_tag` | `review_next`, `review_answer` | No tag by that name or alias in Stash. |
 | `too_few` | `review_next`, `review_answer` | Fewer than 10 scenes, markers and images with the tag are in the search index. Review a tag with more content, or run *Update search index* if you just tagged them. |
@@ -43,6 +44,6 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 A GraphQL error means the request was wrong, or something broke.
 
-- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; `lookalikes` without a performer; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
+- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; `lookalikes` with neither an item nor an `image`, or an unknown `by` or trait; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
 - **Something broke:** `update_faces`, `update_search` and `update_text` fail when Immich ML isn't reachable or numpy can't be installed. `update_text` also fails when the OCR model doesn't run or 20 items in a row fail.
 - `health` keeps the reason as that feature's `task_error` (`search.ocr.task_error` for `update_text`).

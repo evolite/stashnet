@@ -559,6 +559,7 @@
     ocr_model: ["The ML server can't run the text reading model. Update it.", "features/text-reading/"],
     gallery_empty: ["StashNet has learned no performers yet. Run Update performer gallery on the StashNet page, or add a performer index.", "features/performers/"],
     not_learned: ["StashNet doesn't know this performer's face yet. Give them a clear profile picture or add them to scenes, then run Update performer gallery on the StashNet page.", "features/performers/"],
+    no_face: ["No face is clear enough in this picture.", "features/performers/"],
     index_empty: ["StashNet has indexed nothing yet. Run Update search index on the StashNet page.", "features/similar/"],
     nothing_liked: ["Nothing rated, O-counted or hearted is in StashNet's search index yet.", "features/similar/#for-you"],
     unknown_tag: ["Stash has no tag by that name or alias. Check the spelling.", "features/tag-review/"],
@@ -1683,7 +1684,7 @@
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
-    Lookalikes: { mode: "lookalikes", types: ["performer"], docs: "features/performers/#lookalikes" },
+    Lookalikes: { mode: "lookalikes", types: ["performer", "scene", "image"], docs: "features/performers/#lookalikes" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
@@ -1792,13 +1793,12 @@
     if (mode === "duplicates") {
       return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
-    if (mode === "lookalikes") return { call: { mode, item: { type: picked.type, id: picked.id }, limit: 12 } };
-    if (picked.type === "performer") {
+    if (picked.type === "performer" && mode !== "lookalikes") {
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+    return { call: { mode, item, ...(["similar", "lookalikes"].includes(mode) && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
   }
 
   // what a picker and a result need of an item
@@ -1838,12 +1838,11 @@
     (result.faces || []).forEach((face) => face.matches.forEach((match) => {
       if (match.local) own.push({ type: "performer", id: match.id });
     }));
-    if (result.others) own.push(...result.performers.slice(0, LOOKALIKES).map(({ id }) => ({ type: "performer", id })));
+    if (result.others) own.push(...result.performers.map(({ id }) => ({ type: "performer", id })));
     if (result.items?.[0]?.examples) result.items.forEach((line) => own.push(...line.examples.slice(0, 4)));
     return own;
   }
 
-  const LOOKALIKES = 12; // of yours shown; the answer has them all
   const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
   function Tile({ type, id, found, at, note, score, of }) {
@@ -1958,10 +1957,10 @@
 
   // lookalikes: yours, then people from the performer indexes
   function lookalikesPreview({ performers, others }, found) {
-    if (!performers.length && !others.length) return nothing("Nobody to compare with");
+    if (!performers.length && !others.length) return nothing("Nobody looks that much alike");
     return h(React.Fragment, null,
       h("div", { className: "stashnet-grid" },
-        performers.slice(0, LOOKALIKES).map(({ id, score }) => tileOf({ type: "performer", id }, found, { score, of: 1 }))),
+        performers.map(({ id, score }) => tileOf({ type: "performer", id }, found, { score, of: 1 }))),
       others.length > 0 && h("p", { className: "small text-muted" }, "Not in your library"),
       h("div", { className: "stashnet-grid" }, others.map((match) => h(Tile, {
         key: match.id, type: "performer", id: match.id, score: match.score, of: 1,

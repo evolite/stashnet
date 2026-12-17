@@ -635,10 +635,18 @@
           "type": "object",
           "properties": {
             "type": {
-              "const": "performer"
+              "enum": [
+                "performer",
+                "scene",
+                "image"
+              ]
             },
             "id": {
               "type": "string"
+            },
+            "at": {
+              "type": "number",
+              "minimum": 0
             }
           },
           "required": [
@@ -646,15 +654,63 @@
             "id"
           ]
         },
+        "image": {
+          "type": "string",
+          "description": "Base64 picture, instead of an item or with a scene or image to follow the face through its frames."
+        },
+        "by": {
+          "enum": [
+            "both",
+            "face",
+            "profile"
+          ],
+          "description": "What decides, default both."
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ethnicity",
+              "height",
+              "age",
+              "bust",
+              "body",
+              "hair",
+              "eyes",
+              "fake"
+            ]
+          },
+          "description": "What of the profile counts, default all."
+        },
+        "genders": {
+          "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Gender"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
         "limit": {
           "type": "integer",
           "minimum": 1,
-          "description": "Most people outside the library (others), default 24."
+          "description": "Most performers, and most others, default 24."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Performer ids always answered, alike or not."
         }
       },
       "required": [
-        "mode",
-        "item"
+        "mode"
       ]
     },
     "LookalikesAnswer": {
@@ -663,13 +719,46 @@
         "problem": {
           "$ref": "#/$defs/Problem"
         },
+        "performer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The performer asked about, or the one the picture surely shows."
+        },
         "faces": {
           "type": "integer",
-          "description": "Pictures this performer is known by."
+          "description": "Pictures this performer is known by, or frames the face was found in."
+        },
+        "box": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "description": "The face looked at, [x1, y1, x2, y2] in pixels of its picture."
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ethnicity",
+              "height",
+              "age",
+              "bust",
+              "body",
+              "hair",
+              "eyes",
+              "fake"
+            ]
+          },
+          "description": "What is known of this person, so what can count."
         },
         "performers": {
           "type": "array",
-          "description": "Every performer in Stash whose face is known, most alike first.",
+          "description": "Performers in Stash who look alike, most alike first.",
           "items": {
             "type": "object",
             "properties": {
@@ -677,12 +766,68 @@
                 "type": "string"
               },
               "score": {
-                "type": "number"
+                "type": "number",
+                "description": "0 to 1, by what was asked."
+              },
+              "face": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "How alike the faces are; null by profile."
+              },
+              "same": {
+                "type": "boolean",
+                "description": "Possibly the same person."
+              },
+              "alike": {
+                "type": "boolean",
+                "description": "False for one only answered because of include."
+              },
+              "why": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trait": {
+                      "enum": [
+                        "face",
+                        "ethnicity",
+                        "height",
+                        "age",
+                        "bust",
+                        "body",
+                        "hair",
+                        "eyes",
+                        "fake"
+                      ]
+                    },
+                    "very": {
+                      "type": "boolean"
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "apart": {
+                      "type": "number"
+                    },
+                    "guessed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "trait"
+                  ]
+                }
               }
             },
             "required": [
               "id",
-              "score"
+              "score",
+              "face",
+              "same",
+              "alike",
+              "why"
             ]
           }
         },
@@ -731,6 +876,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "same": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -739,14 +887,18 @@
               "score",
               "local",
               "stash_ids",
-              "faces"
+              "faces",
+              "same"
             ]
           }
         }
       },
       "required": [
         "problem",
+        "performer",
         "faces",
+        "box",
+        "traits",
         "performers",
         "others"
       ]

@@ -109,10 +109,14 @@ With **On**:
 
 ## Lookalikes
 
-Finds the performers whose faces look most like one of yours, in your library and in your [performer indexes](#your-own-indexes). It compares each person's average face, so it works as soon as a performer's face is known, and answers without the ML server.
+Finds who looks most like one of your performers, or like the person in a scene, an image or a picture: in your library, and by face in your [performer indexes](#your-own-indexes).
 
-- It judges the face as a whole: it can't look for the same nose or eyes.
-- Two performers who score about 0.5 or more may be one person added twice.
+- **Face:** each person's average face, as a whole. It can't look for the same nose or eyes.
+- **Ethnicity, height and age** decide who fits; **breast size, body, hair, eyes and fake or natural** move people up or down. They come from your performers' fields in Stash.
+- **Body** compares bust, waist and hips, from **Measurements** such as `32D-24-35`, `36-24-35` or in cm. A performer without measurements isn't compared by body.
+- **Breast size** comes from the measurements too. For a performer without any, it's guessed from their profile picture, learned from your performers who have them (100 or more): enough to tell small from large, not a B from a C. It counts for half, and answers mark it. **Update performer gallery** reads the pictures, with **Visual search** on.
+- **A picture of someone who isn't in your Stash** is compared by face and breast size only.
+- Two performers whose faces score about 0.5 or more may be one person added twice.
 
 **Try it:** [Playground](../developers/playground.md) → **Lookalikes**. API: [`lookalikes`](../developers/plugin-api.md#lookalikes).
 
