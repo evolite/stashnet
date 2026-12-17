@@ -112,35 +112,15 @@ def _index_entries(db_dir, key_of):
     path, model = os.path.join(db_dir, "index", people_files(manifest)[0]), manifest.get("model")
     if not model or not os.path.exists(path):
         return {}
-    aliases, endpoints = {}, {}
-    for folder, manifest in site_dirs(db_dir, model):
-        site = manifest.get("site")
-        endpoints[site] = manifest.get("endpoint")
-        for key, names in read_json(os.path.join(folder, ALIASES_FILE), {}).items():
-            aliases.setdefault((site, key), []).extend(names)
+    aliases, endpoints = _site_aliases(db_dir, model)
     out, shared, indexed = {}, set(), set()
-    with open(path, "rb") as f:
-        while True:
-            offset, line = f.tell(), f.readline()
-            if not line:
-                break
-            if not line.strip():
-                continue
-            person = json.loads(line)
-            indexed.update((person.get("ids") or {}).items())
-            names = [person["name"]] + [n for entry in (person.get("ids") or {}).items() for n in aliases.get(entry, [])]
-            for key in {key_of(n) for n in names} - {""}:
-                if out.setdefault(key, (offset, person))[1] is not person:
-                    shared.add(key)
-    faceless = {}  # key: {site: [(id, alias)]}
-    for (site, sid), names in aliases.items():
-        if (site, sid) not in indexed and endpoints.get(site):
-            for name in names:
-                key = key_of(name)
-                if key and key not in out:
-                    sites = faceless.setdefault(key, {})
-                    if sid not in [i for i, _ in sites.get(site, [])]:
-                        sites.setdefault(site, []).append((sid, name))
+    for offset, person in _people_lines(path):
+        indexed.update((person.get("ids") or {}).items())
+        names = [person["name"]] + [n for entry in (person.get("ids") or {}).items() for n in aliases.get(entry, [])]
+        for key in {key_of(n) for n in names} - {""}:
+            if out.setdefault(key, (offset, person))[1] is not person:
+                shared.add(key)
+    faceless = _faceless(aliases, endpoints, indexed, out, key_of)
     for key, sites in faceless.items():
         if all(len(entries) == 1 for entries in sites.values()):
             out[key] = (None, {"name": next(iter(sites.values()))[0][1], "ids": {s: e[0][0] for s, e in sites.items()},
@@ -470,6 +450,41 @@ def link_stash_ids(groups, nodes, local_performers):
                 groups.union(i, j)
 
 
+def _site_aliases(db_dir, model):
+    """({(site, id): [aliases]}, {site: endpoint}) of the performer indexes of `model`."""
+    aliases, endpoints = {}, {}
+    for folder, manifest in site_dirs(db_dir, model):
+        site = manifest.get("site")
+        endpoints[site] = manifest.get("endpoint")
+        for key, names in read_json(os.path.join(folder, ALIASES_FILE), {}).items():
+            aliases.setdefault((site, key), []).extend(names)
+    return aliases, endpoints
+
+
+def _people_lines(path):
+    """(byte offset, person) of each line of a people.jsonl."""
+    with open(path, "rb") as f:
+        for line in iter(f.readline, b""):
+            if line.strip():
+                yield f.tell() - len(line), json.loads(line)
+
+
+def _faceless(aliases, endpoints, indexed, out, key_of):
+    """{key: {site: [(id, alias)]}} of the aliases of entries not in the built index, keys `out` hasn't got."""
+    faceless = {}
+    for (site, sid), names in aliases.items():
+        if (site, sid) in indexed or not endpoints.get(site):
+            continue
+        for name in names:
+            key = key_of(name)
+            if not key or key in out:
+                continue
+            sites = faceless.setdefault(key, {})
+            if sid not in [i for i, _ in sites.get(site, [])]:
+                sites.setdefault(site, []).append((sid, name))
+    return faceless
+
+
 def link_names(np, groups, nodes, threshold, origins=None, names=None):
     """Step 2: people from different sources with the same name or alias are one when their faces agree."""
     origins = origins or [origin(n) for n in nodes]
@@ -484,14 +499,11 @@ def link_names(np, groups, nodes, threshold, origins=None, names=None):
     for i, found in enumerate(names):
         for name in sorted(found):  # sorted: a set's order changes between runs, and which names come first
             by_name.setdefault(name, []).append(i)  # decides merges
-    for members in by_name.values():
-        if len(members) < 2 or len({origins[i] for i in members}) < 2:
-            continue
+    for members in (m for m in by_name.values() if len(m) >= 2 and len({origins[i] for i in m}) >= 2):
         pairs = sorted(((float(direction(a) @ direction(b)), a, b) for x, a in enumerate(members)
                         for b in members[x + 1:] if origins[a] != origins[b]), reverse=True)
-        for score, a, b in pairs:
-            if score >= threshold:
-                groups.union(a, b)
+        for _, a, b in (p for p in pairs if p[0] >= threshold):
+            groups.union(a, b)
 
 
 def link_faceless(groups, nodes, names=None):

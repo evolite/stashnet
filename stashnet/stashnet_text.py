@@ -264,16 +264,19 @@ def near_keys(joined, keys):
     heads, tails = keys.halves()
     best = {}
     for start in range(len(joined) - HALF + 1):
-        piece = joined[start:start + HALF]
-        spans = [(key, start, start + size) for key in heads.get(piece, ()) for size in (len(key) - 1, len(key), len(key) + 1)]
-        spans += [(key, start + HALF - size, start + HALF) for key in tails.get(piece, ())
-                  for size in (len(key) - 1, len(key), len(key) + 1)]
-        for key, a, b in spans:
+        for key, a, b in _key_spans(joined[start:start + HALF], start, heads, tails):
             if a >= 0 and b <= len(joined) and one_edit(joined[a:b], key):
-                for sid in keys[key]:
-                    if len(key) > len(best.get(sid, "")):
-                        best[sid] = key
+                best.update((sid, key) for sid in keys[key] if len(key) > len(best.get(sid, "")))
     return best
+
+
+def _key_spans(piece, start, heads, tails):
+    """[(key, start, end)] of where the keys whose first or last HALF letters are `piece` (at `start`) would be, one
+    letter shorter, as long or one longer."""
+    spans = [(key, start, start + size) for key in heads.get(piece, ()) for size in (len(key) - 1, len(key), len(key) + 1)]
+    spans += [(key, start + HALF - size, start + HALF) for key in tails.get(piece, ())
+              for size in (len(key) - 1, len(key), len(key) + 1)]
+    return spans
 
 
 def near_stacked(texts, keys):
@@ -443,18 +446,30 @@ def _one_spelling(handles, texts):
     'Mathenha-Kitten'), or one cut off from another (all but its last letter start it, at most 3 letters longer; or 3
     or more letters shorter with the same first 4: 'Mathena'), are one handle, also through another ('bumni.emmie' and 'bunni.emmi' through 'bunni.emmie'). Of
     those the one a performer has wins, then the one read most often in `texts` as a whole handle, then the longest."""
-    def score(h):
-        written = re.compile(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(h["handle"].lower()))
-        return (bool(h.get("performer") or h.get("new_performer")),
-                sum(bool(written.search(t.lower())) for t in texts or []), len(normalise(h["handle"])))
+    roots = _spelling_groups(handles)
+    best = {}
+    for i, h in enumerate(handles):
+        if roots[i] not in best or _spelling_score(h, texts) > _spelling_score(handles[best[roots[i]]], texts):
+            best[roots[i]] = i
+    return [h for i, h in enumerate(handles) if best[roots[i]] == i]
 
-    def same(a, b):
-        a, b = sorted((normalise(a["handle"]), normalise(b["handle"])), key=len)
-        return (one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
-                or (len(a) >= 10 and _edits(a, b, 2) <= 2)
-                or (len(b) - len(a) >= 3 and len(a) >= 4 and a[:4] == b[:4]))
 
-    group = list(range(len(handles)))  # each handle's group: the lowest index it's joined to
+def _spelling_score(h, texts):
+    written = re.compile(r"(?<![a-z0-9])%s(?![a-z0-9])" % re.escape(h["handle"].lower()))
+    return (bool(h.get("performer") or h.get("new_performer")),
+            sum(bool(written.search(t.lower())) for t in texts or []), len(normalise(h["handle"])))
+
+
+def _same_spelling(a, b):
+    a, b = sorted((normalise(a["handle"]), normalise(b["handle"])), key=len)
+    return (one_edit(a, b) or (len(a) >= 5 and len(b) - len(a) <= 3 and b.startswith(a[:-1]))
+            or (len(a) >= 10 and _edits(a, b, 2) <= 2)
+            or (len(b) - len(a) >= 3 and len(a) >= 4 and a[:4] == b[:4]))
+
+
+def _spelling_groups(handles):
+    """Each handle's group: the lowest index of the handles of its host it's joined to (_same_spelling)."""
+    group = list(range(len(handles)))
 
     def root(i):
         while group[i] != i:
@@ -462,14 +477,9 @@ def _one_spelling(handles, texts):
         return i
 
     for i, a in enumerate(handles):
-        for j in range(i):
-            if a["host"] == handles[j]["host"] and same(a, handles[j]):
-                group[max(root(i), root(j))] = min(root(i), root(j))
-    best = {}
-    for i, h in enumerate(handles):
-        if root(i) not in best or score(h) > score(handles[best[root(i)]]):
-            best[root(i)] = i
-    return [h for i, h in enumerate(handles) if best[root(i)] == i]
+        for j in (j for j in range(i) if a["host"] == handles[j]["host"] and _same_spelling(a, handles[j])):
+            group[max(root(i), root(j))] = min(root(i), root(j))
+    return [root(i) for i in range(len(handles))]
 
 
 def links(handles, texts, studios=()):
@@ -510,7 +520,19 @@ def handles(texts, hosts):
     names = sorted(hosts, key=len, reverse=True)
     hosts_re = "|".join(map(re.escape, names))
     paths_re = "|".join(map(re.escape, HANDLE_PATHS))
-    forms = []  # (regex with groups host and handle (host None: given), fixed host, keep(match, text))
+    forms = _handle_forms(hosts, names, hosts_re, paths_re)
+    for text in _split_handles(texts or [], hosts_re, paths_re) if names else texts or []:
+        for host, handle in _text_handles(text, forms, hosts):
+            _add_handle(out, seen, host, handle.rstrip(".-"), hosts)
+    # a fragment beside the whole ('u/soika here' and 'u/soika_here') goes; one a letter or two shorter stays, as
+    # OCR also adds letters ('mathemakitteny')
+    keys = [normalise(h["handle"]) for h in out]
+    return [h for h, key in zip(out, keys) if not any(len(o) >= len(key) + 3 and o.startswith(key) for o in keys)]
+
+
+def _handle_forms(hosts, names, hosts_re, paths_re):
+    """handles' forms: [(regex with groups host and handle (host None: given), fixed host, keep(match, text))]."""
+    forms = []
     if names:
         forms.extend([
             (re.compile(r"(%s)(?:\s*\.\s*[a-z]{2,4})?\s*[/:@|]\s*(?:(?:%s)\s*/\s*)?@?%s"
@@ -524,30 +546,32 @@ def handles(texts, hosts):
         if host in hosts:
             forms.append((re.compile(r"(?<![A-Za-z0-9_.])()(?:%s)\s?@?%s" % (prefix, _HANDLE), re.I), host, None))
     forms.append((re.compile(r"()@\s?%s" % _HANDLE), None, None))
-    for text in _split_handles(texts or [], hosts_re, paths_re) if names else texts or []:
-        found, spans = [], []
-        for regex, fixed, keep in forms:
-            hits = [m for m in regex.finditer(text) if not any(a <= m.start() < b for a, b in spans)
-                    and (keep is None or keep(m, text))
-                    and (fixed != "misread" or _host_of(m.group(1), hosts))]
-            found += [(_host_of(m.group(1), hosts) if fixed == "misread" else fixed or (m.group(1).lower() or None),
-                       m.group(2)) for m in hits]
-            spans += [m.span() for m in hits]
-        for host, handle in found:
-            handle = handle.rstrip(".-")
-            key = normalise(handle)
-            if key in hosts or key in HANDLE_PATHS or len(key) < 3:  # 'pornhub.com/model': no one
-                continue
-            if key in seen:  # once; with its host when one place has it ('@ann' and 'onlyfans.com/ann')
-                if host and not out[seen[key]]["host"]:
-                    out[seen[key]] = {"host": host, "handle": handle}
-                continue
-            seen[key] = len(out)
-            out.append({"host": host, "handle": handle})
-    # a fragment beside the whole ('u/soika here' and 'u/soika_here') goes; one a letter or two shorter stays, as
-    # OCR also adds letters ('mathemakitteny')
-    keys = [normalise(h["handle"]) for h in out]
-    return [h for h, key in zip(out, keys) if not any(len(o) >= len(key) + 3 and o.startswith(key) for o in keys)]
+    return forms
+
+
+def _text_handles(text, forms, hosts):
+    """[(host, handle)] read in one text: the first form that reads a stretch of it takes it."""
+    found, spans = [], []
+    for regex, fixed, keep in forms:
+        hits = [m for m in regex.finditer(text) if not any(a <= m.start() < b for a, b in spans)
+                and (keep is None or keep(m, text))
+                and (fixed != "misread" or _host_of(m.group(1), hosts))]
+        found += [(_host_of(m.group(1), hosts) if fixed == "misread" else fixed or (m.group(1).lower() or None),
+                   m.group(2)) for m in hits]
+        spans += [m.span() for m in hits]
+    return found
+
+
+def _add_handle(out, seen, host, handle, hosts):
+    """Adds a handle to handles' `out` once; with its host when one place has it ('@ann' and 'onlyfans.com/ann')."""
+    key = normalise(handle)
+    if key in hosts or key in HANDLE_PATHS or len(key) < 3:  # 'pornhub.com/model': no one
+        return
+    if key not in seen:
+        seen[key] = len(out)
+        out.append({"host": host, "handle": handle})
+    elif host and not out[seen[key]]["host"]:
+        out[seen[key]] = {"host": host, "handle": handle}
 
 
 def find_handle(key, table):
