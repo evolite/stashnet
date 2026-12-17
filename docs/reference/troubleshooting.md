@@ -65,6 +65,8 @@ Failed items are retried on the next update. Files that can't be read, or that m
 
 ## ffmpeg wasn't found
 
+**Tools → StashNet** shows under **General** whether ffmpeg and ffprobe are found.
+
 StashNet uses the same ffmpeg and ffprobe as Stash, or else the ones on the PATH. *ffmpeg wasn't found* means neither has them. Stash needs both: with only one of the two, it uses none.
 
 - Set **FFmpeg executable path** and **FFprobe executable path** in Stash under **Settings → System**. With Homebrew on a Mac: `/opt/homebrew/bin/ffmpeg` and `/opt/homebrew/bin/ffprobe` (Apple silicon), or the same names in `/usr/local/bin` (Intel).

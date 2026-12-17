@@ -159,15 +159,19 @@ STASH = None  # the Stash that program() asks, set by configure()
 
 
 @functools.cache
+def _stash_programs():
+    """{ffmpegPath, ffprobePath}: those Stash itself uses (its settings, its own folder); empty when it doesn't say."""
+    try:
+        return STASH.query("{ systemStatus { ffmpegPath ffprobePath } }")["systemStatus"] if STASH is not None else {}
+    except Exception as e:
+        log("w", f"couldn't ask Stash where ffmpeg is, looking on the PATH: {e}")
+        return {}
+
+
 def program(name):
-    """Where `name` (ffmpeg or ffprobe) is: the one Stash itself uses (its settings, its own folder), else the one on
-    the PATH, None without either. Stash started from the macOS Finder has a PATH without Homebrew's folder."""
-    path = None
-    if STASH is not None:
-        try:
-            path = STASH.query("{ systemStatus { ffmpegPath ffprobePath } }")["systemStatus"][f"{name}Path"]
-        except Exception as e:
-            log("w", f"couldn't ask Stash where {name} is, looking on the PATH: {e}")
+    """Where `name` (ffmpeg or ffprobe) is: the one Stash uses, else the one on the PATH, None without either. Stash
+    started from the macOS Finder has a PATH without Homebrew's folder."""
+    path = _stash_programs().get(f"{name}Path")
     return (shutil.which(path) if path else None) or shutil.which(name)
 
 

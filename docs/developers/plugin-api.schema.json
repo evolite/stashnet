@@ -1561,6 +1561,28 @@
         "cpus": {
           "type": "integer"
         },
+        "programs": {
+          "type": "object",
+          "description": "Where ffmpeg and ffprobe are: those Stash uses, else those on the PATH; null: not found.",
+          "properties": {
+            "ffmpeg": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "ffprobe": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "ffmpeg",
+            "ffprobe"
+          ]
+        },
         "text_max_minutes": {
           "type": "integer",
           "minimum": 0,

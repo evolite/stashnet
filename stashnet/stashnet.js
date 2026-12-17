@@ -1550,6 +1550,20 @@
     });
   }
 
+  // the programs StashNet reads videos and pictures with, named as in Stash's Settings → System: where Stash, else the
+  // PATH, has them. No rows when an older answer doesn't say.
+  const PROGRAMS = { ffmpeg: "FFmpeg", ffprobe: "FFprobe" };
+  const missingPrograms = (data) => Object.keys(PROGRAMS).filter((id) => data.programs && !data.programs[id]);
+  const programRows = (data) => (data.programs ? Object.keys(PROGRAMS) : []).map((id) => {
+    const path = data.programs[id];
+    return h(Row, {
+      key: id, state: path ? "ok" : "warn", name: PROGRAMS[id],
+      docs: !path && "reference/troubleshooting/#ffmpeg-wasnt-found",
+      sub: path || `StashNet needs it to read videos and pictures. Set the ${PROGRAMS[id]} executable path in Stash.`,
+      value: path ? "Found" : h(Link, { to: "/settings?tab=system" }, "Set it in Settings → System"),
+    });
+  });
+
   function Page({ data, settings, jobs, reload, save, pending }) {
     // checks that couldn't be made are left out
     const checks = {};
@@ -1567,12 +1581,14 @@
       h(Section, { title: "General", docs: "getting-started/configuration/" }, h(FoldCard, {
         title: "Settings", summary: [newer && `StashNet ${newer.id} available`, mlStatus(data, checks.ml_models),
           noNumpy && "numpy not installed",
+          ...missingPrograms(data).map((id) => `${PROGRAMS[id]} not found`),
           `Auto-update ${autoMode(data)}`,
           `${workersText(settings, data)} workers`].filter(Boolean).join(" · ") },
         stashNetRow(checks.stashnet_update),
         h(MlServer, { data, models: checks.ml_models, save }),
         h(Row, { state: noNumpy ? "warn" : "ok", name: "numpy", value: noNumpy ? "Not installed" : "Installed",
           docs: noNumpy && "reference/troubleshooting/#numpy-couldnt-be-installed" }),
+        ...programRows(data),
         h(Row, {
           state: "info", name: "Auto-update", docs: "features/performers/#auto-update",
           sub: AUTO_MODES.find(([mode]) => mode === autoMode(data))[2],
