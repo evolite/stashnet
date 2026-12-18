@@ -1,8 +1,409 @@
 {
-  "format": 1,
-  "about": "How studios' watermarks read, as StashNet finds them, for the studios of the studio list (studios.json.gz) by id. A read counts for the listed studio and for a Stash studio linked to it, whatever its length.",
+  "format": 2,
+  "about": "How studios' watermarks read in OCR, misread or cut off, by the studio's stash-box id (StashDB, FansDB). A read counts for the studio of the studio list with that id, and for the Stash studio linked to it, whatever its length. name is for people reading this file.",
   "reads": {
-    "cc36f5fb-5fe9-461b-943d-f5ddff2c7ed0": ["POV Master"],
-    "ecb1b9dd-41a4-450d-8dd7-c2e72b6695cd": ["excogi.com", "ExCoGi"]
+    "1ed82406-9abd-43ff-813d-1cab3fcf2f2a": {
+      "name": "18 Lust",
+      "reads": [
+        "18LUSTeom"
+      ]
+    },
+    "325422be-97af-4514-b75e-7b3fc5d33b36": {
+      "name": "21 Sextury",
+      "reads": [
+        "SEXTURY"
+      ]
+    },
+    "525f8c32-d14f-42c0-939c-bb5d8eae8bcf": {
+      "name": "BangBros",
+      "reads": [
+        "BANC-BROS!"
+      ]
+    },
+    "fbfd741a-a94e-4c5a-88a2-1833c9f84b41": {
+      "name": "BBC Pie",
+      "reads": [
+        "BBCPIE.cm"
+      ]
+    },
+    "019e8dfa-a669-7ee3-b34d-a12e7c0d99d7": {
+      "name": "blondpeche",
+      "reads": [
+        "bfondpeche"
+      ]
+    },
+    "44878072-2053-4cb1-bf1b-5479a347551c": {
+      "name": "Bratty Sis",
+      "reads": [
+        "BratsIs",
+        "BrattSIS"
+      ]
+    },
+    "eec95cdd-9f58-4fc7-b7d1-e98786453d27": {
+      "name": "Brazzers",
+      "reads": [
+        "BRRZZERS",
+        "BRAZZER"
+      ]
+    },
+    "d247f3ae-1cd7-4d08-bc59-4b1325596b10": {
+      "name": "Brutal X",
+      "reads": [
+        "BRUTAL)"
+      ]
+    },
+    "885b33d1-82b5-48de-931f-f3c13fdf8188": {
+      "name": "Casting Couch X",
+      "reads": [
+        "Couch-X.",
+        "CastingCouchXom",
+        "CastingCouchXcom"
+      ]
+    },
+    "5f87deaf-8b4a-4761-b958-be4850d601a2": {
+      "name": "ChantyChrys",
+      "reads": [
+        "Chanty Chryr",
+        "ChantyChry"
+      ]
+    },
+    "1e8d8028-fb8c-4286-b742-e62e5667c576": {
+      "name": "Digital Playground",
+      "reads": [
+        "DP DIGITALPLAYGROUND"
+      ]
+    },
+    "0f1d8e2c-627e-4d05-a52e-c821b26cab0c": {
+      "name": "Evil Angel",
+      "reads": [
+        "EVILAVGEL.COm",
+        "EVILANVGEL",
+        "EVLANGEL.COm",
+        "EviAngel.com",
+        "EVILANGEI",
+        "EVILANEEL"
+      ]
+    },
+    "ecb1b9dd-41a4-450d-8dd7-c2e72b6695cd": {
+      "name": "Exploited College Girls",
+      "reads": [
+        "excogi.com",
+        "ExCoGi",
+        "excogl",
+        "excog1"
+      ]
+    },
+    "e1e14677-ac40-4e52-824f-4c734ac4950b": {
+      "name": "Facials4k",
+      "reads": [
+        "FACIALS4ky"
+      ]
+    },
+    "51fbe0d7-ebb4-433c-bfc8-dc470878325f": {
+      "name": "FTV Girls",
+      "reads": [
+        "FTVGiris.com"
+      ]
+    },
+    "ca3d3e01-5f46-4a00-be06-03f10650b3ab": {
+      "name": "GirlCum",
+      "reads": [
+        "OGirlCum.com",
+        "OGirlCum.om"
+      ]
+    },
+    "a5b57b49-a57a-40f9-868d-32eeff5feb69": {
+      "name": "Girlsway (Network)",
+      "reads": [
+        "girlswaycom",
+        "girlsway.cm",
+        "gurlsway.com"
+      ]
+    },
+    "9afcdce7-d484-4180-aa91-e553704de154": {
+      "name": "Grooby Girls",
+      "reads": [
+        "CGROOBY GIRLS"
+      ]
+    },
+    "0cfc4002-c41e-4783-b4a5-cc314497a552": {
+      "name": "Hussie Pass",
+      "reads": [
+        "HusstePass",
+        "Hussie Pass.om"
+      ]
+    },
+    "e8500313-6148-4f6a-9f69-9f033b487413": {
+      "name": "Johnny Goodluck",
+      "reads": [
+        "JohnnyGoodUck.com"
+      ]
+    },
+    "f21e1f34-055b-4fa5-835c-c27ac96ab524": {
+      "name": "lilmilk_69",
+      "reads": [
+        "X:LILMILK_69"
+      ]
+    },
+    "da247a42-d83b-47e3-a63c-84b07bd3d536": {
+      "name": "LilyKoti",
+      "reads": [
+        "LilyRoti"
+      ]
+    },
+    "019e01b2-b2cf-7e67-807c-e45ca2e07bf4": {
+      "name": "Lunitagalactica",
+      "reads": [
+        "Lunita"
+      ]
+    },
+    "f5cbfacc-345d-41ea-844a-01620c0a6829": {
+      "name": "Massage Rooms",
+      "reads": [
+        "2massagerooms.com"
+      ]
+    },
+    "019f492a-14ca-7130-9f12-b38684c049bc": {
+      "name": "Meg Vicious",
+      "reads": [
+        "MEG WICIOUS",
+        "MEG LICIOUS"
+      ]
+    },
+    "0163bea0-0009-47ab-8fd8-9777502ea981": {
+      "name": "Moms Bang Teens",
+      "reads": [
+        "MOMSBANoteens"
+      ]
+    },
+    "ae79fbde-fa4b-4f00-b605-2f4237fc6f36": {
+      "name": "Mr. LuckyPOV",
+      "reads": [
+        "MR.LUCKYPOV8",
+        "MR.LUCKYPOVE",
+        "LUCKYPOV8"
+      ]
+    },
+    "1f8e88b5-6589-47c2-87b6-ad398ef71cdf": {
+      "name": "My Family Pies",
+      "reads": [
+        "wFamily Pies",
+        "mFamily Pies",
+        "Family Pies"
+      ]
+    },
+    "064bc20d-e823-4875-a170-3f6745b1d3ff": {
+      "name": "My Life In Miami",
+      "reads": [
+        "MYLIFEINMIAMO.COM"
+      ]
+    },
+    "6bc48f3a-999e-4a04-badd-07ae22d94661": {
+      "name": "NannySpy",
+      "reads": [
+        "NannySPYcom",
+        "NannySPYom",
+        "aNannySPYom",
+        "CNannySPYcom",
+        "ANannySPYoom",
+        "aNannySPYeom"
+      ]
+    },
+    "3e8fb21e-1c95-44f6-839c-8f24ae7d48f9": {
+      "name": "New Sensations",
+      "reads": [
+        "Teu Sensations",
+        "Sensations",
+        "Tew Sensations",
+        "Te Sensations",
+        "Deu Sensations"
+      ]
+    },
+    "9c78a3a8-6afd-447c-b74e-e53a167f8c67": {
+      "name": "Olivia Jarden",
+      "reads": [
+        "Olivin Jarden"
+      ]
+    },
+    "bd31010f-ce5b-4c68-bbe6-f3eda74537b0": {
+      "name": "Passion-HD",
+      "reads": [
+        "passion-hdl.com",
+        "passionHhdl.com"
+      ]
+    },
+    "72664bf9-e6e7-47e2-ab4a-6049ad7ee6c4": {
+      "name": "Peter North",
+      "reads": [
+        "PETERNRTH.com",
+        "PETERNSRTH.com",
+        "PETERNGRTH.Com",
+        "PETERNCRTH.com",
+        "PETERNSRTHL.COm"
+      ]
+    },
+    "019af6d0-849c-7611-b491-ae6068d5cd70": {
+      "name": "Phamily Standards",
+      "reads": [
+        "mily Standards",
+        "Phamily"
+      ]
+    },
+    "cc36f5fb-5fe9-461b-943d-f5ddff2c7ed0": {
+      "name": "POV Masters",
+      "reads": [
+        "POV Master",
+        "FOV Master",
+        "PoyMaster",
+        "powMaster",
+        "POUMASTER"
+      ]
+    },
+    "d5b83e93-5148-4734-9c0f-3b09b3964cbb": {
+      "name": "Premium Bukkake",
+      "reads": [
+        "PREMIUMBUKK",
+        "PREMIUMEUKKAKE.COM",
+        "PREMIUMBU",
+        "PREMIUMBUKKA",
+        "PREMUMBUKKAKE.COM"
+      ]
+    },
+    "e83ce38f-ddf4-45a7-800e-c199392a09c4": {
+      "name": "Private",
+      "reads": [
+        "PRIATE.COm",
+        "PRITATE.COm",
+        "PRIZATE.COm",
+        "PRITTE.COm",
+        "PIRIATE.COm",
+        "PIRITZATE",
+        "PRITZATE.COm"
+      ]
+    },
+    "2cbaea1b-e050-40cc-b32c-849364627759": {
+      "name": "RawAttack",
+      "reads": [
+        "RAWATTAGK.COM",
+        "RAWTTAGK",
+        "RAWRTTAGK"
+      ]
+    },
+    "4933b5ff-1a15-4c72-a9fb-d8006d4871ae": {
+      "name": "Reality Junkies",
+      "reads": [
+        "Realiydunkies.com",
+        "RealiyJunkies.com"
+      ]
+    },
+    "4bed0748-a3aa-4e22-8c46-f5ef732b5149": {
+      "name": "Reality Kings",
+      "reads": [
+        "REALITYKNGS",
+        "REALTYKINGS"
+      ]
+    },
+    "1f8ff270-d773-416d-b39c-248da61b62ce": {
+      "name": "S1",
+      "reads": [
+        "NO.1STYLE",
+        "NO.ISTYLE"
+      ]
+    },
+    "019fedd1-10c0-7a45-b0ac-de09131ecfe4": {
+      "name": "Snowy Bubbles",
+      "reads": [
+        "SnowyBubhles16"
+      ]
+    },
+    "178ed4cd-5342-4d14-8788-f1762d8475cd": {
+      "name": "sushibunniii",
+      "reads": [
+        "Sushieurniii",
+        "Sushieunniii",
+        "SushiBunnii",
+        "Sushieurnii",
+        "sushieurriii",
+        "sushieunnii"
+      ]
+    },
+    "cacf64c6-ea20-4b48-bace-6a303a239e2e": {
+      "name": "TeenFidelity",
+      "reads": [
+        "TEENFIDELTY.Com",
+        "TEENFIDEUITY"
+      ]
+    },
+    "e96902d1-f9bc-4af6-974d-3e18b32600a0": {
+      "name": "Texas Bukkake",
+      "reads": [
+        "TEXASRUKKAKE"
+      ]
+    },
+    "728700b5-f51c-4fa6-ad22-93689600e8c0": {
+      "name": "The Dick Suckers",
+      "reads": [
+        "DICK SUCKERS.cO"
+      ]
+    },
+    "9ae5bb01-a0b6-43c9-8cf3-c35e86337b76": {
+      "name": "The Lesbian Experience",
+      "reads": [
+        "LESBIANEXPERIENCE"
+      ]
+    },
+    "1a3a18b5-8bb5-463c-8306-537aa812f604": {
+      "name": "The Score Group",
+      "reads": [
+        "SCORE GROUP",
+        "SCORE GROUPO"
+      ]
+    },
+    "1502a941-f642-4a27-9b1c-930f931ada3c": {
+      "name": "The White Boxxx",
+      "reads": [
+        "WHITEBOXXX"
+      ]
+    },
+    "a1a6358e-8141-4d19-9f9c-5e233f838b71": {
+      "name": "Tiny4K",
+      "reads": [
+        "TINY4IK.coM",
+        "TNY4k.com",
+        "TINYAK.com"
+      ]
+    },
+    "c2f86850-835c-494e-b60c-624daa6d0784": {
+      "name": "Touch My Wife",
+      "reads": [
+        "touchMwife.com"
+      ]
+    },
+    "019c752d-c1e9-72ca-8777-4b717292cbfa": {
+      "name": "VividVR",
+      "reads": [
+        "VIVIDV",
+        "VIVIDY"
+      ]
+    },
+    "f94f6117-fa0f-42b8-bc26-fa8db9722537": {
+      "name": "Web Young",
+      "reads": [
+        "wwebyoung.com"
+      ]
+    },
+    "cadfe913-9b28-43f7-857e-64fe595c8eb2": {
+      "name": "When Girls Play",
+      "reads": [
+        "WhenGilsPlay",
+        "WhenGinlsPlay"
+      ]
+    },
+    "ea01a01d-b2b8-4a73-a504-83fc5d6d574f": {
+      "name": "YouthLust",
+      "reads": [
+        "YOUTHALUST"
+      ]
+    }
   }
 }

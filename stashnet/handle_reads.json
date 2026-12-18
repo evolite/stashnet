@@ -1,9 +1,59 @@
 {
-  "format": 1,
-  "about": "How performers' handles read in watermarks, as StashNet finds them, by the performer's stash-box id (StashDB, FansDB). A read counts as a handle of the Stash performer linked to that id, whatever its length.",
+  "format": 2,
+  "about": "How performers' handles read in OCR, misread or cut off, by the performer's stash-box id (StashDB, FansDB). A read counts as a handle of the Stash performer linked to that id, whatever its length. name is for people reading this file.",
   "reads": {
-    "0bddd4b4-05c4-4586-a35e-4f6fddae16ef": ["MhardCo"],
-    "08122285-9719-4382-9501-6e419b4ccfba": ["KURAY"],
-    "35d4df2f-5798-40bb-8919-6e61ac916e4b": ["Mathema-Kitten", "mathema", "Kitten"]
+    "08122285-9719-4382-9501-6e419b4ccfba": {
+      "name": "Kate Kuray",
+      "reads": [
+        "KURAY",
+        "eKuray",
+        "teKuray",
+        "KATE-KURAY.GOM"
+      ]
+    },
+    "35d4df2f-5798-40bb-8919-6e61ac916e4b": {
+      "name": "Mathema Kitten",
+      "reads": [
+        "Mathema-Kitten",
+        "mathema",
+        "ema-Kitten",
+        "hema-kitten",
+        "ma-Kitten",
+        "thema-Kitten",
+        "a-Kitten",
+        "ulmathema",
+        "athema",
+        "Mathema-k",
+        "UMathema-",
+        "thema-",
+        "ufmathema-"
+      ]
+    },
+    "0bddd4b4-05c4-4586-a35e-4f6fddae16ef": {
+      "name": "Rmhardco",
+      "reads": [
+        "MhardCo",
+        "hardCo",
+        "Mhard",
+        "QMhard",
+        "AhardCo",
+        "QhardCo",
+        "QMhardCo",
+        "Qhard",
+        "MnardCo",
+        "Ahard",
+        "PMhard",
+        "AMhardCo",
+        "RhardCo",
+        "PMhardCo",
+        "nardCo",
+        "PhardCo",
+        "QYhard",
+        "MhardCd",
+        "RnardCo",
+        "MhardC",
+        "Mnard"
+      ]
+    }
   }
 }

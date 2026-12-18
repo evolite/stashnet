@@ -17,8 +17,8 @@ def handle_reads():
     """{stash-box performer id: [how their handle reads]} that ships with StashNet (handle_reads.json)."""
     try:
         with open(HANDLE_READS, encoding="utf-8") as f:
-            return json.load(f)["reads"]
-    except (OSError, ValueError, KeyError):
+            return {i: e["reads"] for i, e in json.load(f)["reads"].items()}
+    except (OSError, ValueError, KeyError, TypeError):
         return {}
 
 

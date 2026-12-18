@@ -28,8 +28,8 @@ def studio_list():
         return {}
     try:
         with open(STUDIO_READS, encoding="utf-8") as f:
-            reads = json.load(f)["reads"]
-    except (OSError, ValueError, KeyError):
+            reads = {i: e["reads"] for i, e in json.load(f)["reads"].items()}
+    except (OSError, ValueError, KeyError, TypeError):
         reads = {}
     return {s["id"]: {**s, "endpoint": part["endpoint"], **({"reads": reads[s["id"]]} if s["id"] in reads else {})}
             for part in doc.get("lists") or [] for s in part["studios"]}

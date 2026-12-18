@@ -100,6 +100,7 @@ The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Ins
 - **Known reads ship with StashNet,** in two files kept apart from the code:
     - `studio_reads.json`: how studios' watermarks read (POV Master for POV Masters), by the studio's stash-box id. They count for the studio, in your Stash or not.
     - `handle_reads.json`: how performers' handles read, by the performer's stash-box id. They count as handles of the performer in your Stash linked to that id.
+    - Each entry is `"<stash-box id>": {"name": ..., "reads": [...]}`: the name is only for people reading the file. Only reads seen in real libraries go in, and no ordinary words, since they count in every library.
 - **Studios you don't have yet:** StashNet ships a list of about 15,000 known studios and networks, updated for every release, so updating StashNet brings the newest studios. A watermark of one that isn't in your Stash comes back as `new_studio`, with its parent network and a link to add it, instead of no guess. A listed studio counts only by a name of 8 or more letters or its website (`studio.com`, not `studio`), never by a handle after a host. One of your own studios wins unless the listed one's name holds it (Studio X Raw over your Studio X).
 
 ## The model
