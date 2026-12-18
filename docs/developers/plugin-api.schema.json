@@ -120,6 +120,10 @@
     "restore": {
       "args": "#/$defs/RestoreArgs",
       "answer": "#/$defs/RestoreAnswer"
+    },
+    "facts": {
+      "args": "#/$defs/FactsArgs",
+      "answer": "#/$defs/FactsAnswer"
     }
   },
   "oneOf": [
@@ -740,53 +744,7 @@
           "description": "Where in the picture, scene or image sent the face looked at is, [x1, y1, x2, y2] in its pixels; null for a performer."
         },
         "facts": {
-          "type": "object",
-          "description": "What is known of this person: ethnicity, height (cm), age (years), bust {cups, guessed, pictures?}, body [bust, waist, hips] in inches, hair, eyes, fake.",
-          "properties": {
-            "ethnicity": {
-              "type": "string"
-            },
-            "height": {
-              "type": "number"
-            },
-            "age": {
-              "type": "integer"
-            },
-            "bust": {
-              "type": "object",
-              "properties": {
-                "cups": {
-                  "type": "number"
-                },
-                "guessed": {
-                  "type": "boolean"
-                },
-                "pictures": {
-                  "type": "integer",
-                  "description": "How many of their pictures a guess is from."
-                }
-              },
-              "required": [
-                "cups",
-                "guessed"
-              ]
-            },
-            "body": {
-              "type": "array",
-              "items": {
-                "type": "number"
-              }
-            },
-            "hair": {
-              "type": "string"
-            },
-            "eyes": {
-              "type": "string"
-            },
-            "fake": {
-              "type": "string"
-            }
-          }
+          "$ref": "#/$defs/Facts"
         },
         "performers": {
           "type": "array",
@@ -3622,6 +3580,113 @@
         "problem",
         "tags",
         "measured"
+      ]
+    },
+    "Facts": {
+      "type": "object",
+      "description": "What is known of the performer: ethnicity, height (cm), age (years), bust {cups, guessed, pictures?}, body [bust, waist, hips] in inches, hair, eyes, fake. Only what is known is there.",
+      "properties": {
+        "ethnicity": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        },
+        "age": {
+          "type": "integer"
+        },
+        "bust": {
+          "type": "object",
+          "properties": {
+            "cups": {
+              "type": "number"
+            },
+            "guessed": {
+              "type": "boolean"
+            },
+            "pictures": {
+              "type": "integer",
+              "description": "How many of their pictures a guess is from."
+            }
+          },
+          "required": [
+            "cups",
+            "guessed"
+          ],
+          "description": "In cups: A is 1, B 2, ...; a band 4 inches over 32 counts 2 more. guessed: from their pictures, because Stash has no measurements."
+        },
+        "body": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "hair": {
+          "type": "string"
+        },
+        "eyes": {
+          "type": "string"
+        },
+        "fake": {
+          "type": "string"
+        }
+      }
+    },
+    "FactsArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "facts"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "const": "performer"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            },
+            {
+              "type": "string",
+              "description": "A performer's Stash link, such as http://localhost:9999/performers/12."
+            }
+          ],
+          "description": "The performer, or their Stash link."
+        }
+      },
+      "required": [
+        "mode",
+        "item"
+      ]
+    },
+    "FactsAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "type": "null",
+          "description": "Always null: a performer that doesn't exist is a bad request."
+        },
+        "performer": {
+          "type": "string",
+          "description": "The performer asked about."
+        },
+        "facts": {
+          "$ref": "#/$defs/Facts"
+        }
+      },
+      "required": [
+        "problem",
+        "performer",
+        "facts"
       ]
     }
   }

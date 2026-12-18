@@ -226,6 +226,20 @@ def profiles(stash, ids=None):
             "findPerformers"]["performers"]}
 
 
+def performer_facts(conn, args):
+    """{item: a performer or her Stash link} -> {problem, performer, facts}: what Stash says of her, as lookalikes
+    gives it, with her breast size guessed from her pictures where Stash has no measurements. Reads Stash and what
+    the last update stored; no ML."""
+    item = core.parse_item(args.get("item"))
+    pid = str(item.get("id") or "")
+    if item.get("type") != "performer" or not pid.isdigit():
+        raise ValueError("facts needs a performer: {type: performer, id} or her Stash link")
+    found = profiles(core.Stash(conn), [pid]).get(pid)
+    if found is None:
+        raise ValueError(f"facts: there is no performer {pid}")
+    return {"problem": None, "performer": pid, "facts": facts(traits_of(found, body.Body(core.data_dir(conn)).guesses()))}
+
+
 def request(args):
     """The checked arguments: (item, by: both or profile, traits but the face, genders or None, limit)."""
     item = core.parse_item(args.get("item"))

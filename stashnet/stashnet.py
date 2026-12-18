@@ -23,6 +23,8 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             your performers, and of the people of your performer indexes who aren't in your Stash. Pairs the user said
             look alike are always answered, those said not to never. Asks the ML server only for a picture or an item
   lookalikes_judge  {pairs: [{a, b, alike: true|false|null}]} -> {judged}: the user's say on pairs of performers
+  facts     {item: {type: performer, id} or her Stash link} -> {problem, performer, facts}: what Stash says of her
+            as lookalikes gives it, breast size guessed from her pictures where she has no measurements
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
@@ -391,8 +393,9 @@ def answer(conn, args):
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn, args["hookContext"])}))
             return
-        if mode == "lookalikes_judge":  # before numpy: a click on a card
-            print(json.dumps({"output": stashnet_lookalikes.judge_pairs(conn, args)}))
+        if mode in ("lookalikes_judge", "facts"):  # before numpy: a click on a card; Stash and stored guesses only
+            run = stashnet_lookalikes.judge_pairs if mode == "lookalikes_judge" else stashnet_lookalikes.performer_facts
+            print(json.dumps({"output": run(conn, args)}))
             return
         if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
             print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))

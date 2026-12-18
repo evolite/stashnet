@@ -1685,6 +1685,7 @@
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
     Lookalikes: { mode: "lookalikes", types: ["performer", "scene", "image"], docs: "features/performers/#lookalikes" },
+    Facts: { mode: "facts", types: ["performer"], docs: "developers/plugin-api/#facts" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
@@ -1793,7 +1794,7 @@
     if (mode === "duplicates") {
       return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
-    if (picked.type === "performer" && mode !== "lookalikes") {
+    if (picked.type === "performer" && !["lookalikes", "facts"].includes(mode)) {
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
@@ -1968,8 +1969,18 @@
       }))));
   }
 
+  // facts: what is known of the performer, in one line
+  function factsPreview({ facts }) {
+    const { bust, body, ...plain } = facts;
+    const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
+    if (body) words.push(`body ${body.join("-")}`);
+    if (bust) words.push(`bust ${bust.cups} cups${bust.guessed ? `, guessed from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : ""}`);
+    return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of this performer");
+  }
+
   function Preview({ result, found, mode }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
+    if (mode === "facts") return factsPreview(result);
     if (mode === "lookalikes") return lookalikesPreview(result, found);
     if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");

@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `lookalikes`, `lookalikes_judge`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `lookalikes`, `lookalikes_judge`, `facts`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -230,6 +230,42 @@ await ask({ mode: 'lookalikes_judge', pairs: [{ a: '107', b: '134', alike: null 
 | `pairs` | yes | `[{a, b, alike}]`: two performer ids, and `true`, `false` or `null` (no say). The last say on a pair counts. |
 
 Answers `judged`: how many pairs the user has a say on. It runs without numpy and the ML server, so a click answers at once.
+
+---
+
+## facts
+
+What is known of one performer, as [`lookalikes`](#lookalikes) gives it in `facts`: what Stash says of them, with their breast size guessed from their pictures when Stash has no measurements.
+
+```js
+await ask({ mode: 'facts', item: 'http://localhost:9999/performers/12' });
+await ask({ mode: 'facts', item: { type: 'performer', id: '12' } });
+```
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | yes | `{type: 'performer', id}`, or their Stash link. |
+
+**Response**
+
+```js
+{
+  problem: null,
+  performer: '12',
+  facts: {
+    ethnicity: 'latin', height: 160, age: 26, hair: 'brunette', eyes: 'brown', fake: 'natural',
+    bust: { cups: 7, guessed: false },     // from their measurements in Stash
+    body: [39, 24, 35],                    // bust, waist, hips in inches
+  },
+}
+// without measurements:  bust: { cups: 3.4, guessed: true, pictures: 6 }
+```
+
+- **Only what is known** is in `facts`: a field Stash leaves empty is left out.
+- **`bust.cups`:** A is 1, B 2, and so on; a band 4 inches over 32 counts 2 more cups. A guess is about a cup off on average, so show it as estimated, such as "about C".
+- **A guess never replaces measurements.** `guessed` says which you got; a plugin that fills in Stash's fields fills only empty ones.
+- **Guesses come from** their profile picture and up to 8 scene frames and images where they were recognised, read by *Update performer gallery* with **Visual search** on. Until then there's no `bust` for them.
+- It reads Stash and what the last update stored, without numpy or the ML server, so it answers at once. A performer who doesn't exist is a bad request.
 
 ---
 
