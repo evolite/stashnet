@@ -1,15 +1,17 @@
-"""Lookalikes: your performers, and people of your performer indexes, who look most like someone (the lookalikes mode):
-one of your performers, the person in a scene or an image, or in a picture a plugin sends. The face is compared by the
+"""Same type: your performers, and people of your performer indexes, who match someone best (the same_type mode): one
+of your performers, the person in a scene or an image, or in a picture a plugin sends. They needn't look alike: the
+face is one trait of several, and can be left out. The face is compared by the
 average in the people index, the rest by the fields in Stash, with breast size guessed from their pictures where no
 measurements are listed (stashnet_body).
 
 Hard facts come first: someone of another ethnicity, height, age or breast size is never compared further. Similarity
-(the face, then body, hair and eyes) ranks who is left. The user's own say on a pair (lookalikes_judge) overrides both:
-a pair said to look alike is always answered, one said not to never is.
+(the face, then body, hair and eyes) ranks who is left. The user's own say on a pair (same_type_judge) overrides both:
+a pair said to be the same type is always answered, one said not to never is.
 """
 
 import base64
 import collections
+import contextlib
 import datetime
 
 import json
@@ -23,7 +25,8 @@ import stashnet_gallery
 import stashnet_identify
 
 LIMIT = 24
-JUDGED = os.path.join("lookalikes", "judged.jsonl")  # in the data folder: {a, b, alike: true|false|null, at}, last say wins
+JUDGED = os.path.join("same_type", "judged.jsonl")  # in the data folder: {a, b, alike: true|false|null, at}, last say wins
+OLD_JUDGED = os.path.join("lookalikes", "judged.jsonl")  # where it was while the mode was called lookalikes
 
 # How alike two average faces are: 1 pair in 1,000 of one gender passes 0.29, 1 in 100 passes 0.21
 VERY, ALIKE, SAME_PERSON = 0.3, 0.2, 0.5
@@ -164,7 +167,7 @@ def judge(mine, theirs, face, by, used):
 
 
 class Someone:
-    """Who lookalikes are looked for: their row of the people index (None for a picture), each person's face score,
+    """Who the same type is looked for: their row of the people index (None for a picture), each person's face score,
     their traits, and for a picture which performer of yours it shows, when that's sure."""
 
     def __init__(self, row=None, scores=None, traits=None, performer=None, box=None):
@@ -187,7 +190,7 @@ def guess_size(root, store, image, box):
     try:
         return store.size_of(image, box)
     except Exception as e:
-        core.log("w", f"lookalikes: the body isn't compared: {e}")
+        core.log("w", f"same type: the body isn't compared: {e}")
         return None
 
 
@@ -234,8 +237,8 @@ def profiles(stash, ids=None):
 
 
 def performer_facts(conn, args):
-    """{item: a performer or her Stash link} -> {problem, performer, facts}: what Stash says of her, as lookalikes
-    gives it, with her breast size guessed from her pictures where Stash has no measurements. Reads Stash and what
+    """{item: a performer or her Stash link} -> {problem, performer, facts}: what Stash says of her, as same_type
+    compares them, with her breast size guessed from her pictures where Stash has no measurements. Reads Stash and what
     the last update stored; no ML."""
     item = core.parse_item(args.get("item"))
     pid = str(item.get("id") or "")
@@ -252,12 +255,12 @@ def request(args):
     item = core.parse_item(args.get("item"))
     used, limit = args.get("traits"), int(args.get("limit") or LIMIT)
     if not args.get("image") and (item.get("type") not in ("performer", "scene", "image") or not str(item.get("id") or "").isdigit()):
-        raise ValueError("lookalikes needs an item ({type: performer, scene or image, id}) or an image")
+        raise ValueError("same_type needs an item ({type: performer, scene or image, id}) or an image")
     if args.get("image") and item.get("type") == "performer":
-        raise ValueError("lookalikes takes a performer or an image, not both")
-    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "say with lookalikes_judge")):
+        raise ValueError("same_type takes a performer or an image, not both")
+    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "say with same_type_judge")):
         if gone in args:
-            raise ValueError(f"lookalikes no longer takes {gone}: {instead}")
+            raise ValueError(f"same_type doesn't take {gone}: {instead}")
     used = ["face", *TRAITS] if used is None else [str(t) for t in used]
     unknown = set(used) - {"face", *TRAITS}
     if unknown:
@@ -269,7 +272,7 @@ def request(args):
 
 
 def by_profile(args):
-    """Whether lookalikes compares only what Stash says about a performer, which needs no feature: no face asked for."""
+    """Whether same_type compares only what Stash says about a performer, which needs no feature: no face asked for."""
     used = args.get("traits")
     return (used is not None and "face" not in used and not args.get("image")
             and core.parse_item(args.get("item")).get("type") == "performer")
@@ -279,11 +282,22 @@ def pair(a, b):
     return "|".join(sorted((str(a), str(b)), key=lambda x: (len(x), x)))
 
 
+def judged_file(root):
+    """The user's says, moved from where they were while the mode was called lookalikes (a folder backups leave out)."""
+    path, old = os.path.join(root, JUDGED), os.path.join(root, OLD_JUDGED)
+    if not os.path.exists(path) and os.path.exists(old):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.replace(old, path)
+        with contextlib.suppress(OSError):
+            os.rmdir(os.path.dirname(old))
+    return path
+
+
 def judged(root):
-    """{"<id>|<id>": True (they look alike) or False (they don't)}: the user's last say on each pair."""
+    """{"<id>|<id>": True (the same type) or False (not)}: the user's last say on each pair."""
     said = {}
     try:
-        with open(os.path.join(root, JUDGED)) as f:
+        with open(judged_file(root)) as f:
             for line in f:
                 try:
                     row = json.loads(line)
@@ -307,18 +321,19 @@ def judge_pairs(conn, args):
         a, b = (str((given or {}).get(k) or "") for k in ("a", "b"))
         alike = (given or {}).get("alike")
         if not (a.isdigit() and b.isdigit()) or a == b or alike not in (True, False, None):
-            raise ValueError("lookalikes_judge takes pairs: [{a: performer id, b: performer id, alike: true, false or null}]")
+            raise ValueError("same_type_judge takes pairs: [{a: performer id, b: performer id, alike: true, false or null}]")
         rows.append({"a": a, "b": b, "alike": alike, "at": round(datetime.datetime.now().timestamp())})
     root = core.data_dir(conn)
     if rows:
-        os.makedirs(os.path.join(root, os.path.dirname(JUDGED)), exist_ok=True)
-        with open(os.path.join(root, JUDGED), "a") as f:
+        path = judged_file(root)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a") as f:
             filelock.lock(f)
             f.writelines(json.dumps(row) + "\n" for row in rows)
     return {"judged": len(judged(root))}
 
 
-def lookalikes(conn, args):
+def same_type(conn, args):
     """{item | image, traits?, genders?, limit?} -> {problem, performer, box, performers: [{id, score, same, judged,
     why: [{trait, match, ...}]}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
     what Stash says ranks them. Asks the ML server only for a picture, a scene or an image."""
@@ -383,7 +398,7 @@ def lookalikes(conn, args):
 
 
 def default_genders(index, someone):
-    """The gender of the performer lookalikes are looked for, else the Suggest genders setting."""
+    """The gender of the performer the same type is looked for, else the Suggest genders setting."""
     row = next((row for row, local_id in index.local.items() if str(local_id) == someone.performer), None)
     gender = index.person(row).get("gender") if row is not None else None
     return {gender} if gender else core.SUGGEST_GENDERS

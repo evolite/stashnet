@@ -7,7 +7,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 ## Use it
 
 1. Check the box at the top. It says **No issues**, or lists what's wrong with a button to [the StashNet page](../features/stashnet-page.md).
-2. Choose a feature: **Identify**, **Lookalikes**, **Search**, **Similar**, **Duplicates** or **Text**. Where a feature can be asked more than one way, choose how under **Input**.
+2. Choose a feature: **Identify**, **Same type**, **Search**, **Similar**, **Duplicates** or **Text**. Where a feature can be asked more than one way, choose how under **Input**.
 3. Keep the ready-made input, or choose your own.
 4. Press **Run**.
 
@@ -16,7 +16,7 @@ The playground runs every StashNet feature on your own library and shows the ans
 | Feature | Ask | Ready-made input | Your own input |
 |---|---|---|---|
 | **Identify** | | Your newest scene, image or performer | A scene, image or performer. For a performer, their profile picture is sent. A handle read on screen shows next to the performer it names. |
-| **Lookalikes** | **Lookalikes** | Your newest performer | A performer, scene or image: who matches them, in your library and in your performer indexes, and how well in each trait. |
+| **Same type** | **Same type** | Your newest performer | A performer, scene or image: who matches them, in your library and in your performer indexes, and how well in each trait. |
 | | **Facts** | Your newest performer | A performer: what is known of them, with their breast size as a US size, guessed where Stash has no measurements. |
 | **Search** | | `outdoors` | Your own words. Untick **Scenes**, **Images** or **Markers** to leave them out. |
 | **Similar** | **Similar** | Your newest scene, image or marker | A scene, image or marker. |

@@ -107,9 +107,9 @@ With **On**:
 - **Suggest genders** limits the genders, by each performer's gender in Stash.
 - **Match threshold** higher: fewer, surer suggestions ([Configuration](../getting-started/configuration.md#choosing-a-match-threshold)).
 
-## Lookalikes
+## Same type
 
-Finds who looks most like one of your performers, or like the person in a scene, an image or a picture: in your library, and by face in your [performer indexes](#your-own-indexes).
+Finds who matches one of your performers best, or the person in a scene, an image or a picture: in your library, and by face in your [performer indexes](#your-own-indexes). They needn't look alike: the face is one trait, and can be left out. Each trait they share says how well it matches, such as 87 % for breast size.
 
 - **Hard facts first:** ethnicity, height, age and breast size have to match: the same ethnicity, within 8 cm, 8 years and 2 cups. Anyone else isn't compared, however alike the face. They come from your performers' fields in Stash; someone with a fact missing stays in while at least half are known.
 - **Then similarity:** the face ranks who is left; body, hair, eyes and fake or natural move them up or down.
@@ -119,7 +119,7 @@ Finds who looks most like one of your performers, or like the person in a scene,
 - **A picture of someone who isn't in your Stash** is compared by face and breast size only.
 - Two performers whose faces score about 0.5 or more may be one person added twice.
 
-**Try it:** [Playground](../developers/playground.md) → **Lookalikes**. API: [`lookalikes`](../developers/plugin-api.md#lookalikes).
+**Try it:** [Playground](../developers/playground.md) → **Same type**. API: [`same_type`](../developers/plugin-api.md#same_type), and [`facts`](../developers/plugin-api.md#facts) for what is known of one performer.
 
 ## Your own indexes
 

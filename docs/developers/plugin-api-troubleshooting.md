@@ -4,7 +4,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 ## `problem` values
 
-`identify`, `lookalikes`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
+`identify`, `same_type`, `search`, `similar`, `for_you`, `duplicates`, `studio` and `text` return `problem`, `null` when there is an answer. `health` gives it per feature: `faces.problem` and `search.problem`.
 
 | Value | From | Meaning |
 |---|---|---|
@@ -13,15 +13,15 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `faces_model` | `health` with `checks: true`, `identify` | The ML server can't run the face model. |
 | `search_model` | `health` with `checks: true`, `search`, `similar` | The ML server can't run the search model. |
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
-| `gallery_empty` | `health`, `identify`, `lookalikes` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
-| `not_learned` | `lookalikes` | This performer's face isn't known yet. Give them a clear profile picture or add them to scenes, then run *Update performer gallery*. |
+| `gallery_empty` | `health`, `identify`, `same_type` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
+| `not_learned` | `same_type` | This performer's face isn't known yet. Give them a clear profile picture or add them to scenes, then run *Update performer gallery*. |
 | `index_empty` | `health`, `search`, `similar`, `for_you`, `review_next`, `review_suggest`, `duplicates`, `studio` | Nothing indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
-| `no_face` | `lookalikes` | No face is clear enough in the picture, scene or image. |
-| `faces_off` | `identify`, `lookalikes` | **Performers** is off. Empty answer. |
+| `no_face` | `same_type` | No face is clear enough in the picture, scene or image. |
+| `faces_off` | `identify`, `same_type` | **Performers** is off. Empty answer. |
 | `unknown_tag` | `review_next`, `review_answer` | No tag by that name or alias in Stash. |
 | `too_few` | `review_next`, `review_answer` | Fewer than 10 scenes, markers and images with the tag are in the search index. Review a tag with more content, or run *Update search index* if you just tagged them. |
 | `no_examples` | `review_next`, `review_answer` | No indexed scene, marker or image carries the tag, so there is nothing to learn from. Tag some items (or add markers) first. |
@@ -44,6 +44,6 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 
 A GraphQL error means the request was wrong, or something broke.
 
-- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; `lookalikes` with neither an item nor an `image`, or an unknown `by` or trait; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
+- **Wrong request:** unknown mode; unknown value in `types`, `of`, `against` or `which`; `studio` or `text` with a marker; `text` with an empty `query`, or `names` other than `studio` and `performer`; `identify` with neither `image` nor `item`; `same_type` with neither an item nor an `image`, or an unknown `by` or trait; unknown gender; `add_index` without a known `source` or an http(s) `url`; `remove_index` with a `site` or `catalog` that isn't listed.
 - **Something broke:** `update_faces`, `update_search` and `update_text` fail when Immich ML isn't reachable or numpy can't be installed. `update_text` also fails when the OCR model doesn't run or 20 items in a row fail.
 - `health` keeps the reason as that feature's `task_error` (`search.ocr.task_error` for `update_text`).

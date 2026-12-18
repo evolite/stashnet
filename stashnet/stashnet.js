@@ -1684,7 +1684,7 @@
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
-    Lookalikes: { mode: "lookalikes", types: ["performer", "scene", "image"], docs: "features/performers/#lookalikes" },
+    "Same type": { mode: "same_type", types: ["performer", "scene", "image"], docs: "features/performers/#same-type" },
     Facts: { mode: "facts", types: ["performer"], docs: "developers/plugin-api/#facts" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
@@ -1697,7 +1697,7 @@
   };
   // one tab per feature; a feature that answers more than one way gets a choice of what to ask, first the main one
   const AREAS = {
-    Identify: ["Identify"], Lookalikes: ["Lookalikes", "Facts"], Search: ["Search"],
+    Identify: ["Identify"], "Same type": ["Same type", "Facts"], Search: ["Search"],
     Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio", "Unmatched"],
   };
   const areaOf = (test) => Object.keys(AREAS).find((feature) => AREAS[feature].includes(test));
@@ -1800,12 +1800,12 @@
     if (mode === "duplicates") {
       return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
-    if (picked.type === "performer" && !["lookalikes", "facts"].includes(mode)) {
+    if (picked.type === "performer" && !["same_type", "facts"].includes(mode)) {
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(["similar", "lookalikes"].includes(mode) && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+    return { call: { mode, item, ...(["similar", "same_type"].includes(mode) && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
   }
 
   // what a picker and a result need of an item
@@ -1962,8 +1962,8 @@
     })));
   }
 
-  // lookalikes: yours, then people from the performer indexes
-  function lookalikesPreview({ performers, others }, found) {
+  // same type: yours, then people from the performer indexes
+  function sameTypePreview({ performers, others }, found) {
     if (!performers.length && !others.length) return nothing("Nobody looks that much alike");
     return h(React.Fragment, null,
       h("div", { className: "stashnet-grid" },
@@ -1988,7 +1988,7 @@
   function Preview({ result, found, mode }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
     if (mode === "facts") return factsPreview(result);
-    if (mode === "lookalikes") return lookalikesPreview(result, found);
+    if (mode === "same_type") return sameTypePreview(result, found);
     if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);

@@ -35,7 +35,7 @@ API = 4  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
-                "overlays", "react", "forget_taste", "backup", "backups", "restore", "lookalikes", "lookalikes_judge", "facts", "review_next", "review_answer",
+                "overlays", "react", "forget_taste", "backup", "backups", "restore", "same_type", "same_type_judge", "facts", "review_next", "review_answer",
                 "review_status", "review_suggest"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST

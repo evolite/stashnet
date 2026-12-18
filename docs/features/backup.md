@@ -31,7 +31,8 @@ Only StashNet's own data about your library. Your media and Stash itself stay wh
 | Search index and read text | Your videos and images |
 | Performer gallery, faces from your folder included | Stash's database: scenes, performers, tags, markers (use Stash's own backup and export) |
 | What For you has learned you like | Performer indexes you added: only the list, they download again |
-| StashNet's settings | Look-alikes, duplicate groups, caches: StashNet makes them again |
+| Your say on which performers are the same type | Similar-clip pairs, duplicate groups, guessed breast sizes, caches: StashNet makes them again |
+| StashNet's settings | |
 
 Neither your media nor the ML server is needed to back up: each file's fingerprint comes from Stash's database.
 

@@ -9,13 +9,13 @@
       "args": "#/$defs/IdentifyArgs",
       "answer": "#/$defs/IdentifyAnswer"
     },
-    "lookalikes": {
-      "args": "#/$defs/LookalikesArgs",
-      "answer": "#/$defs/LookalikesAnswer"
+    "same_type": {
+      "args": "#/$defs/SameTypeArgs",
+      "answer": "#/$defs/SameTypeAnswer"
     },
-    "lookalikes_judge": {
-      "args": "#/$defs/LookalikesJudgeArgs",
-      "answer": "#/$defs/LookalikesJudgeAnswer"
+    "same_type_judge": {
+      "args": "#/$defs/SameTypeJudgeArgs",
+      "answer": "#/$defs/SameTypeJudgeAnswer"
     },
     "search": {
       "args": "#/$defs/SearchArgs",
@@ -131,7 +131,7 @@
       "$ref": "#/$defs/IdentifyArgs"
     },
     {
-      "$ref": "#/$defs/LookalikesArgs"
+      "$ref": "#/$defs/SameTypeArgs"
     },
     {
       "$ref": "#/$defs/SearchArgs"
@@ -637,11 +637,11 @@
         "faces"
       ]
     },
-    "LookalikesArgs": {
+    "SameTypeArgs": {
       "type": "object",
       "properties": {
         "mode": {
-          "const": "lookalikes"
+          "const": "same_type"
         },
         "item": {
           "anyOf": [
@@ -720,7 +720,7 @@
         "mode"
       ]
     },
-    "LookalikesAnswer": {
+    "SameTypeAnswer": {
       "type": "object",
       "properties": {
         "problem": {
@@ -762,7 +762,7 @@
               },
               "judged": {
                 "type": "boolean",
-                "description": "The user said they look alike (lookalikes_judge), so they're answered whatever the rest says; those said not to never are."
+                "description": "The user said they look alike (same_type_judge), so they're answered whatever the rest says; those said not to never are."
               },
               "why": {
                 "type": "array",
@@ -877,11 +877,11 @@
         "others"
       ]
     },
-    "LookalikesJudgeArgs": {
+    "SameTypeJudgeArgs": {
       "type": "object",
       "properties": {
         "mode": {
-          "const": "lookalikes_judge"
+          "const": "same_type_judge"
         },
         "pairs": {
           "type": "array",
@@ -917,7 +917,7 @@
         "pairs"
       ]
     },
-    "LookalikesJudgeAnswer": {
+    "SameTypeJudgeAnswer": {
       "type": "object",
       "properties": {
         "judged": {
