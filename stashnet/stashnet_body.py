@@ -278,10 +278,13 @@ def frame_picture(stash, item):
         return None
     path, at = frames[int(index)]
     if isinstance(at, core.PreviewAt):
-        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
-            f.write(stash.get(path))
-            f.flush()
+        f = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)  # closed first: Windows can't open it twice
+        try:
+            with f:
+                f.write(stash.get(path))
             return stashnet_frames.extract_frame(f.name, round(stashnet_frames.video_length(f.name) * at, 2))
+        finally:
+            os.remove(f.name)
     if path.startswith(("http://", "https://")):
         return stashnet_frames.as_picture(stash.get(path))
     return stashnet_frames.extract_frame(path, at)
