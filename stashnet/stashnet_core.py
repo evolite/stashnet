@@ -440,6 +440,22 @@ def urlopen(request, timeout):
     return urllib.request.urlopen(request, timeout=timeout)
 
 
+def without_gone(ask, ids):
+    """ask(ids), leaving out each id Stash says is gone: it refuses a whole list for one deleted item
+    ('image with id 14868 not found'), and the stored ones can be older than Stash's."""
+    ids = list(ids)
+    while True:
+        try:
+            return ask(ids)
+        except RuntimeError as e:
+            gone = re.search(r"with id (\d+) not found", str(e))
+            if not gone or gone.group(1) not in map(str, ids):
+                raise
+            ids = [i for i in ids if str(i) != gone.group(1)]
+            if not ids:
+                return []  # all gone; an empty list would ask for every item
+
+
 class Stash:
     def __init__(self, conn):
         self.base = f"{conn.get('Scheme', 'http')}://localhost:{conn.get('Port', 9999)}"
@@ -508,7 +524,8 @@ class Stash:
         field, key, _, _ = STREAMS[kind]
         query = f"query($ids: [ID!]) {{ {field}(ids: $ids, filter: {{per_page: -1}}) {{ {key} {{ id {fields} }} }} }}"
         for at in range(0, len(ids), PAGE_SIZE):
-            rows = self.ask(query, {"ids": [str(i) for i in ids[at:at + PAGE_SIZE]]})[field][key]
+            rows = without_gone(lambda part: self.ask(query, {"ids": part})[field][key],
+                                     [str(i) for i in ids[at:at + PAGE_SIZE]])
             if rows:
                 yield rows
 
@@ -594,11 +611,15 @@ class Stash:
         asked = [kind for kind in lists if ids is None or ids[kind]]  # an empty id list would be every item
         if not asked:
             return {}
-        data = self.query("{ %s }" % " ".join(
-            "%s(%sfilter: {per_page: -1}) { %ss { id studio { id } } }"
-            % (lists[kind], "" if ids is None else f"{kind}_ids: {json.dumps(ids[kind])}, ", kind) for kind in asked))
-        return {f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None
-                for kind in asked for row in data[lists[kind]][kind + "s"]}
+        out = {}
+        for kind in asked:
+            def rows(part, kind=kind):
+                where = "" if part is None else f"{kind}_ids: {json.dumps(part)}, "
+                return self.query("{ %s(%sfilter: {per_page: -1}) { %ss { id studio { id } } } }"
+                                  % (lists[kind], where, kind))[lists[kind]][kind + "s"]
+            found = rows(None) if ids is None else without_gone(rows, ids[kind])
+            out.update({f"{kind}:{row['id']}": str(row["studio"]["id"]) if row.get("studio") else None for row in found})
+        return out
 
     def performers_stamp(self):
         """(count, latest updated_at) of the performers: changes when one is added, changed or deleted."""

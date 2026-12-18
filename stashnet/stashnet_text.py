@@ -626,6 +626,7 @@ def short_lines(texts):
 
 
 SPELLING_ITEMS = 2  # a spelling of text in fewer items isn't grouped: one-off misreads are many
+CUT_SHARE = 0.4  # a performer's handle cut off keeps this much of it at least
 SPELLING_KEY = 5  # forms of a key shorter than this group nothing: 'kitten' and 'kitty' would meet at 'kitt'
 
 
@@ -660,8 +661,10 @@ def unmatched(items, studios, performers, hosts, min_items=5):
 
 def _cut_handle(key, performers):
     """Whether `key` is the start or the end of a performer's handle or name (of `performers`), as a watermark cut
-    off reads: 'mhardco' of 'rmhardco', 'kuray' of 'katekuray', 'kitten' and 'mathema' of 'mathemakitten'."""
-    return len(key) >= MIN_KEY and any(h != key and (h.startswith(key) or h.endswith(key)) for h in performers)
+    off reads: 'mhardco' of 'rmhardco', 'kuray' of 'katekuray', 'kitten' and 'mathema' of 'mathemakitten'. A piece
+    under CUT_SHARE of the handle isn't: 'network' of 'bellanoir2026nvgnetwork' is a word of its own."""
+    return len(key) >= MIN_KEY and any(h != key and len(key) >= CUT_SHARE * len(h) and (h.startswith(key) or h.endswith(key))
+                                       for h in performers)
 
 
 def _misread_host(key, names):
