@@ -17,13 +17,13 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
-  same_type   {item: {type: performer|scene|image, id, at?} or image: base64, traits?: [face, ethnicity, height, age,
-            bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, box, performers: [{id, score, same,
-            why: [{trait, match: 0 to 1, ...}]}], others: [a match as identify's, with same]}: who matches this
-            person best, by face, ethnicity, height, age, breast size and body: of your performers, and of the people
-            of your performer indexes who aren't in your Stash. Asks the ML server only for a picture or an item
-  facts     {item: {type: performer, id} or their Stash link} -> {problem, performer, facts}: what Stash says of
-            them as same_type compares them, breast size guessed from their pictures where Stash has no measurements
+  performer {item: {type: performer|scene|image, id, at?} or its Stash link, or image: base64, traits?: [face,
+            ethnicity, height, age, bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, box, facts,
+            matches: [{id, score, same, why: [{trait, match: 0 to 1, ...}]}], others: [a match as identify's, with
+            same]}: what is known of someone (breast size as a US size, guessed from their pictures where Stash has no
+            measurements), and who matches them best by face, ethnicity, height, age, breast size and body: of your
+            performers, and of the people of your performer indexes who aren't in your Stash. limit 0: only the facts,
+            which for a performer reads Stash alone. Asks the ML server only for a picture or an item
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
@@ -68,7 +68,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
-run), gallery_empty, not_learned (same_type of a performer without a face known), no_face (same_type of a picture without one), index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
 (catalogs), not_removable (remove_index).
 """
@@ -92,7 +92,7 @@ import stashnet_checks  # noqa: E402
 import stashnet_backup  # noqa: E402
 import stashnet_learning  # noqa: E402
 import stashnet_identify  # noqa: E402
-import stashnet_same_type  # noqa: E402
+import stashnet_performer  # noqa: E402
 import stashnet_taste  # noqa: E402
 import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
@@ -303,7 +303,7 @@ def apply_features(root):
 
 
 PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched")  # take offset and answer a total
-FEATURE_MODES = {"identify": ("faces", "faces_off"), "same_type": ("faces", "faces_off"),
+FEATURE_MODES = {"identify": ("faces", "faces_off"), "performer": ("faces", "faces_off"),
                  "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "review_next": ("search", "search_off"), "review_answer": ("search", "search_off"),
@@ -328,7 +328,7 @@ def not_set_up(root, mode):
 def feature_off(root, mode, args=None):
     """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
     feature, problem = FEATURE_MODES.get(mode, (None, None))
-    if mode == "same_type" and stashnet_same_type.by_profile(args or {}):
+    if mode == "performer" and stashnet_performer.by_profile(args or {}):
         return None  # compares what Stash says
     if feature == "faces" and core.learning(root) == "off":
         return problem
@@ -344,7 +344,7 @@ def without_numpy(mode, args):
 
 def empty_answer(mode, args, problem):
     """A mode's answer with nothing in it and why (`problem`); a task has none, so it fails and Stash says why."""
-    empty = {"identify": ("faces",), "same_type": ("performers", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
+    empty = {"identify": ("faces",), "performer": ("matches", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",), "unmatched": ("items",),
              "review_next": ("items",), "review_answer": (), "review_status": (), "review_suggest": ("tags",)}
@@ -352,7 +352,7 @@ def empty_answer(mode, args, problem):
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "same_type": {"performer": None, "box": None}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "performer": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -392,8 +392,8 @@ def answer(conn, args):
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn, args["hookContext"])}))
             return
-        if mode == "facts":  # before numpy: Stash and stored guesses only
-            print(json.dumps({"output": stashnet_same_type.performer_facts(conn, args)}))
+        if mode == "performer" and stashnet_performer.facts_only(args):  # before numpy: Stash and stored guesses only
+            print(json.dumps({"output": stashnet_performer.performer(conn, args)}))
             return
         if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
             print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))
@@ -405,7 +405,7 @@ def answer(conn, args):
             print(json.dumps({"output": {"deferred": True}}))
             return
         handlers = {"identify": lambda: stashnet_identify.identify(conn, args),
-                    "same_type": lambda: stashnet_same_type.same_type(conn, args),
+                    "performer": lambda: stashnet_performer.performer(conn, args),
                     "update_faces": lambda: run_task(conn, mode, lambda c: stashnet_learning.refresh(c, bool(args.get("auto")))),
                     "health": lambda: stashnet_checks.health(conn, args),
                     "update_search": lambda: run_task(conn, mode, lambda c: stashnet_indexing.build_search(c, bool(args.get("auto")))),

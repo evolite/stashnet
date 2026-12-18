@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `same_type`, `facts`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `performer`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -157,16 +157,17 @@ Suggests performers for a frame, image or scene. Send `image`, `item` or both.
 - `local: false`: not in Stash yet. `stash_ids`, `name` and `image_url` let you create it.
 - An unknown gender in `genders` is a GraphQL error.
 
-## same_type
+## performer
 
-Who matches someone best ([Same type](../features/performers.md#same-type)): one of the user's performers, the person in a scene or an image, or in a picture you send. It compares the face, ethnicity, height, age, breast size and body. They needn't look alike: the face is one trait, and can be left out.
+What is known of someone, and who matches them best ([Same Type](../features/performers.md#same-type)): one of the user's performers, the person in a scene or an image, or in a picture you send. It compares the face, ethnicity, height, age, breast size and body. They needn't look alike: the face is one trait, and can be left out.
 
 ```js
-await ask({ mode: 'same_type', item: { type: 'performer', id: '12' } });
-await ask({ mode: 'same_type', item: 'http://localhost:9999/performers/12' });   // or their Stash link
-await ask({ mode: 'same_type', item: { type: 'scene', id: '123', at: 312 } });   // the person around 5:12
-await ask({ mode: 'same_type', image: base64 });                                 // the largest face in a picture
-await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['height', 'hair'] });  // without the face
+await ask({ mode: 'performer', item: { type: 'performer', id: '12' } });
+await ask({ mode: 'performer', item: 'http://localhost:9999/performers/12' });   // or their Stash link
+await ask({ mode: 'performer', item: { type: 'scene', id: '123', at: 312 } });   // the person around 5:12
+await ask({ mode: 'performer', image: base64 });                                 // the largest face in a picture
+await ask({ mode: 'performer', item: { type: 'performer', id: '12' }, traits: ['height', 'hair'] });  // without the face
+await ask({ mode: 'performer', item: { type: 'performer', id: '12' }, limit: 0 });  // only the facts, at once
 ```
 
 **Arguments**
@@ -177,7 +178,7 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
 | `image` | one of these | Base64 picture: its largest face. With a scene or image as `item` too, that face is followed through its frames, which is surer. |
 | `traits` | optional | What counts: `face`, and the hard facts `ethnicity`, `height`, `age`, `bust`, then `body`, `hair`, `eyes`, `fake`. Default all. Without `face`, what Stash says ranks them, which works for a performer with **Performers** off. |
 | `genders` | optional | As for [`identify`](#identify); `[]` is everyone. Default: the performer's own gender, else the **Suggest genders** setting. |
-| `limit` | optional | Most `performers`, and most `others`, default 24. |
+| `limit` | optional | Most `matches`, and most `others`, default 24. `0`: only the facts. For a performer that reads Stash and what the last update stored, without numpy or the ML server, so it answers at once, also with **Performers** off. |
 
 **Response**
 
@@ -186,7 +187,12 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
   problem,            // null, or see Troubleshooting: not_learned, no_face
   performer,          // the performer asked about, or the one the picture surely shows; else null
   box,                // for a picture, scene or image: where the face looked at is, [x1, y1, x2, y2]; null for a performer
-  performers: [       // in the user's Stash, best match first; often a handful, sometimes none
+  facts: {            // what is known of them
+    ethnicity: 'latin', height: 160, age: 26, hair: 'brunette', eyes: 'brown', fake: 'natural',
+    bust: { cups: 7, cup: 'DDD', band: 34, guessed: false },   // their measurements in Stash, as a US size
+    body: [39, 24, 35],                                        // bust, waist, hips in inches
+  },                  // without measurements:  bust: { cups: 3.4, cup: 'C', guessed: true, pictures: 6 }
+  matches: [          // in the user's Stash, best match first; often a handful, sometimes none
     { id, score, same, why: [            // every trait they share at least partly; match is 0 to 1
       { trait: 'face', match: 0.83 },
       { trait: 'height', apart: -3, match: 1 },            // 3 cm shorter
@@ -201,55 +207,28 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
 }
 ```
 
-- **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
-- **`others`** are compared by face alone: an index doesn't hold their facts.
-- **`score`** orders them, 0 to 1, by what you asked for.
-- **`same`:** possibly the same person (a face of 0.5 or more). These come first.
-- **`why`** names each trait they share at least partly, for you to word, such as "similar breast size (86 %)":
-    - **`match`**, 0 to 1: how close they are in it. For `face` it's how alike the faces are, named from 0.43 and very similar from 0.71, and only with `face` in `traits`. A trait that must be the same (`ethnicity`, `hair`, `eyes`, `fake`) is 1 and gives its `value`.
-    - **`apart`:** theirs minus this person's, in cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` the inches between their bust, waist and hips on average.
-- **What is known of the person asked about:** ask [`facts`](#facts).
-- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#same-type)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six. Right after StashNet is updated, `pictures` may be missing until *Update performer gallery* runs.
-- **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
-- It asks the ML server only for a scene, an image or a picture.
+**Facts**
 
----
-
-## facts
-
-What is known of one performer, as [`same_type`](#same_type) compares them: what Stash says of them, with their breast size guessed from their pictures when Stash has no measurements.
-
-```js
-await ask({ mode: 'facts', item: 'http://localhost:9999/performers/12' });
-await ask({ mode: 'facts', item: { type: 'performer', id: '12' } });
-```
-
-| Argument | Required | Meaning |
-|---|---|---|
-| `item` | yes | `{type: 'performer', id}`, or their Stash link. |
-
-**Response**
-
-```js
-{
-  problem: null,
-  performer: '12',
-  facts: {
-    ethnicity: 'latin', height: 160, age: 26, hair: 'brunette', eyes: 'brown', fake: 'natural',
-    bust: { cups: 7, cup: 'DDD', band: 34, guessed: false },     // their measurements in Stash, as a US size
-    body: [39, 24, 35],                    // bust, waist, hips in inches
-  },
-}
-// without measurements:  bust: { cups: 3.4, cup: 'C', guessed: true, pictures: 6 }
-```
-
-- **Only what is known** is in `facts`: a field Stash leaves empty is left out.
+- **Only what is known** is in `facts`: a field Stash leaves empty is left out. A picture of someone who isn't one of the user's performers has only a guessed `bust`, if any.
 - **`bust.cup` and `band`** are the standard US size to show, whatever form Stash has it in: 75E is `band: 34, cup: 'DD'`. Cups run AA, A, B, C, D, DD, DDD, G, H, I, J, K.
 - **A guess has no `band`:** pictures can't tell it. Its `cup` is the size at a 32 band, and it's about a cup off on average, so show it as estimated, such as "about C".
 - **`bust.cups`** is the size as one number, for comparing: A is 1, B 2, and so on, with a band 4 inches over 32 counting 2 more.
 - **A guess never replaces measurements.** `guessed` says which you got; a plugin that fills in Stash's fields fills only empty ones.
-- **Guesses come from** their profile picture and up to 8 scene frames and images where they were recognised, read by *Update performer gallery* with **Visual search** on. Until then there's no `bust` for them.
-- It reads Stash and what the last update stored, without numpy or the ML server, so it answers at once. A performer who doesn't exist is a bad request.
+- **Guesses come from** their profile picture and up to 8 scene frames and images where they were recognised, read by *Update performer gallery* with **Visual search** on. Until then there's no `bust` for them. Right after StashNet is updated, `pictures` may be missing until that update runs.
+
+**Matches**
+
+- **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
+- **`others`** are compared by face alone: an index doesn't hold their facts.
+- **`score`** orders them, 0 to 1, by what you asked for.
+- **`same`:** possibly the same person (a face of 0.5 or more). These come first.
+- **`why`** names each trait they share at least partly, for you to word, such as "cup size matches (86%)":
+    - **`match`**, 0 to 1: how close they are in it. For `face` it's how alike the faces are, named from 0.43 and very similar from 0.71, and only with `face` in `traits`. A trait that must be the same (`ethnicity`, `hair`, `eyes`, `fake`) is 1 and gives its `value`.
+    - **`apart`:** theirs minus this person's, in cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` the inches between their bust, waist and hips on average.
+    - **`guessed`:** one of the two has no measurements, so breast size is guessed ([how well](../features/performers.md#same-type)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six.
+- **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
+- It asks the ML server only for a scene, an image or a picture.
+- A performer who doesn't exist is a bad request.
 
 ---
 

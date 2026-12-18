@@ -1,5 +1,6 @@
-"""Same type: your performers, and people of your performer indexes, who match someone best (the same_type mode): one
-of your performers, the person in a scene or an image, or in a picture a plugin sends. They needn't look alike: the
+"""The performer mode: what is known of someone, and who matches them best (Same type): your performers, and people of
+your performer indexes. Someone is one of your performers, the person in a scene or an image, or in a picture a plugin
+sends. They needn't look alike: the
 face is one trait of several, and can be left out. The face is compared by the average in the people index, the rest by the fields in Stash, with breast size guessed from their pictures where no
 measurements are listed (stashnet_body).
 
@@ -157,7 +158,7 @@ def judge(mine, theirs, face, by, used):
 
 
 class Someone:
-    """Who the same type is looked for: their row of the people index (None for a picture), each person's face score,
+    """Who matches are looked for: their row of the people index (None for a picture), each person's face score,
     their traits, and for a picture which performer of yours it shows, when that's sure."""
 
     def __init__(self, row=None, scores=None, traits=None, performer=None, box=None):
@@ -180,7 +181,7 @@ def guess_size(root, store, image, box):
     try:
         return store.size_of(image, box)
     except Exception as e:
-        core.log("w", f"same type: the body isn't compared: {e}")
+        core.log("w", f"performer: the body isn't compared: {e}")
         return None
 
 
@@ -226,62 +227,66 @@ def profiles(stash, ids=None):
             "findPerformers"]["performers"]}
 
 
-def performer_facts(conn, args):
-    """{item: a performer or her Stash link} -> {problem, performer, facts}: what Stash says of her, as same_type
-    compares them, with her breast size guessed from her pictures where Stash has no measurements. Reads Stash and what
-    the last update stored; no ML."""
-    item = core.parse_item(args.get("item"))
-    pid = str(item.get("id") or "")
-    if item.get("type") != "performer" or not pid.isdigit():
-        raise ValueError("facts needs a performer: {type: performer, id} or their Stash link")
-    found = profiles(core.Stash(conn), [pid]).get(pid)
-    if found is None:
-        raise ValueError(f"facts: there is no performer {pid}")
-    return {"problem": None, "performer": pid, "facts": facts(traits_of(found, body.Body(core.data_dir(conn)).guesses()))}
-
-
 def request(args):
     """The checked arguments: (item, by: both or profile, traits but the face, genders or None, limit)."""
     item = core.parse_item(args.get("item"))
-    used, limit = args.get("traits"), int(args.get("limit") or LIMIT)
+    used = args.get("traits")
+    limit = LIMIT if args.get("limit") is None else int(args["limit"])
     if not args.get("image") and (item.get("type") not in ("performer", "scene", "image") or not str(item.get("id") or "").isdigit()):
-        raise ValueError("same_type needs an item ({type: performer, scene or image, id}) or an image")
+        raise ValueError("performer needs an item ({type: performer, scene or image, id}, or its Stash link) or an image")
     if args.get("image") and item.get("type") == "performer":
-        raise ValueError("same_type takes a performer or an image, not both")
-    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "it's gone: a plugin keeps the user's says itself")):
+        raise ValueError("performer takes a performer or an image, not both")
+    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "a plugin keeps the user's says itself")):
         if gone in args:
-            raise ValueError(f"same_type doesn't take {gone}: {instead}")
+            raise ValueError(f"performer doesn't take {gone}: {instead}")
     used = ["face", *TRAITS] if used is None else [str(t) for t in used]
     unknown = set(used) - {"face", *TRAITS}
     if unknown:
         raise ValueError(f"unknown traits {', '.join(sorted(unknown))}: use face, {', '.join(TRAITS)}")
-    if limit < 1:
-        raise ValueError("limit is at least 1")
+    if limit < 0:
+        raise ValueError("limit is 0 (only the facts) or more")
     genders = core.parse_genders(args["genders"]) if args.get("genders") is not None else None
     return item, "both" if "face" in used else "profile", [t for t in TRAITS if t in used], genders, limit
 
 
+def of_performer(args):
+    return not args.get("image") and core.parse_item(args.get("item")).get("type") == "performer"
+
+
+def facts_only(args):
+    """Whether only a performer's facts are asked for (limit 0): Stash and the stored guesses, no numpy, no ML."""
+    return of_performer(args) and args.get("limit") is not None and str(args["limit"]) == "0"
+
+
 def by_profile(args):
-    """Whether same_type compares only what Stash says about a performer, which needs no feature: no face asked for."""
+    """Whether performer compares only what Stash says, which needs no feature: facts only, or no face asked for."""
     used = args.get("traits")
-    return (used is not None and "face" not in used and not args.get("image")
-            and core.parse_item(args.get("item")).get("type") == "performer")
+    return of_performer(args) and (facts_only(args) or (used is not None and "face" not in used))
 
 
-def same_type(conn, args):
-    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, performers: [{id, score, same,
-    why: [{trait, match, ...}]}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
-    what Stash says ranks them. Asks the ML server only for a picture, a scene or an image."""
+def performer(conn, args):
+    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, facts, matches: [{id, score, same, why:
+    [{trait, match, ...}]}], others: [a match as identify's, with same]}: what is known of someone, and who matches
+    them best, best first. Someone is a performer, or the clearest face of a scene, an image or a picture. Without
+    `face` in traits what Stash says ranks them; with limit 0 only the facts are answered. Asks the ML server only for
+    a picture, a scene or an image."""
     item, by, used, genders, limit = request(args)
     root = core.data_dir(conn)
     stash, store = core.Stash(conn), body.Body(root)
-    mine = str(item["id"]) if item.get("type") == "performer" else None
+    guesses = store.guesses()
+    mine, shown = (str(item["id"]), None) if item.get("type") == "performer" else (None, None)
+    if mine:
+        shown = profiles(stash, [mine]).get(mine)
+        if shown is None:
+            raise ValueError(f"performer: there is no performer {mine}")
 
-    def answer(problem, someone=None, performers=(), others=()):
-        someone = someone or Someone(performer=mine)
-        return {"problem": problem, "performer": someone.performer, "box": someone.box,
-                "performers": list(performers), "others": list(others)}
+    def answer(problem, someone=None, matches=(), others=()):
+        someone = someone or Someone(performer=mine, traits=traits_of(shown, guesses) if shown else None)
+        return {"problem": problem, "performer": someone.performer, "box": someone.box, "facts": facts(someone.traits),
+                "matches": list(matches), "others": list(others)}
 
+    if mine and not limit:
+        return answer(None)
     index = None
     if by == "profile" and mine:
         someone = Someone(performer=mine)
@@ -301,31 +306,31 @@ def same_type(conn, args):
                 return answer(problem)
         if genders is None:
             genders = default_genders(index, someone)
-    others, added = ([], {}) if by == "profile" else outside(stash, index, someone, genders, limit)
+    others, added = ([], {}) if by == "profile" or not limit else outside(stash, index, someone, genders, limit)
     faces = {} if by == "profile" else {
         **added, **{str(local_id): float(someone.scores[row]) for row, local_id in index.local.items()}}
     wanted = None if by == "profile" else {
         pid for pid, score in faces.items() if score >= ALIKE and pid.isdigit()} | ({someone.performer} - {None})
-    found, guesses = profiles(stash, wanted), store.guesses()
+    found = profiles(stash, wanted if limit else {someone.performer} - {None})
     if someone.performer in found:
         shown = found.pop(someone.performer)
         someone.traits = traits_of(shown, guesses)
         if genders is None and shown.get("gender"):
             genders = {shown["gender"]}
     mine_used = [name for name in used if someone.traits[name] is not None]
-    performers = []
-    for pid, performer in found.items():
-        if genders and performer.get("gender") and performer["gender"] not in genders:
+    matches = []
+    for pid, other in found.items():
+        if genders and other.get("gender") and other["gender"] not in genders:
             continue
-        verdict = judge(someone.traits, traits_of(performer, guesses), faces.get(pid, 0.0), by, mine_used)
+        verdict = judge(someone.traits, traits_of(other, guesses), faces.get(pid, 0.0), by, mine_used)
         if verdict.pop("alike"):
-            performers.append({"id": pid, **verdict})
-    performers.sort(key=lambda p: (not p["same"], -p["score"]))
-    return answer(None, someone, performers[:limit], others)
+            matches.append({"id": pid, **verdict})
+    matches.sort(key=lambda p: (not p["same"], -p["score"]))
+    return answer(None, someone, matches[:limit], others)
 
 
 def default_genders(index, someone):
-    """The gender of the performer the same type is looked for, else the Suggest genders setting."""
+    """The gender of the performer matches are looked for, else the Suggest genders setting."""
     row = next((row for row, local_id in index.local.items() if str(local_id) == someone.performer), None)
     gender = index.person(row).get("gender") if row is not None else None
     return {gender} if gender else core.SUGGEST_GENDERS

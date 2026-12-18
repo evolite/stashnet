@@ -9,9 +9,9 @@
       "args": "#/$defs/IdentifyArgs",
       "answer": "#/$defs/IdentifyAnswer"
     },
-    "same_type": {
-      "args": "#/$defs/SameTypeArgs",
-      "answer": "#/$defs/SameTypeAnswer"
+    "performer": {
+      "args": "#/$defs/PerformerArgs",
+      "answer": "#/$defs/PerformerAnswer"
     },
     "search": {
       "args": "#/$defs/SearchArgs",
@@ -116,10 +116,6 @@
     "restore": {
       "args": "#/$defs/RestoreArgs",
       "answer": "#/$defs/RestoreAnswer"
-    },
-    "facts": {
-      "args": "#/$defs/FactsArgs",
-      "answer": "#/$defs/FactsAnswer"
     }
   },
   "oneOf": [
@@ -127,7 +123,7 @@
       "$ref": "#/$defs/IdentifyArgs"
     },
     {
-      "$ref": "#/$defs/SameTypeArgs"
+      "$ref": "#/$defs/PerformerArgs"
     },
     {
       "$ref": "#/$defs/SearchArgs"
@@ -631,241 +627,6 @@
         "problem",
         "frames",
         "faces"
-      ]
-    },
-    "SameTypeArgs": {
-      "type": "object",
-      "properties": {
-        "mode": {
-          "const": "same_type"
-        },
-        "item": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "type": {
-                  "enum": [
-                    "performer",
-                    "scene",
-                    "image"
-                  ]
-                },
-                "id": {
-                  "type": "string"
-                },
-                "at": {
-                  "type": "number",
-                  "minimum": 0
-                }
-              },
-              "required": [
-                "type",
-                "id"
-              ]
-            },
-            {
-              "type": "string",
-              "description": "A Stash link to a performer, scene or image, such as http://localhost:9999/performers/12."
-            }
-          ],
-          "description": "A performer, or a scene or image whose clearest face is taken; or its Stash link."
-        },
-        "image": {
-          "type": "string",
-          "description": "Base64 picture, instead of an item or with a scene or image to follow the face through its frames."
-        },
-        "traits": {
-          "type": "array",
-          "items": {
-            "enum": [
-              "face",
-              "ethnicity",
-              "height",
-              "age",
-              "bust",
-              "body",
-              "hair",
-              "eyes",
-              "fake"
-            ]
-          },
-          "description": "What counts, default all. Without face, what Stash says ranks them, which works with Performers off."
-        },
-        "genders": {
-          "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",
-          "anyOf": [
-            {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Gender"
-              }
-            },
-            {
-              "type": "string"
-            }
-          ]
-        },
-        "limit": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "Most performers, and most others, default 24."
-        }
-      },
-      "required": [
-        "mode"
-      ]
-    },
-    "SameTypeAnswer": {
-      "type": "object",
-      "properties": {
-        "problem": {
-          "$ref": "#/$defs/Problem"
-        },
-        "performer": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "description": "The performer asked about, or the one the picture surely shows."
-        },
-        "box": {
-          "type": [
-            "array",
-            "null"
-          ],
-          "items": {
-            "type": "number"
-          },
-          "description": "Where in the picture, scene or image sent the face looked at is, [x1, y1, x2, y2] in its pixels; null for a performer."
-        },
-        "performers": {
-          "type": "array",
-          "description": "Performers in Stash who look alike, most alike first.",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "score": {
-                "type": "number",
-                "description": "0 to 1, by what was asked."
-              },
-              "same": {
-                "type": "boolean",
-                "description": "Possibly the same person."
-              },
-              "why": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "trait": {
-                      "enum": [
-                        "face",
-                        "ethnicity",
-                        "height",
-                        "age",
-                        "bust",
-                        "body",
-                        "hair",
-                        "eyes",
-                        "fake"
-                      ]
-                    },
-                    "value": {
-                      "type": "string"
-                    },
-                    "apart": {
-                      "type": "number",
-                      "description": "Theirs minus this person's: cm for height, years for age (positive is older), cups for bust; for body the inches between their bust, waist and hips on average."
-                    },
-                    "guessed": {
-                      "type": "boolean"
-                    },
-                    "pictures": {
-                      "type": "integer",
-                      "description": "With guessed: how many pictures the guess is from, of the one with fewer."
-                    },
-                    "match": {
-                      "type": "number",
-                      "description": "How well they match in it, 0 to 1. For face how alike the faces are: 0.71 and up is very similar; for a measured trait how close the values are; a trait that must be the same (ethnicity, hair, eyes, fake) is 1."
-                    }
-                  },
-                  "required": [
-                    "trait",
-                    "match"
-                  ],
-                  "description": "A trait they share at least partly, in the order of traits."
-                }
-              }
-            },
-            "required": [
-              "id",
-              "score",
-              "same",
-              "why"
-            ]
-          }
-        },
-        "others": {
-          "type": "array",
-          "description": "People from the performer indexes who aren't in Stash, most alike first.",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "score": {
-                "type": "number"
-              },
-              "local": {
-                "const": false
-              },
-              "stash_ids": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/StashId"
-                }
-              },
-              "image_url": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "disambiguation": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "same": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "score",
-              "local",
-              "stash_ids",
-              "same"
-            ]
-          }
-        }
-      },
-      "required": [
-        "problem",
-        "performer",
-        "box",
-        "performers",
-        "others"
       ]
     },
     "SearchArgs": {
@@ -3577,11 +3338,11 @@
         }
       }
     },
-    "FactsArgs": {
+    "PerformerArgs": {
       "type": "object",
       "properties": {
         "mode": {
-          "const": "facts"
+          "const": "performer"
         },
         "item": {
           "anyOf": [
@@ -3589,10 +3350,18 @@
               "type": "object",
               "properties": {
                 "type": {
-                  "const": "performer"
+                  "enum": [
+                    "performer",
+                    "scene",
+                    "image"
+                  ]
                 },
                 "id": {
                   "type": "string"
+                },
+                "at": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -3602,36 +3371,210 @@
             },
             {
               "type": "string",
-              "description": "A performer's Stash link, such as http://localhost:9999/performers/12."
+              "description": "A Stash link to a performer, scene or image, such as http://localhost:9999/performers/12."
             }
           ],
-          "description": "The performer, or their Stash link."
+          "description": "A performer, or a scene or image whose clearest face is taken; or its Stash link."
+        },
+        "image": {
+          "type": "string",
+          "description": "Base64 picture, instead of an item or with a scene or image to follow the face through its frames."
+        },
+        "traits": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "face",
+              "ethnicity",
+              "height",
+              "age",
+              "bust",
+              "body",
+              "hair",
+              "eyes",
+              "fake"
+            ]
+          },
+          "description": "What counts, default all. Without face, what Stash says ranks them, which works with Performers off."
+        },
+        "genders": {
+          "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Gender"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Most matches, and most others, default 24. 0: only the facts, which for a performer reads Stash alone, without the ML server."
         }
       },
       "required": [
-        "mode",
-        "item"
+        "mode"
       ]
     },
-    "FactsAnswer": {
+    "PerformerAnswer": {
       "type": "object",
       "properties": {
         "problem": {
-          "type": "null",
-          "description": "Always null: a performer that doesn't exist is a bad request."
+          "$ref": "#/$defs/Problem"
         },
         "performer": {
-          "type": "string",
-          "description": "The performer asked about."
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The performer asked about, or the one the picture surely shows."
+        },
+        "box": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "description": "Where in the picture, scene or image sent the face looked at is, [x1, y1, x2, y2] in its pixels; null for a performer."
         },
         "facts": {
           "$ref": "#/$defs/Facts"
+        },
+        "matches": {
+          "type": "array",
+          "description": "Your performers who match them best, best first; empty with limit 0.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number",
+                "description": "0 to 1, by what was asked."
+              },
+              "same": {
+                "type": "boolean",
+                "description": "Possibly the same person."
+              },
+              "why": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "trait": {
+                      "enum": [
+                        "face",
+                        "ethnicity",
+                        "height",
+                        "age",
+                        "bust",
+                        "body",
+                        "hair",
+                        "eyes",
+                        "fake"
+                      ]
+                    },
+                    "value": {
+                      "type": "string"
+                    },
+                    "apart": {
+                      "type": "number",
+                      "description": "Theirs minus this person's: cm for height, years for age (positive is older), cups for bust; for body the inches between their bust, waist and hips on average."
+                    },
+                    "guessed": {
+                      "type": "boolean"
+                    },
+                    "pictures": {
+                      "type": "integer",
+                      "description": "With guessed: how many pictures the guess is from, of the one with fewer."
+                    },
+                    "match": {
+                      "type": "number",
+                      "description": "How well they match in it, 0 to 1. For face how alike the faces are: 0.71 and up is very similar; for a measured trait how close the values are; a trait that must be the same (ethnicity, hair, eyes, fake) is 1."
+                    }
+                  },
+                  "required": [
+                    "trait",
+                    "match"
+                  ],
+                  "description": "A trait they share at least partly, in the order of traits."
+                }
+              }
+            },
+            "required": [
+              "id",
+              "score",
+              "same",
+              "why"
+            ]
+          }
+        },
+        "others": {
+          "type": "array",
+          "description": "People from the performer indexes who aren't in Stash, most alike first.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number"
+              },
+              "local": {
+                "const": false
+              },
+              "stash_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/StashId"
+                }
+              },
+              "image_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "disambiguation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "same": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "score",
+              "local",
+              "stash_ids",
+              "same"
+            ]
+          }
         }
       },
       "required": [
         "problem",
         "performer",
-        "facts"
+        "box",
+        "facts",
+        "matches",
+        "others"
       ]
     }
   }

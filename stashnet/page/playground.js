@@ -5,8 +5,8 @@
   // types: what can be picked as the item
   const TESTS = {
     Identify: { mode: "identify", types: ["scene", "image", "performer"], docs: "features/performers/#how-suggestions-work" },
-    "Same type": { mode: "same_type", types: ["performer", "scene", "image"], docs: "features/performers/#same-type" },
-    Facts: { mode: "facts", types: ["performer"], docs: "developers/plugin-api/#facts" },
+    "Same Type": { mode: "performer", types: ["performer", "scene", "image"], docs: "features/performers/#same-type" },
+    Facts: { mode: "performer", facts: true, types: ["performer"], docs: "developers/plugin-api/#performer" },
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
@@ -18,7 +18,7 @@
   };
   // one tab per feature; a feature that answers more than one way gets a choice of what to ask, first the main one
   const AREAS = {
-    Identify: ["Identify"], "Same type": ["Same type", "Facts"], Search: ["Search"],
+    Identify: ["Identify"], Performer: ["Same Type", "Facts"], Search: ["Search"],
     Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio", "Unmatched"],
   };
   const areaOf = (test) => Object.keys(AREAS).find((feature) => AREAS[feature].includes(test));
@@ -108,7 +108,7 @@
   const SEARCHED = [["scene", "Scenes"], ["image", "Images"], ["marker", "Markers"]];
 
   // the call a button makes with what was picked; `picked` is what it runs on
-  async function prepare({ mode, reverse }, picked, text, types) {
+  async function prepare({ mode, reverse, facts }, picked, text, types) {
     if (mode === "search") {
       return { call: {
         mode, text: text.trim() || DEFAULT_TEXT, ...(types.length < SEARCHED.length && { types }), limit: 12,
@@ -121,12 +121,12 @@
     if (mode === "duplicates") {
       return { call: { mode, item: { type: picked.type, id: picked.id }, against: ["image", "scene", "marker"] } };
     }
-    if (picked.type === "performer" && !["same_type", "facts"].includes(mode)) {
+    if (picked.type === "performer" && mode !== "performer") {
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(["similar", "same_type"].includes(mode) && { limit: 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "performer" && { limit: facts ? 0 : 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
   }
 
   // what a picker and a result need of an item
@@ -283,12 +283,12 @@
     })));
   }
 
-  // same type: yours, then people from the performer indexes
-  function sameTypePreview({ performers, others }, found) {
-    if (!performers.length && !others.length) return nothing("Nobody looks that much alike");
+  // who matches: yours, then people from the performer indexes
+  function matchesPreview({ matches, others }, found) {
+    if (!matches.length && !others.length) return nothing("Nobody matches that well");
     return h(React.Fragment, null,
       h("div", { className: "stashnet-grid" },
-        performers.map(({ id, score }) => tileOf({ type: "performer", id }, found, { score, of: 1 }))),
+        matches.map(({ id, score }) => tileOf({ type: "performer", id }, found, { score, of: 1 }))),
       others.length > 0 && h("p", { className: "small text-muted" }, "Not in your library"),
       h("div", { className: "stashnet-grid" }, others.map((match) => h(Tile, {
         key: match.id, type: "performer", id: match.id, score: match.score, of: 1,
@@ -296,20 +296,24 @@
       }))));
   }
 
-  // facts: what is known of the performer, in one line
-  function factsPreview({ facts }) {
+  // what is known of them, in one line
+  function factsLine(facts) {
     const { bust, body, ...plain } = facts;
     const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
     if (body) words.push(`body ${body.join("-")}`);
     const from = bust?.pictures ? ` from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : "";
     if (bust) words.push(bust.guessed ? `bust about ${bust.cup} (guessed${from})` : `bust ${bust.band}${bust.cup}`);
-    return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of this performer");
+    return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of them");
   }
 
-  function Preview({ result, found, mode }) {
+  // performer: what is known of them, then who matches them (none asked for with limit 0)
+  function performerPreview(result, found, call) {
+    return h(React.Fragment, null, factsLine(result.facts), call.limit !== 0 && matchesPreview(result, found));
+  }
+
+  function Preview({ result, found, mode, call }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
-    if (mode === "facts") return factsPreview(result);
-    if (mode === "same_type") return sameTypePreview(result, found);
+    if (mode === "performer") return performerPreview(result, found, call);
     if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);
@@ -406,7 +410,7 @@
   function runOutput(run, tab) {
     if (run?.busy) return h(Row, { busy: true, name: "Running…" });
     if (run?.error) return h(Card, null, h(Row, { state: "warn", name: "The call failed", sub: run.error }));
-    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found, mode: run.call.mode });
+    if (run?.result && tab === "Preview") return h(Preview, { result: run.result, found: run.found, mode: run.call.mode, call: run.call });
     if (run?.result && tab === "JSON") {
       return h("pre", { className: "stashnet-code" }, JSON.stringify(run.result, null, 2));
     }

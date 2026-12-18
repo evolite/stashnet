@@ -107,7 +107,7 @@ With **On**:
 - **Suggest genders** limits the genders, by each performer's gender in Stash.
 - **Match threshold** higher: fewer, surer suggestions ([Configuration](../getting-started/configuration.md#choosing-a-match-threshold)).
 
-## Same type
+## Same Type
 
 Finds who matches one of your performers best, or the person in a scene, an image or a picture: in your library, and by face in your [performer indexes](#your-own-indexes). They needn't look alike: the face is one trait, and can be left out. Each trait they share says how well it matches, such as 87 % for breast size.
 
@@ -119,7 +119,7 @@ Finds who matches one of your performers best, or the person in a scene, an imag
 - **A picture of someone who isn't in your Stash** is compared by face and breast size only.
 - Two performers whose faces score about 0.5 or more may be one person added twice.
 
-**Try it:** [Playground](../developers/playground.md) → **Same type**. API: [`same_type`](../developers/plugin-api.md#same_type), and [`facts`](../developers/plugin-api.md#facts) for what is known of one performer.
+**Try it:** [Playground](../developers/playground.md) → **Performer**. API: [`performer`](../developers/plugin-api.md#performer): what is known of someone, and who matches them.
 
 ## Your own indexes
 
