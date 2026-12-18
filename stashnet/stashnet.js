@@ -2380,6 +2380,22 @@
     try { window.localStorage.setItem("stashnet-review-tag", name); } catch (e) { /* private mode: not kept */ }
   }
 
+  // what the page shows above the buttons: the frame to answer, or why there's none
+  function reviewBody(usable, state, review, tag) {
+    if (!usable && state) {
+      return h(Card, null, h(Row, { state: "warn", name: "Tag review needs a newer StashNet",
+        sub: "Update StashNet in Settings → Plugins, then come back." }));
+    }
+    if (review.problem && !review.frame) {
+      const shown = review.problem.startsWith("failed:") ? { text: "StashNet couldn't answer. Its page says why." } : stashNetProblem(review.problem);
+      return h(Card, null, h(Row, { state: "warn", name: shown.text, docs: "features/tag-review/" }));
+    }
+    if (tag && review.frame) return h(ReviewFrame, { frame: review.frame, tag });
+    if (tag && review.busy) return h(Card, null, h(Row, { busy: true, name: "Finding frames to ask about…" }));
+    if (tag) return h(Card, null, h(Row, { state: "ok", name: `Nothing left to ask about for ${tag}`, sub: "Try another list, or another tag." }));
+    return h(Card, null, h(Row, { state: "info", name: "Pick a tag", sub: "StashNet shows frames and you say whether the tag is there. It learns what you mean by it." }));
+  }
+
   function ReviewPage() {
     const [state, setState] = React.useState(null); // health
     const [tag, setTag] = React.useState(storedTag);
@@ -2391,7 +2407,7 @@
     React.useEffect(() => { ask({ mode: "health" }).then(setState, (error) => setState({ failed: error.message })); }, []);
     React.useEffect(() => {
       if (!usable) return;
-      void ask({ mode: "review_status" }).then((r) => setSuggest([...(r.tags || []).map((t) => t.tag), ...(r.suggest || [])])).catch(() => null);
+      ask({ mode: "review_status" }).then((r) => setSuggest([...(r.tags || []).map((t) => t.tag), ...(r.suggest || [])])).catch(() => null);
     }, [usable]);
 
     const choose = (name) => { keepTag(name); setTag(name); };
@@ -2399,28 +2415,13 @@
     React.useEffect(() => { // shortcuts, shown in the buttons' tooltips
       const trap = api.libraries?.Mousetrap;
       if (!trap || !usable) return undefined;
-      const keys = { y: () => void answer("yes"), n: () => void answer("no"), s: () => void answer("skip"), z: () => void undo() };
+      const keys = { y: () => answer("yes"), n: () => answer("no"), s: () => answer("skip"), z: () => undo().catch(() => null) };
       Object.entries(keys).forEach(([key, run]) => trap.bind(key, () => { run(); return false; }));
       return () => Object.keys(keys).forEach((key) => trap.unbind(key));
     });
 
     const blocked = !review.frame;
-    let body = null;
-    if (!usable && state) {
-      body = h(Card, null, h(Row, { state: "warn", name: "Tag review needs a newer StashNet",
-        sub: "Update StashNet in Settings → Plugins, then come back." }));
-    } else if (review.problem && !review.frame) {
-      const shown = review.problem.startsWith("failed:") ? { text: "StashNet couldn't answer. Its page says why." } : stashNetProblem(review.problem);
-      body = h(Card, null, h(Row, { state: "warn", name: shown.text, docs: "features/tag-review/" }));
-    } else if (tag && review.frame) {
-      body = h(ReviewFrame, { frame: review.frame, tag });
-    } else if (tag && review.busy) {
-      body = h(Card, null, h(Row, { busy: true, name: "Finding frames to ask about…" }));
-    } else if (tag) {
-      body = h(Card, null, h(Row, { state: "ok", name: `Nothing left to ask about for ${tag}`, sub: "Try another list, or another tag." }));
-    } else {
-      body = h(Card, null, h(Row, { state: "info", name: "Pick a tag", sub: "StashNet shows frames and you say whether the tag is there. It learns what you mean by it." }));
-    }
+    const body = reviewBody(usable, state, review, tag);
 
     const button = (label, key, value, disabled = blocked) => h(Button, { size: "sm", variant: "secondary", disabled,
       title: `${label} (${key.toUpperCase()})`, onClick: () => (value === "undo" ? undo() : answer(value)) }, label);

@@ -290,11 +290,7 @@ def performer(conn, args):
     root = core.data_dir(conn)
     stash, store = core.Stash(conn), body.Body(root)
     guesses = store.guesses()
-    mine, shown = (str(item["id"]), None) if item.get("type") == "performer" else (None, None)
-    if mine:
-        shown = profiles(stash, [mine]).get(mine)
-        if shown is None:
-            raise ValueError(f"performer: there is no performer {mine}")
+    mine, shown = asked_performer(stash, item)
 
     def answer(problem, someone=None, matches=(), others=()):
         someone = someone or Someone(performer=mine, traits=traits_of(shown, guesses) if shown else None)
@@ -309,10 +305,7 @@ def performer(conn, args):
     if genders is None and index is not None:
         genders = default_genders(index, someone)
     others, added = ([], {}) if by == "profile" or not limit else outside(stash, index, someone, genders, limit)
-    faces = {} if by == "profile" else {
-        **added, **{str(local_id): float(someone.scores[row]) for row, local_id in index.local.items()}}
-    wanted = None if by == "profile" else {
-        pid for pid, score in faces.items() if score >= ALIKE and pid.isdigit()} | ({someone.performer} - {None})
+    faces, wanted = face_scores(someone, index, added) if by != "profile" else ({}, None)
     found = profiles(stash, wanted if limit else {someone.performer} - {None})
     if someone.performer in found:
         shown = found.pop(someone.performer)
@@ -320,6 +313,26 @@ def performer(conn, args):
         if genders is None and shown.get("gender"):
             genders = {shown["gender"]}
     return answer(None, someone, ranked(someone, found, faces, (by, used, genders), guesses)[:limit], others)
+
+
+def asked_performer(stash, item):
+    """(id, Stash profile) of the performer asked about, (None, None) for a picture, scene or image; a performer who
+    doesn't exist is a bad request."""
+    if item.get("type") != "performer":
+        return None, None
+    mine = str(item["id"])
+    shown = profiles(stash, [mine]).get(mine)
+    if shown is None:
+        raise ValueError(f"performer: there is no performer {mine}")
+    return mine, shown
+
+
+def face_scores(someone, index, added):
+    """({performer id: how alike their face is}, the ids worth comparing: an alike face, and the one asked about) of
+    yours and of the people `added` to Stash since the index was built."""
+    faces = {**added, **{str(local_id): float(someone.scores[row]) for row, local_id in index.local.items()}}
+    wanted = {pid for pid, score in faces.items() if score >= ALIKE and pid.isdigit()} | ({someone.performer} - {None})
+    return faces, wanted
 
 
 def looked_for(conn, stash, args, item, by, mine, kept):
