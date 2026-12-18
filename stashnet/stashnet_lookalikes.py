@@ -120,7 +120,7 @@ def compare(name, mine, theirs):
     if name == "body":
         signed = apart = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
     else:
-        signed = b - a
+        signed = a - b if name == "age" else b - a  # age is kept as the year born: older is born earlier
         apart = abs(signed)
     fit = min(1.0, max(0.0, 1 - (apart - trait.near) / (trait.far - trait.near)))
     if apart > trait.said:
@@ -132,10 +132,10 @@ def compare(name, mine, theirs):
 
 
 def judge(mine, theirs, face, by, used):
-    """{score, face, same, alike, why} of one person. Alike: the hard facts match (matches) and, except by profile, the
-    face is similar. `by` says what ranks them: the face, the profile, or both."""
+    """{score, same, alike, why} of one person. Alike: the hard facts match (matches) and, except by profile, the face
+    is similar. `by` says what ranks them: the face and the profile, or the profile."""
     left, extra, points, most = 1.0, 0, 0.0, 0
-    why = [{"trait": "face", "very": face >= VERY}] if by != "profile" and face >= ALIKE else []
+    why = [{"trait": "face", "score": round(float(face), 3)}] if by != "profile" and face >= ALIKE else []
     for name in used:
         trait, (fit, reason) = TRAITS[name], compare(name, mine, theirs)
         sure = GUESSED if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 1.0
@@ -151,17 +151,17 @@ def judge(mine, theirs, face, by, used):
     profile = points / most if most else 0.0
     alike = matches(mine, theirs, used) and (bool(why) if by == "profile" else face >= ALIKE)
     likeness = min(1.0, max(0.0, (face - 0.05) / 0.35))
-    score = {"face": face, "profile": profile, "both": min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)}[by]
-    return {"score": round(max(0.0, float(score)), 3), "face": None if by == "profile" else round(float(face), 3),
-            "same": by != "profile" and face >= SAME_PERSON, "alike": alike, "why": why}
+    score = profile if by == "profile" else min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)
+    return {"score": round(max(0.0, float(score)), 3), "same": by != "profile" and face >= SAME_PERSON, "alike": alike,
+            "why": why}
 
 
 class Someone:
-    """Who lookalikes are looked for: their row of the people index (None for a picture), each person's face score, the
-    pictures behind it, their traits, and for a picture which performer of yours it shows, when that's sure."""
+    """Who lookalikes are looked for: their row of the people index (None for a picture), each person's face score,
+    their traits, and for a picture which performer of yours it shows, when that's sure."""
 
-    def __init__(self, row=None, scores=None, faces=0, traits=None, performer=None, box=None):
-        self.row, self.scores, self.faces, self.performer, self.box = row, scores, faces, performer, box
+    def __init__(self, row=None, scores=None, traits=None, performer=None, box=None):
+        self.row, self.scores, self.performer, self.box = row, scores, performer, box
         self.traits = traits or NOTHING
 
 
@@ -210,7 +210,7 @@ def in_picture(stash, args, item, index, store, root):
     else:  # a performer of yours has their fields; of anyone else only the body is looked at
         size = guess_size(root, store, images[n], face[0])
         traits = {**NOTHING, "bust": size, "guessed": size is not None, "pictures": 1 if size is not None else None}
-    return Someone(None, scores, sum(1 for faces in track if faces), traits, known, face[0][:4]), None
+    return Someone(None, scores, traits, known, face[0][:4]), None
 
 
 def profiles(stash, ids=None):
@@ -298,9 +298,8 @@ def judge_pairs(conn, args):
 
 
 def lookalikes(conn, args):
-    """{item | image, traits?, genders?, limit?} -> {problem, performer, faces, box, traits, facts, performers: [{id,
-    score, face, same, alike, judged, why}], others: [a match as identify's, with faces, gender and same]}, the most
-    alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
+    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, facts, performers: [{id, score, same,
+    judged, why}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
     what Stash says ranks them. Asks the ML server only for a picture, a scene or an image."""
     item, by, used, genders, limit = request(args)
     root = core.data_dir(conn)
@@ -309,8 +308,7 @@ def lookalikes(conn, args):
 
     def answer(problem, someone=None, performers=(), others=()):
         someone = someone or Someone(performer=mine)
-        return {"problem": problem, "performer": someone.performer, "faces": someone.faces, "box": someone.box,
-                "traits": [name for name in TRAITS if someone.traits[name] is not None], "facts": facts(someone.traits),
+        return {"problem": problem, "performer": someone.performer, "box": someone.box, "facts": facts(someone.traits),
                 "performers": list(performers), "others": list(others)}
 
     index = None
@@ -325,7 +323,7 @@ def lookalikes(conn, args):
             if row is None:
                 return answer("not_learned")
             scores = index.centroids @ core.np.asarray(index.centroids[row], core.np.float32)
-            someone = Someone(row, scores, index.person(row)["faces"], performer=mine)
+            someone = Someone(row, scores, performer=mine)
         else:
             someone, problem = in_picture(stash, args, item, index, store, root)
             if problem:
@@ -356,8 +354,9 @@ def lookalikes(conn, args):
         if genders and performer.get("gender") and performer["gender"] not in genders and pid not in include:
             continue
         verdict = judge(someone.traits, traits_of(performer, guesses), faces.get(pid, 0.0), by, mine_used)
-        if verdict["alike"] or pid in include:
-            performers.append({"id": pid, **verdict, "judged": True if pid in include else None})
+        if verdict.pop("alike") or pid in include:
+            performers.append({"id": pid, "score": verdict["score"], "same": verdict["same"], "judged": pid in include,
+                               "why": verdict["why"]})
     performers.sort(key=lambda p: (not p["same"], -p["score"]))
     return answer(None, someone, [p for n, p in enumerate(performers) if n < limit or p["id"] in include], others)
 
@@ -375,8 +374,8 @@ def outside(stash, index, someone, genders, limit):
     scores = someone.scores.copy()
     if index.local:
         scores[list(index.local)] = -2.0  # below any likeness: yours are answered on their own
-    found = [{**stashnet_identify.match_entry(score, person), "faces": person["faces"], "gender": person.get("gender"),
-              "same": score >= SAME_PERSON} for score, person in index.top(scores, (), VERY, limit, genders)]
+    found = [{**stashnet_identify.match_entry(score, person), "same": score >= SAME_PERSON}
+             for score, person in index.top(scores, (), VERY, limit, genders)]
     others, added = [], {}
     for match in stashnet_identify.relink(stash, found):
         if match["local"]:

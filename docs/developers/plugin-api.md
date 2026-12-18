@@ -163,6 +163,7 @@ Who looks most like someone ([Lookalikes](../features/performers.md#lookalikes))
 
 ```js
 await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' } });
+await ask({ mode: 'lookalikes', item: 'http://localhost:9999/performers/12' });   // or their Stash link
 await ask({ mode: 'lookalikes', item: { type: 'scene', id: '123', at: 312 } });   // the person around 5:12
 await ask({ mode: 'lookalikes', image: base64 });                                 // the largest face in a picture
 await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: ['height', 'hair'] });  // without the face
@@ -172,7 +173,7 @@ await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: [
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `item` | one of these | `{type: 'performer', id}`, or a scene or image, `{type, id, at?, start?, end?}`: the clearest face of its frames. |
+| `item` | one of these | `{type: 'performer', id}`, or a scene or image, `{type, id, at?, start?, end?}`: the clearest face of its frames. Or its Stash link. |
 | `image` | one of these | Base64 picture: its largest face. With a scene or image as `item` too, that face is followed through its frames, which is surer. |
 | `traits` | optional | What counts: `face`, and the hard facts `ethnicity`, `height`, `age`, `bust`, then `body`, `hair`, `eyes`, `fake`. Default all. Without `face`, what Stash says ranks them, which works for a performer with **Performers** off. |
 | `genders` | optional | As for [`identify`](#identify); `[]` is everyone. Default: the performer's own gender, else the **Suggest genders** setting. |
@@ -184,34 +185,33 @@ await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: [
 {
   problem,            // null, or see Troubleshooting: not_learned, no_face
   performer,          // the performer asked about, or the one the picture surely shows; else null
-  faces,              // pictures this performer is known by, or frames the face was found in
-  box,                // the face looked at in a picture, [x1, y1, x2, y2] in its pixels; null for a performer
-  traits,             // what is known of them, so what can count: ['ethnicity', 'height', ...]
-  facts: {            // and what that is
+  box,                // for a picture, scene or image: where the face looked at is, [x1, y1, x2, y2]; null for a performer
+  facts: {            // what is known of them, so what can count
     ethnicity: 'caucasian', height: 168, age: 31, hair: 'brunette',
     bust: { cups: 3.2, guessed: true, pictures: 6 },   // A is 1, B 2, ...; a band 4 inches over 32 counts 2 more
     body: [34.5, 25, 35],                              // bust, waist, hips in inches
   },
   performers: [       // in the user's Stash, most alike first; often a handful, sometimes none
-    { id, score, face, same, alike, judged, why: [
-      { trait: 'face', very: true },
+    { id, score, same, judged, why: [
+      { trait: 'face', score: 0.34 },
       { trait: 'height', apart: -3 },            // 3 cm shorter
+      { trait: 'age', apart: 2 },                // 2 years older
       { trait: 'bust', apart: 0.5, guessed: true, pictures: 6 },
       { trait: 'hair', value: 'brunette' },
     ] },
   ],
   others: [           // people of the performer indexes who aren't in Stash, with a very similar face
-    { id, name, score, same, local: false, stash_ids, image_url, disambiguation, faces, gender },
+    { id, name, score, same, local: false, stash_ids, image_url, disambiguation },
   ],
 }
 ```
 
 - **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
-- **The user's say wins:** a pair said to look alike with [`lookalikes_judge`](#lookalikes_judge) is always answered (`judged: true`, `alike` says whether it would have been anyway); a pair said not to never is.
+- **The user's say wins:** a pair said to look alike with [`lookalikes_judge`](#lookalikes_judge) is always answered, with `judged: true`; a pair said not to never is.
 - **`others`** are compared by face alone: an index doesn't hold their facts.
-- **`score`** orders them, 0 to 1, by what you asked for. `face` is how alike two average faces are: different people rarely pass 0.4; null without `face` in `traits`.
+- **`score`** orders them, 0 to 1, by what you asked for. The `face` reason's `score` is how alike two average faces are: different people rarely pass 0.4. It's named from 0.2, and only with `face` in `traits`.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
-- **`why`** names what they share, for you to word: `apart` is theirs minus this person's, in cm for `height`, years of birth for `age` (positive is younger) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
+- **`why`** names what they share, for you to word: `apart` is theirs minus this person's, as in `facts`: cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
 - **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#lookalikes)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six.
 - **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
 - It asks the ML server only for a scene, an image or a picture.

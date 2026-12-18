@@ -18,9 +18,8 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
   lookalikes  {item: {type: performer|scene|image, id, at?} or image: base64, traits?: [face, ethnicity, height, age,
-            bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, faces, box, traits, facts, performers:
-            [{id, score, face, same, alike, judged, why: [{trait, ...}]}], others: [a match as identify's, with faces,
-            gender and same]}: who looks most like this person, by face, ethnicity, height, age, breast size and body: of
+            bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, box, facts, performers: [{id, score,
+            same, judged, why: [{trait, ...}]}], others: [a match as identify's, with same]}: who looks most like this person, by face, ethnicity, height, age, breast size and body: of
             your performers, and of the people of your performer indexes who aren't in your Stash. Pairs the user said
             look alike are always answered, those said not to never. Asks the ML server only for a picture or an item
   lookalikes_judge  {pairs: [{a, b, alike: true|false|null}]} -> {judged}: the user's say on pairs of performers
@@ -352,7 +351,7 @@ def empty_answer(mode, args, problem):
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "lookalikes": {"faces": 0, "performer": None, "box": None, "traits": [], "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "lookalikes": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 

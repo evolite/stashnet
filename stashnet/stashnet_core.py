@@ -913,11 +913,11 @@ def lower_priority():
 
 
 def parse_item(item):
-    """The item as {type, id, ...}. Also takes a Stash link such as ".../scenes/123?t=312" or ".../images/45"
-    (t becomes `at`)."""
+    """The item as {type, id, ...}. Also takes a Stash link such as ".../scenes/123?t=312", ".../images/45" or
+    ".../performers/12" (t becomes `at`); a mode that doesn't take that type refuses it."""
     if isinstance(item, dict):
         return item
-    m = re.search(r"/(scene|image)s/(\d+)", str(item or ""))
+    m = re.search(r"/(scene|image|performer)s/(\d+)", str(item or ""))
     if not m:
         return {}
     t = re.search(r"[?&]t=(\d+(?:\.\d+)?)", str(item))

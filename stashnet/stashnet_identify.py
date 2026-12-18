@@ -195,6 +195,8 @@ def identify(conn, args):
     item = core.parse_item(args.get("item"))
     if not args.get("image") and not item:
         raise ValueError("identify needs an image, or an item (a scene or image id, or its Stash link)")
+    if item and item.get("type") not in ("scene", "image"):
+        raise ValueError("identify's item is a scene or an image: {type: scene|image, id} or its Stash link")
 
     def answer(problem, faces=(), frames=0):
         return {"problem": problem, "faces": list(faces), "frames": frames}
