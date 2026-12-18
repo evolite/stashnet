@@ -743,9 +743,6 @@
           },
           "description": "Where in the picture, scene or image sent the face looked at is, [x1, y1, x2, y2] in its pixels; null for a performer."
         },
-        "facts": {
-          "$ref": "#/$defs/Facts"
-        },
         "performers": {
           "type": "array",
           "description": "Performers in Stash who look alike, most alike first.",
@@ -799,14 +796,16 @@
                       "type": "integer",
                       "description": "With guessed: how many pictures the guess is from, of the one with fewer."
                     },
-                    "score": {
+                    "match": {
                       "type": "number",
-                      "description": "For face: how alike the two average faces are; different people rarely pass 0.4."
+                      "description": "How well they match in it, 0 to 1. For face how alike the faces are: 0.71 and up is very similar; for a measured trait how close the values are; a trait that must be the same (ethnicity, hair, eyes, fake) is 1."
                     }
                   },
                   "required": [
-                    "trait"
-                  ]
+                    "trait",
+                    "match"
+                  ],
+                  "description": "A trait they share at least partly, in the order of traits."
                 }
               }
             },
@@ -874,7 +873,6 @@
         "problem",
         "performer",
         "box",
-        "facts",
         "performers",
         "others"
       ]
@@ -3584,7 +3582,7 @@
     },
     "Facts": {
       "type": "object",
-      "description": "What is known of the performer: ethnicity, height (cm), age (years), bust {cups, guessed, pictures?}, body [bust, waist, hips] in inches, hair, eyes, fake. Only what is known is there.",
+      "description": "What is known of the performer, as lookalikes compares them: ethnicity, height (cm), age (years), bust {cups, guessed, pictures?}, body [bust, waist, hips] in inches, hair, eyes, fake. Only what is known is there.",
       "properties": {
         "ethnicity": {
           "type": "string"
@@ -3601,6 +3599,14 @@
             "cups": {
               "type": "number"
             },
+            "cup": {
+              "type": "string",
+              "description": "The US cup: AA, A, B, C, D, DD, DDD, G, H, I, J or K. Stash's own when measured (75E is DD); for a guess the cup at a 32 band."
+            },
+            "band": {
+              "type": "integer",
+              "description": "The US band in inches, as Stash lists it (75 is 34). Only when measured: pictures can't tell it."
+            },
             "guessed": {
               "type": "boolean"
             },
@@ -3611,9 +3617,10 @@
           },
           "required": [
             "cups",
+            "cup",
             "guessed"
           ],
-          "description": "In cups: A is 1, B 2, ...; a band 4 inches over 32 counts 2 more. guessed: from their pictures, because Stash has no measurements."
+          "description": "cups: the size as a number, A is 1, B 2, ..., a band 4 inches over 32 counting 2 more, for comparing; cup and band: the standard US size to show. guessed: from their pictures, because Stash has no measurements."
         },
         "body": {
           "type": "array",

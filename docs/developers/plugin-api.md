@@ -186,18 +186,13 @@ await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: [
   problem,            // null, or see Troubleshooting: not_learned, no_face
   performer,          // the performer asked about, or the one the picture surely shows; else null
   box,                // for a picture, scene or image: where the face looked at is, [x1, y1, x2, y2]; null for a performer
-  facts: {            // what is known of them, so what can count
-    ethnicity: 'caucasian', height: 168, age: 31, hair: 'brunette',
-    bust: { cups: 3.2, guessed: true, pictures: 6 },   // A is 1, B 2, ...; a band 4 inches over 32 counts 2 more
-    body: [34.5, 25, 35],                              // bust, waist, hips in inches
-  },
   performers: [       // in the user's Stash, most alike first; often a handful, sometimes none
-    { id, score, same, judged, why: [
-      { trait: 'face', score: 0.34 },
-      { trait: 'height', apart: -3 },            // 3 cm shorter
-      { trait: 'age', apart: 2 },                // 2 years older
-      { trait: 'bust', apart: 0.5, guessed: true, pictures: 6 },
-      { trait: 'hair', value: 'brunette' },
+    { id, score, same, judged, why: [            // every trait they share at least partly; match is 0 to 1
+      { trait: 'face', match: 0.83 },
+      { trait: 'height', apart: -3, match: 1 },            // 3 cm shorter
+      { trait: 'age', apart: 6, match: 0.9 },              // 6 years older
+      { trait: 'bust', apart: 1, match: 0.86, guessed: true, pictures: 6 },
+      { trait: 'hair', value: 'brunette', match: 1 },
     ] },
   ],
   others: [           // people of the performer indexes who aren't in Stash, with a very similar face
@@ -209,9 +204,12 @@ await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: [
 - **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
 - **The user's say wins:** a pair said to look alike with [`lookalikes_judge`](#lookalikes_judge) is always answered, with `judged: true`; a pair said not to never is.
 - **`others`** are compared by face alone: an index doesn't hold their facts.
-- **`score`** orders them, 0 to 1, by what you asked for. The `face` reason's `score` is how alike two average faces are: different people rarely pass 0.4. It's named from 0.2, and only with `face` in `traits`.
+- **`score`** orders them, 0 to 1, by what you asked for.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
-- **`why`** names what they share, for you to word: `apart` is theirs minus this person's, as in `facts`: cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
+- **`why`** names each trait they share at least partly, for you to word, such as "similar breast size (86 %)":
+    - **`match`**, 0 to 1: how close they are in it. For `face` it's how alike the faces are, named from 0.43 and very similar from 0.71, and only with `face` in `traits`. A trait that must be the same (`ethnicity`, `hair`, `eyes`, `fake`) is 1 and gives its `value`.
+    - **`apart`:** theirs minus this person's, in cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` the inches between their bust, waist and hips on average.
+- **What is known of the person asked about:** ask [`facts`](#facts).
 - **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#lookalikes)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six. Right after StashNet is updated, `pictures` may be missing until *Update performer gallery* runs.
 - **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
 - It asks the ML server only for a scene, an image or a picture.
@@ -235,7 +233,7 @@ Answers `judged`: how many pairs the user has a say on. It runs without numpy an
 
 ## facts
 
-What is known of one performer, as [`lookalikes`](#lookalikes) gives it in `facts`: what Stash says of them, with their breast size guessed from their pictures when Stash has no measurements.
+What is known of one performer, as [`lookalikes`](#lookalikes) compares them: what Stash says of them, with their breast size guessed from their pictures when Stash has no measurements.
 
 ```js
 await ask({ mode: 'facts', item: 'http://localhost:9999/performers/12' });
@@ -254,15 +252,17 @@ await ask({ mode: 'facts', item: { type: 'performer', id: '12' } });
   performer: '12',
   facts: {
     ethnicity: 'latin', height: 160, age: 26, hair: 'brunette', eyes: 'brown', fake: 'natural',
-    bust: { cups: 7, guessed: false },     // from their measurements in Stash
+    bust: { cups: 7, cup: 'DDD', band: 34, guessed: false },     // their measurements in Stash, as a US size
     body: [39, 24, 35],                    // bust, waist, hips in inches
   },
 }
-// without measurements:  bust: { cups: 3.4, guessed: true, pictures: 6 }
+// without measurements:  bust: { cups: 3.4, cup: 'C', guessed: true, pictures: 6 }
 ```
 
 - **Only what is known** is in `facts`: a field Stash leaves empty is left out.
-- **`bust.cups`:** A is 1, B 2, and so on; a band 4 inches over 32 counts 2 more cups. A guess is about a cup off on average, so show it as estimated, such as "about C".
+- **`bust.cup` and `band`** are the standard US size to show, whatever form Stash has it in: 75E is `band: 34, cup: 'DD'`. Cups run AA, A, B, C, D, DD, DDD, G, H, I, J, K.
+- **A guess has no `band`:** pictures can't tell it. Its `cup` is the size at a 32 band, and it's about a cup off on average, so show it as estimated, such as "about C".
+- **`bust.cups`** is the size as one number, for comparing: A is 1, B 2, and so on, with a band 4 inches over 32 counting 2 more.
 - **A guess never replaces measurements.** `guessed` says which you got; a plugin that fills in Stash's fields fills only empty ones.
 - **Guesses come from** their profile picture and up to 8 scene frames and images where they were recognised, read by *Update performer gallery* with **Visual search** on. Until then there's no `bust` for them.
 - It reads Stash and what the last update stored, without numpy or the ML server, so it answers at once. A performer who doesn't exist is a bad request.

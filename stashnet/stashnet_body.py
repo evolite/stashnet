@@ -52,19 +52,43 @@ INCHES_UPTO = 54  # a band, waist or hips above it is in cm
 CM = 2.54
 
 
-def measured(text):
-    """(breast size, body) of Stash's measurements, each None when they don't say. Breast size is the cup as a number, a
-    band of 4 inches more counting for 2 cups as it does in bras; body is (bust, waist, hips) in inches."""
+CUP_NAMES = ["AA", "A", "B", "C", "D", "DD", "DDD", "G", "H", "I", "J", "K"]  # US, by the cup as a number
+
+
+def cup_name(cups):
+    """The US cup nearest a cup as a number: 3 is C, 5 DD, 6 DDD."""
+    return CUP_NAMES[min(len(CUP_NAMES) - 1, max(0, int(cups + 0.5)))]
+
+
+def read_measurements(text):
+    """(cup as a number or None, band in inches or the bust when there's no cup, waist, hips) of Stash's measurements,
+    or None when they say nothing that can be read."""
     found = MEASUREMENTS.match(text or "")
     if not found:
-        return None, None
+        return None
     before, around, after, waist, hips = found.groups()
     letters, around = (after or before or "").upper(), int(around)
     cup = CUPS.get(letters) or (ord(letters) - ord("A") + 1 if len(letters) == 1 else None)
     if letters and not cup:
-        return None, None
+        return None
     if around > INCHES_UPTO:  # a band of 70 cm is a US 32, each 5 cm more the next one; a bust is just converted
         around = 32 + (around - 70) / 5 * 2 if cup else around / CM
+    return cup, around, waist, hips
+
+
+def bra(text):
+    """(band in inches, US cup) of Stash's measurements, as a US bra size: "75E" is (34, "DD"). None without a cup."""
+    found = read_measurements(text)
+    return (int(round(found[1] / 2) * 2), cup_name(found[0])) if found and found[0] else None
+
+
+def measured(text):
+    """(breast size, body) of Stash's measurements, each None when they don't say. Breast size is the cup as a number, a
+    band of 4 inches more counting for 2 cups as it does in bras; body is (bust, waist, hips) in inches."""
+    found = read_measurements(text)
+    if found is None:
+        return None, None
+    cup, around, waist, hips = found
     body = None
     if waist:
         body = (around + (cup or 0), *(int(n) / CM if int(hips) > INCHES_UPTO else int(n) for n in (waist, hips)))

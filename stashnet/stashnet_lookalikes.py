@@ -32,7 +32,7 @@ GUESSED = 0.5  # how much a guessed breast size counts, against a listed one
 GUESS_SLACK = 1  # cups more that a guessed one may be apart
 
 # limit: a hard fact, and how far apart two people may be in it (0: the same). near: as good as the same; far: nothing
-# alike; said: named as a reason up to here. off: what nothing alike leaves of the score. With these limits and ALIKE, on a
+# alike; said: close enough to count as shared when only the profile ranks them. off: what nothing alike leaves of the score. With these limits and ALIKE, on a
 # library of 1,445 faces, a typical performer gets 3 people, 1 in 10 gets more than 10 and 1 in 7 nobody
 Trait = collections.namedtuple("Trait", "limit near far said off weight", defaults=(None, None, None, None, 1.0, 1))
 TRAITS = {
@@ -73,10 +73,11 @@ def traits_of(performer, guesses):
     return {"ethnicity": word(performer.get("ethnicity")), "height": performer.get("height_cm") or None,
             "age": years(performer.get("birthdate")), "bust": guess if size is None else size, "body": shape,
             "hair": word(performer.get("hair_color"), SPELLINGS), "eyes": word(performer.get("eye_color"), {"gray": "grey"}),
-            "fake": word(performer.get("fake_tits"), SPELLINGS), "guessed": guess is not None, "pictures": pictures}
+            "fake": word(performer.get("fake_tits"), SPELLINGS), "guessed": guess is not None, "pictures": pictures,
+            "bra": body.bra(performer.get("measurements")) if size is not None else None}
 
 
-NOTHING = {**dict.fromkeys(TRAITS), "guessed": False, "pictures": None}
+NOTHING = {**dict.fromkeys(TRAITS), "guessed": False, "pictures": None, "bra": None}
 
 
 def facts(traits):
@@ -85,8 +86,10 @@ def facts(traits):
     known = {name: traits[name] for name in TRAITS if traits[name] is not None}
     if "age" in known:
         known["age"] = int(datetime.date.today().toordinal() / 365.25 - known["age"])
-    if "bust" in known:
-        known["bust"] = {"cups": round(float(known["bust"]), 1), "guessed": traits["guessed"],
+    if "bust" in known:  # a US size: Stash's band and cup, or for a guess the cup at a 32 band
+        band, cup = traits["bra"] or (None, body.cup_name(known["bust"]))
+        known["bust"] = {"cups": round(float(known["bust"]), 1), "cup": cup, **({"band": band} if band else {}),
+                         "guessed": traits["guessed"],
                          **({"pictures": traits["pictures"]} if traits["guessed"] and traits["pictures"] else {})}
     if "body" in known:
         known["body"] = [round(float(x), 1) for x in known["body"]]
@@ -109,36 +112,40 @@ def matches(mine, theirs, used):
 
 
 def compare(name, mine, theirs):
-    """(fit 0 to 1, or None when one of them lacks it; the reason to name, or None) of one trait of two people."""
+    """(fit 0 to 1, or None when one of them lacks it; the reason to name, with its match, or None when nothing of it
+    is shared; whether they're close in it) of one trait of two people."""
     trait, a, b = TRAITS[name], mine[name], theirs[name]
     if a is None or b is None:
-        return None, None
+        return None, None, False
     if trait.near is None:
         if a == b:
-            return 1.0, {"trait": name, "value": b}
-        return 0.0, None
+            return 1.0, {"trait": name, "value": b, "match": 1.0}, True
+        return 0.0, None, False
     if name == "body":
         signed = apart = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
     else:
         signed = a - b if name == "age" else b - a  # age is kept as the year born: older is born earlier
         apart = abs(signed)
     fit = min(1.0, max(0.0, 1 - (apart - trait.near) / (trait.far - trait.near)))
-    if apart > trait.said:
-        return fit, None
-    reason = {"trait": name, "apart": round(signed, 1)}
+    if not fit:
+        return fit, None, False
+    reason = {"trait": name, "apart": round(signed, 1), "match": round(fit, 2)}
     if name == "bust" and (mine["guessed"] or theirs["guessed"]):  # how sure: the fewer pictures of the guessed one(s)
         counts = [t["pictures"] for t in (mine, theirs) if t["guessed"] and t["pictures"]]
         reason.update(guessed=True, **({"pictures": min(counts)} if counts else {}))
-    return fit, reason
+    return fit, reason, apart <= trait.said
 
 
 def judge(mine, theirs, face, by, used):
     """{score, same, alike, why} of one person. Alike: the hard facts match (matches) and, except by profile, the face
     is similar. `by` says what ranks them: the face and the profile, or the profile."""
     left, extra, points, most = 1.0, 0, 0.0, 0
-    why = [{"trait": "face", "score": round(float(face), 3)}] if by != "profile" and face >= ALIKE else []
+    likeness = min(1.0, max(0.0, (face - 0.05) / 0.35))
+    why = [{"trait": "face", "match": round(float(likeness), 2)}] if by != "profile" and face >= ALIKE else []
+    close = False
     for name in used:
-        trait, (fit, reason) = TRAITS[name], compare(name, mine, theirs)
+        trait, (fit, reason, near) = TRAITS[name], compare(name, mine, theirs)
+        close = close or near
         sure = GUESSED if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 1.0
         most += trait.weight
         points += trait.weight * sure * (fit or 0)
@@ -150,8 +157,7 @@ def judge(mine, theirs, face, by, used):
         if reason:
             why.append(reason)
     profile = points / most if most else 0.0
-    alike = matches(mine, theirs, used) and (bool(why) if by == "profile" else face >= ALIKE)
-    likeness = min(1.0, max(0.0, (face - 0.05) / 0.35))
+    alike = matches(mine, theirs, used) and (close if by == "profile" else face >= ALIKE)
     score = profile if by == "profile" else min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)
     return {"score": round(max(0.0, float(score)), 3), "same": by != "profile" and face >= SAME_PERSON, "alike": alike,
             "why": why}
@@ -313,8 +319,8 @@ def judge_pairs(conn, args):
 
 
 def lookalikes(conn, args):
-    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, facts, performers: [{id, score, same,
-    judged, why}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
+    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, performers: [{id, score, same, judged,
+    why: [{trait, match, ...}]}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
     what Stash says ranks them. Asks the ML server only for a picture, a scene or an image."""
     item, by, used, genders, limit = request(args)
     root = core.data_dir(conn)
@@ -323,7 +329,7 @@ def lookalikes(conn, args):
 
     def answer(problem, someone=None, performers=(), others=()):
         someone = someone or Someone(performer=mine)
-        return {"problem": problem, "performer": someone.performer, "box": someone.box, "facts": facts(someone.traits),
+        return {"problem": problem, "performer": someone.performer, "box": someone.box,
                 "performers": list(performers), "others": list(others)}
 
     index = None
