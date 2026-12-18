@@ -126,8 +126,10 @@ def studio_names(studio):
 def listed_names(studio):
     """The names a studio from the studio list (studios.json.gz) counts by in text. Thousands of studios the user never
     chose would otherwise find common words and misread ones, so only from LISTED_NAME characters: its name, aliases
-    and websites; a shorter website only written out with its domain ('studio.com', not 'studio')."""
+    and websites; a shorter website only written out with its domain ('studio.com', not 'studio'). Its `reads`, how
+    its watermark was seen read (studio_reads.json), count whatever their length."""
     names = [n for n in map(normalise, [studio.get("name"), *(studio.get("aliases") or [])]) if len(n) >= LISTED_NAME]
+    names += [normalise(_SITE_TAIL.sub("", r)) for r in studio.get("reads") or []]  # how it was seen read: any length
     sites = [(normalise(domain_label(s)), normalise(s)) for s in studio.get("sites") or []]
     return names + [label if len(label) >= LISTED_NAME else whole for label, whole in sites if label]
 
@@ -631,7 +633,8 @@ def unmatched(items, studios, performers, hosts, min_items=5):
     """[(key, as first written, [codes], [other spellings])] of the short lines (short_lines) in `min_items` or more of `items`
     ({code: texts}) that name nothing as StashNet matches: no studio watermark of `studios` (a Keys, one edit away
     included), not a performer's handle or name of `performers` (a HandleTable, find_handle), no host or cam site
-    (misread or cut short too: _host_of, 'OnlyFa'), no overlay word (NOT_NAMES, one letter off too). Most items first: text a studio
+    (misread or cut short too: _host_of, 'OnlyFa'), no overlay word (NOT_NAMES, one letter off too), and not
+    a performer's handle cut off at either end ('mhardco' of 'rmhardco'). Most items first: text a studio
     or alias added to Stash would name in all of them. Text read a little differently in places is one entry
     (spellings): its most common spelling, the others as written, and the items of all of them."""
     seen, written = collections.defaultdict(list), {}
@@ -650,9 +653,15 @@ def unmatched(items, studios, performers, hosts, min_items=5):
             continue
         group.sort(key=lambda k: (-len(seen[k]), k))
         codes = sorted(set().union(*(seen[k] for k in group)), key=_code_order)
-        if len(codes) >= min_items:
+        if len(codes) >= min_items and not any(_cut_handle(k, performers) for k in group):
             out.append((group[0], written[group[0]], codes, [written[k] for k in group[1:]]))
     return sorted(out, key=lambda e: (-len(e[2]), e[0]))
+
+
+def _cut_handle(key, performers):
+    """Whether `key` is the start or the end of a performer's handle or name (of `performers`), as a watermark cut
+    off reads: 'mhardco' of 'rmhardco', 'kuray' of 'katekuray', 'kitten' and 'mathema' of 'mathemakitten'."""
+    return len(key) >= MIN_KEY and any(h != key and (h.startswith(key) or h.endswith(key)) for h in performers)
 
 
 def _misread_host(key, names):

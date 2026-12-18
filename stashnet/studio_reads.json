@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "about": "How studios' watermarks read, as StashNet finds them, for the studios of the studio list (studios.json.gz) by id. A read counts for the listed studio and for a Stash studio linked to it, whatever its length.",
+  "reads": {
+    "cc36f5fb-5fe9-461b-943d-f5ddff2c7ed0": ["POV Master"],
+    "ecb1b9dd-41a4-450d-8dd7-c2e72b6695cd": ["excogi.com", "ExCoGi"]
+  }
+}

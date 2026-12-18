@@ -12,19 +12,38 @@ import stashnet_core as core
 import stashnet_text as text
 
 STUDIO_LIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studios.json.gz")
+STUDIO_READS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "studio_reads.json")
 CACHE = os.path.join("cache", "studios.pickle")
 
 
 @functools.lru_cache(maxsize=1)
 def studio_list():
     """{id: studio} of the studio list that ships with StashNet: the studios of stash-boxes, so a watermark can name a
-    studio that isn't in Stash yet. Each studio: {id, name, endpoint, aliases?, sites?, parent?}."""
+    studio that isn't in Stash yet. Each studio: {id, name, endpoint, aliases?, sites?, parent?, reads?}: `reads`
+    are how its watermark reads, from studio_reads.json."""
     try:
         with gzip.open(STUDIO_LIST, "rt", encoding="utf-8") as f:
             doc = json.load(f)
     except (OSError, ValueError):
         return {}
-    return {s["id"]: {**s, "endpoint": part["endpoint"]} for part in doc.get("lists") or [] for s in part["studios"]}
+    try:
+        with open(STUDIO_READS, encoding="utf-8") as f:
+            reads = json.load(f)["reads"]
+    except (OSError, ValueError, KeyError):
+        reads = {}
+    return {s["id"]: {**s, "endpoint": part["endpoint"], **({"reads": reads[s["id"]]} if s["id"] in reads else {})}
+            for part in doc.get("lists") or [] for s in part["studios"]}
+
+
+def with_reads(studios, listed):
+    """Stash's `studios` ({id: studio}), each linked by stash ID to a listed studio (of `listed`) with `reads` having
+    them among its aliases, so its watermark counts as read there."""
+    out = {}
+    for i, s in studios.items():
+        reads = [r for x in s.get("stash_ids") or [] for r in listed.get(x["stash_id"], {}).get("reads") or []
+                 if listed[x["stash_id"]]["endpoint"] == x.get("endpoint")]
+        out[i] = {**s, "aliases": [*(s.get("aliases") or []), *reads]} if reads else s
+    return out
 
 
 def studios_not_in_stash(studios, hosts=()):
@@ -45,19 +64,21 @@ class Known:
 
     def __init__(self, stamp, studios, hosts):
         self.stamp = stamp
-        self.keys, self.host_ids = text.studio_keys(studios.values(), hosts)
         self.listed, unlisted = studios_not_in_stash(studios, hosts)
+        self.keys, self.host_ids = text.studio_keys(with_reads(studios, self.listed).values(), hosts)
         self.new_keys = text.name_keys(unlisted.values(), text.listed_names, hosts)
 
 
 def _stamp(studios, hosts):
-    """What Known depends on: Stash's studios, the hosts and the studio list file."""
-    try:
-        listed = os.stat(STUDIO_LIST)
-        file = (STUDIO_LIST, listed.st_size, listed.st_mtime_ns)
-    except OSError:
-        file = (STUDIO_LIST, None, None)
-    return hashlib.sha1(json.dumps([studios, sorted(hosts), file], sort_keys=True, default=str).encode(),
+    """What Known depends on: Stash's studios, the hosts and the studio list's files."""
+    files = []
+    for path in (STUDIO_LIST, STUDIO_READS):
+        try:
+            found = os.stat(path)
+            files.append((path, found.st_size, found.st_mtime_ns))
+        except OSError:
+            files.append((path, None, None))
+    return hashlib.sha1(json.dumps([studios, sorted(hosts), files], sort_keys=True, default=str).encode(),
                         usedforsecurity=False).hexdigest()
 
 

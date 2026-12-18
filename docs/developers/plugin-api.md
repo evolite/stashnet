@@ -660,6 +660,7 @@ await ask({ mode: 'unmatched', min_items: 20 });
 
 - Only short lines count (one or two words), as a watermark reads. Captions, numbers, account handles and words under 5 letters don't.
 - **One text read differently is one entry.** A watermark the OCR reads a letter off in places (MhardCo, AhardCo, hardCo, Mhard) comes once, with its other `spellings`, and `count` covers them all. Short words aren't joined: Kitten and Kitty stay apart.
+- **A performer's handle cut off** at either end is theirs, and left out: MhardCo of Rmhardco, KURAY of Kate Kuray.
 - Overlay and ad words that name nobody (Lovense, level, queue, promo code) are left out.
 - Once you add the studio or alias, [`studio`](#studio) finds it in all those items; nothing is read again.
 
