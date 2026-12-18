@@ -307,12 +307,18 @@ def performer(conn, args):
     others, added = ([], {}) if by == "profile" or not limit else outside(stash, index, someone, genders, limit)
     faces, wanted = face_scores(someone, index, added) if by != "profile" else ({}, None)
     found = profiles(stash, wanted if limit else {someone.performer} - {None})
-    if someone.performer in found:
-        shown = found.pop(someone.performer)
-        someone.traits = traits_of(shown, guesses)
-        if genders is None and shown.get("gender"):
-            genders = {shown["gender"]}
+    genders = own_profile(someone, found, guesses, genders)
     return answer(None, someone, ranked(someone, found, faces, (by, used, genders), guesses)[:limit], others)
+
+
+def own_profile(someone, found, guesses, genders):
+    """Takes the one asked about out of `found` (profiles by id) into their traits; the genders to compare with: as
+    asked, else theirs."""
+    shown = found.pop(someone.performer, None)
+    if shown is None:
+        return genders
+    someone.traits = traits_of(shown, guesses)
+    return {shown["gender"]} if genders is None and shown.get("gender") else genders
 
 
 def asked_performer(stash, item):

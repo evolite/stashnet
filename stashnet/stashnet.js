@@ -2424,7 +2424,7 @@
     const body = reviewBody(usable, state, review, tag);
 
     const button = (label, key, value, disabled = blocked) => h(Button, { size: "sm", variant: "secondary", disabled,
-      title: `${label} (${key.toUpperCase()})`, onClick: () => (value === "undo" ? undo() : answer(value)) }, label);
+      title: `${label} (${key.toUpperCase()})`, onClick: () => (value === "undo" ? undo().catch(() => null) : answer(value)) }, label);
     return h("div", { className: "container-fluid stashnet-page", ref: (el) => readTheme(el, "sn") },
       h(Title, { text: "StashNet Tag review", docs: `${DOCS}features/tag-review/`, to: PATH, toLabel: "← StashNet",
         version: state?.version, repo: "evolite/stashnet" }),
