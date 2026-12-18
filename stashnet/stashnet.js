@@ -1693,12 +1693,11 @@
     Reversed: { mode: "for_you", reverse: true, docs: "features/similar/#reversed" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
-    Unmatched: { mode: "unmatched", docs: "developers/plugin-api/#unmatched" },
   };
   // one tab per feature; a feature that answers more than one way gets a choice of what to ask, first the main one
   const AREAS = {
     Identify: ["Identify"], Performer: ["Same Type", "Facts"], Search: ["Search"],
-    Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio", "Unmatched"],
+    Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio"],
   };
   const areaOf = (test) => Object.keys(AREAS).find((feature) => AREAS[feature].includes(test));
   const PROBLEMS = {
@@ -1794,7 +1793,6 @@
       } };
     }
     if (mode === "for_you") return { call: { mode, ...(reverse && { reverse }), limit: 12 } };
-    if (mode === "unmatched") return { call: { mode, limit: 10 } };
     if (picked === ALL) return { call: { mode } };
     if (!picked) throw new Error("Choose an item to test with");
     if (mode === "duplicates") {
@@ -1845,8 +1843,7 @@
     (result.faces || []).forEach((face) => face.matches.forEach((match) => {
       if (match.local) own.push({ type: "performer", id: match.id });
     }));
-    if (result.others) own.push(...result.performers.map(({ id }) => ({ type: "performer", id })));
-    if (result.items?.[0]?.examples) result.items.forEach((line) => own.push(...line.examples.slice(0, 4)));
+    if (result.others) own.push(...result.matches.map(({ id }) => ({ type: "performer", id })));
     return own;
   }
 
@@ -1917,16 +1914,6 @@
       h("p", { className: "small text-muted" }, entry.text.length ? `Text read: ${entry.text.join(" · ")}` : "No text read"));
   }
 
-  // unmatched mode: text read in many items that names no studio, performer or site, most items first
-  function unmatchedPreview(items, found) {
-    if (!items.length) return nothing("No recurring text left unmatched");
-    return items.map((line) => h("div", { key: line.key },
-      h("p", null, h("strong", null, line.text), ` · in ${line.count} items`,
-        line.new_studio && h(React.Fragment, null, " · the studio ", outside(studioUrl(line.new_studio), line.new_studio.name),
-        ", not in your Stash yet")),
-      h("div", { className: "stashnet-grid" }, line.examples.slice(0, 4).map((ref) => tileOf(ref, found)))));
-  }
-
   // duplicates of one item: its copies and cuts, and the markers that are the same moment
   function copiesPreview(result, found) {
     const related = [["copies", "Copy"], ["cut_of", "This is a cut of it"], ["cuts", "Cut"], ["markers", "Marker"]]
@@ -1993,7 +1980,6 @@
   function Preview({ result, found, mode, call }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
     if (mode === "performer") return performerPreview(result, found, call);
-    if (mode === "unmatched") return unmatchedPreview(result.items, found);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);
     if (result.copies) return copiesPreview(result, found);
@@ -2186,7 +2172,7 @@
     const noWithin = mode === "search" && !within.length;
     const blocked = unusable || noWithin || loading || Boolean(run?.busy);
 
-    let input = h("div", { className: "stashnet-query" }, mode === "unmatched" ? "The text read in your library" : "Your ratings");
+    let input = h("div", { className: "stashnet-query" }, "Your ratings");
     if (mode === "search") {
       const toggle = (type) => {
         reset();

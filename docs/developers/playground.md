@@ -25,7 +25,6 @@ The playground runs every StashNet feature on your own library and shows the ans
 | **Duplicates** | | Your newest scene or clip | A scene or image: its copies and cuts among clips, scenes and markers. Choose **all clips** to compare every clip. |
 | **Text** | **Text** | Your newest scene | A scene or image: the text read in it, the studios and performers it names, its handles and links (profiles, subreddits, studio sites), and whether it's a cam recording. Needs **Text reading**. |
 | | **Studio** | Your newest scene | A scene or image: the studio its watermark or its look suggests, how sure, the handles and links read, and the text read ([Studios](../features/text-reading.md#studios)). |
-| | **Unmatched** | The text read in your library: text in many items that names no studio, performer or site, most items first, with examples. Needs **Text reading**. | |
 
 To choose an input, pick a type and type a few words to search your library, or paste a Stash link. A scene link with `?t=` (seconds) tests that moment.
 
