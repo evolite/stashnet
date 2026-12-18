@@ -13,6 +13,10 @@
       "args": "#/$defs/LookalikesArgs",
       "answer": "#/$defs/LookalikesAnswer"
     },
+    "lookalikes_judge": {
+      "args": "#/$defs/LookalikesJudgeArgs",
+      "answer": "#/$defs/LookalikesJudgeAnswer"
+    },
     "search": {
       "args": "#/$defs/SearchArgs",
       "answer": "#/$defs/SearchAnswer"
@@ -662,18 +666,11 @@
           "type": "string",
           "description": "Base64 picture, instead of an item or with a scene or image to follow the face through its frames."
         },
-        "by": {
-          "enum": [
-            "both",
-            "face",
-            "profile"
-          ],
-          "description": "What ranks those whose hard facts match, default both."
-        },
         "traits": {
           "type": "array",
           "items": {
             "enum": [
+              "face",
               "ethnicity",
               "height",
               "age",
@@ -684,7 +681,7 @@
               "fake"
             ]
           },
-          "description": "What counts, hard facts included, default all."
+          "description": "What counts, default all. Without face, what Stash says ranks them, which works with Performers off."
         },
         "genders": {
           "description": "Only suggest these, in Stash's names; also a comma-separated text. Default: the Suggest genders setting.",
@@ -704,13 +701,6 @@
           "type": "integer",
           "minimum": 1,
           "description": "Most performers, and most others, default 24."
-        },
-        "include": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Performer ids always answered, alike or not."
         }
       },
       "required": [
@@ -778,7 +768,7 @@
                   "number",
                   "null"
                 ],
-                "description": "How alike the faces are; null by profile."
+                "description": "How alike the faces are; null without face in traits."
               },
               "same": {
                 "type": "boolean",
@@ -786,7 +776,7 @@
               },
               "alike": {
                 "type": "boolean",
-                "description": "False for one only answered because of include."
+                "description": "False for one only answered because the user said they look alike."
               },
               "why": {
                 "type": "array",
@@ -817,12 +807,23 @@
                     },
                     "guessed": {
                       "type": "boolean"
+                    },
+                    "pictures": {
+                      "type": "integer",
+                      "description": "With guessed: how many pictures the guess is from, of the one with fewer."
                     }
                   },
                   "required": [
                     "trait"
                   ]
                 }
+              },
+              "judged": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "True when the user said they look alike (lookalikes_judge); those said not to aren't answered."
               }
             },
             "required": [
@@ -831,7 +832,8 @@
               "face",
               "same",
               "alike",
-              "why"
+              "why",
+              "judged"
             ]
           }
         },
@@ -895,6 +897,55 @@
               "same"
             ]
           }
+        },
+        "facts": {
+          "type": "object",
+          "description": "What is known of this person: ethnicity, height (cm), age (years), bust {cups, guessed, pictures?}, body [bust, waist, hips] in inches, hair, eyes, fake.",
+          "properties": {
+            "ethnicity": {
+              "type": "string"
+            },
+            "height": {
+              "type": "number"
+            },
+            "age": {
+              "type": "integer"
+            },
+            "bust": {
+              "type": "object",
+              "properties": {
+                "cups": {
+                  "type": "number"
+                },
+                "guessed": {
+                  "type": "boolean"
+                },
+                "pictures": {
+                  "type": "integer",
+                  "description": "How many of their pictures a guess is from."
+                }
+              },
+              "required": [
+                "cups",
+                "guessed"
+              ]
+            },
+            "body": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            },
+            "hair": {
+              "type": "string"
+            },
+            "eyes": {
+              "type": "string"
+            },
+            "fake": {
+              "type": "string"
+            }
+          }
         }
       },
       "required": [
@@ -903,8 +954,62 @@
         "faces",
         "box",
         "traits",
+        "facts",
         "performers",
         "others"
+      ]
+    },
+    "LookalikesJudgeArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "lookalikes_judge"
+        },
+        "pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "string",
+                "description": "A performer id."
+              },
+              "b": {
+                "type": "string",
+                "description": "Another performer id."
+              },
+              "alike": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "They look alike, they don't, or null to take the say back."
+              }
+            },
+            "required": [
+              "a",
+              "b",
+              "alike"
+            ]
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "pairs"
+      ]
+    },
+    "LookalikesJudgeAnswer": {
+      "type": "object",
+      "properties": {
+        "judged": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many pairs the user has said something about."
+        }
+      },
+      "required": [
+        "judged"
       ]
     },
     "SearchArgs": {

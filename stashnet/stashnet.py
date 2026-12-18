@@ -17,11 +17,13 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             limit?: per face};
             needs image, item or both -> {problem, frames, faces: [{box, matches: [{id, name, score}]}]} (one entry
             without an image: scores span all frames, box is [])
-  lookalikes  {item: {type: performer|scene|image, id, at?} or image: base64, by?: both|face|profile, traits?, genders?, limit?,
-            include?: [performer ids always answered]} -> {problem, performer, faces, box, traits, performers: [{id, score,
-            face, same, alike, why: [{trait, ...}]}], others: [a match as identify's, with faces, gender and same]}: who looks
-            most like this person, by face, ethnicity, height, age, breast size and body: of your performers, and of the
-            people of your performer indexes who aren't in your Stash. Asks the ML server only for a picture or an item
+  lookalikes  {item: {type: performer|scene|image, id, at?} or image: base64, traits?: [face, ethnicity, height, age,
+            bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, faces, box, traits, facts, performers:
+            [{id, score, face, same, alike, judged, why: [{trait, ...}]}], others: [a match as identify's, with faces,
+            gender and same]}: who looks most like this person, by face, ethnicity, height, age, breast size and body: of
+            your performers, and of the people of your performer indexes who aren't in your Stash. Pairs the user said
+            look alike are always answered, those said not to never. Asks the ML server only for a picture or an item
+  lookalikes_judge  {pairs: [{a, b, alike: true|false|null}]} -> {judged}: the user's say on pairs of performers
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
@@ -323,16 +325,10 @@ def not_set_up(root, mode):
     return None
 
 
-def by_profile(args):
-    """Whether lookalikes compares only what Stash says about a performer, which needs no feature."""
-    item = core.parse_item(args.get("item"))
-    return args.get("by") == "profile" and not args.get("image") and item.get("type") == "performer"
-
-
 def feature_off(root, mode, args=None):
     """The problem a mode answers with when its feature is turned off (faces_off, search_off), else None."""
     feature, problem = FEATURE_MODES.get(mode, (None, None))
-    if mode == "lookalikes" and by_profile(args or {}):
+    if mode == "lookalikes" and stashnet_lookalikes.by_profile(args or {}):
         return None  # compares what Stash says
     if feature == "faces" and core.learning(root) == "off":
         return problem
@@ -356,7 +352,7 @@ def empty_answer(mode, args, problem):
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "lookalikes": {"faces": 0, "performer": None, "box": None, "traits": []}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "lookalikes": {"faces": 0, "performer": None, "box": None, "traits": [], "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -395,6 +391,9 @@ def answer(conn, args):
         apply_features(core.data_dir(conn))
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn, args["hookContext"])}))
+            return
+        if mode == "lookalikes_judge":  # before numpy: a click on a card
+            print(json.dumps({"output": stashnet_lookalikes.judge_pairs(conn, args)}))
             return
         if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
             print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))

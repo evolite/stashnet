@@ -42,6 +42,7 @@ MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stashnet_body.
 # performers of a library: 0.657 from the profile picture, 0.668 with images, 0.674 with scene frames too, and scene
 # frames give 75 more of them a guess (most images show too little below the face)
 FRAMES = 8
+SIZES_FORMAT = 2  # sizes.json: {id: [size, pictures]}; bump to guess again on the next update
 SAME_FACE = 0.5  # the face in an image that is hers: at least this alike to the one the gallery learned
 SHOWING_WEIGHT = 4.0
 CUPS = {"AAA": 0.25, "AA": 0.5, "DD": 5, "DDD": 6, "DDDD": 7, "FF": 6.5, "GG": 7.5}  # US, as stash-box lists them
@@ -121,9 +122,9 @@ def model():
     return _model["loaded"]
 
 
-def guesses(pictures):
-    """{performer id: breast size}, from each one's `pictures` {key: (url, vector)} that show enough, weighted by how
-    plainly they show; {} without the shipped weights."""
+def guess_all(pictures):
+    """{performer id: [breast size, pictures it's from]}, from each one's `pictures` {key: (url, vector)} that show
+    enough, weighted by how plainly they show; {} without the shipped weights."""
     np, weights = core.np, model()
     keys = [key for key, (_, vector) in pictures.items() if vector is not None]
     if not weights or not keys:
@@ -134,13 +135,13 @@ def guesses(pictures):
     for key, size, plain in zip(keys, guess(weights["weights"], seen), how):
         if plain >= weights["shown"]:
             by_performer.setdefault(owner(key), []).append((float(size), float(np.exp(SHOWING_WEIGHT * plain))))
-    return {pid: round(sum(s * w for s, w in got) / sum(w for _, w in got), 2) for pid, got in by_performer.items()}
+    return {pid: [round(sum(s * w for s, w in got) / sum(w for _, w in got), 2), len(got)] for pid, got in by_performer.items()}
 
 
 class Body:
     """<data>/body/: what the search model saw in each profile picture and in up to FRAMES frames of each performer
     (rows.jsonl {id: picture key, url, seen}, vectors.f16 of the seen ones in that order) and each performer's guess
-    from all of hers (sizes.json).
+    from all of hers (sizes.json, {id: [size, pictures]}).
     All of it can be deleted: the next update reads the pictures again."""
 
     def __init__(self, root):
@@ -180,9 +181,10 @@ class Body:
         self.manifest = {"rules": RULES, "model": core.CLIP_MODEL, "pictures": len(pictures), "seen": len(seen)}
         self.write(core.MANIFEST, json.dumps(self.manifest).encode())
 
-    def sizes(self):
-        """{performer id: breast size guessed from her pictures}"""
-        return people.read_json(self.path("sizes.json"), {}) if self.manifest else {}
+    def guesses(self):
+        """{performer id: (breast size guessed from her pictures, how many of them)}"""
+        found = people.read_json(self.path("sizes.json"), {}) if self.manifest else {}
+        return {pid: tuple(value) for pid, value in found.items() if isinstance(value, list)}
 
     def size_of(self, image, box):
         """The breast size guessed for the person whose face is at `box` in a picture, or None."""
@@ -294,10 +296,10 @@ def read_pictures(stash, body, pictures, wanted, faces=None):
 def guess_sizes(body, pictures):
     """Guesses breast size for everyone with a picture that shows enough, when the pictures or the weights changed."""
     stamp = hashlib.blake2b(json.dumps([sorted((key, url) for key, (url, vector) in pictures.items() if vector is not None),
-                                        (model() or {}).get("made")]).encode(), digest_size=16).hexdigest()
+                                        (model() or {}).get("made"), SIZES_FORMAT]).encode(), digest_size=16).hexdigest()
     if body.manifest.get("stamp") == stamp:
         return
-    guessed = guesses(pictures)
+    guessed = guess_all(pictures)
     body.write("sizes.json", json.dumps(guessed).encode())
     body.manifest = {**body.manifest, "stamp": stamp, "guessed": len(guessed)}
     body.write(core.MANIFEST, json.dumps(body.manifest).encode())
