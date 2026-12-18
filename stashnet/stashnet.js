@@ -2415,7 +2415,7 @@
     React.useEffect(() => { // shortcuts, shown in the buttons' tooltips
       const trap = api.libraries?.Mousetrap;
       if (!trap || !usable) return undefined;
-      const keys = { y: () => answer("yes"), n: () => answer("no"), s: () => answer("skip"), z: () => undo().catch(() => null) };
+      const keys = { y: () => answer("yes"), n: () => answer("no"), s: () => answer("skip"), z: () => { undo().catch(() => null); } };
       Object.entries(keys).forEach(([key, run]) => trap.bind(key, () => { run(); return false; }));
       return () => Object.keys(keys).forEach((key) => trap.unbind(key));
     });
