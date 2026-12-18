@@ -646,11 +646,34 @@ def unmatched(items, studios, performers, hosts, min_items=5):
             and not watermarks([written[key]], studios) and find_handle(key, performers) is None]
     out = []
     for group in spellings(keys):
+        if any(_misread_host(k, names) for k in group):
+            continue
         group.sort(key=lambda k: (-len(seen[k]), k))
         codes = sorted(set().union(*(seen[k] for k in group)), key=_code_order)
         if len(codes) >= min_items:
             out.append((group[0], written[group[0]], codes, [written[k] for k in group[1:]]))
     return sorted(out, key=lambda e: (-len(e[2]), e[0]))
+
+
+def _misread_host(key, names):
+    """Whether `key` reads as a host or cam site of FUZZY_KEY letters or more misread worse than _host_of allows:
+    two letters off ('cliaturbate', 'chatabate'), or its start one letter off ('onlyfar')."""
+    return any(len(n) >= FUZZY_KEY and (_two_edits(key, n) or len(key) >= 6 and one_edit(key, n[:len(key)]))
+               for n in names)
+
+
+def _two_edits(a, b):
+    """Whether a and b differ by at most two letters changed, added or left out."""
+    if abs(len(a) - len(b)) > 2:
+        return False
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        prev, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            prev, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, prev + (x != y))
+        if min(row) > 2:
+            return False
+    return row[-1] <= 2
 
 
 def _code_order(code):
