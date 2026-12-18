@@ -11,11 +11,17 @@
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
-    "For you, reversed": { mode: "for_you", reverse: true, docs: "features/similar/#reversed" },
+    Reversed: { mode: "for_you", reverse: true, docs: "features/similar/#reversed" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
     Text: { mode: "text", types: ["scene", "image"], docs: "features/text-reading/" },
     Unmatched: { mode: "unmatched", docs: "developers/plugin-api/#unmatched" },
   };
+  // one tab per feature; a feature that answers more than one way gets a choice of what to ask, first the main one
+  const AREAS = {
+    Identify: ["Identify"], Lookalikes: ["Lookalikes", "Facts"], Search: ["Search"],
+    Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio", "Unmatched"],
+  };
+  const areaOf = (test) => Object.keys(AREAS).find((feature) => AREAS[feature].includes(test));
   const PROBLEMS = {
     needs_numpy: "numpy couldn't be installed",
     ml_unreachable: "The ML server isn't reachable",
@@ -295,7 +301,8 @@
     const { bust, body, ...plain } = facts;
     const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
     if (body) words.push(`body ${body.join("-")}`);
-    if (bust) words.push(`bust ${bust.cups} cups${bust.guessed ? `, guessed from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : ""}`);
+    const from = bust?.pictures ? ` from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : "";
+    if (bust) words.push(bust.guessed ? `bust about ${bust.cup} (guessed${from})` : `bust ${bust.band}${bust.cup}`);
     return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of this performer");
   }
 
@@ -476,6 +483,8 @@
     };
 
     const top = playgroundTop(state);
+    const feature = areaOf(name);
+    const open = (test) => { if (name !== test) { reset(); setName(test); } };
     const unusable = !state || state.failed || state.faces.problem === "needs_numpy";
 
     const { mode, types, docs } = TESTS[name];
@@ -513,12 +522,16 @@
       h(Title, { text: "StashNet Playground", docs: `${DOCS}developers/playground/`, to: PATH, toLabel: "← StashNet",
         version: state?.version, repo: "evolite/stashnet" }), top,
       // the same small button groups as the StashNet page's choices
-      h("div", { className: "stashnet-tests" }, h(Segments, { label: "Test",
-        options: Object.keys(TESTS).map((each) => ({ value: each, name: each, disabled: unusable })),
-        isOn: (each) => name === each, onPick: (each) => { if (name !== each) { reset(); setName(each); } } })),
+      h("div", { className: "stashnet-tests" }, h(Segments, { label: "Feature",
+        options: Object.keys(AREAS).map((each) => ({ value: each, name: each, disabled: unusable })),
+        isOn: (each) => feature === each, onPick: (each) => { if (feature !== each) open(AREAS[each][0]); } })),
       h("div", { className: "stashnet-panels" },
         h("section", { className: "card" },
-          h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })), input,
+          h("h6", { className: "text-muted" }, "Input", h(Help, { docs, about: name })),
+          AREAS[feature].length > 1 && h("div", { className: "stashnet-ask" }, h(Segments, { label: "Ask",
+            options: AREAS[feature].map((each) => ({ value: each, name: each, disabled: unusable })),
+            isOn: (each) => name === each, onPick: open })),
+          input,
           h(Button, { size: "sm", variant: "secondary", className: "mt-3", disabled: blocked, onClick: test }, "Run")),
         h("section", { className: "card", "aria-live": "polite" },
           h("div", { className: "stashnet-tabs" },

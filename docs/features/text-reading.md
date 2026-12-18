@@ -8,7 +8,7 @@ StashNet reads the text in every scene, clip and image once (watermarks, website
 
 **Run it:** **Read text** on [the StashNet page](stashnet-page.md); its **Text read** row says how many are read and left. Later runs read only new or changed files, and [Auto-update](performers.md#auto-update) runs it after **Update search index**.
 
-**Try it:** [Playground](../developers/playground.md) → **Text** or **Studio**. API: [`text`](../developers/plugin-api.md#text) (one item's text, the items whose text has some words, the names each item mentions) and [`studio`](../developers/plugin-api.md#studio).
+**Try it:** [Playground](../developers/playground.md) → **Text** (and **Studio** under it). API: [`text`](../developers/plugin-api.md#text) (one item's text, the items whose text has some words, the names each item mentions) and [`studio`](../developers/plugin-api.md#studio).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself, but a plugin could:

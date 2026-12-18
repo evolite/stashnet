@@ -31,7 +31,7 @@ A feed of markers, images and scene moments that look like what you like. StashG
 
 **Needs:** the [content index](content-indexing.md), and scenes or images you rated, or with an O-count, or anything hearted in StashGifs.
 
-**Try it:** [Playground](../developers/playground.md) → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
+**Try it:** [Playground](../developers/playground.md) → **Similar** → **For you**. API: [`for_you`](../developers/plugin-api.md#for_you).
 
 !!! tip "Build on it"
     StashNet doesn't do these itself. A plugin you write could:
@@ -58,7 +58,7 @@ For you the other way round: the images and scenes you'd miss least, to review w
 
 It needs the same as For you, and gets better with a few dozen low ratings.
 
-**Try it:** [Playground](../developers/playground.md) → **For you, reversed**. API: [`for_you` with `reverse`](../developers/plugin-api.md#in-reverse).
+**Try it:** [Playground](../developers/playground.md) → **Similar** → **Reversed**. API: [`for_you` with `reverse`](../developers/plugin-api.md#in-reverse).
 
 1. **What you rated low comes first:** your bottom tenth of ratings, the lowest twentieth before the rest.
 2. **Then what looks least like anything you like,** and more like what you dislike. All your favourites are compared, not a sample, and a scene counts by the moment that looks most like one of them, so one good moment keeps it down the list.
