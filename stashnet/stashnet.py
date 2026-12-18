@@ -19,12 +19,9 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             without an image: scores span all frames, box is [])
   same_type   {item: {type: performer|scene|image, id, at?} or image: base64, traits?: [face, ethnicity, height, age,
             bust, body, hair, eyes, fake], genders?, limit?} -> {problem, performer, box, performers: [{id, score, same,
-            judged, why: [{trait, match: 0 to 1, ...}]}], others: [a match as identify's, with same]}: who matches this
+            why: [{trait, match: 0 to 1, ...}]}], others: [a match as identify's, with same]}: who matches this
             person best, by face, ethnicity, height, age, breast size and body: of your performers, and of the people
-            of your performer indexes who aren't in your Stash. Pairs the user said are the same type are always
-            answered, those said not to never. Asks the ML server only for a picture or an item
-  same_type_judge  {pairs: [{a, b, alike: true|false|null}]} -> {judged}: the user's say on pairs of performers: the same
-            type or not
+            of your performer indexes who aren't in your Stash. Asks the ML server only for a picture or an item
   facts     {item: {type: performer, id} or their Stash link} -> {problem, performer, facts}: what Stash says of
             them as same_type compares them, breast size guessed from their pictures where Stash has no measurements
   search    {text, types?: [marker|image|scene], limit?, learned?} -> {problem, tag, results: [{type, id, score,
@@ -395,9 +392,8 @@ def answer(conn, args):
         if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
             print(json.dumps({"output": hook(conn, args["hookContext"])}))
             return
-        if mode in ("same_type_judge", "facts"):  # before numpy: a click on a card; Stash and stored guesses only
-            run = stashnet_same_type.judge_pairs if mode == "same_type_judge" else stashnet_same_type.performer_facts
-            print(json.dumps({"output": run(conn, args)}))
+        if mode == "facts":  # before numpy: Stash and stored guesses only
+            print(json.dumps({"output": stashnet_same_type.performer_facts(conn, args)}))
             return
         if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
             print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))

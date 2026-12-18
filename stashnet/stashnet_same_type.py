@@ -1,23 +1,15 @@
 """Same type: your performers, and people of your performer indexes, who match someone best (the same_type mode): one
 of your performers, the person in a scene or an image, or in a picture a plugin sends. They needn't look alike: the
-face is one trait of several, and can be left out. The face is compared by the
-average in the people index, the rest by the fields in Stash, with breast size guessed from their pictures where no
+face is one trait of several, and can be left out. The face is compared by the average in the people index, the rest by the fields in Stash, with breast size guessed from their pictures where no
 measurements are listed (stashnet_body).
 
 Hard facts come first: someone of another ethnicity, height, age or breast size is never compared further. Similarity
-(the face, then body, hair and eyes) ranks who is left. The user's own say on a pair (same_type_judge) overrides both:
-a pair said to be the same type is always answered, one said not to never is.
+(the face, then body, hair and eyes) ranks who is left.
 """
 
 import base64
 import collections
-import contextlib
 import datetime
-
-import json
-import os
-
-import filelock
 
 import stashnet_body as body
 import stashnet_core as core
@@ -25,8 +17,6 @@ import stashnet_gallery
 import stashnet_identify
 
 LIMIT = 24
-JUDGED = os.path.join("same_type", "judged.jsonl")  # in the data folder: {a, b, alike: true|false|null, at}, last say wins
-OLD_JUDGED = os.path.join("lookalikes", "judged.jsonl")  # where it was while the mode was called lookalikes
 
 # How alike two average faces are: 1 pair in 1,000 of one gender passes 0.29, 1 in 100 passes 0.21
 VERY, ALIKE, SAME_PERSON = 0.3, 0.2, 0.5
@@ -258,7 +248,7 @@ def request(args):
         raise ValueError("same_type needs an item ({type: performer, scene or image, id}) or an image")
     if args.get("image") and item.get("type") == "performer":
         raise ValueError("same_type takes a performer or an image, not both")
-    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "say with same_type_judge")):
+    for gone, instead in (("by", "put face in traits, or leave it out"), ("include", "it's gone: a plugin keeps the user's says itself")):
         if gone in args:
             raise ValueError(f"same_type doesn't take {gone}: {instead}")
     used = ["face", *TRAITS] if used is None else [str(t) for t in used]
@@ -278,63 +268,8 @@ def by_profile(args):
             and core.parse_item(args.get("item")).get("type") == "performer")
 
 
-def pair(a, b):
-    return "|".join(sorted((str(a), str(b)), key=lambda x: (len(x), x)))
-
-
-def judged_file(root):
-    """The user's says, moved from where they were while the mode was called lookalikes (a folder backups leave out)."""
-    path, old = os.path.join(root, JUDGED), os.path.join(root, OLD_JUDGED)
-    if not os.path.exists(path) and os.path.exists(old):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        os.replace(old, path)
-        with contextlib.suppress(OSError):
-            os.rmdir(os.path.dirname(old))
-    return path
-
-
-def judged(root):
-    """{"<id>|<id>": True (the same type) or False (not)}: the user's last say on each pair."""
-    said = {}
-    try:
-        with open(judged_file(root)) as f:
-            for line in f:
-                try:
-                    row = json.loads(line)
-                    key = pair(row["a"], row["b"])
-                except (ValueError, KeyError, TypeError):
-                    continue  # a line cut off by a crash
-                if row.get("alike") is None:
-                    said.pop(key, None)
-                else:
-                    said[key] = bool(row["alike"])
-    except FileNotFoundError:
-        pass
-    return said
-
-
-def judge_pairs(conn, args):
-    """{pairs: [{a, b, alike: true | false | null}]} -> {judged}: the user's say on pairs of performers (null takes it
-    back); answers count all pairs said."""
-    rows = []
-    for given in args.get("pairs") or []:
-        a, b = (str((given or {}).get(k) or "") for k in ("a", "b"))
-        alike = (given or {}).get("alike")
-        if not (a.isdigit() and b.isdigit()) or a == b or alike not in (True, False, None):
-            raise ValueError("same_type_judge takes pairs: [{a: performer id, b: performer id, alike: true, false or null}]")
-        rows.append({"a": a, "b": b, "alike": alike, "at": round(datetime.datetime.now().timestamp())})
-    root = core.data_dir(conn)
-    if rows:
-        path = judged_file(root)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "a") as f:
-            filelock.lock(f)
-            f.writelines(json.dumps(row) + "\n" for row in rows)
-    return {"judged": len(judged(root))}
-
-
 def same_type(conn, args):
-    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, performers: [{id, score, same, judged,
+    """{item | image, traits?, genders?, limit?} -> {problem, performer, box, performers: [{id, score, same,
     why: [{trait, match, ...}]}], others: [a match as identify's, with same]}, the most alike first. An item is a performer, or a scene or image whose clearest face is taken. Without `face` in traits,
     what Stash says ranks them. Asks the ML server only for a picture, a scene or an image."""
     item, by, used, genders, limit = request(args)
@@ -366,16 +301,11 @@ def same_type(conn, args):
                 return answer(problem)
         if genders is None:
             genders = default_genders(index, someone)
-    said = {}
-    if someone.performer:
-        said = {next(i for i in key.split("|") if i != someone.performer): value
-                for key, value in judged(root).items() if someone.performer in key.split("|")}
-    include = {pid for pid, alike in said.items() if alike}
     others, added = ([], {}) if by == "profile" else outside(stash, index, someone, genders, limit)
     faces = {} if by == "profile" else {
         **added, **{str(local_id): float(someone.scores[row]) for row, local_id in index.local.items()}}
     wanted = None if by == "profile" else {
-        pid for pid, score in faces.items() if score >= ALIKE and pid.isdigit()} | include | ({someone.performer} - {None})
+        pid for pid, score in faces.items() if score >= ALIKE and pid.isdigit()} | ({someone.performer} - {None})
     found, guesses = profiles(stash, wanted), store.guesses()
     if someone.performer in found:
         shown = found.pop(someone.performer)
@@ -385,16 +315,13 @@ def same_type(conn, args):
     mine_used = [name for name in used if someone.traits[name] is not None]
     performers = []
     for pid, performer in found.items():
-        if said.get(pid) is False:
-            continue
-        if genders and performer.get("gender") and performer["gender"] not in genders and pid not in include:
+        if genders and performer.get("gender") and performer["gender"] not in genders:
             continue
         verdict = judge(someone.traits, traits_of(performer, guesses), faces.get(pid, 0.0), by, mine_used)
-        if verdict.pop("alike") or pid in include:
-            performers.append({"id": pid, "score": verdict["score"], "same": verdict["same"], "judged": pid in include,
-                               "why": verdict["why"]})
+        if verdict.pop("alike"):
+            performers.append({"id": pid, **verdict})
     performers.sort(key=lambda p: (not p["same"], -p["score"]))
-    return answer(None, someone, [p for n, p in enumerate(performers) if n < limit or p["id"] in include], others)
+    return answer(None, someone, performers[:limit], others)
 
 
 def default_genders(index, someone):

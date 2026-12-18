@@ -13,10 +13,6 @@
       "args": "#/$defs/SameTypeArgs",
       "answer": "#/$defs/SameTypeAnswer"
     },
-    "same_type_judge": {
-      "args": "#/$defs/SameTypeJudgeArgs",
-      "answer": "#/$defs/SameTypeJudgeAnswer"
-    },
     "search": {
       "args": "#/$defs/SearchArgs",
       "answer": "#/$defs/SearchAnswer"
@@ -760,10 +756,6 @@
                 "type": "boolean",
                 "description": "Possibly the same person."
               },
-              "judged": {
-                "type": "boolean",
-                "description": "The user said they look alike (same_type_judge), so they're answered whatever the rest says; those said not to never are."
-              },
               "why": {
                 "type": "array",
                 "items": {
@@ -813,7 +805,6 @@
               "id",
               "score",
               "same",
-              "judged",
               "why"
             ]
           }
@@ -875,59 +866,6 @@
         "box",
         "performers",
         "others"
-      ]
-    },
-    "SameTypeJudgeArgs": {
-      "type": "object",
-      "properties": {
-        "mode": {
-          "const": "same_type_judge"
-        },
-        "pairs": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "a": {
-                "type": "string",
-                "description": "A performer id."
-              },
-              "b": {
-                "type": "string",
-                "description": "Another performer id."
-              },
-              "alike": {
-                "type": [
-                  "boolean",
-                  "null"
-                ],
-                "description": "They look alike, they don't, or null to take the say back."
-              }
-            },
-            "required": [
-              "a",
-              "b",
-              "alike"
-            ]
-          }
-        }
-      },
-      "required": [
-        "mode",
-        "pairs"
-      ]
-    },
-    "SameTypeJudgeAnswer": {
-      "type": "object",
-      "properties": {
-        "judged": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "How many pairs the user has said something about."
-        }
-      },
-      "required": [
-        "judged"
       ]
     },
     "SearchArgs": {

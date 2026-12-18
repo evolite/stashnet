@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `same_type`, `same_type_judge`, `facts`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `same_type`, `facts`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -187,7 +187,7 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
   performer,          // the performer asked about, or the one the picture surely shows; else null
   box,                // for a picture, scene or image: where the face looked at is, [x1, y1, x2, y2]; null for a performer
   performers: [       // in the user's Stash, best match first; often a handful, sometimes none
-    { id, score, same, judged, why: [            // every trait they share at least partly; match is 0 to 1
+    { id, score, same, why: [            // every trait they share at least partly; match is 0 to 1
       { trait: 'face', match: 0.83 },
       { trait: 'height', apart: -3, match: 1 },            // 3 cm shorter
       { trait: 'age', apart: 6, match: 0.9 },              // 6 years older
@@ -202,7 +202,6 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
 ```
 
 - **Hard facts first:** someone of another ethnicity, or more than 8 cm, 8 years or 2 cups apart, is left out whatever their face. A fact missing in Stash doesn't rule them out while at least half are known. Leave one out of `traits` to not ask for it.
-- **The user's say wins:** a pair said to be the same type with [`same_type_judge`](#same_type_judge) is always answered, with `judged: true`; a pair said not to never is.
 - **`others`** are compared by face alone: an index doesn't hold their facts.
 - **`score`** orders them, 0 to 1, by what you asked for.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
@@ -213,21 +212,6 @@ await ask({ mode: 'same_type', item: { type: 'performer', id: '12' }, traits: ['
 - **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#same-type)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six. Right after StashNet is updated, `pictures` may be missing until *Update performer gallery* runs.
 - **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
 - It asks the ML server only for a scene, an image or a picture.
-
-## same_type_judge
-
-The user's own say on a pair of performers: they're the same type, or they aren't. [`same_type`](#same_type) then always answers the one, and never the other, from either side. Kept by StashNet, so every plugin's say counts.
-
-```js
-await ask({ mode: 'same_type_judge', pairs: [{ a: '107', b: '134', alike: false }] });   // -> { judged: 22 }
-await ask({ mode: 'same_type_judge', pairs: [{ a: '107', b: '134', alike: null }] });    // takes it back
-```
-
-| Argument | Required | Meaning |
-|---|---|---|
-| `pairs` | yes | `[{a, b, alike}]`: two performer ids, and `true` (the same type), `false` or `null` (no say). The last say on a pair counts. |
-
-Answers `judged`: how many pairs the user has a say on. It runs without numpy and the ML server, so a click answers at once.
 
 ---
 

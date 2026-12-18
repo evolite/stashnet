@@ -42,7 +42,7 @@ PREFIX = "stashnet-backup-"
 SUMMARY, LIBRARY, DATA = "backup.json", "library.jsonl", "stashnet/"  # DATA: the data folder's files in the zip
 REPORT = "restore.json"  # in the data folder: the last restore's report, for the page
 # what of the data folder a backup holds
-STORES = ("search", "gallery", "taste", "faces", "same_type")  # same_type: the user's says on pairs of performers
+STORES = ("search", "gallery", "taste", "faces")
 EXTERNAL = "external"
 INDEX_LISTS = ("databases.json", "indexes.json", "indexed.json")  # in EXTERNAL: the performer indexes added
 # left out: worked out again (lookalikes, duplicates), tried again (retry, failed), copied apart (text.db), locks
