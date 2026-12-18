@@ -1802,8 +1802,14 @@
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
+    return { call: itemCall(mode, picked, facts) };
+  }
+
+  // the call for one item: its own limits and what it names
+  function itemCall(mode, picked, facts) {
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "performer" && { limit: facts ? 0 : 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+    const extra = { similar: { limit: 12 }, performer: { limit: facts ? 0 : 12 }, text: { names: ["studio", "performer"] } };
+    return { mode, item, ...extra[mode] };
   }
 
   // what a picker and a result need of an item
@@ -1967,7 +1973,8 @@
     const { bust, body, ...plain } = facts;
     const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
     if (body) words.push(`body ${body.join("-")}`);
-    const from = bust?.pictures ? ` from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : "";
+    const pictures = bust?.pictures === 1 ? "1 picture" : `${bust?.pictures} pictures`;
+    const from = bust?.pictures ? ` from ${pictures}` : "";
     if (bust) words.push(bust.guessed ? `bust about ${bust.us} (${bust.eu} EU, guessed${from})` : `bust ${bust.us} (${bust.eu} EU)`);
     return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of them");
   }
@@ -2226,7 +2233,8 @@
   const percent = (value) => `${Math.round(value * 100)}%`;
 
   function ReviewFrame({ frame, tag }) {
-    const where = frame.scene && `/scenes/${frame.scene}${frame.at ? `?t=${Math.floor(frame.at)}` : ""}`;
+    const at = frame.at ? `?t=${Math.floor(frame.at)}` : "";
+    const where = frame.scene && `/scenes/${frame.scene}${at}`;
     return h("div", { className: "stashnet-review-frame" },
       frame.picture
         ? h("img", { src: frame.picture, alt: `A frame to judge for ${tag}` })
@@ -2345,7 +2353,7 @@
       sub: "Turn on Learn your tags on the StashNet page and run Update search index." })];
     else rows = found.tags.slice(0, all ? undefined : 6).map((each) => h(Row, {
       key: each.tag, state: each.tag === tag ? "ok" : "info", name: each.tag,
-      sub: `${number(each.items)} items${each.answers ? ` · ${number(each.answers)} answered` : ""}`,
+      sub: [`${number(each.items)} items`, each.answers && `${number(each.answers)} answered`].filter(Boolean).join(" · "),
       value: `${percent(each.found)} right` }, h(Button, { size: "sm", variant: "secondary", onClick: () => onPick(each.tag) }, "Review")));
     return h(Card, { title: "Tags to train: the ones StashNet is least sure of", docs: "features/tag-review/" }, rows,
       found?.tags?.length > 6 && h(Row, { key: "more" }, h(Button, { size: "sm", variant: "secondary", onClick: () => setAll(!all) }, all ? "Show fewer" : "Show all")));
@@ -2363,9 +2371,18 @@
         h(Button, { size: "sm", variant: "secondary", type: "submit", disabled: !known }, "Review")));
   }
 
+  // the tag last reviewed, kept in this browser
+  function storedTag() {
+    try { return window.localStorage.getItem("stashnet-review-tag") || ""; } catch (e) { return ""; } // private mode
+  }
+
+  function keepTag(name) {
+    try { window.localStorage.setItem("stashnet-review-tag", name); } catch (e) { /* private mode: not kept */ }
+  }
+
   function ReviewPage() {
     const [state, setState] = React.useState(null); // health
-    const [tag, setTag] = React.useState(() => { try { return window.localStorage.getItem("stashnet-review-tag") || ""; } catch (e) { return ""; } });
+    const [tag, setTag] = React.useState(storedTag);
     const [queue, setQueue] = React.useState("uncertain");
     const [suggest, setSuggest] = React.useState([]);
     const usable = state && !state.failed && can(state, "review_next");
@@ -2377,15 +2394,12 @@
       void ask({ mode: "review_status" }).then((r) => setSuggest([...(r.tags || []).map((t) => t.tag), ...(r.suggest || [])])).catch(() => null);
     }, [usable]);
 
-    const choose = (name) => {
-      try { window.localStorage.setItem("stashnet-review-tag", name); } catch (e) { /* private mode: not kept */ }
-      setTag(name);
-    };
+    const choose = (name) => { keepTag(name); setTag(name); };
     const { answer, undo } = review;
     React.useEffect(() => { // shortcuts, shown in the buttons' tooltips
       const trap = api.libraries?.Mousetrap;
       if (!trap || !usable) return undefined;
-      const keys = { y: () => answer("yes"), n: () => answer("no"), s: () => answer("skip"), z: () => undo() };
+      const keys = { y: () => void answer("yes"), n: () => void answer("no"), s: () => void answer("skip"), z: () => void undo() };
       Object.entries(keys).forEach(([key, run]) => trap.bind(key, () => { run(); return false; }));
       return () => Object.keys(keys).forEach((key) => trap.unbind(key));
     });

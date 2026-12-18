@@ -123,8 +123,14 @@
       if (!picked.picture || picked.picture.includes("default=true")) throw new Error("This performer has no picture");
       return { call: { mode, image: await pictureData(picked.picture) } };
     }
+    return { call: itemCall(mode, picked, facts) };
+  }
+
+  // the call for one item: its own limits and what it names
+  function itemCall(mode, picked, facts) {
     const item = { type: picked.type, id: picked.id, ...(picked.at !== undefined && { at: picked.at }) };
-    return { call: { mode, item, ...(mode === "similar" && { limit: 12 }), ...(mode === "performer" && { limit: facts ? 0 : 12 }), ...(mode === "text" && { names: ["studio", "performer"] }) } };
+    const extra = { similar: { limit: 12 }, performer: { limit: facts ? 0 : 12 }, text: { names: ["studio", "performer"] } };
+    return { mode, item, ...extra[mode] };
   }
 
   // what a picker and a result need of an item
@@ -288,7 +294,8 @@
     const { bust, body, ...plain } = facts;
     const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
     if (body) words.push(`body ${body.join("-")}`);
-    const from = bust?.pictures ? ` from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : "";
+    const pictures = bust?.pictures === 1 ? "1 picture" : `${bust?.pictures} pictures`;
+    const from = bust?.pictures ? ` from ${pictures}` : "";
     if (bust) words.push(bust.guessed ? `bust about ${bust.us} (${bust.eu} EU, guessed${from})` : `bust ${bust.us} (${bust.eu} EU)`);
     return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of them");
   }

@@ -66,7 +66,7 @@ def best(np, prio, count):
     return ok[np.argsort(-prio[ok])]
 
 
-def diverse(np, vectors, groups, order, count, alike=ALIKE):
+def diverse(vectors, groups, order, count, alike=ALIKE):
     """Positions in `order` (most wanted first) kept so that no two share a group (an item) or look `alike`
     or more (cosine of unit vectors), at most `count`."""
     chosen, used = [], set()

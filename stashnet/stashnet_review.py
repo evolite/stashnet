@@ -14,6 +14,7 @@ index is built again:
 import base64
 import hashlib
 import json
+import math
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -229,8 +230,8 @@ def train_head(root, index, name, items, labels):
     X, y, kind = weak_for(root, index, name, items)
     mine = [e for e in tag_labels(labels, name) if e["a"] in (YES, NO) and "v" in e]
     rows = [(X[i], y[i], kind[i]) for i in range(len(y))] + [(decode_vector(e["v"]), e["a"], "answer") for e in mine]
-    Xs, ys, strength = active.training(np, rows)
-    head = active.fit(np, Xs, ys, strength) if len(ys) else None
+    xs, ys, strength = active.training(np, rows)
+    head = active.fit(np, xs, ys, strength) if len(ys) else None
     if head is None:
         return None
     meta = {"tag": name, "trained_at": int(time.time()), **{k: v for k, v in counts(mine).items() if k != "skip"}}
@@ -280,6 +281,25 @@ def review_next(conn, args):
         return empty_next(queue, "no_examples", tag["name"])
     answered = {(e["type"], e["id"], at_key(e.get("at"))) for e in tag_labels(labels, tag["name"])}
     tagged = tagged_codes(items)
+    pool, frames, unsure = candidates(index, types, head, (tagged, answered), queue)
+    save_stats(root, tag["name"], unsure, frames)
+    chosen = []
+    if pool:
+        vectors = np.stack([p[3] for p in pool])
+        chosen = [pool[i] for i in active.diverse(vectors, [p[1] for p in pool], range(len(pool)), count)]
+    found = [frame_of(code, at, logit, tagged_has=bool(np.isin(code, tagged)))
+             for _, code, at, _, logit in chosen]
+    attach_scenes(stash, found)
+    if args.get("pictures", True):
+        attach_pictures(stash, found)
+    return {"problem": None, "tag": tag["name"], "queue": queue, "items": found, "status": status_of(root, tag["name"], labels)}
+
+
+def candidates(index, types, head, known, queue):
+    """(the POOL most useful frames not answered yet [(priority, code, at, vector, logit)], how many frames were
+    scored, how many the head is unsure about) of the index for `queue`. `known`: (tagged codes, answered keys)."""
+    np = core.np
+    tagged, answered = known
     pool, frames, unsure = [], 0, 0
     for codes, at, vectors in scan(index, types):
         logit = active.logits(np, vectors, head)
@@ -291,17 +311,7 @@ def review_next(conn, args):
             if (kind, str(item_id), at_key(None if np.isnan(at[row]) else at[row])) not in answered:
                 pool.append((float(prio[row]), int(codes[row]), float(at[row]), vectors[row], float(logit[row])))
         pool = sorted(pool, key=lambda p: -p[0])[:POOL]
-    save_stats(root, tag["name"], unsure, frames)
-    chosen = []
-    if pool:
-        vectors = np.stack([p[3] for p in pool])
-        chosen = [pool[i] for i in active.diverse(np, vectors, [p[1] for p in pool], range(len(pool)), count)]
-    found = [frame_of(code, at, logit, tagged_has=bool(np.isin(code, tagged)))
-             for _, code, at, _, logit in chosen]
-    attach_scenes(stash, found)
-    if args.get("pictures", True):
-        attach_pictures(stash, found)
-    return {"problem": None, "tag": tag["name"], "queue": queue, "items": found, "status": status_of(root, tag["name"], labels)}
+    return pool, frames, unsure
 
 
 def empty_next(queue, problem, tag=None):
@@ -310,7 +320,7 @@ def empty_next(queue, problem, tag=None):
 
 def frame_of(code, at, logit, tagged_has):
     kind, item_id = search.item_of(code)
-    return {"type": kind, "id": str(item_id), "at": None if at != at else round(at, 1),
+    return {"type": kind, "id": str(item_id), "at": None if math.isnan(at) else round(at, 1),
             "score": round(float(active.probability(core.np, logit)), 4), "has": tagged_has}
 
 
@@ -322,7 +332,10 @@ def attach_scenes(stash, found):
         data = stash.query("{ findSceneMarkers(ids: %s) { scene_markers { id scene { id } } } }" % json.dumps(markers))
         scenes = {str(m["id"]): str(m["scene"]["id"]) for m in data["findSceneMarkers"]["scene_markers"]}
     for f in found:
-        f["scene"] = scenes.get(f["id"]) if f["type"] == "marker" else f["id"] if f["type"] == "scene" else None
+        if f["type"] == "marker":
+            f["scene"] = scenes.get(f["id"])
+        else:
+            f["scene"] = f["id"] if f["type"] == "scene" else None
 
 
 def frame_picture(stash, frame):
@@ -356,28 +369,32 @@ def review_answer(conn, args):
     tag = tag_arg(stash, args)
     if tag is None:
         return {"problem": "unknown_tag", "recorded": 0, "status": None}
-    root, entries = folder(conn), []
+    root = folder(conn)
     items = tag_items(stash, tag["id"])
     if too_few(index, items):
         return {"problem": "too_few", "recorded": 0, "status": None}
-    for a in args.get("answers") or []:
-        if a.get("answer") not in ANSWERS:
-            raise ValueError(f"answer takes {', '.join(ANSWERS)}, not {a.get('answer')!r}")
-        entry = {"t": int(time.time()), "tag": tag["name"], "type": a["type"], "id": str(a["id"]), "at": at_key(a.get("at")),
-                 "a": ANSWERS[a["answer"]]}
-        if entry["a"] is not None:
-            vector = index.vector_of(entry["type"], entry["id"], entry["at"])
-            if vector is None:
-                continue  # an item the index doesn't have (deleted since it was asked)
-            entry.update(v=encode_vector(vector), **({"p": round(float(a["score"]), 4)} if a.get("score") is not None else {}))
-        entries.append(entry)
+    entries = [e for e in (answer_entry(index, tag["name"], a) for a in args.get("answers") or []) if e is not None]
     append_labels(root, entries)
     labels = read_labels(root)
-    trained = None
-    if (entries or args.get("train") is True) and args.get("train", True) is not False and len(index):
-        trained = train_head(root, index, tag["name"], items, labels)
-    return {"problem": None if trained or not (entries or args.get("train") is True) or args.get("train") is False else "no_examples",
+    wanted = bool(entries or args.get("train") is True) and args.get("train", True) is not False
+    trained = train_head(root, index, tag["name"], items, labels) if wanted and len(index) else None
+    return {"problem": "no_examples" if wanted and not trained else None,
             "recorded": len(entries), "status": status_of(root, tag["name"], labels)}
+
+
+def answer_entry(index, tag, a):
+    """The label line of one answer, with the frame's vector for yes or no; None for a frame the index doesn't have
+    (deleted since it was asked)."""
+    if a.get("answer") not in ANSWERS:
+        raise ValueError(f"answer takes {', '.join(ANSWERS)}, not {a.get('answer')!r}")
+    entry = {"t": int(time.time()), "tag": tag, "type": a["type"], "id": str(a["id"]), "at": at_key(a.get("at")),
+             "a": ANSWERS[a["answer"]]}
+    if entry["a"] is not None:
+        vector = index.vector_of(entry["type"], entry["id"], entry["at"])
+        if vector is None:
+            return None
+        entry.update(v=encode_vector(vector), **({"p": round(float(a["score"]), 4)} if a.get("score") is not None else {}))
+    return entry
 
 
 def stats_path(root, name):
@@ -472,7 +489,7 @@ def measure_tags(stash, index, heads):
         for key, indexed in zip(keys, stored):
             if indexed:
                 sample.add(key, items[key])
-    names = {key: names for key, names in sample.items}
+    names = dict(sample.items)
     found, X = index.item_vectors(items=[tuple(key.split(":", 1)) for key in names])
     have = [names["%s:%s" % f] for f in found]
     out = []

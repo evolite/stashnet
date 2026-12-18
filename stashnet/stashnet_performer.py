@@ -99,7 +99,7 @@ def matches(mine, theirs, used):
         if b is None:
             continue
         shared += 1
-        slack = GUESS_SLACK if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 0
+        slack = GUESS_SLACK if guessed(name, mine, theirs) else 0
         if (a != b) if TRAITS[name].near is None else abs(a - b) > TRAITS[name].limit + slack:
             return False
     return shared * 2 >= len(facts)
@@ -115,32 +115,52 @@ def compare(name, mine, theirs):
         if a == b:
             return 1.0, {"trait": name, "value": b, "match": 1.0}, True
         return 0.0, None, False
-    if name == "body":
-        signed = apart = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
-    else:
-        signed = a - b if name == "age" else b - a  # age is kept as the year born: older is born earlier
-        apart = abs(signed)
+    signed, apart = _apart(name, a, b)
     fit = min(1.0, max(0.0, 1 - (apart - trait.near) / (trait.far - trait.near)))
     if not fit:
         return fit, None, False
     reason = {"trait": name, "apart": round(signed, 1), "match": round(fit, 2)}
-    if name == "bust" and (mine["guessed"] or theirs["guessed"]):  # how sure: the fewer pictures of the guessed one(s)
+    if guessed(name, mine, theirs):  # how sure: the fewer pictures of the guessed one(s)
         counts = [t["pictures"] for t in (mine, theirs) if t["guessed"] and t["pictures"]]
         reason.update(guessed=True, **({"pictures": min(counts)} if counts else {}))
     return fit, reason, apart <= trait.said
 
 
+def _apart(name, a, b):
+    """(theirs minus mine, how far apart) in one trait: for body the inches between bust, waist and hips on average."""
+    if name == "body":
+        apart = sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+        return apart, apart
+    signed = a - b if name == "age" else b - a  # age is kept as the year born: older is born earlier
+    return signed, abs(signed)
+
+
+def guessed(name, mine, theirs):
+    """Whether `name` is breast size and either one's is guessed."""
+    return name == "bust" and (mine["guessed"] or theirs["guessed"])
+
+
 def judge(mine, theirs, face, by, used):
     """{score, same, alike, why} of one person. Alike: the hard facts match (matches) and, except by profile, the face
     is similar. `by` says what ranks them: the face and the profile, or the profile."""
-    left, extra, points, most = 1.0, 0, 0.0, 0
     likeness = min(1.0, max(0.0, (face - 0.05) / 0.35))
     why = [{"trait": "face", "match": round(float(likeness), 2)}] if by != "profile" and face >= ALIKE else []
-    close = False
+    profile, left, extra, close, reasons = _profile(mine, theirs, used)
+    why += reasons
+    alike = matches(mine, theirs, used) and (close if by == "profile" else face >= ALIKE)
+    score = profile if by == "profile" else min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)
+    return {"score": round(max(0.0, float(score)), 3), "same": by != "profile" and face >= SAME_PERSON, "alike": alike,
+            "why": why}
+
+
+def _profile(mine, theirs, used):
+    """(how well the profiles fit 0 to 1, what's left of the face score after the traits that differ, how many
+    must-be-the-same traits are, whether they're close in any, the reasons) of two people in the `used` traits."""
+    left, extra, points, most, close, why = 1.0, 0, 0.0, 0, False, []
     for name in used:
         trait, (fit, reason, near) = TRAITS[name], compare(name, mine, theirs)
         close = close or near
-        sure = GUESSED if name == "bust" and (mine["guessed"] or theirs["guessed"]) else 1.0
+        sure = GUESSED if guessed(name, mine, theirs) else 1.0
         most += trait.weight
         points += trait.weight * sure * (fit or 0)
         if fit is not None:
@@ -150,11 +170,7 @@ def judge(mine, theirs, face, by, used):
         extra += trait.limit is None and trait.near is None and fit == 1
         if reason:
             why.append(reason)
-    profile = points / most if most else 0.0
-    alike = matches(mine, theirs, used) and (close if by == "profile" else face >= ALIKE)
-    score = profile if by == "profile" else min(1.0, 0.85 * likeness * left + 0.03 * extra + 0.05 * profile)
-    return {"score": round(max(0.0, float(score)), 3), "same": by != "profile" and face >= SAME_PERSON, "alike": alike,
-            "why": why}
+    return (points / most if most else 0.0), left, extra, close, why
 
 
 class Someone:
@@ -166,7 +182,7 @@ class Someone:
         self.traits = traits or NOTHING
 
 
-def clearest(frames, images):
+def clearest(frames):
     """(frame number, face) of the largest, surest face of the frames."""
     found = [(face[0][5] * max(face[0][4], 0) ** 0.5, n, face) for n, faces in enumerate(frames) for face in faces]
     _, n, face = max(found, key=lambda f: f[:2])
@@ -196,9 +212,9 @@ def in_picture(stash, args, item, index, store, root):
         return None, "unreadable"
     if args.get("image"):  # the picture on screen decides, not someone else in the frames around it
         images = [base64.b64decode(args["image"]), *images[1:]]
-        n, face = clearest([current], images) if current else (0, None)
+        n, face = clearest([current]) if current else (0, None)
     else:
-        n, face = clearest(frames, images) if any(frames) else (0, None)
+        n, face = clearest(frames) if any(frames) else (0, None)
     if face is None:
         return None, "no_face"
     _, track = stashnet_identify.face_tracks([face], frames[:n] + frames[n + 1:])[0]
@@ -287,25 +303,11 @@ def performer(conn, args):
 
     if mine and not limit:
         return answer(None)
-    index = None
-    if by == "profile" and mine:
-        someone = Someone(performer=mine)
-    else:
-        index = stashnet_gallery.load_index(stash, stashnet_gallery.Gallery(conn))
-        if index is None:
-            return answer("gallery_empty")
-        if mine:
-            row = next((row for row, local_id in index.local.items() if str(local_id) == mine), None)
-            if row is None:
-                return answer("not_learned")
-            scores = index.centroids @ core.np.asarray(index.centroids[row], core.np.float32)
-            someone = Someone(row, scores, performer=mine)
-        else:
-            someone, problem = in_picture(stash, args, item, index, store, root)
-            if problem:
-                return answer(problem)
-        if genders is None:
-            genders = default_genders(index, someone)
+    someone, index, problem = looked_for(conn, stash, args, item, by, mine, (store, root))
+    if problem:
+        return answer(problem)
+    if genders is None and index is not None:
+        genders = default_genders(index, someone)
     others, added = ([], {}) if by == "profile" or not limit else outside(stash, index, someone, genders, limit)
     faces = {} if by == "profile" else {
         **added, **{str(local_id): float(someone.scores[row]) for row, local_id in index.local.items()}}
@@ -317,6 +319,31 @@ def performer(conn, args):
         someone.traits = traits_of(shown, guesses)
         if genders is None and shown.get("gender"):
             genders = {shown["gender"]}
+    return answer(None, someone, ranked(someone, found, faces, (by, used, genders), guesses)[:limit], others)
+
+
+def looked_for(conn, stash, args, item, by, mine, kept):
+    """(Someone, the people index or None, a problem or None) of who matches are looked for: a performer, by profile
+    alone without the index, else the clearest face of a picture, scene or image. `kept`: (body.Body, data dir)."""
+    if by == "profile" and mine:
+        return Someone(performer=mine), None, None
+    index = stashnet_gallery.load_index(stash, stashnet_gallery.Gallery(conn))
+    if index is None:
+        return None, None, "gallery_empty"
+    if not mine:
+        someone, problem = in_picture(stash, args, item, index, *kept)
+        return someone, index, problem
+    row = next((row for row, local_id in index.local.items() if str(local_id) == mine), None)
+    if row is None:
+        return None, index, "not_learned"
+    scores = index.centroids @ core.np.asarray(index.centroids[row], core.np.float32)
+    return Someone(row, scores, performer=mine), index, None
+
+
+def ranked(someone, found, faces, asked, guesses):
+    """The matches of `found` ({id: profile}) for `someone`, the same person first, then the best. `asked`: (by,
+    traits, genders)."""
+    by, used, genders = asked
     mine_used = [name for name in used if someone.traits[name] is not None]
     matches = []
     for pid, other in found.items():
@@ -326,7 +353,7 @@ def performer(conn, args):
         if verdict.pop("alike"):
             matches.append({"id": pid, **verdict})
     matches.sort(key=lambda p: (not p["same"], -p["score"]))
-    return answer(None, someone, matches[:limit], others)
+    return matches
 
 
 def default_genders(index, someone):

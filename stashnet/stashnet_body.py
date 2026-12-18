@@ -46,8 +46,11 @@ SIZES_FORMAT = 2  # sizes.json: {id: [size, pictures]}; bump to guess again on t
 SAME_FACE = 0.5  # the face in an image that is hers: at least this alike to the one the gallery learned
 SHOWING_WEIGHT = 4.0
 CUPS = {"AAA": 0.25, "AA": 0.5, "DD": 5, "DDD": 6, "DDDD": 7, "FF": 6.5, "GG": 7.5}  # US, as stash-box lists them
-# "32D-24-35", "D32-24-35", "36-24-35" (the bust itself), "32D", "32D (70D)"; also in cm
-MEASUREMENTS = re.compile(r"\s*([A-Za-z]{1,4})?\s*(\d{2,3})\s*([A-Za-z]{1,4})?(?:\s*\([^)]*\))?(?:\s*-\s*(\d{2,3})\s*-\s*(\d{2,3}))?")
+# "32D-24-35", "D32-24-35", "36-24-35" (the bust itself), "32D", "32D (70D)"; also in cm. Read a part at a time:
+# what's in brackets left out, the bra size, then waist and hips after the dashes
+BRACKETS = re.compile(r"\([^)]*\)")
+BRA = re.compile(r"([A-Za-z]{0,4})(\d{2,3})([A-Za-z]{0,4})")
+INCHES = re.compile(r"\d{2,3}")
 INCHES_UPTO = 54  # a band, waist or hips above it is in cm
 CM = 2.54
 
@@ -72,10 +75,13 @@ def bra_sizes(cups, band=None):
 def read_measurements(text):
     """(cup as a number or None, band in inches or the bust when there's no cup, waist, hips) of Stash's measurements,
     or None when they say nothing that can be read."""
-    found = MEASUREMENTS.match(text or "")
+    first, *rest = BRACKETS.sub("", text or "").split("-")
+    found = BRA.match(first.replace(" ", ""))
     if not found:
         return None
-    before, around, after, waist, hips = found.groups()
+    before, around, after = found.groups()
+    waist, hips = (INCHES.match(part.strip()) for part in (rest + ["", ""])[:2])
+    waist, hips = (waist.group(), hips.group()) if waist and hips else (None, None)
     letters, around = (after or before or "").upper(), int(around)
     cup = CUPS.get(letters) or (ord(letters) - ord("A") + 1 if len(letters) == 1 else None)
     if letters and not cup:

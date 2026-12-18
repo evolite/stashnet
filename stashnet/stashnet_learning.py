@@ -410,6 +410,17 @@ def refresh(conn, auto=False):
             state["finished_at"] = time.time()
 
 
+def items_to_pick(conn, stash, gallery, how, changed):
+    """(how they're listed, the scenes and images to pick faces from): what Stash changed since the last listing
+    (delta_tagged_items), or None for all of them. `how`: (mode, auto, stamp)."""
+    mode, auto, stamp = how
+    listing, since = stashnet_indexing.update_mode(conn, core.FACE_TASK, auto, stamp)
+    items = None if listing == "full" else core.delta_tagged_items(
+        stash, mode != "all", since, changed, people.read_json(os.path.join(gallery.root, "gallery", core.RETRY_FILE), {}))
+    core.log("i", f"performer gallery: {'picking from every scene and image' if items is None else 'picking from what changed'}")
+    return listing, items
+
+
 def update_gallery(conn, auto=False):
     """Task "Update performer gallery". Run by auto-update, it picks only from the scenes and images Stash changed
     since its last listing (delta_tagged_items); by hand, daily, or after a change of what it reads, from all."""
@@ -436,10 +447,7 @@ def update_gallery(conn, auto=False):
     for row, _ in kept_rows:
         row["name"] = names[row["id"]]
     errors, stamp, started = {}, face_stamp(mode), time.time()
-    listing, since = stashnet_indexing.update_mode(conn, core.FACE_TASK, auto, stamp)
-    items = None if listing == "full" else core.delta_tagged_items(
-        stash, mode != "all", since, changed, people.read_json(os.path.join(gallery.root, "gallery", core.RETRY_FILE), {}))
-    core.log("i", f"performer gallery: {'picking from every scene and image' if items is None else 'picking from what changed'}")
+    listing, items = items_to_pick(conn, stash, gallery, (mode, auto, stamp), changed)
     reading = Reading(gallery.dir, "" if mode == "all" else core.PREVIEW_MARK)
     new_rows, mine_failed = (mine(stash, profile_rows, kept_rows, mined, names, errors, mode, reading, items)
                              if core.LEARN_FROM_SCENES else ([], 0))

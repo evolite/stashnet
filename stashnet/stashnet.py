@@ -383,20 +383,29 @@ def main():
     stashnet_profile.run(core.data_dir(conn), args, lambda: answer(conn, args))
 
 
+def without_numpy_answer(conn, args, mode):
+    """The answer of what runs before numpy loads, else None: a hook (a bulk edit runs one per item), performer's facts
+    alone (Stash and stored guesses), and a viewer's reactions as it plays."""
+    if args.get("hookContext") is not None:
+        return hook(conn, args["hookContext"])
+    if mode == "performer" and stashnet_performer.facts_only(args):
+        return stashnet_performer.performer(conn, args)
+    if mode == "react":
+        return stashnet_taste.react(conn, args)
+    if mode == "forget_taste":
+        return stashnet_taste.forget(conn)
+    return None
+
+
 def answer(conn, args):
     """Prints StashNet's answer to `args`, a hook's or a mode's."""
     mode = args.get("mode", "health")
     try:
         configure(core.Stash(conn))
         apply_features(core.data_dir(conn))
-        if args.get("hookContext") is not None:  # before numpy: a bulk edit runs one hook per item
-            print(json.dumps({"output": hook(conn, args["hookContext"])}))
-            return
-        if mode == "performer" and stashnet_performer.facts_only(args):  # before numpy: Stash and stored guesses only
-            print(json.dumps({"output": stashnet_performer.performer(conn, args)}))
-            return
-        if mode in ("react", "forget_taste"):  # before numpy: a viewer notes reactions as it plays
-            print(json.dumps({"output": stashnet_taste.react(conn, args) if mode == "react" else stashnet_taste.forget(conn)}))
+        quick = without_numpy_answer(conn, args, mode)
+        if quick is not None:
+            print(json.dumps({"output": quick}))
             return
         for name in BLAS_THREADS:  # before numpy loads: ranking the index mustn't take every core from Stash
             os.environ.setdefault(name, str(core.WORKERS))
