@@ -646,9 +646,10 @@ await ask({ mode: 'unmatched', min_items: 20 });
   read,               // items whose text is stored
   items: [
     {
-      text,           // the line as first read: 'ZFilmz', 'kuray.com'
+      text,           // the line as most often read: 'ZFilmz', 'kuray.com'
       key,            // the same lowercased without spaces, punctuation or a site's ending: 'zfilmz', 'kuray'
-      count,          // how many scenes and images show it
+      count,          // how many scenes and images show it, in any spelling
+      spellings,      // the same text read a little differently elsewhere: ['hardCo', 'Mhard'], or []
       examples,       // up to 5 of them: [{ type, id }]
       new_studio,     // as in studio: a known studio StashNet ships that the text names, to add, or null
     },
@@ -658,6 +659,7 @@ await ask({ mode: 'unmatched', min_items: 20 });
 ```
 
 - Only short lines count (one or two words), as a watermark reads. Captions, numbers, account handles and words under 5 letters don't.
+- **One text read differently is one entry.** A watermark the OCR reads a letter off in places (MhardCo, AhardCo, hardCo, Mhard) comes once, with its other `spellings`, and `count` covers them all. Short words aren't joined: Kitten and Kitty stay apart.
 - Overlay and ad words that name nobody (Lovense, level, queue, promo code) are left out.
 - Once you add the studio or alias, [`studio`](#studio) finds it in all those items; nothing is read again.
 

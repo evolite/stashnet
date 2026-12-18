@@ -2463,7 +2463,14 @@
               },
               "count": {
                 "type": "integer",
-                "description": "How many scenes and images show it."
+                "description": "How many scenes and images show it, in any of its spellings."
+              },
+              "spellings": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The same text read a little differently elsewhere, as written, e.g. 'hardCo' for 'MhardCo'."
               },
               "examples": {
                 "type": "array",
@@ -2479,6 +2486,7 @@
               "text",
               "key",
               "count",
+              "spellings",
               "examples",
               "new_studio"
             ]

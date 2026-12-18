@@ -623,23 +623,73 @@ def short_lines(texts):
     return out
 
 
+SPELLING_ITEMS = 2  # a spelling of text in fewer items isn't grouped: one-off misreads are many
+SPELLING_KEY = 5  # forms of a key shorter than this group nothing: 'kitten' and 'kitty' would meet at 'kitt'
+
+
 def unmatched(items, studios, performers, hosts, min_items=5):
-    """[(key, as first written, [codes])] of the short lines (short_lines) in `min_items` or more of `items`
+    """[(key, as first written, [codes], [other spellings])] of the short lines (short_lines) in `min_items` or more of `items`
     ({code: texts}) that name nothing as StashNet matches: no studio watermark of `studios` (a Keys, one edit away
     included), not a performer's handle or name of `performers` (a HandleTable, find_handle), no host or cam site
     (misread or cut short too: _host_of, 'OnlyFa'), no overlay word (NOT_NAMES, one letter off too). Most items first: text a studio
-    or alias added to Stash would name in all of them."""
+    or alias added to Stash would name in all of them. Text read a little differently in places is one entry
+    (spellings): its most common spelling, the others as written, and the items of all of them."""
     seen, written = collections.defaultdict(list), {}
     for code, texts in items.items():
         for key, line in short_lines(texts).items():
             seen[key].append(code)
             written.setdefault(key, line)
     names = set(hosts) | set(PLATFORMS)
-    out = [(key, written[key], codes) for key, codes in seen.items() if len(codes) >= min_items
-           and not _overlay(key) and not any(n in key or n.startswith(key) or n.endswith(key) for n in names)
-           and not _host_of(key, names)
-           and not watermarks([written[key]], studios) and find_handle(key, performers) is None]
+    keys = [key for key, codes in seen.items() if len(codes) >= SPELLING_ITEMS
+            and not _overlay(key) and not any(n in key or n.startswith(key) or n.endswith(key) for n in names)
+            and not _host_of(key, names)
+            and not watermarks([written[key]], studios) and find_handle(key, performers) is None]
+    out = []
+    for group in spellings(keys):
+        group.sort(key=lambda k: (-len(seen[k]), k))
+        codes = sorted(set().union(*(seen[k] for k in group)), key=_code_order)
+        if len(codes) >= min_items:
+            out.append((group[0], written[group[0]], codes, [written[k] for k in group[1:]]))
     return sorted(out, key=lambda e: (-len(e[2]), e[0]))
+
+
+def _code_order(code):
+    kind, _, item = code.partition(":")
+    return kind, int(item) if item.isdigit() else 0, item
+
+
+def spellings(keys):
+    """`keys` in groups of the same text read a little differently: one letter changed, added or left out ('mhardco',
+    'ahardco', 'hardco'), or another key with two more letters ('mhard' in 'mhardco'), and so on along the chain
+    ('qmhard'). Found by the forms with a letter left out that keys share, not by comparing every pair; no form under
+    SPELLING_KEY letters counts, so short words don't meet."""
+    parent = {k: k for k in keys}
+
+    def root(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    def join(a, b):
+        parent[root(a)] = root(b)
+    by_form = {}
+    for key in keys:
+        for form in _left_out(key) | {key}:
+            join(key, by_form.setdefault(form, key))
+    for key in keys:
+        for form in set().union(*map(_left_out, _left_out(key))) if len(key) >= SPELLING_KEY + 2 else ():
+            if form in parent:
+                join(key, form)
+    groups = collections.defaultdict(list)
+    for key in keys:
+        groups[root(key)].append(key)
+    return list(groups.values())
+
+
+def _left_out(key):
+    """`key` with one letter left out, each way, of SPELLING_KEY letters or more."""
+    return {key[:i] + key[i + 1:] for i in range(len(key))} if len(key) > SPELLING_KEY else set()
 
 
 def _overlay(key):

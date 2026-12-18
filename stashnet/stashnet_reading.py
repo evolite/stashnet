@@ -436,9 +436,10 @@ def text_mode(conn, args):
 
 
 def unmatched_mode(conn, args):
-    """{types?, hosts?, min_items?, limit?, offset?} -> {problem, read, items: [{text, key, count, examples,
-    new_studio}], total}: the short lines of text (a watermark's) read in `min_items` (default 5) or more scenes and
+    """{types?, hosts?, min_items?, limit?, offset?} -> {problem, read, items: [{text, key, count, spellings,
+    examples, new_studio}], total}: the short lines of text (a watermark's) read in `min_items` (default 5) or more scenes and
     images that name none of Stash's studios or performers, nor a host or cam site (text.unmatched), most items first.
+    The same text read a little differently is one entry: its other spellings in `spellings`, as written.
     A studio or alias made in Stash names them all from then on; new_studio is the listed studio (studio()'s
     new_studio) one names, to add from its stash-box. Only the stored text is used."""
     types = list_arg(args, "types", STUDIO_TYPES, STUDIO_TYPES, "unmatched's types are scene and image")
@@ -464,9 +465,9 @@ def unmatched_mode(conn, args):
     report = StudioReport(stash, studios, set(), {}, {}, {})
     report.listed = known.listed
     out = []
-    for key, written, codes in text.unmatched(items, studio_keys, performers, text.handle_hosts(hosts), min_items):
-        new = text.names_in([written], new_keys)
-        out.append({"text": written, "key": key, "count": len(codes),
+    for key, written, codes, others in text.unmatched(items, studio_keys, performers, text.handle_hosts(hosts), min_items):
+        new = text.names_in([written, *others], new_keys)
+        out.append({"text": written, "key": key, "count": len(codes), "spellings": others,
                     "examples": [dict(zip(("type", "id"), c.split(":", 1))) for c in codes[:5]],
                     "new_studio": report.new_entry(*new[0]) if new else None})
     return {"problem": None, "read": count, "items": page(out, offset, limit), "total": len(out)}
