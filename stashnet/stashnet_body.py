@@ -49,7 +49,11 @@ IMAGES = 5
 SAME_FACE = 0.5  # the face in an image that is hers: at least this alike to the one the gallery learned
 SHOWING_WEIGHT = 4.0
 # a training set: women with measurements from elsewhere (<data>/body/train/: manifest.json {model, rules, count},
-# sizes.json [breast size per picture], vectors.f16 as describe() gives them), learned from beside your own
+# sizes.json [breast size per picture], vectors.f16 as describe() gives them), learned from beside your own. It must
+# have the sizes in their usual spread: 2,679 women drawn so took guesses for 776 measured performers from rank
+# correlation 0.59 to 0.62 (0.61 on their own, none of yours), while 4,709 with as many of each size took it down to
+# 0.57. More women than that add little: guesses are held back by what one picture shows, not by the model (a neural
+# network or SVR does no better than ridge)
 TRAIN = "train"
 
 CUPS = {"AAA": 0.25, "AA": 0.5, "DD": 5, "DDD": 6, "DDDD": 7, "FF": 6.5, "GG": 7.5}  # US, as stash-box lists them
