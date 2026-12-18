@@ -52,12 +52,21 @@ INCHES_UPTO = 54  # a band, waist or hips above it is in cm
 CM = 2.54
 
 
-CUP_NAMES = ["AA", "A", "B", "C", "D", "DD", "DDD", "G", "H", "I", "J", "K"]  # US, by the cup as a number
+# cups by the cup as a number (A is 1), in US and international (EU) sizes: US DD is EU E, US DDD is EU F
+CUP_NAMES = ["AA", "A", "B", "C", "D", "DD", "DDD", "G", "H", "I", "J", "K"]
+EU_CUP_NAMES = ["AA", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"]
 
 
-def cup_name(cups):
-    """The US cup nearest a cup as a number: 3 is C, 5 DD, 6 DDD."""
-    return CUP_NAMES[min(len(CUP_NAMES) - 1, max(0, int(cups + 0.5)))]
+def cup_name(cups, names=CUP_NAMES):
+    """The cup nearest a cup as a number, US by default: 3 is C, 5 DD, 6 DDD (EU: E, F)."""
+    return names[min(len(names) - 1, max(0, int(cups + 0.5)))]
+
+
+def bra_sizes(cups, band=None):
+    """{us, eu} of a cup as a number at `band` (inches): (4, 32) is 32D and 70D, (7, 34) 34G and 75G, (5, 36) 36DD and
+    80E. Without a band only the cup: a guess at a 32 band can't tell it."""
+    eu_band = int(70 + (band - 32) / 2 * 5) if band else None
+    return {"us": f"{band or ''}{cup_name(cups)}", "eu": f"{eu_band or ''}{cup_name(cups, EU_CUP_NAMES)}"}
 
 
 def read_measurements(text):
@@ -77,9 +86,10 @@ def read_measurements(text):
 
 
 def bra(text):
-    """(band in inches, US cup) of Stash's measurements, as a US bra size: "75E" is (34, "DD"). None without a cup."""
+    """(band in inches, cup as a number) of Stash's measurements as a bra size, whatever form it was written in: "75E"
+    is (34, 5), "32D" (32, 4). None without a cup."""
     found = read_measurements(text)
-    return (int(round(found[1] / 2) * 2), cup_name(found[0])) if found and found[0] else None
+    return (int(round(found[1] / 2) * 2), found[0]) if found and found[0] else None
 
 
 def measured(text):

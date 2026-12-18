@@ -97,7 +97,9 @@ The hosts are OnlyFans, Fansly, RedGifs, Pornhub, ManyVids, Reddit, XVideos, Ins
 - Most misses are watermarks that don't match a studio's name: split words, short names, a network's logo, only a site's handle.
 - **Cam recordings:** an item showing the Lovense overlay of a cam stream is one (`cam`). Its look takes a cam site among the alike items, and a look of any other studio isn't sure.
 - **Text that names nothing:** [`unmatched`](../developers/plugin-api.md#unmatched) lists the watermarks that recur across your library but name no studio or performer you have, most items first, with the known studio one names, if any. Add that studio or an alias once, and every item showing it finds it.
-- **Known watermark reads ship with StashNet:** how some studios' watermarks read (POV Master for POV Masters, ExCoGi for Exploited College Girls) counts for the studio, in your Stash or not.
+- **Known reads ship with StashNet,** in two files kept apart from the code:
+    - `studio_reads.json`: how studios' watermarks read (POV Master for POV Masters), by the studio's stash-box id. They count for the studio, in your Stash or not.
+    - `handle_reads.json`: how performers' handles read, by the performer's stash-box id. They count as handles of the performer in your Stash linked to that id.
 - **Studios you don't have yet:** StashNet ships a list of about 15,000 known studios and networks, updated for every release, so updating StashNet brings the newest studios. A watermark of one that isn't in your Stash comes back as `new_studio`, with its parent network and a link to add it, instead of no guess. A listed studio counts only by a name of 8 or more letters or its website (`studio.com`, not `studio`), never by a handle after a host. One of your own studios wins unless the listed one's name holds it (Studio X Raw over your Studio X).
 
 ## The model

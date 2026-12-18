@@ -189,9 +189,9 @@ await ask({ mode: 'performer', item: { type: 'performer', id: '12' }, limit: 0 }
   box,                // for a picture, scene or image: where the face looked at is, [x1, y1, x2, y2]; null for a performer
   facts: {            // what is known of them
     ethnicity: 'latin', height: 160, age: 26, hair: 'brunette', eyes: 'brown', fake: 'natural',
-    bust: { cups: 7, cup: 'DDD', band: 34, guessed: false },   // their measurements in Stash, as a US size
+    bust: { cups: 7, us: '34DDD', eu: '75F', guessed: false },  // their measurements in Stash, as US and EU sizes
     body: [39, 24, 35],                                        // bust, waist, hips in inches
-  },                  // without measurements:  bust: { cups: 3.4, cup: 'C', guessed: true, pictures: 6 }
+  },                  // without measurements:  bust: { cups: 3.4, us: 'C', eu: 'C', guessed: true, pictures: 6 }
   matches: [          // in the user's Stash, best match first; often a handful, sometimes none
     { id, score, same, why: [            // every trait they share at least partly; match is 0 to 1
       { trait: 'face', match: 0.83 },
@@ -210,9 +210,9 @@ await ask({ mode: 'performer', item: { type: 'performer', id: '12' }, limit: 0 }
 **Facts**
 
 - **Only what is known** is in `facts`: a field Stash leaves empty is left out. A picture of someone who isn't one of the user's performers has only a guessed `bust`, if any.
-- **`bust.cup` and `band`** are the standard US size to show, whatever form Stash has it in: 75E is `band: 34, cup: 'DD'`. Cups run AA, A, B, C, D, DD, DDD, G, H, I, J, K.
-- **A guess has no `band`:** pictures can't tell it. Its `cup` is the size at a 32 band, and it's about a cup off on average, so show it as estimated, such as "about C".
-- **`bust.cups`** is the size as one number, for comparing: A is 1, B 2, and so on, with a band 4 inches over 32 counting 2 more.
+- **`bust.us` and `bust.eu`** are the sizes to show, whatever form Stash has it in: 75E is `us: '34DD', eu: '75E'`. US cups run AA, A, B, C, D, DD, DDD, G, H…; international ones AA, A, B, C, D, E, F, G, H…, with the band in cm (32 is 70, each 2 inches more 5 cm).
+- **A guess has no band:** pictures can't tell it. It's the cup alone, at a 32 band, and about a cup off on average, so show it as estimated, such as "about C".
+- **`bust.cups`** isn't a size to show: it's the size as one number, for comparing. A is 1, B 2, and so on, with a band 4 inches over 32 counting 2 more, so 34D is 5, the same as 32DD.
 - **A guess never replaces measurements.** `guessed` says which you got; a plugin that fills in Stash's fields fills only empty ones.
 - **Guesses come from** their profile picture and up to 8 scene frames and images where they were recognised, read by *Update performer gallery* with **Visual search** on. Until then there's no `bust` for them. Right after StashNet is updated, `pictures` may be missing until that update runs.
 

@@ -80,9 +80,9 @@ def facts(traits):
     known = {name: traits[name] for name in TRAITS if traits[name] is not None}
     if "age" in known:
         known["age"] = int(datetime.date.today().toordinal() / 365.25 - known["age"])
-    if "bust" in known:  # a US size: Stash's band and cup, or for a guess the cup at a 32 band
-        band, cup = traits["bra"] or (None, body.cup_name(known["bust"]))
-        known["bust"] = {"cups": round(float(known["bust"]), 1), "cup": cup, **({"band": band} if band else {}),
+    if "bust" in known:  # US and EU sizes: Stash's band and cup, or for a guess the cup at a 32 band
+        band, cup = traits["bra"] or (None, known["bust"])
+        known["bust"] = {"cups": round(float(known["bust"]), 1), **body.bra_sizes(cup, band),
                          "guessed": traits["guessed"],
                          **({"pictures": traits["pictures"]} if traits["guessed"] and traits["pictures"] else {})}
     if "body" in known:

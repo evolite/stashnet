@@ -1968,7 +1968,7 @@
     const words = Object.entries(plain).map(([name, value]) => `${name} ${value}`);
     if (body) words.push(`body ${body.join("-")}`);
     const from = bust?.pictures ? ` from ${bust.pictures} picture${bust.pictures === 1 ? "" : "s"}` : "";
-    if (bust) words.push(bust.guessed ? `bust about ${bust.cup} (guessed${from})` : `bust ${bust.band}${bust.cup}`);
+    if (bust) words.push(bust.guessed ? `bust about ${bust.us} (${bust.eu} EU, guessed${from})` : `bust ${bust.us} (${bust.eu} EU)`);
     return words.length ? h("p", null, words.join(" · ")) : nothing("Nothing is known of them");
   }
 

@@ -628,7 +628,7 @@ class Stash:
         return found["count"], (found["performers"] or [{}])[0].get("updated_at")
 
     def performer_urls(self):
-        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls } } }")[
+        return self.query("{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list urls stash_ids { stash_id } } } }")[
             "findPerformers"]["performers"]
 
     def performers_with(self, words):

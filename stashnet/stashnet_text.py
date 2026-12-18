@@ -135,8 +135,9 @@ def listed_names(studio):
 
 
 def performer_names(performer):
-    """Every name a performer goes by in text: name, aliases, and the last part of each link, normalised."""
-    names = [performer.get("name"), *(performer.get("alias_list") or [])]
+    """Every name a performer goes by in text: name, aliases, how their handle reads (`reads`, handle_reads.json)
+    and the last part of each link, normalised."""
+    names = [performer.get("name"), *(performer.get("alias_list") or []), *(performer.get("reads") or [])]
     names += [str(u).rstrip("/").rsplit("/", 1)[-1] for u in performer.get("urls") or [] if "/" in str(u).rstrip("/")]
     return [n for n in (normalise(n) for n in names) if n]
 

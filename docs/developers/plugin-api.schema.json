@@ -3306,13 +3306,13 @@
             "cups": {
               "type": "number"
             },
-            "cup": {
+            "us": {
               "type": "string",
-              "description": "The US cup: AA, A, B, C, D, DD, DDD, G, H, I, J or K. Stash's own when measured (75E is DD); for a guess the cup at a 32 band."
+              "description": "The US bra size: band in inches and cup (32D, 34DD, 36DDD), from Stash's measurements in whatever form; a guess is the cup alone (DD), at a 32 band."
             },
-            "band": {
-              "type": "integer",
-              "description": "The US band in inches, as Stash lists it (75 is 34). Only when measured: pictures can't tell it."
+            "eu": {
+              "type": "string",
+              "description": "The same as an international (EU) size: band in cm and cup (70D, 75E, 80F); a guess is the cup alone (E)."
             },
             "guessed": {
               "type": "boolean"
@@ -3324,10 +3324,11 @@
           },
           "required": [
             "cups",
-            "cup",
+            "us",
+            "eu",
             "guessed"
           ],
-          "description": "cups: the size as a number, A is 1, B 2, ..., a band 4 inches over 32 counting 2 more, for comparing; cup and band: the standard US size to show. guessed: from their pictures, because Stash has no measurements."
+          "description": "cups: the size as a number for comparing (not a size to show): A is 1, B 2, ..., a band 4 inches over 32 counting 2 more; us and eu: the sizes to show. guessed: from their pictures, because Stash has no measurements."
         },
         "body": {
           "type": "array",
