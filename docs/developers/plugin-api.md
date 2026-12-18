@@ -212,7 +212,7 @@ await ask({ mode: 'lookalikes', item: { type: 'performer', id: '12' }, traits: [
 - **`score`** orders them, 0 to 1, by what you asked for. The `face` reason's `score` is how alike two average faces are: different people rarely pass 0.4. It's named from 0.2, and only with `face` in `traits`.
 - **`same`:** possibly the same person (a face of 0.5 or more). These come first.
 - **`why`** names what they share, for you to word: `apart` is theirs minus this person's, as in `facts`: cm for `height`, years for `age` (positive is older) and cups for `bust`; for `body` it's the inches between their bust, waist and hips on average.
-- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#lookalikes)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six.
+- **`guessed`:** one of the two has no measurements in Stash, so breast size is guessed from their pictures ([how well](../features/performers.md#lookalikes)); `pictures` is how many, of the one with fewer. A guess from one picture is less sure than from six. Right after StashNet is updated, `pictures` may be missing until *Update performer gallery* runs.
 - **A picture of one of the user's performers** is compared by what Stash says about them. Of anyone else only the face and breast size are compared: ethnicity, height and age aren't guessed.
 - It asks the ML server only for a scene, an image or a picture.
 

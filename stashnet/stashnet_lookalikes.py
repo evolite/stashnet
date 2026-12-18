@@ -87,7 +87,7 @@ def facts(traits):
         known["age"] = int(datetime.date.today().toordinal() / 365.25 - known["age"])
     if "bust" in known:
         known["bust"] = {"cups": round(float(known["bust"]), 1), "guessed": traits["guessed"],
-                         **({"pictures": traits["pictures"]} if traits["guessed"] else {})}
+                         **({"pictures": traits["pictures"]} if traits["guessed"] and traits["pictures"] else {})}
     if "body" in known:
         known["body"] = [round(float(x), 1) for x in known["body"]]
     return known
@@ -127,7 +127,8 @@ def compare(name, mine, theirs):
         return fit, None
     reason = {"trait": name, "apart": round(signed, 1)}
     if name == "bust" and (mine["guessed"] or theirs["guessed"]):  # how sure: the fewer pictures of the guessed one(s)
-        reason.update(guessed=True, pictures=min(t["pictures"] or 1 for t in (mine, theirs) if t["guessed"]))
+        counts = [t["pictures"] for t in (mine, theirs) if t["guessed"] and t["pictures"]]
+        reason.update(guessed=True, **({"pictures": min(counts)} if counts else {}))
     return fit, reason
 
 
@@ -233,7 +234,7 @@ def performer_facts(conn, args):
     item = core.parse_item(args.get("item"))
     pid = str(item.get("id") or "")
     if item.get("type") != "performer" or not pid.isdigit():
-        raise ValueError("facts needs a performer: {type: performer, id} or her Stash link")
+        raise ValueError("facts needs a performer: {type: performer, id} or their Stash link")
     found = profiles(core.Stash(conn), [pid]).get(pid)
     if found is None:
         raise ValueError(f"facts: there is no performer {pid}")

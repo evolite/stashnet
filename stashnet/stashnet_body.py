@@ -182,9 +182,11 @@ class Body:
         self.write(core.MANIFEST, json.dumps(self.manifest).encode())
 
     def guesses(self):
-        """{performer id: (breast size guessed from her pictures, how many of them)}"""
+        """{performer id: (breast size guessed from her pictures, how many of them)}. A size alone, as an
+        older StashNet kept it, counts until the next update writes it again: (size, None)."""
         found = people.read_json(self.path("sizes.json"), {}) if self.manifest else {}
-        return {pid: tuple(value) for pid, value in found.items() if isinstance(value, list)}
+        return {pid: tuple(value) if isinstance(value, list) else (value, None) for pid, value in found.items()
+                if isinstance(value, (list, int, float)) and not isinstance(value, bool)}
 
     def size_of(self, image, box):
         """The breast size guessed for the person whose face is at `box` in a picture, or None."""
