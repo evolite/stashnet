@@ -660,7 +660,8 @@ def _code_order(code):
 
 def spellings(keys):
     """`keys` in groups of the same text read a little differently: one letter changed, added or left out ('mhardco',
-    'ahardco', 'hardco'), or another key with two more letters ('mhard' in 'mhardco'), and so on along the chain
+    'ahardco', 'hardco'), or another key with two more letters at its ends, as a cut-off read ('mhard' of 'mhardco'),
+    and so on along the chain
     ('qmhard'). Found by the forms with a letter left out that keys share, not by comparing every pair; no form under
     SPELLING_KEY letters counts, so short words don't meet."""
     parent = {k: k for k in keys}
@@ -678,7 +679,7 @@ def spellings(keys):
         for form in _left_out(key) | {key}:
             join(key, by_form.setdefault(form, key))
     for key in keys:
-        for form in set().union(*map(_left_out, _left_out(key))) if len(key) >= SPELLING_KEY + 2 else ():
+        for form in (key[2:], key[1:-1], key[:-2]) if len(key) >= SPELLING_KEY + 2 else ():
             if form in parent:
                 join(key, form)
     groups = collections.defaultdict(list)
