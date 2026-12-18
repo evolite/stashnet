@@ -1,5 +1,5 @@
 """Breast size and body of your performers: read from the measurements in Stash, and breast size guessed for those
-without any from their profile picture and the images StashNet recognised them in. The search model describes each
+without any from their profile picture and the scene frames and images StashNet recognised them in. The search model describes each
 picture, whole and from the shoulders down; what in that says breast size is learned from the profile pictures of your
 performers whose measurements Stash has, and from a training set when there is one (TRAIN).
 
@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 import time
 
 import people
@@ -40,12 +41,13 @@ NOT_READ = {"MALE", "TRANSGENDER_MALE"}
 SHOWS = ("a photo of a woman's breasts", "a woman's chest and cleavage", "topless woman")
 HIDES = ("a photo of a face", "a photo of legs and feet", "an empty room", "a woman wearing a coat")
 SHOWN = 0.25
-# A performer's size is guessed from her profile picture and up to IMAGES images StashNet recognised her face in (the
-# gallery's), each weighted by how plainly it shows (exp(SHOWING_WEIGHT × showing)). Learning stays with the profile
+# A performer's size is guessed from her profile picture and up to FRAMES scene frames and images StashNet recognised
+# her face in (the gallery's), each weighted by how plainly it shows (exp(SHOWING_WEIGHT × showing)). Learning stays with the profile
 # pictures: more pictures per woman don't teach it better. Guessing from 4 to 5 posed pictures of a woman follows her
-# listed size far better than from one (rank correlation 0.78 against 0.68, 271 measured women); from library
-# images, which are mostly stills, less so (0.66 against 0.60, 141 measured performers)
-IMAGES = 5
+# listed size far better than from one (rank correlation 0.78 against 0.68, 271 measured women). On 587 measured
+# performers of a library: 0.657 from the profile picture, 0.668 with images, 0.674 with scene frames too, and scene
+# frames give 75 more of them a guess (most images show too little below the face)
+FRAMES = 8
 SAME_FACE = 0.5  # the face in an image that is hers: at least this alike to the one the gallery learned
 SHOWING_WEIGHT = 4.0
 # a training set: women with measurements from elsewhere (<data>/body/train/: manifest.json {model, rules, count},
@@ -156,7 +158,7 @@ def trust(vectors, sizes, extra=None):
 
 
 class Body:
-    """<data>/body/: what the search model saw in each profile picture and in up to IMAGES images of each performer
+    """<data>/body/: what the search model saw in each profile picture and in up to FRAMES frames of each performer
     (rows.jsonl {id: picture key, url, seen}, vectors.f16 of the seen ones in that order), the weights learned from the
     profile pictures (size.f32) and each performer's guess from all of hers (sizes.json).
     All of it can be deleted: the next update reads the pictures again."""
@@ -227,20 +229,20 @@ class Body:
             return None
 
 
-def gallery_images(gallery, read):
-    """{"<performer id>@image:<id>": her face there} for up to IMAGES of each of `read`'s images in the gallery."""
-    ids, found = {str(p["id"]) for p in read}, {}
+def gallery_frames(gallery, read):
+    """{"<performer id>@<scene or image>:<id>#<frame>": her face there} for up to FRAMES of each of `read`'s
+    performers, from the frames the gallery learned her face in."""
+    ids, found, count = {str(p["id"]) for p in read}, {}, {}
     for row, emb in gallery.embeddings() if gallery else ():
-        pid, url = str(row["id"]), row.get("url") or ""
-        if pid in ids and row.get("source") == "mined" and url.startswith("image:"):
-            key = f"{pid}@{url}"
-            if key not in found and sum(1 for k in found if k.startswith(pid + "@")) < IMAGES:
-                found[key] = emb
+        pid = str(row["id"])
+        if pid in ids and row.get("source") == "mined" and count.get(pid, 0) < FRAMES:
+            found[f"{pid}@{row['key'].rsplit(':', 1)[0]}"] = emb
+            count[pid] = count.get(pid, 0) + 1
     return found
 
 
 def owner(key):
-    """The performer a picture key belongs to: her id, or "<id>@image:<id>" for one of her images."""
+    """The performer a picture key belongs to: her id, or "<id>@<item>#<frame>" for a frame she's in."""
     return key.split("@", 1)[0]
 
 
@@ -251,7 +253,7 @@ def refresh(stash, root, performers, gallery=None):
     known = body.pictures()
     read = [p for p in performers if p.get("gender") not in NOT_READ]
     wanted = {str(pid): url for _, pid, _, url in stashnet_gallery.local_profile_pictures(read)}
-    faces = gallery_images(gallery, read)
+    faces = gallery_frames(gallery, read)
     wanted.update({key: key.split("@", 1)[1] for key in faces})
     pictures = {key: known[key] for key, url in wanted.items() if key in known and known[key][0] == url}
     kept = len(pictures)
@@ -262,25 +264,47 @@ def refresh(stash, root, performers, gallery=None):
     return {"pictures": len(pictures), "failed": failed}
 
 
-def image_vector(stash, url, face):
-    """describe() of one of her images (`url` "image:<id>"), by the face in it most alike to `face`; None when none is."""
-    found = stash.query(f"{{ findImage(id: {url.split(':', 1)[1]}) {{ paths {{ thumbnail }} }} }}")["findImage"]
-    if not found or not found["paths"].get("thumbnail"):
+def frame_picture(stash, item):
+    """One frame the gallery learned a face in ("scene:<id>#<n>", "image:<id>#<n>"), found again as mining found it
+    (core.tagged_fields' frames, the same order), or None when the item is gone."""
+    kind, rest = item.split(":", 1)
+    item_id, index = rest.split("#", 1)
+    fields, field, _, frames_of = core.tagged_fields()[kind]
+    found = stash.query(f"{{ find{kind.title()}(id: {item_id}) {{ {fields} }} }}")[f"find{kind.title()}"]
+    if not found or not found.get(field):
         return None
-    image = stashnet_frames.as_picture(stash.get(found["paths"]["thumbnail"]))
+    frames = frames_of(found, found[field][0])
+    if int(index) >= len(frames):
+        return None
+    path, at = frames[int(index)]
+    if isinstance(at, core.PreviewAt):
+        with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
+            f.write(stash.get(path))
+            f.flush()
+            return stashnet_frames.extract_frame(f.name, round(stashnet_frames.video_length(f.name) * at, 2))
+    if path.startswith(("http://", "https://")):
+        return stashnet_frames.as_picture(stash.get(path))
+    return stashnet_frames.extract_frame(path, at)
+
+
+def frame_vector(stash, item, face):
+    """describe() of a frame she's in, by the face in it most alike to `face`; None when none is (the item changed)."""
+    image = frame_picture(stash, item)
+    if image is None:
+        return None
     faces = stashnet_ml.ml_faces(image, MIN_FACE_SCORE)
     box, emb = max(faces, key=lambda f: float(core.np.dot(f[1], face)), default=(None, None))
     return describe(image, box) if box is not None and float(core.np.dot(emb, face)) >= SAME_FACE else None
 
 
 def read_pictures(stash, body, pictures, wanted, faces=None):
-    """Adds the `wanted` {picture key: url} to `pictures`, saving as it goes; an image's key has her face in `faces`.
+    """Adds the `wanted` {picture key: url} to `pictures`, saving as it goes; a frame's key has her face in `faces`.
     Returns how many failed; those are tried again next time, a picture that can't be read isn't until it changes."""
     def read(entry):
         pid, url = entry
         try:
             if "@" in pid:
-                return pid, url, image_vector(stash, url, faces[pid]), None
+                return pid, url, frame_vector(stash, url, faces[pid]), None
             return pid, url, picture_vector(stash.get(url)), None
         except stashnet_frames.Unreadable:
             return pid, url, None, None
