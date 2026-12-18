@@ -40,10 +40,13 @@
 .stashnet-feature-closed.stashnet-open { border-color: var(--sn-accent); background: var(--sn-active); }
 .stashnet-feature-name { font-weight: 600; flex: 0 0 auto; }
 .stashnet-feature-choice { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* choices: buttons side by side, or Stash's switches side by side for several on/off ones */
+/* choices: buttons side by side for one of a few; several on/off ones are a dropdown with one switch per line */
 .stashnet-segments { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.3rem; }
-.stashnet-switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; }
-.stashnet-switches .custom-switch { white-space: nowrap; }
+.stashnet-toggles .dropdown-menu { min-width: 12rem; padding: 0.25rem 0; }
+.stashnet-toggles .dropdown-header { padding: 0.4rem 0.9rem 0.15rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.stashnet-toggle { display: block; padding: 0.25rem 0.9rem; }
+.stashnet-toggle:hover { background: var(--sn-hover); }
+.stashnet-toggle .custom-switch { white-space: nowrap; }
 /* Stash's task queue */
 .stashnet-progress { height: 4px; margin: 0.3rem 0; }
 .stashnet-tasks-link { padding: 0.4rem 0; }
@@ -54,7 +57,7 @@
 .stashnet-list summary::-webkit-details-marker { display: none; }
 .stashnet-tests, .stashnet-tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
 .stashnet-tests { margin-top: 0.75rem; }
-.stashnet-tests .stashnet-segments, .stashnet-ask .stashnet-segments, .stashnet-within .stashnet-switches { justify-content: flex-start; }
+.stashnet-tests .stashnet-segments, .stashnet-ask .stashnet-segments { justify-content: flex-start; }
 .stashnet-ask { margin-bottom: 0.75rem; }
 .stashnet-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 .stashnet-panels > .card { display: block; padding: 0.9rem; margin: 0; }
