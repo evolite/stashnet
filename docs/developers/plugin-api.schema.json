@@ -3619,7 +3619,7 @@
         "lead_in": {
           "type": "number",
           "minimum": 0,
-          "description": "Seconds each marker starts early. Default 10."
+          "description": "Seconds each marker starts early. Default 2."
         }
       },
       "required": [

@@ -41,7 +41,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
-  suggest_markers {item: a scene {type: scene, id} or its link, tags?: [names], lead_in?: seconds, default 10} -> {problem, every, markers:
+  suggest_markers {item: a scene {type: scene, id} or its link, tags?: [names], lead_in?: seconds, default 2} -> {problem, every, markers:
             [{start, end, tag: {id, name}, score, how: markers|review|learned|words}]}: a marker where each act or
             position begins, tagged with a primary tag the user's markers use, and the tags asked for marked too.
             From the search index alone; nothing is written to Stash
