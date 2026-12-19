@@ -518,6 +518,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 }
 ```
 
+- **Your markers are kept:** a scene that has markers gets only what seems to be missing. A marker with an end covers that stretch; one without covers until another tag is seen after its own. Its own markers are left out of the learning for that call, which takes some seconds longer.
 - **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). One primary tag at a time; when it scores under 0.8 and the next best is within 0.15 of it, that one comes in `tags`.
 - **Lead-up:** each marker starts 2 seconds before its tag is seen. StashNet notes those starts, and a marker made at one of them is learned from that many seconds in, so the lead-up isn't learned as the act (a marker too short to spare it is learned whole). Markers made by hand are learned from their start.
 - **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
