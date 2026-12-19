@@ -48,7 +48,7 @@ def adam(np, params):
         for p, g, m, v in zip(params, gradients, means, spreads):
             m += 0.1 * (g - m)
             v += 0.001 * (g ** 2 - v)
-            p -= RATE * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+            p[...] -= RATE * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
     return step
 
 
