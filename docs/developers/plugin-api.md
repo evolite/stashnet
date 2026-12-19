@@ -497,7 +497,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 
 | Argument | Required | Meaning |
 |---|---|---|
-| `item` | yes | A scene, as `{type: 'scene', id}` or its Stash link. |
+| `item` | yes | A scene, as `{type: 'scene', id, start?, end?}` or its Stash link. `start` and `end` (seconds) limit what is looked at; a marker can still begin a little before `start`. |
 | `tags` | optional | Tag names or aliases to find and mark too. |
 | `lead_in` | optional | Seconds each marker starts before its tag is seen, to show the lead-up. Default 2; `0` for none. |
 

@@ -333,6 +333,15 @@ def wanted_tags(args, known):
     return list(out.values())
 
 
+def part(at, edges, item):
+    """(first, end) of the frames within the item's `start` and `end`, and the edges of those."""
+    lo, hi = item.get("start"), item.get("end")
+    first = 0 if lo is None else int(at.searchsorted(float(lo), "left"))
+    end = len(at) if hi is None else int(at.searchsorted(float(hi), "right"))
+    end = max(first, end)
+    return first, end, edges[first:end + 1]
+
+
 def scene_arg(args):
     item = core.parse_item(args.get("item"))
     if item.get("type") != "scene" or not str(item.get("id") or "").isdigit():
@@ -345,7 +354,7 @@ def nothing(problem):
 
 
 def suggest_markers(conn, args):
-    """{item: a scene, tags?: names to find and mark too, lead_in?: seconds each starts early} -> {problem, every, markers: [{start, end, tag: {id, name},
+    """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, lead_in?: seconds each starts early} -> {problem, every, markers: [{start, end, tag: {id, name},
     tags: [{id, name}], score, how}]}, by start. Writes nothing to Stash."""
     scene = scene_arg(args)
     index = stashnet_indexing.open_index(conn)
@@ -380,6 +389,10 @@ def suggest(conn, stash, index, at, frames, args):
     if not names and not extra:
         return nothing("no_examples")
     every, edges = bounds(np, at)
+    first, end, edges = part(at, edges, core.parse_item(args.get("item")))
+    frames = frames[first:end]
+    if not len(frames):
+        return {"problem": None, "every": round(every, 1), "markers": []}
     markers = []
     if names:
         entries = [heads.find(name) for name in names]
