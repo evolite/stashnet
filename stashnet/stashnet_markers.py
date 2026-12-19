@@ -63,7 +63,8 @@ def stretch_of(marked, second):
     if n < 0:
         return None
     start, end, name = marked[n]
-    return name if second <= (start + SPAN if end is None else end) else None
+    until = start + SPAN if end is None else end
+    return name if second <= until else None
 
 
 def timeline_frames(index, scenes):
