@@ -264,17 +264,25 @@ def covered(np, at, existing, free, names):
         column = names.index(m["tags"][0]) if m["tags"][0] in names else len(names)
         first = int(at.searchsorted(m["start"], "left"))
         if m["end"] is not None:
-            fixed[first:int(at.searchsorted(m["end"], "right"))] = column
-            continue
-        until = existing[n + 1]["start"] if n + 1 < len(existing) else float("inf")
-        own, seen = {names.index(t) for t in m["tags"] if t in names}, False
-        for i in range(first, int(at.searchsorted(until, "left"))):
-            seen = seen or free[i] in own
-            changed = seen and free[i] not in own and free[i] < len(names)
-            if changed or (not seen and at[i] > m["start"] + SPAN):
-                break
-            fixed[i] = column
+            end = int(at.searchsorted(m["end"], "right"))
+        else:
+            until = existing[n + 1]["start"] if n + 1 < len(existing) else float("inf")
+            own = {names.index(t) for t in m["tags"] if t in names}
+            end = lasts(at, free, own, len(names), m["start"], (first, int(at.searchsorted(until, "left"))))
+        fixed[first:end] = column
     return fixed
+
+
+def lasts(at, free, own, none, start, span):
+    """Where among the frames `span` (first, end) a marker without an end stops: at another tag than its `own`
+    once one of those was seen, or SPAN seconds after its `start` when none was. `none` is the column of no tag."""
+    seen = False
+    for i in range(*span):
+        seen = seen or free[i] in own
+        changed = seen and free[i] not in own and free[i] < none
+        if changed or (not seen and at[i] > start + SPAN):
+            return i
+    return span[1]
 
 
 def positions(np, probability, names, edges, nothing_to_mark=0.0, at=None, existing=()):
