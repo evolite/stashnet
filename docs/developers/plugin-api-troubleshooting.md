@@ -26,7 +26,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `too_few` | `review_next`, `review_answer` | Fewer than 10 scenes, markers and images with the tag are in the search index. Review a tag with more content, or run *Update search index* if you just tagged them. |
 | `no_examples` | `review_next`, `review_answer` | No indexed scene, marker or image carries the tag, so there is nothing to learn from. Tag some items (or add markers) first. |
 | `has_markers` | `suggest_markers` | The scene already has markers, and suggestions are only made for scenes without. |
-| `no_examples` | `suggest_markers` | No tag is the primary tag of 5 or more indexed markers, and no `tags` were asked for. Add markers, run *Update search index*, or send `tags`. |
+| `no_examples` | `suggest_markers` | There is nothing to tell apart (no tag is the primary tag of 5 or more indexed markers, or only one is and no scene shows what isn't marked), and no `tags` were asked for. Add markers, run *Update search index*, or send `tags`. |
 | `search_off` | `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `suggest_markers` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |

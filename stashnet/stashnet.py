@@ -72,7 +72,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
-run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), index_empty, type_not_indexed, no_examples (suggest_markers: no primary tag with enough markers), nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), has_markers (suggest_markers: the scene has some), index_empty, type_not_indexed, no_examples (suggest_markers: no primary tag with enough markers), nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
 (catalogs), not_removable (remove_index).
 """

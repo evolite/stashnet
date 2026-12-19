@@ -486,7 +486,7 @@ Which tags to train: `{ problem, tags: [{ tag, items, found, answers }], measure
 
 ## suggest_markers
 
-Suggests markers for a scene: one where each new act or position begins, tagged with a primary tag your own markers use. It reads only the search index, so it answers in seconds, and writes nothing to Stash. Needs Visual search. Only for a scene without markers: one that has any answers `has_markers`.
+Suggests markers for a scene: one where each new act or position begins, tagged with a primary tag your own markers use. It reads only the search index and writes nothing to Stash. It answers within a second once it has learned your tags (at *Update search index*, or else on the first call, which takes some tens of seconds); extra `tags` can take some seconds. Needs Visual search. Only for a scene without markers: one that has any answers `has_markers`.
 
 ```js
 await ask({ mode: 'suggest_markers', item: { type: 'scene', id: '123' } });
@@ -511,7 +511,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
       start, end,   // seconds
       tag,          // { id, name }, the primary tag; id null for a tag Stash doesn't have
       tags,         // [{ id, name }]: extra tags, when it isn't sure which of two it is
-      score,        // 0 to 1; for how 'markers', the tag's share among all the marker tags
+      score,        // 0 to 1; for how 'markers', its mean probability, of all the marker tags and 'nothing to mark'
       how,          // markers | review | learned | words
     },
   ],
