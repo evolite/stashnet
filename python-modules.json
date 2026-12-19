@@ -30,6 +30,7 @@
     "stashnet_overlays",
     "stashnet_search",
     "stashnet_review",
+    "stashnet_markers",
     "stashnet_profile",
     "stashnet"
   ],

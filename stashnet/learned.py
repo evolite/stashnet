@@ -151,18 +151,18 @@ def stamp(tags, aliases, sources):
     return hashlib.sha256(data.encode()).hexdigest()
 
 
-def save(np, search_dir, model, names, weights, bias, counts, aliases=None, stamp=None):
-    aliases = aliases or {}
+def save(np, search_dir, model, names, weights, bias, counts, aliases=None, stamp=None, files=(VECTORS, META)):
+    aliases, (vectors, metadata) = aliases or {}, files
     os.makedirs(search_dir, exist_ok=True)
     rows = np.concatenate([np.asarray(weights, np.float32), np.asarray(bias, np.float32)[:, None]], axis=1)
-    with open(os.path.join(search_dir, VECTORS + PART), "wb") as f:
+    with open(os.path.join(search_dir, vectors + PART), "wb") as f:
         np.save(f, rows)
-    os.replace(os.path.join(search_dir, VECTORS + PART), os.path.join(search_dir, VECTORS))
+    os.replace(os.path.join(search_dir, vectors + PART), os.path.join(search_dir, vectors))
     meta = {"model": model, "trained_at": int(time.time()), "stamp": stamp,
             "tags": [{"name": n, "aliases": list(aliases.get(n, [])), "items": c} for n, c in zip(names, counts)]}
-    with open(os.path.join(search_dir, META + PART), "w") as f:
+    with open(os.path.join(search_dir, metadata + PART), "w") as f:
         json.dump(meta, f)
-    os.replace(os.path.join(search_dir, META + PART), os.path.join(search_dir, META))
+    os.replace(os.path.join(search_dir, metadata + PART), os.path.join(search_dir, metadata))
 
 
 def key(text):
@@ -173,12 +173,12 @@ class Learned:
     """The saved tag queries; find(text) -> (tag name, query vector, bias) when the text names a learned tag (its
     name or an alias, any case), else None."""
 
-    def __init__(self, np, search_dir, model):
+    def __init__(self, np, search_dir, model, files=(VECTORS, META)):
         self.by_text, self.tags, self.stamp = {}, [], None
         try:
-            with open(os.path.join(search_dir, META)) as f:
+            with open(os.path.join(search_dir, files[1])) as f:
                 meta = json.load(f)
-            rows = np.load(os.path.join(search_dir, VECTORS))
+            rows = np.load(os.path.join(search_dir, files[0]))
         except (OSError, ValueError):
             return
         if meta.get("model") != model or len(rows) != len(meta.get("tags") or []):

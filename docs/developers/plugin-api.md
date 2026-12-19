@@ -38,7 +38,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `performer`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `performer`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `suggest_markers`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -483,6 +483,43 @@ Answers are kept in StashNet's data folder, apart from Stash and the search inde
 ### review_suggest
 
 Which tags to train: `{ problem, tags: [{ tag, items, found, answers }], measured }`, worst first, at most 40. `found` (0 to 1) is how many of the items StashNet ranks first for the tag really have it, measured on a sample of up to 6,000 indexed items against their tags in Stash; a tag that is missing on many items scores low too, which is also a reason to review it. `items` is how many have the tag, `answers` how many yes and no the user has given it. Only tags the search index has learned (30 or more items) are measured. The answer is kept until the index or the tags change; `refresh: true` measures again. The first call reads the library's tags, which takes seconds; later ones are instant.
+
+## suggest_markers
+
+Suggests markers for a scene: one where each new act or position begins, tagged with a primary tag your own markers use. It reads only the search index, so it answers in seconds, and writes nothing to Stash. Needs Visual search.
+
+```js
+await ask({ mode: 'suggest_markers', item: { type: 'scene', id: '123' } });
+await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', tags: ['Facial'] });
+```
+
+**Arguments**
+
+| Argument | Required | Meaning |
+|---|---|---|
+| `item` | yes | A scene, as `{type: 'scene', id}` or its Stash link. |
+| `tags` | optional | Tag names or aliases to find and mark too. |
+
+**Response**
+
+```js
+{
+  problem,          // null, or see Troubleshooting: index_empty, not_indexed, type_not_indexed, no_examples
+  every,            // seconds between the indexed frames: how precise a start can be
+  markers: [        // by start
+    {
+      start, end,   // seconds
+      tag,          // { id, name }; id null for a tag Stash doesn't have
+      score,        // 0 to 1
+      how,          // markers | review | learned | words
+    },
+  ],
+}
+```
+
+- **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers by *Update search index* (or on the first call). One tag at a time.
+- **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
+- **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
 
 ## react
 

@@ -36,7 +36,7 @@ API = 4  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
                 "overlays", "react", "forget_taste", "backup", "backups", "restore", "performer", "review_next", "review_answer",
-                "review_status", "review_suggest"]
+                "review_status", "review_suggest", "suggest_markers"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"

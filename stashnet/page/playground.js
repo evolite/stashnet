@@ -10,6 +10,7 @@
     Search: { mode: "search", docs: "features/visual-search/" },
     Similar: { mode: "similar", types: ["scene", "image", "marker"], docs: "features/similar/#similar" },
     Duplicates: { mode: "duplicates", types: ["scene", "image", ALL], docs: "features/duplicate-clips/" },
+    Markers: { mode: "suggest_markers", types: ["scene"], docs: "developers/plugin-api/#suggest_markers" },
     "For you": { mode: "for_you", docs: "features/similar/#for-you" },
     Reversed: { mode: "for_you", reverse: true, docs: "features/similar/#reversed" },
     Studio: { mode: "studio", types: ["scene", "image"], docs: "features/text-reading/#studios" },
@@ -18,7 +19,7 @@
   // one tab per feature; a feature that answers more than one way gets a choice of what to ask, first the main one
   const AREAS = {
     Identify: ["Identify"], Performer: ["Same Type", "Facts"], Search: ["Search"],
-    Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Text: ["Text", "Studio"],
+    Similar: ["Similar", "For you", "Reversed"], Duplicates: ["Duplicates"], Markers: ["Markers"], Text: ["Text", "Studio"],
   };
   const areaOf = (test) => Object.keys(AREAS).find((feature) => AREAS[feature].includes(test));
   const PROBLEMS = {
@@ -32,6 +33,8 @@
     unreadable: "No picture can be read from this item",
     not_indexed: "Added since the last index update: run Update search index",
     not_video: "Not a video: a still image, or a scene without a file",
+    no_examples: "No tag has enough markers to learn from",
+    type_not_indexed: "That kind isn't in the search index",
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
     ocr_off: "Text reading is off: turn it on under Features on Tools → StashNet",
     faces_off: "Performers is off: turn it on under Features on Tools → StashNet",
@@ -305,11 +308,19 @@
     return h(React.Fragment, null, factsLine(result.facts), call.limit !== 0 && matchesPreview(result, found));
   }
 
+  // suggested markers: when each starts, its tag and how sure it is, linked to that moment
+  function suggestedPreview({ markers }, item) {
+    if (!markers.length) return nothing("Nothing found to mark");
+    return h("ul", { className: "small" }, markers.map(({ start, tag, score }) => h("li", { key: `${start}${tag.name}` },
+      h(Link, { to: `/${PATHS.scene}/${item.id}?t=${Math.floor(start)}` }, clock(start)), ` ${tag.name} · ${score.toFixed(2)}`)));
+  }
+
   function Preview({ result, found, mode, call }) {
     if (result.problem) return h(Row, { state: "warn", name: explain(result.problem) });
     if (mode === "performer") return performerPreview(result, found, call);
     if (mode === "text") return result.items[0] ? textPreview(result.items[0]) : nothing("Nothing read from this item");
     if (mode === "studio") return studioPreview(result.items[0]);
+    if (mode === "suggest_markers") return suggestedPreview(result, call.item);
     if (result.copies) return copiesPreview(result, found);
     if (result.results) return resultsPreview(result.results, found);
     if (result.groups) return groupsPreview(result.groups, found);

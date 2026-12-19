@@ -41,6 +41,10 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
+  suggest_markers {item: a scene {type: scene, id} or its link, tags?: [names]} -> {problem, every, markers:
+            [{start, end, tag: {id, name}, score, how: markers|review|learned|words}]}: a marker where each act or
+            position begins, tagged with a primary tag the user's markers use, and the tags asked for marked too.
+            From the search index alone; nothing is written to Stash
   check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved
   health    {checks?: true or [check ids], only those} -> {api, version, capabilities, ml_url, features: {faces: off|databases|one|all|null,
             search: quick|fewer|all|false|null, text: bool|null} (null: not chosen yet), workers, cpus, match_threshold, suggest_genders, faces: {problem, performers, learned, people,
@@ -68,7 +72,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
 
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
-run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), index_empty, nothing_liked, unreadable (no picture could be read from the item), not_indexed and
+run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), index_empty, type_not_indexed, no_examples (suggest_markers: no primary tag with enough markers), nothing_liked, unreadable (no picture could be read from the item), not_indexed and
 not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
 (catalogs), not_removable (remove_index).
 """
@@ -97,6 +101,7 @@ import stashnet_taste  # noqa: E402
 import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
 import stashnet_review  # noqa: E402
+import stashnet_markers  # noqa: E402
 import stashnet_profile  # noqa: E402
 
 
@@ -308,7 +313,8 @@ FEATURE_MODES = {"identify": ("faces", "faces_off"), "performer": ("faces", "fac
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "review_next": ("search", "search_off"), "review_answer": ("search", "search_off"),
                  "review_status": ("search", "search_off"), "review_suggest": ("search", "search_off"),
-                 "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off")}
+                 "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off"),
+                 "suggest_markers": ("search", "search_off")}
 
 
 SEARCH_NAME = "Visual search"
@@ -347,12 +353,14 @@ def empty_answer(mode, args, problem):
     empty = {"identify": ("faces",), "performer": ("matches", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",), "unmatched": ("items",),
-             "review_next": ("items",), "review_answer": (), "review_status": (), "review_suggest": ("tags",)}
+             "review_next": ("items",), "review_answer": (), "review_status": (), "review_suggest": ("tags",),
+             "suggest_markers": ("markers",)}
     if mode not in empty:  # a task: it fails, and Stash's log says why
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
-    frames = {"identify": {"frames": 0}, "performer": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0}}
+    frames = {"identify": {"frames": 0}, "performer": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0},
+              "suggest_markers": {"every": None}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -375,6 +383,14 @@ def run_task(conn, mode, run):
         task = core.TASKS.get(mode)
         if task:
             update_ended(conn, task)
+
+
+def update_search(conn, auto):
+    """The Update search index task: the index, then what suggest_markers learns from it."""
+    answer = stashnet_indexing.build_search(conn, auto)
+    if not answer.get("off"):
+        stashnet_markers.update(conn)
+    return answer
 
 
 def main():
@@ -417,7 +433,8 @@ def answer(conn, args):
                     "performer": lambda: stashnet_performer.performer(conn, args),
                     "update_faces": lambda: run_task(conn, mode, lambda c: stashnet_learning.refresh(c, bool(args.get("auto")))),
                     "health": lambda: stashnet_checks.health(conn, args),
-                    "update_search": lambda: run_task(conn, mode, lambda c: stashnet_indexing.build_search(c, bool(args.get("auto")))),
+                    "update_search": lambda: run_task(conn, mode, lambda c: update_search(c, bool(args.get("auto")))),
+                    "suggest_markers": lambda: stashnet_markers.suggest_markers(conn, args),
                     "update_text": lambda: run_task(conn, mode, lambda c: stashnet_reading.build_text(c, bool(args.get("auto")))),
                     "search": lambda: stashnet_search.search_text(conn, args), "similar": lambda: stashnet_search.similar(conn, args),
                     "for_you": lambda: stashnet_search.for_you(conn, args),

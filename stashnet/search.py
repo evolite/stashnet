@@ -518,6 +518,16 @@ class Index:
             return mean / (np.linalg.norm(mean) or 1.0)
         return vectors[int(np.argmin(np.abs(np.nan_to_num(seg.at[a:b]) - at)))]
 
+    def frames(self, kind, item_id):
+        """(seconds, unit vectors) of a video's frames, in order of time; empty for one not stored."""
+        np = self.np
+        seg, g = self._find(code_of(kind, item_id)) if kind in KIND and str(item_id).isdigit() else (None, None)
+        if seg is None:
+            return np.zeros(0), np.zeros((0, self.dim), np.float32)
+        a, b = int(seg.starts[g]), int(seg.ends[g])
+        order = np.argsort(seg.at[a:b], kind="stable")
+        return seg.at[a:b][order], seg.floats(a, b)[order]
+
     def item_vectors(self, kind=None, items=None):
         """([(kind, id)], unit vectors) of the stored items, each the average of its frames: all of them, those of
         one kind, or those in `items` ([(kind, id)])."""

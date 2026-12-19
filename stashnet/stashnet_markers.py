@@ -1,0 +1,281 @@
+"""Suggested markers for a scene (the suggest_markers mode): one where each new act or position begins, tagged with a
+primary tag the user's markers already use, and extra ones for tags asked for. Only reads the search index.
+
+A head per primary tag on enough indexed markers is learned from the frames of those markers (the other tags' markers,
+and a sample of scene frames trusted much less, as what it isn't), saved as <data>/search/markers.npy and .json like
+learned.py's queries, at the end of Update search index or else on the first call. The scene's frames are scored by
+every head and the likeliest run of tags over them is taken (Viterbi: a change of tag costs SWITCH).
+"""
+
+import hashlib
+import json
+import os
+
+import learned
+import search
+
+import stashnet_core as core
+import stashnet_indexing
+import stashnet_review
+import stashnet_search
+
+FILES = ("markers.npy", "markers.json")
+MIN_MARKERS = 5  # a primary tag on fewer indexed markers has no head
+BACKGROUND = 4000  # scene frames a head learns from as "not this", about
+BACKGROUND_STRENGTH = 0.25  # how far they are trusted: many show an act nobody marked
+MIN_STEPS = 2500  # a small library's frames are gone through until the heads have had this many steps
+PRIOR = 0.15  # how much a tag with few markers must be surer than a common one: its share of the commonest's, to this
+NONE = 0.5  # a frame where no tag reaches this probability has none
+SWITCH = 1.5  # what a change of tag costs, in log odds: one odd frame doesn't make a marker
+GAP = 90  # seconds without a tag that don't end a stretch when the same tag follows
+THRESHOLD = 0.6  # a requested tag's own head or query shows it from this probability
+WORDS = 0.99  # a requested tag found by its words only: a frame beating this share of the library's scene frames
+SAMPLE = 20000  # scene frames that share is measured on
+
+
+# training
+
+def primary_tags(stash):
+    """{marker id: its primary tag's name} of every marker in Stash."""
+    return {str(row["id"]): row["primary_tag"]["name"]
+            for rows in stash.pages("marker", "primary_tag { name }") for row in rows}
+
+
+def scene_sample(index, size, seed=0):
+    """About `size` frames of the index's scenes, picked at random."""
+    np = index.np
+    rng = np.random.default_rng(seed)
+    rate = min(1.0, size / max(sum(int((seg.ends - seg.starts)[seg.alive & (seg.gcodes >> search.ID_BITS ==
+                                      search.KIND["scene"])].sum()) for seg in index.segments), 1))
+    out = [vectors[rng.random(len(codes)) < rate]
+           for codes, _, vectors in stashnet_review.scan(index, ("scene",))]
+    return np.concatenate(out) if out else np.zeros((0, index.dim), np.float32)
+
+
+def marker_frames(index, tags, left_out=()):
+    """(vectors, tag name per frame, {tag: markers}) of the indexed markers of `tags` ({id: name}), but those in
+    `left_out` (ids)."""
+    np = index.np
+    vectors, names, markers = [], [], {}
+    seen = set()
+    for codes, _, frames in stashnet_review.scan(index, ("marker",)):
+        ids = [search.item_of(c)[1] for c in codes]
+        keep = np.array([i in tags and i not in left_out for i in ids], bool)
+        for i, kept in zip(ids, keep):
+            if kept:
+                names.append(tags[i])
+                if i not in seen:
+                    seen.add(i)
+                    markers[tags[i]] = markers.get(tags[i], 0) + 1
+        vectors.append(frames[keep])
+    return (np.concatenate(vectors) if vectors else np.zeros((0, index.dim), np.float32)), names, markers
+
+
+def train(stash, index, left_out=()):
+    """Learns the heads and saves them, unless neither the index nor the markers' tags changed since. Returns the
+    number of heads."""
+    np = index.np
+    tags = primary_tags(stash)
+    stamp = hashlib.sha256(json.dumps([index.stamp(), sorted(tags.items()), sorted(left_out)]).encode()).hexdigest()
+    before = load(index)
+    if before.stamp == stamp:
+        return len(before)
+    X, frame_tags, markers = marker_frames(index, tags, left_out)
+    names = sorted((n for n, c in markers.items() if c >= MIN_MARKERS), key=lambda n: -markers[n])
+    weights, bias = np.zeros((0, index.dim), np.float32), np.zeros(0, np.float32)
+    if names:
+        other = scene_sample(index, BACKGROUND)
+        column = {n: j for j, n in enumerate(names)}
+        Y = np.zeros((len(X) + len(other), len(names)), np.float32)
+        for i, name in enumerate(frame_tags):
+            if name in column:
+                Y[i, column[name]] = 1
+        strength = np.ones_like(Y)
+        strength[len(X):] = BACKGROUND_STRENGTH
+        X = np.concatenate([X, other])
+        if len(X) > learned.MAX_TRAIN:
+            pick = np.random.default_rng(0).choice(len(X), learned.MAX_TRAIN, replace=False)
+            X, Y, strength = X[pick], Y[pick], strength[pick]
+        epochs = max(learned.EPOCHS, -(-MIN_STEPS // max(1, len(X) // learned.BATCH)))
+        weights, bias = learned.train(np, X, Y, strength=strength, epochs=epochs)
+    learned.save(np, index.dir, core.CLIP_MODEL, names, weights, bias, [markers[n] for n in names], stamp=stamp,
+                 files=FILES)
+    core.log("i", f"marker tags: learned {len(names)} of {len(markers)} primary tags")
+    return len(names)
+
+
+def load(index):
+    return learned.Learned(index.np, index.dir, core.CLIP_MODEL, FILES)
+
+
+def update(conn):
+    """Part of Update search index. A failure doesn't fail the update: the heads learned before stay."""
+    try:
+        train(core.Stash(conn), stashnet_indexing.open_index(conn))
+    except Exception as e:
+        core.log("w", f"marker tags: not updated ({e}); suggestions use the ones learned before")
+
+
+# suggesting
+
+def viterbi(np, scores, switch):
+    """The column of each row of log probabilities `scores` [frames, states] on the likeliest path, a change of
+    column costing `switch`."""
+    total = scores[0].copy()
+    came = np.zeros(scores.shape, np.int64)
+    for t in range(1, len(scores)):
+        best = int(total.argmax())
+        stay = total >= total[best] - switch
+        came[t] = np.where(stay, np.arange(len(total)), best)
+        total = np.where(stay, total, total[best] - switch) + scores[t]
+    path = [int(total.argmax())]
+    for t in range(len(scores) - 1, 0, -1):
+        path.append(int(came[t, path[-1]]))
+    return path[::-1]
+
+
+def runs(labels):
+    """[(label, first, end)] of the runs of equal labels."""
+    out = []
+    for i, label in enumerate(labels):
+        if out and out[-1][0] == label:
+            out[-1] = (label, out[-1][1], i + 1)
+        else:
+            out.append((label, i, i + 1))
+    return out
+
+
+def bounds(np, at):
+    """(seconds between frames, the second each frame's stretch begins, then where the last one ends): halfway
+    between two frames."""
+    every = float(np.median(np.diff(at))) if len(at) > 1 else 0.0
+    edges = [max(0.0, float(at[0]) - every / 2)] + [float(a + b) / 2 for a, b in zip(at[:-1], at[1:])]
+    return every, edges + [float(at[-1]) + every / 2]
+
+
+def marker(edges, first, end, name, score, how):
+    return {"start": round(edges[first], 1), "end": round(edges[end], 1), "tag": name,
+            "score": round(float(score), 4), "how": how}
+
+
+def positions(np, probability, names, edges):
+    """One marker per stretch of the likeliest run of tags over the frames; `probability` [frames, tags]."""
+    none = np.full((len(probability), 1), NONE, np.float32)
+    share = np.clip(np.concatenate([probability, none], axis=1), 1e-6, 1 - 1e-6)
+    scores = np.log(share / (1 - share))  # log odds: log probability barely tells 0.8 from none's 0.5
+    found = [run for run in runs(viterbi(np, scores, SWITCH)) if run[0] < len(names)]
+    joined = []
+    for tag, first, end in found:
+        if joined and joined[-1][0] == tag and edges[first] - edges[joined[-1][2]] <= GAP:
+            joined[-1] = (tag, joined[-1][1], end)
+        else:
+            joined.append((tag, first, end))
+    return [marker(edges, first, end, names[tag], probability[first:end, tag].mean(), "markers")
+            for tag, first, end in joined]
+
+
+def stretches(np, score, threshold, edges, name, how):
+    """A marker for each stretch of frames scoring `threshold` or more, one frame below it not ending one."""
+    on = score >= threshold
+    on[1:-1] |= on[:-2] & on[2:]
+    return [marker(edges, first, end, name, score[first:end].max(), how) for shown, first, end in runs(on.tolist())
+            if shown]
+
+
+def requested(conn, stash, index, tag, frames, edges):
+    """The markers of a requested tag without a marker head ({id, name}, id None when Stash has no such tag): by the
+    tag-review head, else the learned search query, else its words."""
+    np, name = index.np, tag["name"]
+    if tag["id"]:
+        items = stashnet_review.tag_items(stash, tag["id"])
+        if not stashnet_review.too_few(index, items):
+            root = stashnet_review.folder(conn)
+            head = stashnet_review.head_for(root, index, name, items, stashnet_review.read_labels(root))
+            if head:
+                return stretches(np, probability(np, frames, head[0], head[1]), THRESHOLD, edges, name, "review")
+        query = learned.Learned(np, index.dir, core.CLIP_MODEL).find(name) if core.LEARN_TAGS else None
+        if query:
+            return stretches(np, probability(np, frames, query[1], query[2]), THRESHOLD, edges, name, "learned")
+    vector = stashnet_search.ml_text_vector(name)
+    others = np.sort(scene_sample(index, SAMPLE) @ vector)
+    share = np.searchsorted(others, frames @ vector) / max(len(others), 1)
+    return stretches(np, share, WORDS, edges, name, "words")
+
+
+def probability(np, frames, q, b):
+    return 1 / (1 + np.exp(-np.clip(frames @ q + b, -30, 30)))
+
+
+def known_tags(stash):
+    """{lowercased name or alias: {id, name}} of Stash's tags, a name winning over another tag's alias."""
+    tags = stash.query("{ findTags(filter: {per_page: -1}) { tags { id name aliases } } }")["findTags"]["tags"]
+    found = {a.lower(): {"id": str(t["id"]), "name": t["name"]} for t in tags for a in t.get("aliases") or []}
+    found.update({t["name"].lower(): {"id": str(t["id"]), "name": t["name"]} for t in tags})
+    return found
+
+
+def wanted_tags(args, known):
+    """The `tags` asked for as [{id, name}], each once."""
+    tags = args.get("tags") or []
+    tags = tags if isinstance(tags, (list, tuple)) else [tags]
+    out = {}
+    for text in (str(t).strip() for t in tags):
+        if text:
+            tag = known.get(text.lower()) or {"id": None, "name": text}
+            out[tag["name"].lower()] = tag
+    return list(out.values())
+
+
+def scene_arg(args):
+    item = core.parse_item(args.get("item"))
+    if item.get("type") != "scene" or not str(item.get("id") or "").isdigit():
+        raise ValueError("suggest_markers needs a scene: {type: scene, id} or its Stash link")
+    return str(item["id"])
+
+
+def nothing(problem):
+    return {"problem": problem, "every": None, "markers": []}
+
+
+def suggest_markers(conn, args):
+    """{item: a scene, tags?: names to find and mark too} -> {problem, every, markers: [{start, end, tag: {id, name},
+    score, how}]}, by start. Writes nothing to Stash."""
+    scene = scene_arg(args)
+    index = stashnet_indexing.open_index(conn)
+    if not len(index):
+        return nothing("index_empty")
+    if not index.counts()["scene"]:
+        return nothing("type_not_indexed")
+    at, frames = index.frames("scene", scene)
+    if not len(at):
+        return nothing("not_indexed")
+    stash = core.Stash(conn)
+    if not os.path.exists(os.path.join(index.dir, FILES[1])) or not load(index).stamp:
+        train(stash, index)
+    return suggest(conn, stash, index, at, frames, args)
+
+
+def suggest(conn, stash, index, at, frames, args):
+    """suggest_markers for a scene's frames (seconds `at`, unit vectors `frames`) with the heads saved."""
+    np = index.np
+    known = known_tags(stash)
+    wanted = wanted_tags(args, known)
+    heads = load(index)
+    names = [tag["name"] for tag in heads.tags]
+    extra = [tag for tag in wanted if tag["name"] not in names]
+    if not names and not extra:
+        return nothing("no_examples")
+    every, edges = bounds(np, at)
+    markers = []
+    if names:
+        entries = [heads.find(name) for name in names]
+        share = np.array([tag["items"] for tag in heads.tags], np.float32)
+        p = np.stack([probability(np, frames, q, b) for _, q, b in entries], axis=1) * (share / share.max()) ** PRIOR
+        markers = positions(np, p, names, edges)
+    for tag in extra:
+        markers += requested(conn, stash, index, tag, frames, edges)
+    ids = {tag["name"]: tag for tag in wanted}
+    for found in markers:
+        name = found["tag"]
+        found["tag"] = ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}
+    return {"problem": None, "every": round(every, 1), "markers": sorted(markers, key=lambda m: (m["start"], m["end"]))}

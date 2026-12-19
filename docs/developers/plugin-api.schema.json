@@ -116,6 +116,10 @@
     "restore": {
       "args": "#/$defs/RestoreArgs",
       "answer": "#/$defs/RestoreAnswer"
+    },
+    "suggest_markers": {
+      "args": "#/$defs/SuggestMarkersArgs",
+      "answer": "#/$defs/SuggestMarkersAnswer"
     }
   },
   "oneOf": [
@@ -187,6 +191,9 @@
     },
     {
       "$ref": "#/$defs/RestoreArgs"
+    },
+    {
+      "$ref": "#/$defs/SuggestMarkersArgs"
     }
   ],
   "$defs": {
@@ -3584,6 +3591,106 @@
         "facts",
         "matches",
         "others"
+      ]
+    },
+    "SuggestMarkersArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "suggest_markers"
+        },
+        "item": {
+          "$ref": "#/$defs/ItemArg"
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Tags to find and mark besides the marker tags."
+        }
+      },
+      "required": [
+        "mode",
+        "item"
+      ]
+    },
+    "SuggestMarkersAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "every": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Seconds between the indexed frames: how precise a start is."
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              },
+              "tag": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "null: no such tag in Stash."
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "score": {
+                "type": "number"
+              },
+              "how": {
+                "enum": [
+                  "markers",
+                  "review",
+                  "learned",
+                  "words"
+                ]
+              }
+            },
+            "required": [
+              "start",
+              "end",
+              "tag",
+              "score",
+              "how"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "every",
+        "markers"
       ]
     }
   }
