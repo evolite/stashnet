@@ -174,7 +174,7 @@ def positions(np, probability, names, edges):
             for tag, first, end in joined]
 
 
-def stretches(np, score, threshold, edges, name, how):
+def stretches(score, threshold, edges, name, how):
     """A marker for each stretch of frames scoring `threshold` or more, one frame below it not ending one."""
     on = score >= threshold
     on[1:-1] |= on[:-2] & on[2:]
@@ -192,14 +192,14 @@ def requested(conn, stash, index, tag, frames, edges):
             root = stashnet_review.folder(conn)
             head = stashnet_review.head_for(root, index, name, items, stashnet_review.read_labels(root))
             if head:
-                return stretches(np, probability(np, frames, head[0], head[1]), THRESHOLD, edges, name, "review")
+                return stretches(probability(np, frames, head[0], head[1]), THRESHOLD, edges, name, "review")
         query = learned.Learned(np, index.dir, core.CLIP_MODEL).find(name) if core.LEARN_TAGS else None
         if query:
-            return stretches(np, probability(np, frames, query[1], query[2]), THRESHOLD, edges, name, "learned")
+            return stretches(probability(np, frames, query[1], query[2]), THRESHOLD, edges, name, "learned")
     vector = stashnet_search.ml_text_vector(name)
     others = np.sort(scene_sample(index, SAMPLE) @ vector)
     share = np.searchsorted(others, frames @ vector) / max(len(others), 1)
-    return stretches(np, share, WORDS, edges, name, "words")
+    return stretches(share, WORDS, edges, name, "words")
 
 
 def probability(np, frames, q, b):
