@@ -32,7 +32,7 @@ SUGGESTED = "suggested-markers.jsonl"
 SAME_START = 1  # seconds a marker's start may differ from a suggested one and still be it
 MIN_MARKERS = 5  # a primary tag on fewer indexed markers has no head
 MIN_STEPS = 2500  # a small library's frames are gone through until the heads have had this many steps
-LEAD_IN = 2  # seconds a suggested marker starts before its tag is seen, unless asked otherwise
+LEAD_IN = 2  # seconds a suggested marker starts before its tag is seen
 SPAN = 120  # seconds a marker without an end covers at most, up to the next marker
 PRIOR = 0.15  # how much a tag with few markers must be surer than a common one: its share of the commonest's, to this
 NONE = 0.5  # a frame where no tag reaches this probability has none
@@ -68,11 +68,11 @@ def suggested_starts(index):
     return out
 
 
-def note_suggested(index, scene, found, early):
-    """Notes the starts of the markers `found` in `scene`, suggested `early` seconds before their tag was seen."""
-    if early and found:
+def note_suggested(index, scene, found):
+    """Notes the starts of the markers `found` in `scene`, suggested LEAD_IN seconds before their tag was seen."""
+    if found:
         with open(suggested_path(index), "a") as f:  # one write, so two calls at once don't mix
-            f.write("".join(json.dumps({"scene": scene, "start": m["start"], "lead": early}) + "\n" for m in found))
+            f.write("".join(json.dumps({"scene": scene, "start": m["start"], "lead": LEAD_IN}) + "\n" for m in found))
 
 
 def learned_from(start, end, suggested=()):
@@ -354,7 +354,7 @@ def nothing(problem):
 
 
 def suggest_markers(conn, args):
-    """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, lead_in?: seconds each starts early} -> {problem, every, markers: [{start, end, tag: {id, name},
+    """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, } -> {problem, every, markers: [{start, end, tag: {id, name},
     tags: [{id, name}], score, how}]}, by start. Writes nothing to Stash."""
     scene = scene_arg(args)
     index = stashnet_indexing.open_index(conn)
@@ -369,12 +369,8 @@ def suggest_markers(conn, args):
     if not os.path.exists(os.path.join(index.dir, FILES[1])) or not load(index).stamp:
         train(stash, index)
     answer = suggest(conn, stash, index, at, frames, args)
-    note_suggested(index, scene, answer["markers"], lead_seconds(args))
+    note_suggested(index, scene, answer["markers"])
     return answer
-
-
-def lead_seconds(args):
-    return LEAD_IN if args.get("lead_in") is None else max(0.0, float(args["lead_in"]))
 
 
 def suggest(conn, stash, index, at, frames, args):
@@ -402,7 +398,6 @@ def suggest(conn, stash, index, at, frames, args):
         markers = positions(np, p, names, edges, probability(np, frames, other[1], other[2]) if other else 0.0)
     for tag in extra:
         markers += requested(conn, stash, index, tag, frames, edges)
-    early = lead_seconds(args)
     ids = {tag["name"]: tag for tag in wanted}
     def named(name):
         return ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}
@@ -410,5 +405,5 @@ def suggest(conn, stash, index, at, frames, args):
     for found in markers:
         found["tag"], found["tags"] = named(found["tag"]), [named(name) for name in found["tags"]]
     for how in ("markers", "review", "learned", "words"):  # an asked tag's marker doesn't end a position's
-        lead_in([m for m in markers if m["how"] == how], early)
+        lead_in([m for m in markers if m["how"] == how], LEAD_IN)
     return {"problem": None, "every": round(every, 1), "markers": sorted(markers, key=lambda m: (m["start"], m["end"]))}

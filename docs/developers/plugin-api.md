@@ -499,7 +499,6 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 |---|---|---|
 | `item` | yes | A scene, as `{type: 'scene', id, start?, end?}` or its Stash link. `start` and `end` (seconds) limit what is looked at; a marker can still begin a little before `start`. |
 | `tags` | optional | Tag names or aliases to find and mark too. |
-| `lead_in` | optional | Seconds each marker starts before its tag is seen, to show the lead-up. Default 2; `0` for none. |
 
 **Response**
 
@@ -520,7 +519,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 ```
 
 - **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). One primary tag at a time; when it scores under 0.8 and the next best is within 0.15 of it, that one comes in `tags`.
-- **Lead-up:** StashNet notes the starts it suggests early, and a marker made at one of them is learned from that many seconds in, so the lead-up isn't learned as the act (a marker too short to spare it is learned whole). Markers made by hand are learned from their start.
+- **Lead-up:** each marker starts 2 seconds before its tag is seen. StashNet notes those starts, and a marker made at one of them is learned from that many seconds in, so the lead-up isn't learned as the act (a marker too short to spare it is learned whole). Markers made by hand are learned from their start.
 - **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
 - **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
 - **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
