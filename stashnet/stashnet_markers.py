@@ -8,9 +8,7 @@ average, so that who is in the scene and where matters less. The heads are saved
 .json like learned.py's queries, at the end of Update search index or else on the first call. Each of a scene's frames
 gets a probability per tag, and the likeliest run of tags over them is taken (Viterbi: a change of tag costs SWITCH).
 
-A scene's own markers are taken as fact, and only what is missing between them is suggested. A marker with an end
-covers that stretch; one without covers until another tag is seen after its own was. For such a scene the heads are
-learned without its markers (marker-heads-scene.npy and .json), or what was missed there would have been learned as theirs.
+Only a scene without markers gets suggestions.
 
 A suggested marker starts LEAD_IN early, to show the lead-up. The starts suggested so are noted in
 <data>/suggested-markers.jsonl ({scene, start, lead}), and a marker made at one of them is learned from `lead` seconds
@@ -32,7 +30,6 @@ import stashnet_review
 import stashnet_search
 
 FILES = ("marker-heads.npy", "marker-heads.json")
-SCENE_FILES = ("marker-heads-scene.npy", "marker-heads-scene.json")  # learned without the asked scene's own markers
 SUGGESTED = "suggested-markers.jsonl"
 SAME_START = 1  # seconds a marker's start may differ from a suggested one and still be it
 MIN_MARKERS = 5  # a primary tag on fewer indexed markers has no head
@@ -86,18 +83,17 @@ def learned_from(start, end, suggested=()):
     return start if end is not None and end - start < 2 * lead else start + lead
 
 
-def marker_rows(stash, left_out=(), suggested=None):
+def marker_rows(stash, suggested=None):
     """({marker id: (its primary tag's name, the second it is learned from, its scene's id)}, {scene id: [(start, end or None, tag
-    name, learned from)] by start}) of every marker in Stash but those in `left_out` (ids)."""
+    name, learned from)] by start}) of every marker in Stash."""
     tags, scenes = {}, {}
     for rows in stash.pages("marker", "seconds end_seconds scene { id } primary_tag { name }"):
         for row in rows:
-            if str(row["id"]) not in left_out:
-                name, start, end = row["primary_tag"]["name"], float(row["seconds"]), row.get("end_seconds")
-                end, scene = None if end is None else float(end), str(row["scene"]["id"])
-                since = learned_from(start, end, (suggested or {}).get(scene, ()))
-                tags[str(row["id"])] = name, since, scene
-                scenes.setdefault(scene, []).append((start, end, name, since))
+            name, start, end = row["primary_tag"]["name"], float(row["seconds"]), row.get("end_seconds")
+            end, scene = None if end is None else float(end), str(row["scene"]["id"])
+            since = learned_from(start, end, (suggested or {}).get(scene, ()))
+            tags[str(row["id"])] = name, since, scene
+            scenes.setdefault(scene, []).append((start, end, name, since))
     return tags, {scene: sorted(found, key=lambda m: m[0]) for scene, found in scenes.items()}
 
 
@@ -173,14 +169,14 @@ def marker_frames(index, tags, means):
     return vectors, names, markers
 
 
-def train(stash, index, left_out=(), files=FILES):
+def train(stash, index):
     """Learns the heads and saves them, unless neither the index nor the markers changed since. Returns the number
     of tags with a head."""
     np = index.np
-    tags, scenes = marker_rows(stash, left_out, suggested_starts(index))
+    tags, scenes = marker_rows(stash, suggested_starts(index))
     stamp = hashlib.sha256(json.dumps([index.stamp(), sorted(tags.items()), sorted(scenes.items()), LEAD, SPAN])
                            .encode()).hexdigest()
-    before = load(index, files)
+    before = load(index)
     if before.stamp == stamp:
         return sum(tag["name"] != NOTHING for tag in before.tags)
     shown = frames_of(index, scenes)
@@ -201,13 +197,13 @@ def train(stash, index, left_out=(), files=FILES):
         epochs = max(learned.EPOCHS, -(-MIN_STEPS // max(1, len(X) // learned.BATCH)))
         weights, bias = learned.train_choice(np, X, y, len(heads), epochs=epochs)
     learned.save(np, index.dir, core.CLIP_MODEL, heads, weights, bias, [markers.get(n, 0) for n in heads],
-                 stamp=stamp, files=files)
+                 stamp=stamp, files=FILES)
     core.log("i", f"marker tags: learned {len(names)} of {len(markers)} primary tags")
     return len(names)
 
 
-def load(index, files=FILES):
-    return learned.Learned(index.np, index.dir, core.CLIP_MODEL, files)
+def load(index):
+    return learned.Learned(index.np, index.dir, core.CLIP_MODEL, FILES)
 
 
 def update(conn):
@@ -260,65 +256,18 @@ def marker(edges, first, end, name, score, how):
             "score": round(float(score), 4), "how": how}
 
 
-def scene_markers(stash, scene):
-    """[{id, start, end or None, tags: the primary tag's name first}] of a scene's markers, by start."""
-    found = stash.query('{ findScene(id: %s) { scene_markers { id seconds end_seconds primary_tag { name } tags { name } } } }'
-                        % json.dumps(scene))["findScene"] or {}
-    out = [{"id": str(m["id"]), "start": float(m["seconds"]),
-            "end": None if m.get("end_seconds") is None else float(m["end_seconds"]),
-            "tags": [m["primary_tag"]["name"]] + [t["name"] for t in m.get("tags") or []]}
-           for m in found.get("scene_markers") or []]
-    return sorted(out, key=lambda m: m["start"])
+def has_markers(stash, scene):
+    found = stash.query("{ findScene(id: %s) { scene_markers { id } } }" % json.dumps(scene))["findScene"]
+    return bool(found and found["scene_markers"])
 
 
-def covered(np, at, existing, free, names):
-    """Per frame, the column the `existing` markers fix it to (len(names): their tag has no head), else -1. `free`
-    is the column of each frame's likeliest path without them."""
-    fixed = np.full(len(at), -1)
-    for n, m in enumerate(existing):
-        column = names.index(m["tags"][0]) if m["tags"][0] in names else len(names)
-        first = int(at.searchsorted(m["start"], "left"))
-        if m["end"] is not None:
-            end = int(at.searchsorted(m["end"], "right"))
-        else:
-            until = existing[n + 1]["start"] if n + 1 < len(existing) else float("inf")
-            own = {names.index(t) for t in m["tags"] if t in names}
-            end = lasts(at, free, own, len(names), m["start"], (first, int(at.searchsorted(until, "left"))))
-        fixed[first:end] = column
-    return fixed
-
-
-def lasts(at, free, own, none, start, span):
-    """Where among the frames `span` (first, end) a marker without an end stops: at another tag than its `own`
-    once one of those was seen, or SPAN seconds after its `start` when none was. `none` is the column of no tag."""
-    seen = False
-    for i in range(*span):
-        seen = seen or free[i] in own
-        changed = seen and free[i] not in own and free[i] < none
-        if changed or (not seen and at[i] > start + SPAN):
-            return i
-    return span[1]
-
-
-def positions(np, probability, names, edges, nothing_to_mark=0.0, at=None, existing=()):
+def positions(np, probability, names, edges, nothing_to_mark=0.0):
     """One marker per stretch of the likeliest run of tags over the frames; `probability` [frames, tags], and how
-    likely each frame is nothing to mark. With `existing` markers (and the frames' seconds `at`), only what they
-    don't cover, the run passing through their tags."""
+    likely each frame is nothing to mark."""
     none = np.maximum(np.full(len(probability), NONE, np.float32), nothing_to_mark)[:, None]
     share = np.clip(np.concatenate([probability, none], axis=1), 1e-6, 1 - 1e-6)
     scores = np.log(share / (1 - share))  # log odds: log probability barely tells 0.8 from none's 0.5
-    path = viterbi(np, scores, SWITCH)
-    fixed = np.full(len(path), -1)
-    if existing:
-        fixed = covered(np, at, existing, path, names)
-        for i in np.flatnonzero(fixed >= 0):
-            scores[i] = -1e9
-            scores[i, fixed[i]] = 0
-        path = viterbi(np, scores, SWITCH)
-    labels = [len(names) if fixed[i] >= 0 else label for i, label in enumerate(path)]
-    found = [(tag, first, end) for tag, first, end in runs(labels) if tag < len(names)
-             # the same tag right before or after a marker is that marker's stretch
-             and not (first and fixed[first - 1] == tag) and not (end < len(fixed) and fixed[end] == tag)]
+    found = [run for run in runs(viterbi(np, scores, SWITCH)) if run[0] < len(names)]
     out = []
     for tag, first, end in found:
         means = probability[first:end].mean(axis=0)
@@ -428,19 +377,10 @@ def nothing(problem):
     return {"problem": problem, "every": None, "markers": []}
 
 
-def missing(found, existing, near):
-    """`found` but those that start within `near` seconds of an `existing` marker, or show a tag one already there
-    has while it lasts."""
-    def there(m, have):
-        same = m["tag"] in have["tags"]
-        within = have["start"] <= m["start"] <= (have["start"] + SPAN if have["end"] is None else have["end"])
-        return abs(m["start"] - have["start"]) <= near or (same and within)
-    return [m for m in found if not any(there(m, have) for have in existing)]
-
-
 def suggest_markers(conn, args):
     """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, } -> {problem, every, markers: [{start, end, tag: {id, name},
-    tags: [{id, name}], score, how}]}, by start. Writes nothing to Stash."""
+    tags: [{id, name}], score, how}]}, by start: nothing for a scene that has markers.
+    Writes nothing to Stash."""
     scene = scene_arg(args)
     index = stashnet_indexing.open_index(conn)
     if not len(index):
@@ -451,22 +391,21 @@ def suggest_markers(conn, args):
     if not len(at):
         return nothing("not_indexed")
     stash = core.Stash(conn)
-    existing = scene_markers(stash, scene)
-    files = SCENE_FILES if existing else FILES
-    if existing or not os.path.exists(os.path.join(index.dir, files[1])) or not load(index).stamp:
-        train(stash, index, {m["id"] for m in existing}, files)
-    answer = suggest(conn, stash, index, at, frames, args, existing, load(index, files))
+    if has_markers(stash, scene):
+        return nothing("has_markers")
+    if not os.path.exists(os.path.join(index.dir, FILES[1])) or not load(index).stamp:
+        train(stash, index)
+    answer = suggest(conn, stash, index, at, frames, args)
     note_suggested(index, scene, answer["markers"])
     return answer
 
 
-def suggest(conn, stash, index, at, frames, args, existing=(), heads=None):
-    """suggest_markers for a scene's frames (seconds `at`, unit vectors `frames`) with `heads` (default: those saved)
-    and the scene's `existing` markers."""
+def suggest(conn, stash, index, at, frames, args):
+    """suggest_markers for a scene's frames (seconds `at`, unit vectors `frames`) with the heads saved."""
     np = index.np
     known = known_tags(stash)
     wanted = wanted_tags(args, known)
-    heads = heads or load(index)
+    heads = load(index)
     tags = [tag for tag in heads.tags if tag["name"] != NOTHING]
     names = [tag["name"] for tag in tags]
     extra = [tag for tag in wanted if tag["name"] not in names]
@@ -475,17 +414,15 @@ def suggest(conn, stash, index, at, frames, args, existing=(), heads=None):
     every, edges = bounds(np, at)
     first, end, edges = part(at, edges, core.parse_item(args.get("item")))
     mean = frames.mean(axis=0)  # of the whole scene, whatever part is asked for
-    at, frames = at[first:end], frames[first:end]
+    frames = frames[first:end]
     if not len(frames):
         return {"problem": None, "every": round(every, 1), "markers": []}
     markers = []
     if names:
         p, nothing_to_mark = chances(np, heads, frames, mean)
-        markers = positions(np, p, names, edges, nothing_to_mark, at, existing)
+        markers = positions(np, p, names, edges, nothing_to_mark)
     for tag in extra:
         markers += requested(conn, stash, index, tag, frames, edges)
-    if existing:
-        markers = missing(markers, existing, every / 2 + LEAD_IN)
     ids = {tag["name"]: tag for tag in wanted}
     def named(name):
         return ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}

@@ -33,6 +33,7 @@
     unreadable: "No picture can be read from this item",
     not_indexed: "Added since the last index update: run Update search index",
     not_video: "Not a video: a still image, or a scene without a file",
+    has_markers: "This scene already has markers",
     no_examples: "No tag has enough markers to learn from",
     type_not_indexed: "That kind isn't in the search index",
     nothing_liked: "Nothing rated or O-counted is in the search index yet",
