@@ -3680,6 +3680,29 @@
                   "learned",
                   "words"
                 ]
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "null: no such tag in Stash."
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "description": "Extra tags, when the primary one isn't sure."
               }
             },
             "required": [
@@ -3687,7 +3710,8 @@
               "end",
               "tag",
               "score",
-              "how"
+              "how",
+              "tags"
             ]
           }
         }

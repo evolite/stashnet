@@ -42,7 +42,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   suggest_markers {item: a scene {type: scene, id} or its link, tags?: [names], lead_in?: seconds, default 2} -> {problem, every, markers:
-            [{start, end, tag: {id, name}, score, how: markers|review|learned|words}]}: a marker where each act or
+            [{start, end, tag: {id, name}, tags: [{id, name}], score, how: markers|review|learned|words}]}: a marker where each act or
             position begins, tagged with a primary tag the user's markers use, and the tags asked for marked too.
             From the search index alone; nothing is written to Stash
   check_ml  {url} -> {reachable, problem}: whether an ML server answers there (problem not_a_url), before it's saved

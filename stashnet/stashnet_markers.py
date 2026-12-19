@@ -39,6 +39,8 @@ NONE = 0.5  # a frame where no tag reaches this probability has none
 NOTHING = ""  # the head for what isn't marked; Stash has no tag without a name
 MARKED = 3  # a scene with this many markers was marked through: what comes before the first one is nothing to mark
 LEAD = 15  # seconds before that first marker still left out, in case it was set late
+STRONG = 0.8  # a stretch whose tag scores under this isn't sure of it
+CLOSE = 0.15  # and then the next best tag, this near it, is given too
 SWITCH = 1.5  # what a change of tag costs, in log odds: one odd frame doesn't make a marker
 GAP = 90  # seconds without a tag that don't end a stretch when the same tag follows
 THRESHOLD = 0.6  # a requested tag's own head or query shows it from this probability
@@ -234,7 +236,7 @@ def bounds(np, at):
 
 
 def marker(edges, first, end, name, score, how):
-    return {"start": round(edges[first], 1), "end": round(edges[end], 1), "tag": name,
+    return {"start": round(edges[first], 1), "end": round(edges[end], 1), "tag": name, "tags": [],
             "score": round(float(score), 4), "how": how}
 
 
@@ -251,8 +253,22 @@ def positions(np, probability, names, edges, nothing_to_mark=0.0):
             joined[-1] = (tag, joined[-1][1], end)
         else:
             joined.append((tag, first, end))
-    return [marker(edges, first, end, names[tag], probability[first:end, tag].mean(), "markers")
-            for tag, first, end in joined]
+    out = []
+    for tag, first, end in joined:
+        means = probability[first:end].mean(axis=0)
+        found = marker(edges, first, end, names[tag], means[tag], "markers")
+        found["tags"] = [names[i] for i in runner_up(np, means, tag)]
+        out.append(found)
+    return out
+
+
+def runner_up(np, means, tag):
+    """[the next best tag] of a stretch not sure of its `tag`, when that one is close behind and above NONE."""
+    others = [i for i in np.argsort(-means).tolist() if i != tag]
+    if means[tag] >= STRONG or not others:
+        return []
+    best = others[0]
+    return [best] if means[best] >= NONE and means[tag] - means[best] <= CLOSE else []
 
 
 def lead_in(found, seconds):
@@ -330,7 +346,7 @@ def nothing(problem):
 
 def suggest_markers(conn, args):
     """{item: a scene, tags?: names to find and mark too, lead_in?: seconds each starts early} -> {problem, every, markers: [{start, end, tag: {id, name},
-    score, how}]}, by start. Writes nothing to Stash."""
+    tags: [{id, name}], score, how}]}, by start. Writes nothing to Stash."""
     scene = scene_arg(args)
     index = stashnet_indexing.open_index(conn)
     if not len(index):
@@ -375,9 +391,11 @@ def suggest(conn, stash, index, at, frames, args):
         markers += requested(conn, stash, index, tag, frames, edges)
     early = lead_seconds(args)
     ids = {tag["name"]: tag for tag in wanted}
+    def named(name):
+        return ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}
+
     for found in markers:
-        name = found["tag"]
-        found["tag"] = ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}
+        found["tag"], found["tags"] = named(found["tag"]), [named(name) for name in found["tags"]]
     for how in ("markers", "review", "learned", "words"):  # an asked tag's marker doesn't end a position's
         lead_in([m for m in markers if m["how"] == how], early)
     return {"problem": None, "every": round(every, 1), "markers": sorted(markers, key=lambda m: (m["start"], m["end"]))}

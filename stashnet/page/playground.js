@@ -311,8 +311,8 @@
   // suggested markers: when each starts, its tag and how sure it is, linked to that moment
   function suggestedPreview({ markers }, item) {
     if (!markers.length) return nothing("Nothing found to mark");
-    return h("ul", { className: "small" }, markers.map(({ start, tag, score }) => h("li", { key: `${start}${tag.name}` },
-      h(Link, { to: `/${PATHS.scene}/${item.id}?t=${Math.floor(start)}` }, clock(start)), ` ${tag.name} · ${score.toFixed(2)}`)));
+    return h("ul", { className: "small" }, markers.map(({ start, tag, tags, score }) => h("li", { key: `${start}${tag.name}` },
+      h(Link, { to: `/${PATHS.scene}/${item.id}?t=${Math.floor(start)}` }, clock(start)), ` ${[tag, ...tags].map((t) => t.name).join(" + ")} · ${score.toFixed(2)}`)));
   }
 
   function Preview({ result, found, mode, call }) {
