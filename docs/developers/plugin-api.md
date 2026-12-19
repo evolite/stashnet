@@ -511,7 +511,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
       start, end,   // seconds
       tag,          // { id, name }, the primary tag; id null for a tag Stash doesn't have
       tags,         // [{ id, name }]: extra tags, when it isn't sure which of two it is
-      score,        // 0 to 1
+      score,        // 0 to 1; for how 'markers', the tag's share among all the marker tags
       how,          // markers | review | learned | words
     },
   ],
@@ -519,10 +519,11 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 ```
 
 - **Your markers are kept:** a scene that has markers gets only what seems to be missing. A marker with an end covers that stretch; one without covers until another tag is seen after its own. Its own markers are left out of the learning for that call, which takes some seconds longer.
-- **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). One primary tag at a time; when it scores under 0.8 and the next best is within 0.15 of it, that one comes in `tags`.
+- **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). Each frame is also compared with its scene's average, so who is in it matters less. One primary tag at a time; when it scores under 0.5 and the next best has at least 0.6 of its score, that one comes in `tags`.
 - **Lead-up:** each marker starts 2 seconds before its tag is seen. StashNet notes those starts, and a marker made at one of them is learned from that many seconds in, so the lead-up isn't learned as the act (a marker too short to spare it is learned whole). Markers made by hand are learned from their start.
 - **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
 - **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
+- **How sure to be:** treat them as a starting point to check, not as finished markers. In a test on well-marked scenes it found under a third of the markers, and well under half of what it suggested matched one (the right tag within 45 seconds).
 - **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
 
 ## react

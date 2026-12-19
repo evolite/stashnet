@@ -24,8 +24,32 @@ L2 = 1e-3
 EPOCHS = 30
 BATCH = 256
 RATE = 1e-3
+CHOICE_EPS = 0.1  # WHITEN_EPS for train_choice
+BALANCE = 0.3  # how much train_choice lifts a rare class: 0 as counted, 1 as if all were as common
 VECTORS, META = "learned.npy", "learned.json"
 PART = ".part"  # a file being written, renamed into place when done
+
+
+def whiten(np, X, eps):
+    """(mean, transform) under which unit vectors X spread alike in every direction, the smallest lifted by `eps` of
+    the largest."""
+    mu = X.mean(0)
+    values, vecs = np.linalg.eigh(np.cov((X - mu).T))
+    return mu, (vecs / np.sqrt(np.maximum(values, 0) + eps * values.max())).astype(np.float32)
+
+
+def adam(np, params):
+    """A step(gradients) that moves the arrays `params` in place (Adam)."""
+    means, spreads, done = [np.zeros_like(p) for p in params], [np.zeros_like(p) for p in params], [0]
+
+    def step(gradients):
+        done[0] += 1
+        t = done[0]
+        for p, g, m, v in zip(params, gradients, means, spreads):
+            m += 0.1 * (g - m)
+            v += 0.001 * (g ** 2 - v)
+            p -= RATE * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+    return step
 
 
 def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
@@ -35,9 +59,7 @@ def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
     `epochs` is how many times every item is gone through (a small set needs more than a library's tens of thousands)."""
     X = np.asarray(X, np.float32)
     Y = np.asarray(Y, np.float32)
-    mu = X.mean(0)
-    values, vecs = np.linalg.eigh(np.cov((X - mu).T))
-    P = (vecs / np.sqrt(np.maximum(values, 0) + WHITEN_EPS * values.max())).astype(np.float32)
+    mu, P = whiten(np, X, WHITEN_EPS)
     Z = (X - mu) @ P
     rng = np.random.default_rng(seed)
     W = np.zeros((Z.shape[1], Y.shape[1]), np.float32)
@@ -46,17 +68,41 @@ def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
     weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
     if strength is not None:
         weight = weight * np.asarray(strength, np.float32)  # the classes are balanced as weighted, not as counted
-    m_w, v_w, mb, vb, t = np.zeros_like(W), np.zeros_like(W), np.zeros_like(b), np.zeros_like(b), 0
-    for _ in range(epochs):  # Adam
+    step = adam(np, (W, b))
+    for _ in range(epochs):
         for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
-            t += 1
             grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
-            g_w, gb = Z[idx].T @ grad + L2 * W, grad.sum(0)
-            m_w, v_w = 0.9 * m_w + 0.1 * g_w, 0.999 * v_w + 0.001 * g_w ** 2
-            mb, vb = 0.9 * mb + 0.1 * gb, 0.999 * vb + 0.001 * gb ** 2
-            W -= RATE * (m_w / (1 - 0.9 ** t)) / (np.sqrt(v_w / (1 - 0.999 ** t)) + 1e-8)
-            b -= RATE * (mb / (1 - 0.9 ** t)) / (np.sqrt(vb / (1 - 0.999 ** t)) + 1e-8)
+            step((Z[idx].T @ grad + L2 * W, grad.sum(0)))
     Q = P @ W  # (x - mu) P W + b = x Q + (b - mu Q)
+    return Q.T.copy(), (b - mu @ Q).astype(np.float32)
+
+
+def softmax(np, scores):
+    """Each row of `scores` as probabilities that add up to 1."""
+    out = np.exp(scores - scores.max(1, keepdims=True))
+    return out / out.sum(1, keepdims=True)
+
+
+def train_choice(np, X, y, count, seed=0, epochs=EPOCHS):
+    """(query vectors [count, dim], biases [count]) from unit vectors X [items, dim] and each item's class y (0 to
+    count - 1): softmax(x @ Q.T + b) is how likely x is of each class, one of them."""
+    X = np.asarray(X, np.float32)
+    mu, P = whiten(np, X, CHOICE_EPS)
+    Z = (X - mu) @ P
+    rng = np.random.default_rng(seed)
+    W = np.zeros((Z.shape[1], count), np.float32)
+    b = np.zeros(count, np.float32)
+    seen = np.maximum(np.bincount(y, minlength=count), 1).astype(np.float32)
+    weight = (seen.max() / seen)[y] ** BALANCE
+    weight /= weight.mean()
+    step = adam(np, (W, b))
+    for _ in range(epochs):
+        for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
+            grad = softmax(np, Z[idx] @ W + b)
+            grad[np.arange(len(idx)), y[idx]] -= 1
+            grad *= weight[idx, None] / len(idx)
+            step((Z[idx].T @ grad + L2 * W, grad.sum(0)))
+    Q = P @ W
     return Q.T.copy(), (b - mu @ Q).astype(np.float32)
 
 
