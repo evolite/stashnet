@@ -499,6 +499,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 |---|---|---|
 | `item` | yes | A scene, as `{type: 'scene', id}` or its Stash link. |
 | `tags` | optional | Tag names or aliases to find and mark too. |
+| `lead_in` | optional | Seconds each marker starts before its tag is seen, to show the lead-up. Default 10; `0` for none. |
 
 **Response**
 
@@ -518,6 +519,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 ```
 
 - **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). One tag at a time.
+- **Lead-up:** as suggestions start early, the first 10 seconds of a marker aren't learned from (a marker under 20 seconds is learned whole).
 - **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
 - **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
 - **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
