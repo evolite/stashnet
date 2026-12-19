@@ -517,7 +517,8 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 }
 ```
 
-- **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers by *Update search index* (or on the first call). One tag at a time.
+- **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). One tag at a time.
+- **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
 - **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
 - **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
 
