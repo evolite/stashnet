@@ -3615,6 +3615,11 @@
             }
           ],
           "description": "Tags to find and mark besides the marker tags."
+        },
+        "min_score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       },
       "required": [

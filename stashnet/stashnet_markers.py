@@ -404,7 +404,8 @@ def nothing(problem):
 
 
 def suggest_markers(conn, args):
-    """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, } -> {problem, every, markers: [{start, end, tag: {id, name},
+    """{item: a scene (its start and end, in seconds, limit what is looked at), tags?: names to find and mark too, min_score?: leave out markers
+    that score under this} -> {problem, every, markers: [{start, end, tag: {id, name},
     tags: [{id, name}], score, how}]}, by start: nothing for a scene that has markers.
     Writes nothing to Stash."""
     scene = scene_arg(args)
@@ -459,4 +460,6 @@ def suggest(conn, stash, index, at, frames, args, heads):
         found["tag"], found["tags"] = named(found["tag"]), [named(name) for name in found["tags"]]
     for how in ("markers", "review", "learned", "words"):  # an asked tag's marker doesn't end a position's
         lead_in([m for m in markers if m["how"] == how], LEAD_IN)
+    least = float(args.get("min_score") or 0)
+    markers = [m for m in markers if m["score"] >= least]
     return {"problem": None, "every": round(every, 1), "markers": sorted(markers, key=lambda m: (m["start"], m["end"]))}

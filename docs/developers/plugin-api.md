@@ -499,6 +499,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 |---|---|---|
 | `item` | yes | A scene, as `{type: 'scene', id, start?, end?}` or its Stash link. `start` and `end` (seconds) limit what is looked at; a marker can still begin a little before `start`. |
 | `tags` | optional | Tag names or aliases to find and mark too. |
+| `min_score` | optional | 0 to 1. Markers scoring under this are left out. Without it, all are given. 0.4 gives about half as many, a few more of them right. |
 
 **Response**
 
