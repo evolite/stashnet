@@ -29,14 +29,13 @@ import textdb
 np = None  # numpy, set by main() (people.ensure_numpy)
 PLUGIN_ID = "stashnet"
 VERSION = "0.37.0"
-API = 4  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item's text carries its studio answer;
-# 4: for_you takes reverse)
+API = 5  # reported by health (2: 0.19 renamed the index modes; 3: 0.33 one item's text carries its studio answer;
+# 4: for_you takes reverse; 5: the Tag review modes are gone)
 # What callers can rely on, reported by health. Add a name for each new mode, argument or result field; never reuse
 # one, and drop one only with its mode (docs/developers/plugin-api.md, "Capabilities").
 CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_duplicates", "health", "update_faces", "update_search",
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
-                "overlays", "react", "forget_taste", "backup", "backups", "restore", "performer", "review_next", "review_answer",
-                "review_status", "review_suggest", "suggest_markers"]
+                "overlays", "react", "forget_taste", "backup", "backups", "restore", "performer", "suggest_markers"]
 DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
 IMAGE_KEY = "image:"

@@ -52,11 +52,9 @@ def adam(np, params):
     return step
 
 
-def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
+def train(np, X, Y, seed=0):
     """(query vectors [tags, dim], biases [tags]) from unit vectors X [items, dim] and 0/1 labels Y [items, tags]:
-    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike. `strength`
-    ([items, tags], default all 1) says how far each label is trusted: a row's weight is multiplied by it.
-    `epochs` is how many times every item is gone through (a small set needs more than a library's tens of thousands)."""
+    sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike."""
     X = np.asarray(X, np.float32)
     Y = np.asarray(Y, np.float32)
     mu, P = whiten(np, X, WHITEN_EPS)
@@ -64,12 +62,10 @@ def train(np, X, Y, seed=0, strength=None, epochs=EPOCHS):
     rng = np.random.default_rng(seed)
     W = np.zeros((Z.shape[1], Y.shape[1]), np.float32)
     b = np.zeros(Y.shape[1], np.float32)
-    share = Y.mean(0) if strength is None else (Y * strength).sum(0) / np.asarray(strength, np.float32).sum(0)
+    share = Y.mean(0)
     weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
-    if strength is not None:
-        weight = weight * np.asarray(strength, np.float32)  # the classes are balanced as weighted, not as counted
     step = adam(np, (W, b))
-    for _ in range(epochs):
+    for _ in range(EPOCHS):
         for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
             grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
             step((Z[idx].T @ grad + L2 * W, grad.sum(0)))

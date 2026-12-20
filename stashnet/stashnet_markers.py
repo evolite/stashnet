@@ -28,7 +28,6 @@ import search
 
 import stashnet_core as core
 import stashnet_indexing
-import stashnet_review
 import stashnet_search
 
 FILES = ("marker-heads-1.npy", "marker-heads-1.json")  # a new number when how they are learned changes
@@ -127,7 +126,7 @@ def frames_of(index, scenes):
     np = index.np
     wanted = {search.code_of("scene", scene): scene for scene in scenes}
     found = {}
-    for codes, at, frames in stashnet_review.scan(index, ("scene",)):
+    for codes, at, frames in index.scan(("scene",)):
         for code in set(codes.tolist()) & wanted.keys():
             found.setdefault(wanted[code], []).append((at[codes == code], frames[codes == code]))
     return {scene: tuple(np.concatenate(column) for column in zip(*parts)) for scene, parts in found.items()}
@@ -148,7 +147,7 @@ def scene_sample(index, size, seed=0):
     rng = np.random.default_rng(seed)
     rate = min(1.0, size / max(index.counts()["scene"] * 81, 1))  # a scene has up to 81 frames
     out = [vectors[rng.random(len(codes)) < rate]
-           for codes, _, vectors in stashnet_review.scan(index, ("scene",))]
+           for codes, _, vectors in index.scan(("scene",))]
     return np.concatenate(out) if out else np.zeros((0, index.dim), np.float32)
 
 
@@ -156,7 +155,7 @@ def marker_frames(index, tags, scenes):
     """(scene id, frames, tag name per frame) of the indexed markers of `tags` ({id: (name, the second it is learned
     from, scene id)}) whose scene is in `scenes`, and {tag: markers}."""
     parts, markers, seen = [], {}, set()
-    for codes, at, frames in stashnet_review.scan(index, ("marker",)):
+    for codes, at, frames in index.scan(("marker",)):
         ids = [search.item_of(c)[1] for c in codes]
         for n, (i, t) in enumerate(zip(ids, at.tolist())):
             if i not in tags or t < tags[i][1] or tags[i][2] not in scenes:
@@ -330,18 +329,12 @@ def stretches(score, threshold, edges, name, how):
             if shown]
 
 
-def requested(conn, stash, index, tag, frames, edges, sample):
+def requested(index, tag, frames, edges, sample):
     """The markers of a requested tag without a marker head ({id, name}, id None when Stash has no such tag): by the
-    tag-review head, else the learned search query, else its words."""
+    learned search query, else its words."""
     np, name = index.np, tag["name"]
-    if tag["id"]:
-        items = stashnet_review.tag_items(stash, tag["id"])
-        if not stashnet_review.too_few(index, items):
-            root = stashnet_review.folder(conn)
-            head = stashnet_review.head_for(root, index, name, items, stashnet_review.read_labels(root))
-            if head:
-                return stretches(probability(np, frames, head[0], head[1]), THRESHOLD, edges, name, "review")
-        query = learned.Learned(np, index.dir, core.CLIP_MODEL).find(name) if core.LEARN_TAGS else None
+    if tag["id"] and core.LEARN_TAGS:
+        query = learned.Learned(np, index.dir, core.CLIP_MODEL).find(name)
         if query:
             return stretches(probability(np, frames, query[1], query[2]), THRESHOLD, edges, name, "learned")
     vector = stashnet_search.ml_text_vector(name)
@@ -424,12 +417,12 @@ def suggest_markers(conn, args):
         if not load(index).stamp:
             learn(stash, index)
         heads = load(index)
-    answer = suggest(conn, stash, index, at, frames, args, heads)
+    answer = suggest(stash, index, at, frames, args, heads)
     note_suggested(index, scene, answer["markers"])
     return answer
 
 
-def suggest(conn, stash, index, at, frames, args, heads):
+def suggest(stash, index, at, frames, args, heads):
     """suggest_markers for a scene's frames (seconds `at`, unit vectors `frames`) with `heads` (load)."""
     np = index.np
     known = known_tags(stash)
@@ -438,7 +431,7 @@ def suggest(conn, stash, index, at, frames, args, heads):
     names = [tag["name"] for tag in tags]
     extra = [tag for tag in wanted if tag["name"] not in names]
     if not names and not extra:
-        return nothing("no_examples")
+        return nothing("no_markers")
     every, edges = bounds(np, at)
     first, end, edges = part(at, edges, core.parse_item(args.get("item")))
     mean = frames.mean(axis=0)  # of the whole scene, whatever part is asked for
@@ -451,14 +444,14 @@ def suggest(conn, stash, index, at, frames, args, heads):
         markers = positions(np, p, names, edges, nothing_to_mark)
     sample = functools.cache(lambda: scene_sample(index, SAMPLE))  # read once, however many tags need it
     for tag in extra:
-        markers += requested(conn, stash, index, tag, frames, edges, sample)
+        markers += requested(index, tag, frames, edges, sample)
     ids = {tag["name"]: tag for tag in wanted}
     def named(name):
         return ids.get(name) or known.get(name.lower()) or {"id": None, "name": name}
 
     for found in markers:
         found["tag"], found["tags"] = named(found["tag"]), [named(name) for name in found["tags"]]
-    for how in ("markers", "review", "learned", "words"):  # an asked tag's marker doesn't end a position's
+    for how in ("markers", "learned", "words"):  # an asked tag's marker doesn't end a position's
         lead_in([m for m in markers if m["how"] == how], LEAD_IN)
     least = float(args.get("min_score") or 0)
     markers = [m for m in markers if m["score"] >= least]

@@ -478,6 +478,19 @@ class Index:
         """Changes whenever an update stores or forgets an item: for what was learned from the index."""
         return json.dumps([self.next, [(s.name, s.deleted) for s in self.segments]])
 
+    def scan(self, kinds):
+        """Yields (codes, at, vectors) for the frames of the live items of `kinds`, a chunk of the index at a time."""
+        np = self.np
+        wanted = np.array([KIND[k] for k in kinds], np.int64)
+        for seg in self.segments:
+            for g0, g1 in seg.chunks():
+                ok = seg.alive[g0:g1] & np.isin(seg.gcodes[g0:g1] >> ID_BITS, wanted)
+                if not ok.any():
+                    continue
+                a, b = int(seg.starts[g0]), int(seg.ends[g1 - 1])
+                rows = np.repeat(ok, (seg.ends - seg.starts)[g0:g1])
+                yield seg.codes[a:b][rows], seg.at[a:b][rows], seg.floats(a, b)[rows]
+
     def keys(self):
         """Every stored key, as "<kind>:<id>@<seconds>" or "<kind>:<id>"."""
         for seg in self.segments:

@@ -41,7 +41,6 @@ nav:
       - Visual Search: features/visual-search.md
       - Text Reading (OCR): features/text-reading.md
       - Similar and For You: features/similar.md
-      - Tag review: features/tag-review.md
       - Duplicates: features/duplicate-clips.md
       - Moving to a new Stash: features/backup.md
   - Developers:

@@ -1,6 +1,6 @@
 # Plugin API
 
-**API 4**, StashNet 0.34.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
+**API 5**, StashNet 0.38.0 and later. Other plugins call StashNet through Stash's `runPluginOperation`. Try any mode in the [Playground](playground.md) first; it shows the answer and the code.
 
 - **`problem`:** `null`, or why there's no answer ([Problems and errors](plugin-api-troubleshooting.md)). A GraphQL error means a bad request or a bug.
 - **One shape per mode,** with or without a `problem`.
@@ -25,7 +25,9 @@ const ask = args => fetch('/graphql', {
 
 ## Capabilities
 
-`health` returns `api` (now `4`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+`health` returns `api` (now `5`) and `capabilities`, one name per mode. Check both. Otherwise ask users to update StashNet.
+
+`api` 5 removed the Tag review modes (`review_next`, `review_answer`, `review_status`, `review_suggest`) and their problems (`unknown_tag`, `too_few`). In [`suggest_markers`](#suggest_markers), `how` is never `review`, and the problem `no_examples` is now `no_markers`.
 
 `api` 4: [`for_you`](#for_you) takes `reverse`. An older StashNet ignores it and answers with the user's favourites' look-alikes, so check for `4` before you offer anything for deletion.
 
@@ -38,7 +40,7 @@ const health = await ask({ mode: 'health' });
 const usable = health.api >= 2 && health.capabilities.includes('duplicates');  // at least the api you were written for
 ```
 
-Modes: `identify`, `performer`, `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `suggest_markers`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
+Modes: `identify`, `performer`, `search`, `similar`, `for_you`, `suggest_markers`, `duplicates`, `find_duplicates`, `studio`, `text`, `unmatched`, `overlays`, `health`, `check_ml`, `update_faces`, `update_search`, `update_text`, `sources`, `add_index`, `remove_index`, `react`, `forget_taste`, `backup`, `backups`, `restore`.
 
 ### Paging
 
@@ -451,39 +453,6 @@ With `reverse: true`: what the user would miss least, to review for deletion ([R
 - The order is the same on each call until a reaction or the search index changes, so `seed` does nothing. Deleting items moves the next ones up: after deleting, ask from the same `offset` less the number deleted.
 - A `look` is a guess. Show the item and ask before deleting it.
 
-## review_next
-
-Frames to ask the user about for one tag, and `review_answer` and `review_status` to note the answers and see where a tag stands ([Tag review](../features/tag-review.md)). StashNet learns a head for the tag from the user's markers and answers, so each answer makes the next frames better. Needs Visual search.
-
-```js
-const { items } = await ask({ mode: 'review_next', tag: 'Beach' });
-await ask({ mode: 'review_answer', tag: 'Beach',
-  answers: items.map(i => ({ type: i.type, id: i.id, at: i.at, score: i.score, answer: 'yes' })) });
-await ask({ mode: 'review_status' });   // every tag with answers, and tags to start with
-```
-
-**`review_next` arguments**
-
-| Argument | Required | Meaning |
-|---|---|---|
-| `tag` | yes | A tag's name or alias. |
-| `queue` | optional | `uncertain` (default): the frames the head is least sure about. `missing`: frames that look like the tag on items without it. `wrong`: items that have the tag but don't look like it. |
-| `count` | optional | Frames to return, 12 by default, 50 at most. |
-| `types` | optional | `scene` and `marker` by default; `image` too if asked. |
-| `pictures` | optional | `false` leaves out each frame's picture. |
-
-**Response**: `{ problem, tag, queue, items, status }`. Each of `items` is `{ type, id, at, scene, score, has, picture }`: the frame's second `at`, the `scene` it is in (a marker's own scene), how likely the head thinks it shows the tag (`score`), whether the item carries the tag (`has`), and the frame as a `picture` data link (`null` when the file can't be read). One frame per item, and no two that look alike. Frames the user already answered aren't asked again. `status` is as in `review_status`.
-
-**`review_answer` arguments**: `tag`, and `answers`: `[{ type, id, at?, answer, score? }]`, with `answer` one of `yes`, `no`, `skip` (never asked again) and `clear` (takes an answer back); send the `score` `review_next` gave, so `status.precision` can say how often the head was right. `train: false` notes them without learning again, for a client sending many in a row; `train: true` with no `answers` only learns again. Response: `{ problem, recorded, status }`. A frame whose item the index no longer has isn't recorded.
-
-**`review_status` arguments**: `tag` (optional). With a tag, `{ problem, status }`: `{ tag, yes, no, skip, precision, unsure, unsure_start, trained_at, ready }`. `unsure` is the share of frames StashNet is unsure about (a score of 0.2 to 0.8) when it last asked, `unsure_start` the same the first time: the number that tends to fall as it learns. `precision` is the share of the frames it thought showed the tag, in your last 50 answers, that you said did. Without, `{ problem, tags, suggest }`: `tags` are the tags with answers, `suggest` the tags with content that have none, most used first. Only a tag with at least 10 scenes, markers and images in the search index can be reviewed (`too_few`).
-
-Answers are kept in StashNet's data folder, apart from Stash and the search index, so they stay when an item is deleted or the index is built again.
-
-### review_suggest
-
-Which tags to train: `{ problem, tags: [{ tag, items, found, answers }], measured }`, worst first, at most 40. `found` (0 to 1) is how many of the items StashNet ranks first for the tag really have it, measured on a sample of up to 6,000 indexed items against their tags in Stash; a tag that is missing on many items scores low too, which is also a reason to review it. `items` is how many have the tag, `answers` how many yes and no the user has given it. Only tags the search index has learned (30 or more items) are measured. The answer is kept until the index or the tags change; `refresh: true` measures again. The first call reads the library's tags, which takes seconds; later ones are instant.
-
 ## suggest_markers
 
 Suggests markers for a scene: one where each new act or position begins, tagged with a primary tag your own markers use. It reads only the search index and writes nothing to Stash. It answers within a second once it has learned your tags (at *Update search index*, or else on the first call, which takes some tens of seconds); extra `tags` can take some seconds. Needs Visual search. Only for a scene without markers: one that has any answers `has_markers`.
@@ -505,7 +474,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 
 ```js
 {
-  problem,          // null, or see Troubleshooting: index_empty, not_indexed, type_not_indexed, has_markers, no_examples
+  problem,          // null, or see Troubleshooting: index_empty, not_indexed, type_not_indexed, has_markers, no_markers
   every,            // seconds between the indexed frames: how precise a start can be
   markers: [        // by start
     {
@@ -513,7 +482,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
       tag,          // { id, name }, the primary tag; id null for a tag Stash doesn't have
       tags,         // [{ id, name }]: extra tags, when it isn't sure which of two it is
       score,        // 0 to 1; for how 'markers', its mean probability, of all the marker tags and 'nothing to mark'
-      how,          // markers | review | learned | words
+      how,          // markers | learned | words
     },
   ],
 }
@@ -522,7 +491,7 @@ await ask({ mode: 'suggest_markers', item: 'http://localhost:9999/scenes/123', t
 - **Which tags:** those that are the primary tag of 5 or more indexed markers, learned from those markers and the scene frames they cover by *Update search index* (or on the first call). Each frame is also compared with its scene's average, so who is in it matters less. One primary tag at a time; when it scores under 0.5 and the next best has at least 0.6 of its score, that one comes in `tags`.
 - **Lead-up:** each marker starts 2 seconds before its tag is seen. StashNet notes those starts, and a marker made at one of them is learned from that many seconds in, so the lead-up isn't learned as the act (a marker too short to spare it is learned whole). Markers made by hand are learned from their start.
 - **What isn't marked** (intros, talking, undressing) is learned from what comes before the first marker of scenes with 3 or more markers. A marker without an end covers up to the next one, 2 minutes at most.
-- **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [tag review](#review_next) (`review`), its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
+- **`tags`** are searched besides them. One that is a marker tag is among them already. Any other gets its own markers, which can overlap the rest: found by its [learned search](../features/visual-search.md#your-tags) (`learned`), or its words alone (`words`, the least sure).
 - **How sure to be:** treat them as a starting point to check, not as finished markers. In a test on well-marked scenes it found under a third of the markers, and well under half of what it suggested matched one (the right tag within 45 seconds).
 - **`every`** depends on the Visual search level and the scene's length: a scene is read from its scrubber sprite, so at most 81 frames.
 
@@ -790,7 +759,7 @@ await ask({ mode: 'health', checks: true });  // slower, see Checks
 
 ```js
 {
-  api,            // 4
+  api,            // 5
   version,
   capabilities,   // see Capabilities
   ml_url,         // where StashNet looks for the ML server

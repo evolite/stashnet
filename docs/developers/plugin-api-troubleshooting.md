@@ -15,19 +15,16 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `ocr_model` | `health` with `checks: true` (in `search.ocr.problem`) | The ML server can't run the OCR model. Update Immich ML, or use stashnet-ml 0.3 or later. |
 | `gallery_empty` | `health`, `identify`, `performer` | Nothing to match against: nothing learned, no performer index added. Run *Update performer gallery*. |
 | `not_learned` | `performer` | This performer's face isn't known yet. Give them a clear profile picture or add them to scenes, then run *Update performer gallery*. |
-| `index_empty` | `health`, `search`, `similar`, `for_you`, `review_next`, `review_suggest`, `duplicates`, `studio`, `suggest_markers` | Nothing indexed yet. Run *Update search index*. |
+| `index_empty` | `health`, `search`, `similar`, `for_you`, `duplicates`, `studio`, `suggest_markers` | Nothing indexed yet. Run *Update search index*. |
 | `nothing_liked` | `for_you` | No scene or image with a rating or a counter, and nothing hearted in StashGifs, in the search index yet. |
 | `unreadable` | `identify`, `similar` | No picture can be read: the item doesn't exist, or its file is gone or broken. |
 | `not_indexed` | `duplicates`, `studio` with `item`, `suggest_markers` | The item was added since the last index update. |
 | `ocr_off` | `text`; `studio` with **Visual search** off | **Text reading** is off (Features on Tools → StashNet). |
 | `no_face` | `performer` | No face is clear enough in the picture, scene or image. |
 | `faces_off` | `identify`, `performer` | **Performers** is off. Empty answer. |
-| `unknown_tag` | `review_next`, `review_answer` | No tag by that name or alias in Stash. |
-| `too_few` | `review_next`, `review_answer` | Fewer than 10 scenes, markers and images with the tag are in the search index. Review a tag with more content, or run *Update search index* if you just tagged them. |
-| `no_examples` | `review_next`, `review_answer` | No indexed scene, marker or image carries the tag, so there is nothing to learn from. Tag some items (or add markers) first. |
 | `has_markers` | `suggest_markers` | The scene already has markers, and suggestions are only made for scenes without. |
-| `no_examples` | `suggest_markers` | There is nothing to tell apart (no tag is the primary tag of 5 or more indexed markers, or only one is and no scene shows what isn't marked), and no `tags` were asked for. Add markers, run *Update search index*, or send `tags`. |
-| `search_off` | `search`, `similar`, `for_you`, `review_next`, `review_answer`, `review_status`, `review_suggest`, `duplicates`, `suggest_markers` | **Visual search** is off. Empty answer. |
+| `no_markers` | `suggest_markers` | There is nothing to tell apart (no tag is the primary tag of 5 or more indexed markers, or only one is and no scene shows what isn't marked), and no `tags` were asked for. Add markers, run *Update search index*, or send `tags`. |
+| `search_off` | `search`, `similar`, `for_you`, `duplicates`, `suggest_markers` | **Visual search** is off. Empty answer. |
 | `nothing_read` | `text`; `studio` with **Visual search** off | No text read yet. Run *Read text*. |
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |
 | `too_long` | `text` with `item`; `studio` with `item` and **Visual search** off | The scene or clip is longer than **Longest scene or clip**, so its text isn't read. |
