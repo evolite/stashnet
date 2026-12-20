@@ -489,6 +489,7 @@
     |---|---|---|
     | `item` | required | <code>{type: marker&#124;image&#124;scene, id, at?}</code>, or a Stash link to a scene or image. |
     | `image` | optional | The frame on screen, plain base64 JPEG. |
+    | `average` | optional | `true`: each result counts with the average of its frames instead of its best one, so a whole scene is compared with whole scenes. |
     | `types` | optional | As in `search`. |
     | `limit`, `offset` | optional | As in `search`. |
 

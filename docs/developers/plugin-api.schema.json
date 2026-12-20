@@ -685,6 +685,9 @@
         "item": {
           "$ref": "#/$defs/ItemArg"
         },
+        "average": {
+          "type": "boolean"
+        },
         "image": {
           "type": "string"
         },

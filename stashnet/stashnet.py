@@ -28,7 +28,8 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
             at?}]}, best first; `at` is the second of the item's best-matching frame (in the scene's time for a
             marker). A text naming a learned tag searches by what its items look like (tag names it) unless learned
             is false or Learn your tags (the learnTags setting) is off
-  similar   {item: {type: marker|image|scene, id, at?}, image?, types?, limit?} -> like search, without tag
+  similar   {item: {type: marker|image|scene, id, at?}, image?, average?, types?, limit?} -> like search, without tag;
+            average: each result counts with the average of its frames instead of its best one
   for_you   {types?, limit?, seed?, react?, reverse?} -> like search: what looks most like your rated and O-counted scenes and
             images and the looks you watched to the end, leaving those out; a random sample of them each call, so the
             order changes; look-alikes of a disliked look (your bottom tenth of ratings) come later, near copies of your bottom twentieth are left out

@@ -560,11 +560,12 @@ class Index:
             out.append(np.asarray(seg.means()[sel], np.float32))
         return found, (np.concatenate(out) if out else np.zeros((0, self.dim), np.float32))
 
-    def rank(self, query, types=TYPES, limit=500, exclude=()):
+    def rank(self, query, types=TYPES, limit=500, exclude=(), average=False):
         """Items best matching the unit vector `query`: [{type, id, score, at?}], best first, leaving out the
-        (type, id) pairs in `exclude`. A scene counts once, with its best frame (`at` says where it is)."""
+        (type, id) pairs in `exclude`. A scene counts once, with its best frame (`at` says where it is), or with
+        `average` by the average of its frames (`at` is still the best one)."""
         query = self.np.asarray(query, self.np.float32)
-        return self.rank_by(lambda vectors: vectors @ query, types, limit, exclude)
+        return self.rank_by(lambda vectors: vectors @ query, types, limit, exclude, average=average)
 
     def count(self, types=TYPES, exclude=()):
         """How many items rank and rank_by can return for these types and `exclude`: the `total` paging uses."""
@@ -579,9 +580,10 @@ class Index:
             total += int(ok.sum())
         return total
 
-    def rank_by(self, score, types=TYPES, limit=500, exclude=(), every=False):
+    def rank_by(self, score, types=TYPES, limit=500, exclude=(), every=False, average=False):
         """Like rank, with score(float32 vectors) giving a score per vector. With `every`, an item counts with its
-        lowest-scoring frame, so it ranks high only when every frame of it does (`at` is still its best)."""
+        lowest-scoring frame, so it ranks high only when every frame of it does (`at` is still its best). With
+        `average`, it counts with the score of its average frame (unit length, as Segment.means stores it)."""
         np = self.np
         kinds = np.array([KIND[t] for t in types if t in KIND], np.int64)
         left_out = np.array([code_of(k, i) for k, i in exclude if k in KIND and str(i).isdigit()], np.int64)
@@ -592,7 +594,11 @@ class Index:
                 ok &= ~np.isin(seg.gcodes, left_out)
             if not ok.any():
                 continue
-            top = seg.group_worst(score, ok) if every else seg.group_best(score, ok)
+            if average:
+                top = np.full(len(ok), -np.inf, np.float32)
+                top[ok] = score(np.asarray(seg.means()[ok], np.float32))
+            else:
+                top = seg.group_worst(score, ok) if every else seg.group_best(score, ok)
             groups = np.flatnonzero(ok)
             if len(groups) > limit:
                 groups = groups[np.argpartition(-top[groups], limit - 1)[:limit]]

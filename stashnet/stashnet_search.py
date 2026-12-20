@@ -104,10 +104,11 @@ def same_scene(stash, kind, item_id):
 
 
 def similar(conn, args):
-    """{item: {type: marker|image|scene, id, at?} or a Stash link, types?, limit?, offset?} -> like search_text, ranked by
+    """{item: {type: marker|image|scene, id, at?} or a Stash link, average?, types?, limit?, offset?} -> like search_text, ranked by
     how much each item looks like this one. The item's own scene and that scene's markers are left out, so the
     results come from other videos. With `image` (base64 JPEG, the frame on screen) that picture is compared;
-    else a scene with `at` is compared by the frame nearest that moment, else by all its frames."""
+    else a scene with `at` is compared by the frame nearest that moment, else by all its frames. Each result counts
+    with its best frame; with `average`, with the average of its frames, so two scenes are compared as wholes."""
     item = args.get("item")
     item = item if isinstance(item, dict) else core.parse_item(item)
     kind, item_id = item.get("type"), str(item.get("id") or "")
@@ -124,7 +125,7 @@ def similar(conn, args):
         if problem:
             return {"problem": problem, "results": [], "total": 0}
     exclude, types, (offset, limit) = same_scene(stash, kind, item_id), search_types(args), stashnet_reading.page_arg(args, 500)
-    results = index.rank(query, types, offset + limit, exclude=exclude)[offset:]
+    results = index.rank(query, types, offset + limit, exclude=exclude, average=args.get("average") is True)[offset:]
     return {"problem": None, "results": results, "total": index.count(types, exclude)}
 
 
