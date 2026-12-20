@@ -169,7 +169,7 @@ def marker_frames(index, tags, scenes):
     return parts, markers
 
 
-def examples(np, index, parts, means, heads):
+def examples(np, parts, means, heads):
     """(features, head number) of at most MOST of the frames of `parts` [(scene id, frames, tag per frame)] tagged
     with one of `heads`: picked first, so only theirs are made."""
     column = {name: j for j, name in enumerate(heads)}
@@ -204,7 +204,7 @@ def learn(stash, index):
         parts += timeline_frames(shown, scenes)
         heads = names + [NOTHING] if any(NOTHING in found for _, _, found in parts) else names
     if len(heads) > 1:  # one choice needs two things to tell apart
-        X, y = examples(np, index, parts, {scene: frames.mean(axis=0) for scene, (_, frames) in shown.items()}, heads)
+        X, y = examples(np, parts, {scene: frames.mean(axis=0) for scene, (_, frames) in shown.items()}, heads)
     else:
         heads = []
     digest = hashlib.sha256(json.dumps([heads, [markers.get(n, 0) for n in heads]]).encode())
