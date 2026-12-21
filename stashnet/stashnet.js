@@ -818,7 +818,9 @@
   // off reads nothing and loads no model. A choice's `work` is what its first update reads for this library (frames
   // or pictures), compared between choices; `quality` is measured (Accuracy).
   // Text reading's first Read text against Visual search's High: ~2 s a scene or image, 1.9 pictures a second
-  const textTime = (c) => Math.min(1, (2 * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
+  // High reads full-size frames: ~2 s an item on 4 CPU cores. Low reads the 640 px previews, which took 0.42 times as
+  // long in a timing of 20 scenes, one at a time (0.49 s against 1.16 s; tests/perf/text_sources_time.py).
+  const textTime = (seconds) => (c) => Math.min(1, (seconds * (c.scenes + c.images)) / ((81 * c.scenes + 6.3 * c.markers + 5.8 * c.images) / 1.9));
   const FEATURES = [
     {
       id: "faces", setting: "faceLearning", name: "Performers", docs: "features/performers/#speed-or-accuracy",
@@ -903,10 +905,10 @@
         // (1.9 pictures a second), so the two features' bars compare. Studio named: 60 scenes with a known studio,
         // from previews 32 right, from the files 38 (Accuracy)
         { value: "previews", name: "Low", tag: "For a NAS", source: "previewsClips", quality: 53,
-          good: "Good", time: "~2 s an item", timeShare: textTime,
+          good: "Good", time: "Fast", timeTitle: "~0.8 s an item on 4 CPU cores", timeShare: textTime(0.85),
           reads: "5 frames of each scene and clip, and each image, at 640 px: small watermarks are missed more often." },
         { value: "files", name: "High", recommended: true, source: "files", quality: 63, good: "Better",
-          time: "~2 s an item", timeShare: textTime,
+          time: "Slow, slower on a NAS", timeTitle: "~2 s an item on 4 CPU cores", timeShare: textTime(2),
           reads: "5 frames of each scene and clip, and each image, at full size: the most studios named." },
       ],
     },
@@ -1002,14 +1004,14 @@
     const result = new Map();
     rows.forEach((o, i) => result.set(o.value, {
       good: good[i], goodBefore: i && good[i - 1] != null ? good[i - 1] : 0, goodWord: o.good,
-      time: time[i], timeBefore: i ? time[i - 1] : 0, timeWord: o.time,
+      time: time[i], timeBefore: i ? time[i - 1] : 0, timeWord: o.time, timeTitle: o.timeTitle,
     }));
     return result;
   }
 
-  function Lane({ share, before, word, kind }) {
+  function Lane({ share, before, word, kind, title }) {
     const scale = (x) => `${(x * 68).toFixed(1)}%`;
-    return h("span", { className: `stashnet-lane stashnet-${kind}` },
+    return h("span", { className: `stashnet-lane stashnet-${kind}`, title },
       before > 0 && h("span", { className: "stashnet-lane-before", style: { width: scale(before) } }),
       share > before && h("span", { className: "stashnet-lane-step",
         style: { left: scale(before), width: scale(Math.max(share - before, 0.012)) } }),
@@ -1102,7 +1104,7 @@
           return h(React.Fragment, { key: String(choice.value) }, button,
             h("span", { className: `stashnet-flow-bars${cls}`, "aria-hidden": true },
               quality && h(Lane, { share: lane.good || 0, before: lane.goodBefore, word: lane.goodWord, kind: "good" }),
-              h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time" })));
+              h(Lane, { share: lane.time, before: lane.timeBefore, word: lane.timeWord, kind: "time", title: lane.timeTitle })));
         })),
       feature.pick && value !== false && value != null && h(FeaturePick, { pick: feature.pick, data, save }),
       feature.toggle && value !== false && value != null && h(FeatureToggle, { toggle: feature.toggle, data, save }),
