@@ -104,6 +104,18 @@
     "suggest_markers": {
       "args": "#/$defs/SuggestMarkersArgs",
       "answer": "#/$defs/SuggestMarkersAnswer"
+    },
+    "find_doubts": {
+      "args": "#/$defs/FindDoubtsArgs",
+      "answer": "#/$defs/FindDoubtsAnswer"
+    },
+    "doubts": {
+      "args": "#/$defs/DoubtsArgs",
+      "answer": "#/$defs/DoubtsAnswer"
+    },
+    "answer_doubt": {
+      "args": "#/$defs/AnswerDoubtArgs",
+      "answer": "#/$defs/AnswerDoubtAnswer"
     }
   },
   "oneOf": [
@@ -178,6 +190,15 @@
     },
     {
       "$ref": "#/$defs/SuggestMarkersArgs"
+    },
+    {
+      "$ref": "#/$defs/FindDoubtsArgs"
+    },
+    {
+      "$ref": "#/$defs/DoubtsArgs"
+    },
+    {
+      "$ref": "#/$defs/AnswerDoubtArgs"
     }
   ],
   "$defs": {
@@ -3320,6 +3341,179 @@
         "problem",
         "every",
         "markers"
+      ]
+    },
+    "FindDoubtsArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "find_doubts"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "FindDoubtsAnswer": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "integer"
+        },
+        "tags": {
+          "type": "integer"
+        },
+        "doubts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "tags",
+        "doubts"
+      ]
+    },
+    "DoubtsArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "doubts"
+        },
+        "types": {
+          "anyOf": [
+            {
+              "enum": [
+                "scene",
+                "image"
+              ]
+            },
+            {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "scene",
+                  "image"
+                ]
+              }
+            }
+          ]
+        },
+        "limit": {
+          "$ref": "#/$defs/Limit"
+        },
+        "offset": {
+          "$ref": "#/$defs/Offset"
+        }
+      },
+      "required": [
+        "mode"
+      ]
+    },
+    "DoubtsAnswer": {
+      "type": "object",
+      "properties": {
+        "problem": {
+          "$ref": "#/$defs/Problem"
+        },
+        "built_at": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "total": {
+          "$ref": "#/$defs/Total"
+        },
+        "answered": {
+          "type": "integer"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "enum": [
+                  "scene",
+                  "image"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "tag": {
+                "type": "string"
+              },
+              "score": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "tag",
+              "score"
+            ]
+          }
+        }
+      },
+      "required": [
+        "problem",
+        "total",
+        "items"
+      ]
+    },
+    "AnswerDoubtArgs": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "const": "answer_doubt"
+        },
+        "item": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "scene",
+                "image"
+              ]
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ]
+        },
+        "tag": {
+          "type": "string"
+        },
+        "answer": {
+          "enum": [
+            "yes",
+            "no",
+            "clear"
+          ]
+        }
+      },
+      "required": [
+        "mode",
+        "item",
+        "tag",
+        "answer"
+      ]
+    },
+    "AnswerDoubtAnswer": {
+      "type": "object",
+      "properties": {
+        "noted": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "noted"
       ]
     }
   }

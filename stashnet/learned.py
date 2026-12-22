@@ -52,7 +52,7 @@ def adam(np, params):
     return step
 
 
-def train(np, X, Y, seed=0):
+def train(np, X, Y, seed=0, epochs=EPOCHS):
     """(query vectors [tags, dim], biases [tags]) from unit vectors X [items, dim] and 0/1 labels Y [items, tags]:
     sigmoid(x @ q + b) is how likely item x carries the tag, positives and negatives weighted alike."""
     X = np.asarray(X, np.float32)
@@ -65,7 +65,7 @@ def train(np, X, Y, seed=0):
     share = Y.mean(0)
     weight = np.where(Y > 0, 0.5 / share, 0.5 / (1 - share)).astype(np.float32)
     step = adam(np, (W, b))
-    for _ in range(EPOCHS):
+    for _ in range(epochs):
         for idx in np.array_split(rng.permutation(len(Z)), max(1, len(Z) // BATCH)):
             grad = (1 / (1 + np.exp(-(Z[idx] @ W + b))) - Y[idx]) * weight[idx] / len(idx)
             step((Z[idx].T @ grad + L2 * W, grad.sum(0)))

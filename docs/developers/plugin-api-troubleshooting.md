@@ -29,6 +29,7 @@ Problems a [Plugin API](plugin-api.md) call returns when it has no answer. The [
 | `not_read` | `text` with `item`; `studio` with `item` and **Visual search** off | The item was added or changed since its text was read. Run *Read text*. |
 | `too_long` | `text` with `item`; `studio` with `item` and **Visual search** off | The scene or clip is longer than **Longest scene or clip**, so its text isn't read. |
 | `not_video` | `duplicates` with `item` | A still image, or a scene without a file. |
+| `not_checked` | `doubts` | `find_doubts` hasn't run yet. |
 | `type_not_indexed` | `duplicates`, `suggest_markers` | A type asked for isn't in the search index: the user chose not to index it. |
 | `index_unreachable` | `add_index` | The link couldn't be downloaded. Was `database_unreachable` before 0.19.0. |
 | `not_an_index` | `add_index` | The file isn't a performer index or a catalog. An index is a `.zip` with one `manifest.json`. Was `not_a_database` before 0.19.0. |

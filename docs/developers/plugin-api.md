@@ -44,7 +44,7 @@
 
     - **Basics:** [`health`](#health).
     - **Performers (identify):** [`identify`](#identify), [`performer`](#performer), [`update_faces`](#update_faces), [`sources`](#sources), [`add_index`](#add_index), [`remove_index`](#remove_index).
-    - **Visual search:** [`search`](#search), [`similar`](#similar), [`for_you`](#for_you), [`react`](#react), [`forget_taste`](#react), [`duplicates`](#duplicates), [`find_duplicates`](#find-duplicates), [`suggest_markers`](#suggest_markers), [`update_search`](#update_search).
+    - **Visual search:** [`search`](#search), [`similar`](#similar), [`for_you`](#for_you), [`react`](#react), [`forget_taste`](#react), [`duplicates`](#duplicates), [`find_duplicates`](#find-duplicates), [`suggest_markers`](#suggest_markers), [`find_doubts`](#doubts), [`doubts`](#doubts), [`answer_doubt`](#doubts), [`update_search`](#update_search).
     - **Text (OCR):** [`text`](#text), [`studio`](#studio), [`unmatched`](#unmatched), [`overlays`](#overlays), [`update_text`](#update_text).
     - **Maintenance:** [`check_ml`](#check_ml), [`backup`](#backup), [`backups`](#backups), [`restore`](#restore).
 
@@ -627,6 +627,32 @@
       { a: { mode: 'find_duplicates', of: ['image'], against: ['image', 'scene', 'marker'] } })).runPluginTask;
     // wait until jobQueue no longer lists `job`, then:
     await ask({ mode: 'duplicates', of: ['image'], against: ['image', 'scene', 'marker'] });
+    ```
+
+    ## doubts
+
+    Tags that look wrong: scenes and images whose picture doesn't fit a tag they carry. Needs Visual search. StashNet only says which, and changes nothing: ask the user, then change Stash yourself.
+
+    First run `find_doubts` as a plugin job, which takes a while. Like [`find_duplicates`](#find-duplicates), pass no `task_name`.
+
+    ```js
+    await gql(`mutation($a: Map) { runPluginTask(plugin_id: "stashnet", description: "Check tags", args_map: $a) }`,
+      { a: { mode: 'find_doubts' } });
+    // when the job has ended:
+    await ask({ mode: 'doubts', limit: 50 });
+    ```
+
+    ```js
+    { problem: null, built_at: 1797900000, total: 812, answered: 3,
+      items: [{ type: 'image', id: '12', tag: 'Beach', score: 0.01 }] }   // the least likely first
+    ```
+
+    `score` is how likely the tag is on the item, by a model that didn't learn from that item; only scores under 0.5 (less likely than not) are doubts, and many of them are still right. Only tags on 30 or more indexed items are checked, and only tags that are on the item itself. `problem` is `null` or `not_checked`.
+
+    Tell StashNet what the user said, so it isn't asked again (`clear` takes an answer back):
+
+    ```js
+    await ask({ mode: 'answer_doubt', item: { type: 'image', id: '12' }, tag: 'Beach', answer: 'no' });
     ```
 
     ## suggest_markers

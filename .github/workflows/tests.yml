@@ -53,6 +53,7 @@ jobs:
           python tests/test_plugin.py
           python tests/test_people.py
           python tests/test_learned.py
+          python tests/test_doubts.py
           python tests/test_markers.py
           python tests/test_search.py
           python tests/test_duplicates.py

@@ -42,6 +42,12 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
                   markers}]}: items of `of` in the library more than once as items of `against` (each defaults to the
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
+  find_doubts    scores every tag on every indexed scene and image with a head that didn't learn from it
+            (stashnet_doubts) -> {items, tags, doubts}; run it as a job (it takes a while)
+  doubts    {types?: [scene|image], limit?, offset?} -> {problem, built_at, total, answered, items: [{type, id, tag,
+            score}]}: the tags that look wrong, the least likely first; not_checked before find_doubts has run
+  answer_doubt {item, tag, answer: yes|no|clear} -> {noted}: never asked again (clear: asked again). Changes
+            nothing in Stash
   suggest_markers {item: a scene {type: scene, id, start?, end?} or its link, tags?: [names], min_score?: 0 to 1}
             -> {problem, every, markers:
             [{start, end, tag: {id, name}, tags: [{id, name}], score, how: markers|learned|words}]}: a marker where each act or
@@ -75,7 +81,7 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
 Problems: needs_numpy (numpy couldn't be installed), faces_off and search_off (the feature is turned off on Tools →
 StashNet), ml_unreachable, faces_model and search_model (the model doesn't
 run), gallery_empty, not_learned (performer: someone without a face known), no_face (performer: a picture without one), has_markers (suggest_markers: the scene has some), index_empty, type_not_indexed, no_markers (suggest_markers: no primary tag with enough markers), nothing_liked, unreadable (no picture could be read from the item), not_indexed and
-not_video (duplicates of an item), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
+not_video (duplicates of an item), not_checked (doubts), index_unreachable, not_an_index and wrong_model (add_index), catalog_unreachable, index_damaged and site_taken
 (catalogs), not_removable (remove_index).
 """
 
@@ -103,6 +109,7 @@ import stashnet_taste  # noqa: E402
 import stashnet_overlays  # noqa: E402
 import stashnet_search  # noqa: E402
 import stashnet_markers  # noqa: E402
+import stashnet_doubts  # noqa: E402
 import stashnet_profile  # noqa: E402
 
 
@@ -308,17 +315,18 @@ def apply_features(root):
     core.SEARCH_LEVEL = core.search_feature(root) or "all"
 
 
-PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched")  # take offset and answer a total
+PAGED_MODES = ("search", "similar", "for_you", "studio", "text", "unmatched", "doubts")  # take offset and answer a total
 FEATURE_MODES = {"identify": ("faces", "faces_off"), "performer": ("faces", "faces_off"),
                  "search": ("search", "search_off"),
                  "similar": ("search", "search_off"), "for_you": ("search", "search_off"),
                  "duplicates": ("search", "search_off"), "find_duplicates": ("search", "search_off"),
-                 "suggest_markers": ("search", "search_off")}
+                 "suggest_markers": ("search", "search_off"), "find_doubts": ("search", "search_off"),
+                 "doubts": ("search", "search_off"), "answer_doubt": ("search", "search_off")}
 
 
 SEARCH_NAME = "Visual search"
 SETUP_NAMES = {"update_faces": "Performers", "update_search": SEARCH_NAME, "find_duplicates": SEARCH_NAME,
-               "update_text": "Text reading"}
+               "update_text": "Text reading", "find_doubts": SEARCH_NAME}
 
 
 def not_set_up(root, mode):
@@ -352,13 +360,13 @@ def empty_answer(mode, args, problem):
     empty = {"identify": ("faces",), "performer": ("matches", "others"), "search": ("results",), "similar": ("results",), "for_you": ("results",),
              "duplicates": ("copies", "cut_of", "cuts", "markers") if args.get("item") is not None else ("groups",),
              "studio": ("items",), "text": ("items",), "unmatched": ("items",),
-             "suggest_markers": ("markers",)}
+             "suggest_markers": ("markers",), "doubts": ("items",)}
     if mode not in empty:  # a task: it fails, and Stash's log says why
         raise RuntimeError({"search_off": "Visual search is off: turn it on under Settings → Tools → StashNet",
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
     frames = {"identify": {"frames": 0}, "performer": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0},
-              "suggest_markers": {"every": None}}
+              "suggest_markers": {"every": None}, "doubts": {"built_at": None, "answered": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 
@@ -438,6 +446,9 @@ def answer(conn, args):
                     "for_you": lambda: stashnet_search.for_you(conn, args),
                     "duplicates": lambda: stashnet_duplicates.duplicates(conn, args),
                     "find_duplicates": lambda: run_task(conn, mode, lambda c: stashnet_duplicates.find_duplicates(c, args)),
+                    "find_doubts": lambda: run_task(conn, mode, stashnet_doubts.find_doubts),
+                    "doubts": lambda: stashnet_doubts.doubts(conn, args),
+                    "answer_doubt": lambda: stashnet_doubts.answer_doubt(conn, args),
                     "studio": lambda: stashnet_reading.studio(conn, args),
                     "text": lambda: stashnet_reading.text_mode(conn, args),
                     "unmatched": lambda: stashnet_reading.unmatched_mode(conn, args),
