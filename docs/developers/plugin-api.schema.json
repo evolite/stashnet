@@ -3365,6 +3365,9 @@
         },
         "doubts": {
           "type": "integer"
+        },
+        "missing": {
+          "type": "integer"
         }
       },
       "required": [
@@ -3403,6 +3406,12 @@
         },
         "offset": {
           "$ref": "#/$defs/Offset"
+        },
+        "kind": {
+          "enum": [
+            "wrong",
+            "missing"
+          ]
         }
       },
       "required": [
@@ -3455,6 +3464,12 @@
               "score"
             ]
           }
+        },
+        "kind": {
+          "enum": [
+            "wrong",
+            "missing"
+          ]
         }
       },
       "required": [

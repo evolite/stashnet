@@ -43,9 +43,10 @@ studio and text also take `offset` (results to skip) and answer `total` (all res
                   other, both to clips), best copy first; what to do with the others is up to the caller
             {item, against?} -> {problem, copies, cut_of, cuts, markers}: how other items relate to that one
   find_doubts    scores every tag on every indexed scene and image with a head that didn't learn from it
-            (stashnet_doubts) -> {items, tags, doubts}; run it as a job (it takes a while)
-  doubts    {types?: [scene|image], limit?, offset?} -> {problem, built_at, total, answered, items: [{type, id, tag,
-            score}]}: the tags that look wrong, the least likely first; not_checked before find_doubts has run
+            (stashnet_doubts) -> {items, tags, doubts, missing}; run it as a job (it takes a while)
+  doubts    {kind?: wrong|missing, types?: [scene|image], limit?, offset?} -> {problem, kind, built_at, total, answered,
+            items: [{type, id, tag, score}]}: the tags that look wrong (least likely first), or the most used tags an item
+            looks like it lacks (most likely first); not_checked before find_doubts has run
   answer_doubt {item, tag, answer: yes|no|clear} -> {noted}: never asked again (clear: asked again). Changes
             nothing in Stash
   suggest_markers {item: a scene {type: scene, id, start?, end?} or its link, tags?: [names], min_score?: 0 to 1}
@@ -366,7 +367,7 @@ def empty_answer(mode, args, problem):
                             "faces_off": "Performers is off: turn it on under Settings → Tools → StashNet"}.get(
             problem, "numpy couldn't be installed (pip needs internet on the first run)"))
     frames = {"identify": {"frames": 0}, "performer": {"performer": None, "box": None, "facts": {}}, "search": {"tag": None}, "studio": {"read": 0}, "text": {"read": 0}, "unmatched": {"read": 0},
-              "suggest_markers": {"every": None}, "doubts": {"built_at": None, "answered": 0}}
+              "suggest_markers": {"every": None}, "doubts": {"kind": args.get("kind") or "wrong", "built_at": None, "answered": 0}}
     frames = {**frames.get(mode, {}), **({"total": 0} if mode in PAGED_MODES else {})}
     return {"problem": problem, **{key: [] for key in empty[mode]}, **frames}
 

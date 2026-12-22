@@ -631,7 +631,7 @@
 
     ## doubts
 
-    Tags that look wrong: scenes and images whose picture doesn't fit a tag they carry. Needs Visual search. StashNet only says which, and changes nothing: ask the user, then change Stash yourself.
+    Tags that look wrong or missing: scenes and images whose picture doesn't fit a tag they carry, or fits one they don't. Needs Visual search. StashNet only says which, and changes nothing: ask the user, then change Stash yourself.
 
     First run `find_doubts` as a plugin job, which takes a while. Like [`find_duplicates`](#find-duplicates), pass no `task_name`.
 
@@ -643,11 +643,17 @@
     ```
 
     ```js
-    { problem: null, built_at: 1797900000, total: 812, answered: 3,
+    { problem: null, kind: 'wrong', built_at: 1797900000, total: 812, answered: 3,
       items: [{ type: 'image', id: '12', tag: 'Beach', score: 0.01 }] }   // the least likely first
     ```
 
     `score` is how likely the tag is on the item, by a model that didn't learn from that item; only scores under 0.5 (less likely than not) are doubts, and many of them are still right. Only tags on 30 or more indexed items are checked, and only tags that are on the item itself. `problem` is `null` or `not_checked`.
+
+    `kind: 'missing'` asks the other way round: which of your 50 most used tags an item looks like it lacks, the most likely first (scores of 0.5 and up). Only tagged items are checked. An older StashNet ignores `kind` and its answer has none, so check `kind` before offering to add anything.
+
+    ```js
+    const answer = await ask({ mode: 'doubts', kind: 'missing', limit: 50 });
+    ```
 
     Tell StashNet what the user said, so it isn't asked again (`clear` takes an answer back):
 
