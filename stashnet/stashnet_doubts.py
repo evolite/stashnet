@@ -65,12 +65,12 @@ def find_doubts(conn):
     return {"items": len(keys), "tags": len(names), "doubts": len(rows), "missing": len(missing)}
 
 
-def lacking(np, Y, P, keys, names):
+def lacking(np, carried, likely, keys, names):
     """[[score, item, tag]] of the likely tags items don't carry, the most likely first. `names` are most used first,
-    and Y and P hold the first of them. A tag an item counts as having (through a kind of it) isn't missing."""
-    at_item, at_tag = np.nonzero((Y == 0) & (P >= ABOVE))
-    order = np.argsort(-P[at_item, at_tag], kind="stable")
-    out = ([round(float(P[i, j]), 4), keys[i], names[j]] for i, j in zip(at_item[order], at_tag[order]))
+    and carried and likely hold the first of them. A tag an item counts as having (through a kind of it) isn't missing."""
+    at_item, at_tag = np.nonzero((carried == 0) & (likely >= ABOVE))
+    order = np.argsort(-likely[at_item, at_tag], kind="stable")
+    out = ([round(float(likely[i, j]), 4), keys[i], names[j]] for i, j in zip(at_item[order], at_tag[order]))
     return [row for row in out if row[1].split(":")[0] in KINDS][:MOST]
 
 
