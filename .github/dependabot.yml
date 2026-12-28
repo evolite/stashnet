@@ -11,3 +11,12 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: ci
+  - package-ecosystem: pip
+    directory: /.github
+    schedule:
+      interval: weekly
+    groups:
+      pip-ci:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

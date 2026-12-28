@@ -4,9 +4,7 @@
 
 <p align="center">
 <a href="https://github.com/evolite/stashnet/actions/workflows/tests.yml"><img src="https://github.com/evolite/stashnet/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
-<a href="https://github.com/evolite/stashnet/actions/workflows/github-code-scanning/codeql"><img src="https://github.com/evolite/stashnet/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
-<a href="https://github.com/evolite/stashnet/blob/HEAD/.github/dependabot.yml"><img src="https://img.shields.io/badge/Dependabot-enabled-brightgreen?logo=dependabot" alt="Dependabot enabled"></a>
-<a href="https://github.com/evolite/stashnet/blob/main/LICENSE"><img src="https://img.shields.io/github/license/evolite/stashnet" alt="License"></a>
+<a href="https://scorecard.dev/viewer/?uri=github.com/evolite/stashnet"><img src="https://api.scorecard.dev/projects/github.com/evolite/stashnet/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <p align="center">Machine learning for your library, on your own GPU or CPU.</p>

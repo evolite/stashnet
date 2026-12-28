@@ -20,10 +20,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The tests live in the private evolite/stashnet-tests; TESTS_DEPLOY_KEY is a read-only deploy key for it
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: evolite/stashnet-tests
           ssh-key: ${{ secrets.TESTS_DEPLOY_KEY }}
@@ -33,12 +33,12 @@ jobs:
         shell: bash
         run: mv .private-tests/stashnet tests && rm -rf .private-tests
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.14'
 
       - name: Install numpy, pyflakes and PyYAML
-        run: pip install "numpy>=2,<3" pyflakes pyyaml
+        run: pip install --require-hashes -r .github/requirements-test.txt
 
       - name: Test
         # every check runs, so one run shows all that fail
