@@ -92,6 +92,13 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stashnet_hook  # noqa: E402
+
+PAYLOAD = json.load(sys.stdin) if __name__ == "__main__" else None
+if PAYLOAD and stashnet_hook.nothing_to_do(PAYLOAD):  # before the imports below, which take most of a hook's time
+    print(json.dumps({"output": {"queued": False}}))
+    sys.exit()
+
 # Sibling modules: the unified people index; the visual search index; one module per feature.
 import people  # noqa: E402
 import search  # noqa: E402
@@ -162,14 +169,15 @@ def genders_setting(settings, current):
 
 
 def configure(stash):
-    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
+    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables. Returns whether they
+    were read."""
     core.STASH = stash
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{core.PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(core.PLUGIN_ID) or {}
     except Exception as e:
         core.log("w", f"couldn't read plugin settings, using environment: {e}")
-        return
+        return False
     if setting_text(settings, "mlUrl"):
         core.ML_URL = setting_text(settings, "mlUrl").rstrip("/")
     if settings.get("matchThreshold"):
@@ -194,6 +202,7 @@ def configure(stash):
     if setting_text(settings, "databaseUrls"):
         core.LEGACY_DATABASE_URLS = core.LEGACY_DATABASE_URLS + [u for u in core.LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     core.SUGGEST_GENDERS = genders_setting(settings, core.SUGGEST_GENDERS)
+    return True
 
 
 def setting_text(settings, key):
@@ -401,7 +410,7 @@ def update_search(conn, auto):
 
 
 def main():
-    payload = json.load(sys.stdin)
+    payload = PAYLOAD or json.load(sys.stdin)
     conn, args = payload.get("server_connection") or {}, payload.get("args") or {}
     stashnet_profile.run(core.data_dir(conn), args, lambda: answer(conn, args))
 
@@ -424,7 +433,9 @@ def answer(conn, args):
     """Prints StashNet's answer to `args`, a hook's or a mode's."""
     mode = args.get("mode", "health")
     try:
-        configure(core.Stash(conn))
+        asked_at = time.time()
+        if configure(core.Stash(conn)):
+            stashnet_hook.remember(core.data_dir(conn), core.auto_mode(), asked_at)
         apply_features(core.data_dir(conn))
         quick = without_numpy_answer(conn, args, mode)
         if quick is not None:

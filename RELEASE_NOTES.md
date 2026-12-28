@@ -6,6 +6,12 @@ version has no section here.
 Add a section at the top, headed `## [x.y.z] - YYYY-MM-DD`, that starts with `### Highlights`: one to four short
 bullets about the main things. The plugin shows just those once after an update.
 
+## [0.41.2] - 2026-12-28
+
+### Highlights
+
+- With Auto-update off, StashNet no longer slows down scans and full rescans nearly as much.
+
 ## [0.41.1] - 2026-12-28
 
 ### Highlights

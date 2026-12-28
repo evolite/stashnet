@@ -2,6 +2,7 @@
   "folder": "stashnet",
   "layers": [
     "filelock",
+    "stashnet_hook",
     "stashnet_text",
     "textdb",
     "learned",
