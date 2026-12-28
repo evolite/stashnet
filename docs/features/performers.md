@@ -65,6 +65,8 @@ Measured in [Accuracy](../reference/accuracy.md#speed-or-accuracy).
 
 **Auto-update** runs **Update performer gallery**, **Update search index** and **Read text** right after you add, edit or delete a performer, scene, image or marker, so new items are found within minutes and deleted ones stop being suggested.
 
+StashNet hears about changes through **StashNet hooks**, a second entry under **Settings → Plugins** that is installed with StashNet. Keep it enabled. It runs inside Stash, so scans aren't slowed down by starting StashNet for every file.
+
 Pick one of three modes in **General → Settings** on the StashNet page:
 
 - **Off**: the updates run only when you start them.

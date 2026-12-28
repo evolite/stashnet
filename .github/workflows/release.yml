@@ -42,7 +42,7 @@ jobs:
         python tests/test_for_you.py
         python tests/test_streaming.py
         python kit/build_page.py stashnet/stashnet.js --check
-      version_files: "stashnet/stashnet.yml stashnet/stashnet_core.py"
+      version_files: "stashnet/stashnet.yml stashnet/stashnet-hooks.yml stashnet/stashnet_core.py"
       commit_files: "stashnet/studios.json.gz"
     secrets:
       codeberg_token: ${{ secrets.CODEBERG_TOKEN }}

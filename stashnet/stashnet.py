@@ -92,13 +92,6 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import stashnet_hook  # noqa: E402
-
-PAYLOAD = json.load(sys.stdin) if __name__ == "__main__" else None
-if PAYLOAD and stashnet_hook.nothing_to_do(PAYLOAD):  # before the imports below, which take most of a hook's time
-    print(json.dumps({"output": {"queued": False}}))
-    sys.exit()
-
 # Sibling modules: the unified people index; the visual search index; one module per feature.
 import people  # noqa: E402
 import search  # noqa: E402
@@ -169,15 +162,14 @@ def genders_setting(settings, current):
 
 
 def configure(stash):
-    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables. Returns whether they
-    were read."""
+    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
     core.STASH = stash
     try:
         settings = (stash.query(f'{{ configuration {{ plugins(include: ["{core.PLUGIN_ID}"]) }} }}')
                     ["configuration"]["plugins"] or {}).get(core.PLUGIN_ID) or {}
     except Exception as e:
         core.log("w", f"couldn't read plugin settings, using environment: {e}")
-        return False
+        return
     if setting_text(settings, "mlUrl"):
         core.ML_URL = setting_text(settings, "mlUrl").rstrip("/")
     if settings.get("matchThreshold"):
@@ -202,7 +194,6 @@ def configure(stash):
     if setting_text(settings, "databaseUrls"):
         core.LEGACY_DATABASE_URLS = core.LEGACY_DATABASE_URLS + [u for u in core.LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     core.SUGGEST_GENDERS = genders_setting(settings, core.SUGGEST_GENDERS)
-    return True
 
 
 def setting_text(settings, key):
@@ -292,11 +283,13 @@ def worth_updating(context):
 def hook(conn, context=None):
     """A Stash hook: any add, edit or delete starts the auto-update, unless it only changed what the updates don't
     read (worth_updating). A deleted scene, image or marker is noted (record_deletion), as the update that follows
-    only asks Stash for what changed."""
+    only asks Stash for what changed. Called by stashnet-hooks.js, which is told when the change was ignored."""
     context = context or {}
     stashnet_indexing.record_deletion(conn, context)
     stashnet_taste.note_rating(conn, context)
-    return {"queued": worth_updating(context) and core.start_update(conn, edited=True)}
+    if not worth_updating(context):
+        return {"queued": False, "ignored": True}
+    return {"queued": core.start_update(conn, edited=True)}
 
 
 def check_ml(args):
@@ -410,8 +403,11 @@ def update_search(conn, auto):
 
 
 def main():
-    payload = PAYLOAD or json.load(sys.stdin)
+    payload = json.load(sys.stdin)
     conn, args = payload.get("server_connection") or {}, payload.get("args") or {}
+    session = args.pop("session", None)  # stashnet-hooks.js's: popped before anything logs the arguments
+    if session:
+        conn = {**conn, "SessionCookie": session}
     stashnet_profile.run(core.data_dir(conn), args, lambda: answer(conn, args))
 
 
@@ -433,9 +429,7 @@ def answer(conn, args):
     """Prints StashNet's answer to `args`, a hook's or a mode's."""
     mode = args.get("mode", "health")
     try:
-        asked_at = time.time()
-        if configure(core.Stash(conn)):
-            stashnet_hook.remember(core.data_dir(conn), core.auto_mode(), asked_at)
+        configure(core.Stash(conn))
         apply_features(core.data_dir(conn))
         quick = without_numpy_answer(conn, args, mode)
         if quick is not None:

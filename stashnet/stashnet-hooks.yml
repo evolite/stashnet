@@ -1,0 +1,23 @@
+name: StashNet hooks
+description: "Tells StashNet about edits, deletes and scans, for Auto-update and For you. Comes with StashNet: keep it enabled."
+url: https://github.com/evolite/stashnet
+version: 0.41.2
+exec:
+  - stashnet-hooks.js
+interface: js
+hooks:
+  - name: StashNet changes
+    description: "Passes on to StashNet what it needs to know of a change, without starting a process for each."
+    triggeredBy:
+      - Performer.Create.Post
+      - Performer.Update.Post
+      - Scene.Create.Post
+      - Scene.Update.Post
+      - Image.Create.Post
+      - Image.Update.Post
+      - SceneMarker.Create.Post
+      - SceneMarker.Update.Post
+      - Performer.Destroy.Post
+      - Scene.Destroy.Post
+      - Image.Destroy.Post
+      - SceneMarker.Destroy.Post

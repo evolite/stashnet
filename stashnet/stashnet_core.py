@@ -21,7 +21,6 @@ import filelock
 import learned
 import people
 import search
-import stashnet_hook
 import stashnet_index
 import stashnet_text as text
 import textdb
@@ -38,9 +37,10 @@ CAPABILITIES = ["identify", "search", "similar", "for_you", "duplicates", "find_
                 "sources", "add_index", "remove_index", "studio", "text", "check_ml", "update_text", "unmatched",
                 "overlays", "react", "forget_taste", "backup", "backups", "restore", "performer", "suggest_markers",
                 "find_doubts", "doubts", "answer_doubt"]
-DATA_DIR = stashnet_hook.DATA_DIR
+DATA_DIR = "stashnet"
 MANIFEST = people.MANIFEST
-IMAGE_KEY, SCENE_KEY = "image:", "scene:"
+IMAGE_KEY = "image:"
+SCENE_KEY = "scene:"
 PART = ".part"  # a file being written, renamed into place when done
 LIST_SPLIT = re.compile(r"[\s,]+")
 
