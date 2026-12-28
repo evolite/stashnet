@@ -122,6 +122,7 @@ def search_choice(value):
     if text in core.SEARCH_LEVELS:
         return text
     return False
+HOOKS_ID = "stashnet-hooks"
 AUTO_QUIET = 60  # an auto-update starts once no edit has come in for this long: a bulk edit ends first
 AUTO_GAP = 5 * 60  # and this long after the last round it queued ended: edits that keep coming run it every few minutes
 AUTO_POLL = 5  # while it waits, it looks this often whether edits stopped or other Stash jobs are waiting
@@ -161,15 +162,29 @@ def genders_setting(settings, current):
         return current
 
 
+def take_pending(conn, plugins):
+    """The deletes and ratings stashnet-hooks.js still holds, noted and cleared: after the last of a burst, no hook
+    comes to bring them."""
+    held = (plugins.get(HOOKS_ID) or {})
+    contexts = json.loads(held.get("pending") or "[]")
+    if not contexts:
+        return
+    write_down(conn, contexts)
+    core.STASH.query("mutation($i: Map!) { configurePlugin(plugin_id: \"stashnet-hooks\", input: $i) }",
+                     {"i": {**held, "pending": "[]"}})
+
+
 def configure(stash):
-    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables."""
+    """Plugin settings (chosen on Tools → StashNet) override the FACE_* environment variables. Returns the plugins'
+    settings as read."""
     core.STASH = stash
     try:
-        settings = (stash.query(f'{{ configuration {{ plugins(include: ["{core.PLUGIN_ID}"]) }} }}')
-                    ["configuration"]["plugins"] or {}).get(core.PLUGIN_ID) or {}
+        plugins = stash.query(f'{{ configuration {{ plugins(include: ["{core.PLUGIN_ID}", "{HOOKS_ID}"]) }} }}')[
+            "configuration"]["plugins"] or {}
+        settings = plugins.get(core.PLUGIN_ID) or {}
     except Exception as e:
         core.log("w", f"couldn't read plugin settings, using environment: {e}")
-        return
+        return {}
     if setting_text(settings, "mlUrl"):
         core.ML_URL = setting_text(settings, "mlUrl").rstrip("/")
     if settings.get("matchThreshold"):
@@ -194,6 +209,7 @@ def configure(stash):
     if setting_text(settings, "databaseUrls"):
         core.LEGACY_DATABASE_URLS = core.LEGACY_DATABASE_URLS + [u for u in core.LIST_SPLIT.split(str(settings["databaseUrls"])) if u]
     core.SUGGEST_GENDERS = genders_setting(settings, core.SUGGEST_GENDERS)
+    return plugins
 
 
 def setting_text(settings, key):
@@ -280,13 +296,19 @@ def worth_updating(context):
     return not fields <= UNREAD_FIELDS
 
 
+def write_down(conn, contexts):
+    """Notes the deletes and ratings among the hooks' `contexts`."""
+    for context in contexts:
+        stashnet_indexing.record_deletion(conn, context)
+        stashnet_taste.note_rating(conn, context)
+
+
 def hook(conn, context=None):
     """A Stash hook: any add, edit or delete starts the auto-update, unless it only changed what the updates don't
     read (worth_updating). A deleted scene, image or marker is noted (record_deletion), as the update that follows
     only asks Stash for what changed. Called by stashnet-hooks.js, which is told when the change was ignored."""
     context = context or {}
-    stashnet_indexing.record_deletion(conn, context)
-    stashnet_taste.note_rating(conn, context)
+    write_down(conn, [context])
     if not worth_updating(context):
         return {"queued": False, "ignored": True}
     return {"queued": core.start_update(conn, edited=True)}
@@ -415,6 +437,7 @@ def without_numpy_answer(conn, args, mode):
     """The answer of what runs before numpy loads, else None: a hook (a bulk edit runs one per item), performer's facts
     alone (Stash and stored guesses), and a viewer's reactions as it plays."""
     if args.get("hookContext") is not None:
+        write_down(conn, json.loads(args.get("pending") or "[]"))  # what stashnet-hooks.js held back
         return hook(conn, args["hookContext"])
     if mode == "performer" and stashnet_performer.facts_only(args):
         return stashnet_performer.performer(conn, args)
@@ -429,7 +452,9 @@ def answer(conn, args):
     """Prints StashNet's answer to `args`, a hook's or a mode's."""
     mode = args.get("mode", "health")
     try:
-        configure(core.Stash(conn))
+        plugins = configure(core.Stash(conn))
+        if args.get("hookContext") is None:
+            take_pending(conn, plugins)
         apply_features(core.data_dir(conn))
         quick = without_numpy_answer(conn, args, mode)
         if quick is not None:
