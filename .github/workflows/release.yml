@@ -21,162 +21,32 @@ jobs:
       contents: write # push the version bump, tag and create the release
       id-token: write # sign the build provenance
       attestations: write # store it
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          ref: main
-
-      # The tests live in the private evolite/stashnet-tests; TESTS_DEPLOY_KEY is a read-only deploy key for it
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: evolite/stashnet-tests
-          ssh-key: ${{ secrets.TESTS_DEPLOY_KEY }}
-          path: .private-tests
-          persist-credentials: false
-      - name: Put the tests in place
-        shell: bash
-        run: mv .private-tests/stashnet tests && rm -rf .private-tests
-
-      - name: Parse version
-        id: ver
-        env:
-          BUMP: ${{ inputs.bump }}
-        run: |
-          # "Run workflow" raises the last version by the part chosen and tags it; a pushed tag is used as it is
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            last=$(git tag --list 'v*.*.*' --sort=-v:refname | head -1)
-            IFS=. read -r major minor patch <<< "${last:-v0.0.0}"
-            major=${major#v}
-            case "$BUMP" in
-              major) major=$((major + 1)); minor=0; patch=0 ;;
-              minor) minor=$((minor + 1)); patch=0 ;;
-              *) patch=$((patch + 1)) ;;
-            esac
-            tag="v$major.$minor.$patch"
-            awk -v head="## [${tag#v}]" 'index($0, head) == 1 { f = 1; next } f && /^## / { exit } f' RELEASE_NOTES.md > "$RUNNER_TEMP/notes.md"
-            grep -q '^### Highlights' "$RUNNER_TEMP/notes.md" || { echo "::error::RELEASE_NOTES.md needs a '## [${tag#v}]' section with '### Highlights'"; exit 1; }
-            git tag "$tag" && git push origin "$tag"
-          else
-            tag="$GITHUB_REF_NAME"
-          fi
-          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
-          echo "version=${tag#v}" >> $GITHUB_OUTPUT
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.14'
-
-      - name: Test
-        run: |
-          pip install --require-hashes -r .github/requirements-test.txt
-          python tests/test_filelock.py
-          python tests/test_plugin.py
-          python tests/test_people.py
-          python tests/test_learned.py
-          python tests/test_search.py
-          python tests/test_duplicates.py
-          python tests/test_for_you.py
-          python tests/test_streaming.py
-          python kit/build_page.py stashnet/stashnet.js --check
-
-      # Each release ships the list of known studios (stashnet/studios.json.gz) updated for it by the private
-      # stashnet-crawler: only studios changed since the list in the repo are fetched, at most 1 request a second.
-      # CRAWLER_DEPLOY_KEY: a read-only deploy key for the crawler; STUDIO_SOURCES: a stash_boxes: list with API keys,
-      # as in Stash's config.yml. When the crawl fails, the release keeps the list in the repo.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        id: crawler
-        continue-on-error: true
-        with:
-          repository: evolite/stashnet-crawler
-          ssh-key: ${{ secrets.CRAWLER_DEPLOY_KEY }}
-          path: .crawler
-          persist-credentials: false
-      - name: Update the studio list
-        if: steps.crawler.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 20
-        env:
-          STUDIO_SOURCES: ${{ secrets.STUDIO_SOURCES }}
-          RPS: '1'
-        run: |
-          pip install --quiet ./.crawler
-          printf '%s\n' "$STUDIO_SOURCES" > "$RUNNER_TEMP/sources.yml"
-          STASH_CONFIG="$RUNNER_TEMP/sources.yml" stashnet-crawler studios --out stashnet/studios.json.gz
-      - name: Remove the crawler
-        if: always()
-        run: rm -rf .crawler "$RUNNER_TEMP/sources.yml"
-
-      - name: Bump version
-        run: |
-          VERSION="${{ steps.ver.outputs.version }}"
-          sed -i "s/^version: .*/version: $VERSION/" stashnet/stashnet.yml
-          sed -i "s/^VERSION = .*/VERSION = \"$VERSION\"/" stashnet/stashnet_core.py
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config user.name "github-actions[bot]"
-          git add stashnet/stashnet.yml stashnet/stashnet_core.py stashnet/studios.json.gz
-          git diff --staged --quiet || git commit -m "chore(release): bump version to $VERSION"
-          git push origin HEAD:main
-
-      - name: Create zip
-        id: zip
-        run: |
-          python3 -c "
-          import zipfile, os
-          with zipfile.ZipFile('stashnet.zip', 'w', zipfile.ZIP_DEFLATED) as zf:
-              for root, dirs, files in os.walk('stashnet'):
-                  # page/ holds the parts stashnet.js is built from; Stash loads only stashnet.js
-                  dirs[:] = [d for d in dirs if d not in ('__pycache__', 'page')]
-                  for f in files:
-                      zf.write(os.path.join(root, f))
-          "
-          echo "hash=$(sha256sum stashnet.zip | cut -d' ' -f1)" >> $GITHUB_OUTPUT
-
-      # Signed proof that this zip was built here from this repo: gh attestation verify stashnet.zip -R evolite/stashnet
-      - name: Attest build provenance
-        id: attest
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: stashnet.zip
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
-        run: |
-          cp "$BUNDLE" stashnet.zip.intoto.jsonl
-          gh release delete "$RELEASE_TAG" --yes 2>/dev/null || true
-          gh release create "$RELEASE_TAG" stashnet.zip stashnet.zip.intoto.jsonl --title "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
-
-      - name: Update GitHub plugin index
-        uses: evolite/stash-index/publish@1b1e6f26ccc80d3fb6f97dd8de5362395df5a00a
-        with:
-          key: ${{ secrets.STASH_INDEX_KEY }}
-
-      - name: Update Codeberg plugin index
-        id: codeberg
-        continue-on-error: true
-        env:
-          VERSION: ${{ steps.ver.outputs.version }}
-          HASH: ${{ steps.zip.outputs.hash }}
-          TAG: ${{ env.RELEASE_TAG }}
-          CODEBERG_TOKEN: ${{ secrets.CODEBERG_TOKEN }}
-          PLUGIN_ID: stashnet
-          PLUGIN_NAME: StashNet
-          PLUGIN_DESCRIPTION: Performer suggestions, visual search, text reading, similar items and duplicates for your Stash library (used by StashGifs)
-        run: |
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git config --global user.name "github-actions[bot]"
-          git clone "https://surging9143:${CODEBERG_TOKEN}@codeberg.org/surging9143/pages.git" /tmp/pages
-          export DATE=$(date +"%Y-%m-%d %H:%M:%S")
-          export URL="https://github.com/evolite/stashnet/releases/download/${TAG}/stashnet.zip"
-          python3 .github/update_pages.py
-          cd /tmp/pages
-          git add index.yml
-          git diff --staged --quiet || git commit -m "Update stashnet to v${VERSION}"
-          git push
-
-      - name: Note a skipped Codeberg update
-        if: ${{ steps.codeberg.outcome == 'failure' }}
-        run: echo "::warning::The release is out, but the Codeberg index was not updated."
+    uses: evolite/stash-index/.github/workflows/plugin-release.yml@2dfb1ff46a89555a149eda00c1ba553182d5c983 # main
+    with:
+      id: "stashnet"
+      name: "StashNet"
+      description: "Performer suggestions, visual search, text reading, similar items and duplicates for your Stash library (used by StashGifs)"
+      bump: ${{ inputs.bump }}
+      python: "3.14"
+      tests_repo: "evolite/stashnet-tests"
+      tests_dir: "stashnet"
+      studios: true
+      check: |
+        pip install --require-hashes -r .github/requirements-test.txt
+        python tests/test_filelock.py
+        python tests/test_plugin.py
+        python tests/test_people.py
+        python tests/test_learned.py
+        python tests/test_search.py
+        python tests/test_duplicates.py
+        python tests/test_for_you.py
+        python tests/test_streaming.py
+        python kit/build_page.py stashnet/stashnet.js --check
+      version_files: "stashnet/stashnet.yml stashnet/stashnet_core.py"
+      commit_files: "stashnet/studios.json.gz"
+    secrets:
+      codeberg_token: ${{ secrets.CODEBERG_TOKEN }}
+      index_key: ${{ secrets.STASH_INDEX_KEY }}
+      tests_key: ${{ secrets.TESTS_DEPLOY_KEY }}
+      crawler_key: ${{ secrets.CRAWLER_DEPLOY_KEY }}
+      studio_sources: ${{ secrets.STUDIO_SOURCES }}

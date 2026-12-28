@@ -5,3 +5,10 @@ version has no section here.
 
 Add a section at the top, headed `## [x.y.z] - YYYY-MM-DD`, that starts with `### Highlights`: one to four short
 bullets about the main things. The plugin shows just those once after an update.
+
+## [0.41.1] - 2026-12-28
+
+### Highlights
+
+- StashNet is now under the GPL-3.0 license.
+- Maintenance release: nothing changes in how it works.
