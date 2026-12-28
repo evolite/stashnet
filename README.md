@@ -2,6 +2,13 @@
 
 <h1 align="center">StashNet</h1>
 
+<p align="center">
+<a href="https://github.com/evolite/stashnet/actions/workflows/tests.yml"><img src="https://github.com/evolite/stashnet/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+<a href="https://github.com/evolite/stashnet/security/code-scanning"><img src="https://github.com/evolite/stashnet/actions/workflows/github-code-scanning/codeql/badge.svg" alt="CodeQL"></a>
+<a href="https://github.com/evolite/stashnet/network/updates"><img src="https://img.shields.io/badge/Dependabot-enabled-brightgreen?logo=dependabot" alt="Dependabot enabled"></a>
+<a href="https://github.com/evolite/stashnet/blob/main/LICENSE"><img src="https://img.shields.io/github/license/evolite/stashnet" alt="License"></a>
+</p>
+
 <p align="center">Machine learning for your library, on your own GPU or CPU.</p>
 
 <p align="center"><b><a href="https://evolite.github.io/stashnet/">Documentation</a></b> · <a href="https://evolite.github.io/stashnet/getting-started/tldr/">Quick start</a></p>
