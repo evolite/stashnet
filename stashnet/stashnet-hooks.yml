@@ -1,7 +1,7 @@
 name: StashNet hooks
 description: "Tells StashNet about edits, deletes and scans, for Auto-update and For you. Comes with StashNet: keep it enabled."
 url: https://github.com/evolite/stashnet
-version: 0.41.2
+version: 0.42.0
 exec:
   - stashnet-hooks.js
 interface: js
