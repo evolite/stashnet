@@ -3,7 +3,6 @@
 <h1 align="center">StashNet</h1>
 
 <p align="center">
-<a href="https://github.com/evolite/stashnet/actions/workflows/tests.yml"><img src="https://github.com/evolite/stashnet/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
 <a href="https://scorecard.dev/viewer/?uri=github.com/evolite/stashnet"><img src="https://api.scorecard.dev/projects/github.com/evolite/stashnet/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
