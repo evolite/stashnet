@@ -10,4 +10,4 @@
 
 ## Licence
 
-StashNet is [MIT](LICENSE) licensed. The models it uses are licensed separately; the `buffalo_l` model is for non-commercial use only. See [Model licences](https://evolite.github.io/stashnet/getting-started/configuration/#model-licences).
+StashNet is [GPL-3.0](LICENSE) licensed. The models it uses are licensed separately; the `buffalo_l` model is for non-commercial use only. See [Model licences](https://evolite.github.io/stashnet/getting-started/configuration/#model-licences).

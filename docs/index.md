@@ -45,4 +45,4 @@ Also: [similar items](features/similar.md), [For you](features/similar.md#for-yo
 [Quick start](getting-started/tldr.md) · [Requirements](getting-started/requirements.md)
 
 !!! note "Licence"
-    StashNet is MIT licensed. The models are licensed separately: the `buffalo_l` model is for non-commercial use only; the SigLIP search model and the PP-OCRv5 text model are Apache-2.0. See [Configuration](getting-started/configuration.md#model-licences).
+    StashNet is GPL-3.0 licensed. The models are licensed separately: the `buffalo_l` model is for non-commercial use only; the SigLIP search model and the PP-OCRv5 text model are Apache-2.0. See [Configuration](getting-started/configuration.md#model-licences).
