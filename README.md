@@ -4,6 +4,8 @@
 
 <p align="center">
 <a href="https://scorecard.dev/viewer/?uri=github.com/evolite/stashnet"><img src="https://api.scorecard.dev/projects/github.com/evolite/stashnet/badge" alt="OpenSSF Scorecard"></a>
+<a href="https://sonar.slashdir.net/dashboard?id=stashnet"><img src="https://sonar.slashdir.net/api/project_badges/measure?project=stashnet&amp;metric=alert_status&amp;token=sqb_31d73e8acd20c1853e60480f5f7d38b7faf0a79a" alt="Quality gate"></a>
+<a href="https://sonar.slashdir.net/dashboard?id=stashnet"><img src="https://sonar.slashdir.net/api/project_badges/measure?project=stashnet&amp;metric=security_rating&amp;token=sqb_31d73e8acd20c1853e60480f5f7d38b7faf0a79a" alt="Security rating"></a>
 </p>
 
 <p align="center">Machine learning for your library, on your own GPU or CPU.</p>
