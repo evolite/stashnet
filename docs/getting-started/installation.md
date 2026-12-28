@@ -521,7 +521,7 @@ StashNet has two parts: an **ML server**, which runs the picture, performer and 
 
 ## 2. Install the plugin
 
-In Stash, open **Settings → Plugins → Available Plugins**, add the source `https://surging9143.codeberg.page/index.yml` and install **StashNet**.
+In Stash, open **Settings → Plugins → Available Plugins**, add the source `https://evolite.github.io/stash-index/index.yml` and install **StashNet**.
 
 !!! warning "Stash in Docker or Podman? Give its container an init"
     StashNet runs ffmpeg to read frames. When a request is cancelled, for example when you scroll on in StashGifs, Stash stops StashNet and its ffmpeg stops too, but the finished ffmpeg is handed to Stash. In a container without an init, nothing cleans these up, and `ffmpeg <defunct>` entries pile up until Stash restarts. Turn on the container's init for **Stash's** container, then recreate it:

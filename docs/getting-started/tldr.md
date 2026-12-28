@@ -27,7 +27,7 @@ StashNet sends pictures to an ML server next to Stash. A CPU is enough; a GPU is
 In Stash, open **Settings → Plugins → Available Plugins**, add this source and install **StashNet**:
 
 ```text
-https://surging9143.codeberg.page/index.yml
+https://evolite.github.io/stash-index/index.yml
 ```
 
 Stash in Docker or Podman? Turn on its container's init (`init: true`, `--init` or `RunInit=true`), or finished ffmpeg processes pile up ([why](installation.md#2-install-the-plugin)).
